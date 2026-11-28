@@ -70,6 +70,29 @@ function enemyKey(sim: Sim, e: number): number {
   return e * 65536 + sim.enemies.gen[e]!;
 }
 
+/**
+ * The enemy shot `i` hit last before `e`, where a bouncing arc jumped from (2026-11-28: the arena draws the jump), or
+ * −1: its first hit, or that slot holds another enemy now. Reads the shot's memory only.
+ */
+function hitBefore(sim: Sim, i: number, e: number): number {
+  const m = memOf(sim);
+  const key = enemyKey(sim, e);
+  const base = i * MEM * 2;
+  let best = -1;
+  let at = -1;
+  for (let k = 0; k < MEM; k++) {
+    const other = m[base + k * 2]!;
+    const t = m[base + k * 2 + 1]!;
+    if (other >= 0 && other !== key && t > at) {
+      best = other;
+      at = t;
+    }
+  }
+  if (best < 0) return -1;
+  const slot = Math.floor(best / 65536);
+  return sim.enemies.gen[slot] === best % 65536 ? slot : -1;
+}
+
 /** The tick enemy `e` was last hit by shot `i`, or −1. */
 export function lastHit(sim: Sim, i: number, e: number): number {
   const m = memOf(sim);
@@ -571,7 +594,10 @@ function updateFlying(sim: Sim, i: number): void {
     remember(sim, i, e);
     const hx = en.x[e]!;
     const hy = en.y[e]!;
-    dealDamage(sim, e, s.damage[i]!, shotHooks.source(sim, i));
+    // An arc that bounced here jumped from the enemy it hit before (render only: the hit event's fx, fy).
+    const from = s.kind[i] === SHOT.arc ? hitBefore(sim, i, e) : -1;
+    const src = shotHooks.source(sim, i);
+    dealDamage(sim, e, s.damage[i]!, from >= 0 ? { ...src, fx: en.x[from]!, fy: en.y[from]! } : src);
     weaponHooks.afterHit(sim, i, e, hx, hy);
     if (s.pierce[i]! > 0) {
       s.pierce[i] = s.pierce[i]! - 1;

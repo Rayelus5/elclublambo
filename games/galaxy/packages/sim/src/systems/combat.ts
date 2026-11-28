@@ -1,4 +1,5 @@
 import { PICKUP } from '../world/pools';
+import type { SimEvent } from '../events';
 import type { HitSource, Sim } from '../types';
 import { ticks } from '../version';
 import { curseOf, scaleAt } from './director';
@@ -75,7 +76,14 @@ export function dealDamage(sim: Sim, e: number, amount: number, src: HitSource):
   en.flashT[e] = FLASH_TICKS;
   const x = en.x[e]!;
   const y = en.y[e]!;
-  sim.events.push({ t: 'hit', x, y, amount: dmg, crit, element });
+  const hit: Extract<SimEvent, { t: 'hit' }> = { t: 'hit', x, y, amount: dmg, crit, element };
+  // A jump (2026-11-28): where it came from, for the arena's bolt.
+  if (src.fx !== undefined && src.fy !== undefined) {
+    hit.fx = src.fx;
+    hit.fy = src.fy;
+    if (src.fe) hit.fe = src.fe;
+  }
+  sim.events.push(hit);
   if (p && p.alive && p.stats.lifesteal > 0) healProbe(sim, p, real * p.stats.lifesteal, 'steal');
   if (en.hp[e]! <= 0) killEnemy(sim, e, src);
   if (element) {
@@ -88,7 +96,7 @@ export function dealDamage(sim: Sim, e: number, amount: number, src: HitSource):
       y,
       src,
       (o, amt) => {
-        dealDamage(sim, o, amt, { probe: src.probe, weapon: null, relic: src.relic, element: null, x, y });
+        dealDamage(sim, o, amt, { probe: src.probe, weapon: null, relic: src.relic, element: null, x, y, fx: x, fy: y, fe: element });
       },
       real,
     );

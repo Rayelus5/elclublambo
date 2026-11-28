@@ -211,3 +211,29 @@ test('la onda de una explosión llega a su radio y el destello es breve y rellen
   fx.update(0.2);
   expect(fx.rings).toHaveLength(0);
 });
+
+// «Rayos que se ven» (2026-11-28): where a laser breaks up, motes of its light drift on along it and fade, at a steady
+// rate; a third with reduced motion.
+test('en la punta de un láser salen motas que siguen su dirección y se apagan, y menos con movimiento reducido', () => {
+  const fx = createFx(false);
+  for (let i = 0; i < 30; i++) fx.drift(4, 100, 50, 0, 1 / 60, 0xb39dff, 20);
+  const motes = [...fx.particles];
+  expect(motes.length).toBeGreaterThanOrEqual(10);
+  expect(motes.length).toBeLessThanOrEqual(20);
+  // Born on the last stretch of the beam, never past its tip; drifting on along it (it points along +x).
+  for (const m of motes) {
+    expect(m.x).toBeGreaterThanOrEqual(80 - 1e-9);
+    expect(m.x).toBeLessThanOrEqual(100 + 1e-9);
+    expect(Math.abs(m.y - 50)).toBeLessThanOrEqual(2);
+    expect(m.vx).toBeGreaterThan(0);
+  }
+  expect(motes.some((m) => m.color === 0xb39dff)).toBe(true);
+  fx.update(0.6);
+  expect(fx.particles.length).toBe(0);
+  const calm = createFx(true);
+  calm.drift(0, 0, 0, 0, 0.5, 0xffffff, 10);
+  const lively = createFx(false);
+  lively.drift(0, 0, 0, 0, 0.5, 0xffffff, 10);
+  expect(calm.particles.length).toBeGreaterThan(0);
+  expect(calm.particles.length).toBeLessThan(lively.particles.length / 2);
+});
