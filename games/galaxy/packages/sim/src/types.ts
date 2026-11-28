@@ -230,6 +230,13 @@ export interface HitSource {
   /** Where the hit comes from (armoured fronts); the probe's position when absent. */
   x?: number;
   y?: number;
+  /**
+   * A jump from another enemy (2026-11-28, «Rayos que se ven»): where it jumped from and, for an element's or a
+   * reaction's jump, whose jump it is. Render only: the hit event carries them to the arena's bolt, nothing reads them.
+   */
+  fx?: number;
+  fy?: number;
+  fe?: ElementId;
 }
 
 export type SimStatus = 'running' | 'choosing' | 'extracted' | 'dead';

@@ -1,7 +1,9 @@
 -- Galaxy Survivor: key art of the lobby «Escenario» (/incursion, the owner's chosen direction).
 -- Paints, in editable layers, the launch pad the probe floats over (rim lights chasing, holo emitter breathing),
 -- a distant orbital station (blinking beacons, lit windows) and a ringed gas giant, and exports each as a horizontal
--- strip of frames for CSS steps(). Run from games/galaxy:
+-- strip of frames for CSS steps(). The station and the planet are the public landing's now (apps/landing,
+-- landing.css): the lobby's backdrop is each sector's own art (art/lobby/paint-<bioma>.lua, 2026-11-28).
+-- Run from games/galaxy:
 --   aseprite -b --script-param out=art/lobby --script-param web=apps/web/src/hangar/lobby-art --script art/lobby/paint-lobby.lua
 local OUT = app.params['out']
 local WEB = app.params['web']
