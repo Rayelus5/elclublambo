@@ -7,19 +7,28 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
-    id: 'v1-54-rayos-que-se-ven',
-    version: '1.54',
+    id: 'v1-55-lobby-de-cada-sector',
+    version: '1.55',
     date: '2026-11-28',
-    title: 'Rayos que se ven',
-    summary: 'Los láseres se deshacen en su punta, cada salto entre enemigos se ve como un rayo y el lobby tiene el fondo de cada sector',
+    title: 'Cada sector tiene su propio lobby',
+    summary: 'El fondo del lobby enseña el paisaje, el Núcleo y las criaturas del sector que eliges, y el reverso de las cartas es nuevo',
     items: [
-      { kind: 'mejora', text: 'Los láseres, como el Rayo continuo o el Faro de fotones, se deshacen poco a poco en su punta en vez de acabar en seco, y el Lanzallamas se difumina en su borde' },
-      { kind: 'mejora', text: 'Los poderes que saltan de enemigo en enemigo, como el Arco voltaico, dibujan un rayo en cada salto y una chispa sobre cada enemigo que alcanzan' },
-      { kind: 'mejora', text: 'Cada salto suena con un chasquido eléctrico, y el Arco voltaico chisporrotea mientras vuela' },
       { kind: 'nuevo', text: 'El fondo del lobby es distinto en cada sector, en pixel art: su paisaje, su Núcleo a lo lejos y lo que vive allí, como las medusas del Arrecife Hueco o el martillo del Yunque' },
       { kind: 'mejora', text: 'Por el fondo del lobby pasan flotas de sondas distintas en formación, entre ellas las tuyas con sus skins, y la fauna del sector pelea a la derecha de tu sonda' },
       { kind: 'arreglo', text: 'Con el movimiento reducido, el fondo del lobby es una imagen quieta en vez de quedarse en blanco' },
       { kind: 'mejora', text: 'El reverso de las cartas es nuevo: el braille en relieve punto a punto y siempre dentro de su cuadro, el sello del juego y el nombre que se lee en todos los tramos' },
+    ],
+  },
+  {
+    id: 'v1-54-rayos-que-se-ven',
+    version: '1.54',
+    date: '2026-11-28',
+    title: 'Rayos que se ven',
+    summary: 'Los láseres se deshacen en su punta y cada salto entre enemigos se ve como un rayo',
+    items: [
+      { kind: 'mejora', text: 'Los láseres, como el Rayo continuo o el Faro de fotones, se deshacen poco a poco en su punta en vez de acabar en seco, y el Lanzallamas se difumina en su borde' },
+      { kind: 'mejora', text: 'Los poderes que saltan de enemigo en enemigo, como el Arco voltaico, dibujan un rayo en cada salto y una chispa sobre cada enemigo que alcanzan' },
+      { kind: 'mejora', text: 'Cada salto suena con un chasquido eléctrico, y el Arco voltaico chisporrotea mientras vuela' },
     ],
   },
   {
