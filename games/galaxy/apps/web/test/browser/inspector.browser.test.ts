@@ -387,14 +387,15 @@ function strip(s: InspectorScene, canvas: HTMLCanvasElement): { energy: number; 
   return { energy: energy / Math.max(n, 1), burnt: burnt / Math.max(n, 1), n, plate: plate[Math.floor(plate.length / 2)] ?? 0, window: white / Math.max(seen, 1) };
 }
 
-test('con el relieve braille los puntos se leen por su sombra y ningún brillo los quema', { timeout: 90_000 }, async () => {
+// Two scenes, each settling after the pointer: on a shared CI runner's software WebGL that takes a while.
+test('con el relieve braille los puntos se leen por su sombra y ningún brillo los quema', { timeout: 180_000 }, async () => {
   const look = async (finish: Finish) => {
     const { scene: s, canvas } = await scene(galaxy(finish));
     // Leaning all the way towards the studio's key light (up and to the left), where its reflection crosses the card:
     // the old glare burnt the dots there.
     const r = canvas.getBoundingClientRect();
     canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + r.width * 0.12, clientY: r.top + r.height * 0.1 }));
-    await until(() => !s.running, 20_000);
+    await until(() => !s.running, 60_000);
     const out = strip(s, canvas);
     drop();
     return out;
@@ -428,9 +429,10 @@ test('la mítica de espaldas se lee: el nombre en tinta clara sobre su vacío', 
   expect(ls[Math.floor(ls.length * 0.2)]!, 'fondo oscuro').toBeLessThan(70);
 });
 
-test('el bucle de dibujo se para con la carta quieta y vuelve con el puntero', { timeout: 90_000 }, async () => {
-  const { scene: s, canvas } = await scene(galaxy('holo'));
-  await until(() => !s.running, 20_000);
+test('el bucle de dibujo se para con la carta quieta y vuelve con el puntero', { timeout: 150_000 }, async () => {
+  // A small canvas: only whether it draws matters here, and software WebGL draws it faster.
+  const { scene: s, canvas } = await scene(galaxy('holo'), {}, 560, 460);
+  await until(() => !s.running, 60_000);
   const raf = vi.spyOn(window, 'requestAnimationFrame');
   await wait(700);
   expect(raf, 'quieta no pide fotogramas').not.toHaveBeenCalled();
@@ -440,7 +442,7 @@ test('el bucle de dibujo se para con la carta quieta y vuelve con el puntero', {
   await wait(300);
   expect(raf.mock.calls.length, 'se mueve').toBeGreaterThan(2);
   canvas.dispatchEvent(new PointerEvent('pointerleave', { clientX: r.left - 10, clientY: r.top }));
-  await until(() => !s.running, 20_000);
+  await until(() => !s.running, 60_000);
 });
 
 test.skipIf(!import.meta.env['VITE_CARD_SHOTS'])('capturas a 1920: cada acabado de frente, en ángulo y de espaldas, más Antimateria y una mítica', { timeout: 600_000 }, async () => {

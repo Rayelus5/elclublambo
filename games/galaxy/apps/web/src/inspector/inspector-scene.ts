@@ -201,7 +201,9 @@ function build(renderer: WebGLRenderer, canvas: HTMLCanvasElement, faces: Inspec
   }
 
   function frame(now: number): void {
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    // A slow frame still moves the card by the time it took (up to a quarter second), so a slow computer settles as
+    // soon as a fast one instead of crawling through many capped steps.
+    const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
     const to = goal();
     const rate = drag ? RATE.drag : faces.reduced ? RATE.reduced : RATE.free;
