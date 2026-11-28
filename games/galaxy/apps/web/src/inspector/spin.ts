@@ -25,3 +25,12 @@ export function toFace(spin: number, face: Face): number {
   const s = settle(spin);
   return faceOf(s) === face ? s : s + Math.PI;
 }
+
+/**
+ * `value` eased towards `goal` over `dt` seconds at `rate` (per second): the same curve at any frame rate, since two
+ * steps of half the time land exactly where one whole step does. The inspector's motion (plan «inspector 3D
+ * profesional»): it used to ease by a fixed share per frame, so it moved twice as fast on a 120 Hz screen.
+ */
+export function approach(value: number, goal: number, rate: number, dt: number): number {
+  return value === goal ? goal : goal + (value - goal) * Math.exp(-rate * dt);
+}

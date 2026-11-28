@@ -10,14 +10,16 @@ import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
 import { useReducedMotion } from '../ui/motion';
 import type { InspectorScene, InspectorVariant } from './inspector-scene';
-import { drawBack, drawFront, drawMask, drawStarfield, featherGalaxy, glowGalaxy } from './textures';
+import { featherGalaxy, glowGalaxy, inspectorFaces } from './textures';
 import { probeWebGL2 } from '../ui/webgl';
 
-// The 3D inspector (GDD §8.1): the card up close in three.js — layers in depth, parallax with the pointer, the
-// finish's own light and a turn to see the back, with the button or by dragging the card sideways (M6d-1). three.js is imported only here, when it opens (its own chunk), and
-// closing gives the WebGL context back. A computer that cannot make the pro view gets the classic one (the layers as
-// they were before M6d-1), and without WebGL2 (or if that fails too) the flat card shows, front and back; both say
-// why, concretely (the owner's request).
+// The 3D inspector (GDD §8.1): the card up close in three.js, as a physical card in a studio (plan «inspector 3D
+// profesional»): its window a portal with layers in depth, parallax with the pointer, the finish's own light and a turn
+// to see the back, with the button or by dragging the card sideways (M6d-1). three.js is imported only here, when it
+// opens (its own chunk), and closing gives the WebGL context back. A computer that cannot make the pro view gets the
+// classic one (the same card under plain lights, without the studio's reflections, the haze, the glow and the dust),
+// and without WebGL2 (or if that fails too) the flat card shows, front and back; both say why, concretely (the
+// owner's request).
 type Mode = 'loading' | 'ready' | 'flat';
 
 /** Why a view could not be made, in the player's words: the cause when it is known, the error's own words otherwise. */
@@ -65,8 +67,8 @@ export function InspectorView({ galaxy, children, className = '' }: { galaxy: Pu
         flat(copy.inspector.reasons.render);
         return;
       }
-      const inverted = PALETTES.get(galaxy.traits['palette'] ?? '')?.mode === 'inverted';
-      const common = { front: drawFront(galaxy), back: drawBack(galaxy, braille.text, braille.palette.inverted), starfield: drawStarfield(galaxy.seed), mask: drawMask(), finish: galaxy.finish, reduced, inverted };
+      const inverted = PALETTES.get(galaxy.traits['palette'] ?? '')?.mode === 'inverted' || braille.palette.inverted;
+      const common = inspectorFaces(galaxy, braille.text, { inverted, reduced });
       // A drag that leaves the other face showing turns the button with it.
       const events = { onFace: (face: 'front' | 'back') => setBack(face === 'back') };
       let why: string;
@@ -80,8 +82,8 @@ export function InspectorView({ galaxy, children, className = '' }: { galaxy: Pu
       }
       if (controller.signal.aborted) return;
       try {
-        // An inverted galaxy is an image, not light: feathered, or its square would show (InspectorFaces.inverted).
-        scene.current = module.createInspectorScene(el, { ...common, galaxy: inverted ? featherGalaxy(image) : image }, events, 'classic');
+        // Feathered, so its square never shows in the window (an inverted one is an image, not light).
+        scene.current = module.createInspectorScene(el, { ...common, galaxy: featherGalaxy(image) }, events, 'classic');
         setVariant('classic');
         setReason(why);
         setMode('ready');

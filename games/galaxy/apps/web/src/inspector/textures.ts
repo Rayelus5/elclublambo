@@ -1,14 +1,19 @@
-import { TRAITS } from '@galaxy/engine';
+import { PALETTES, TRAITS } from '@galaxy/engine';
 import { TIERS, type PulledGalaxy, type Tier } from '@galaxy/shared';
 import { backLook, drawReliefWindow, IRIS, reliefBox } from '../cards/back-art';
+import { drawBrailleNormal, drawBrailleRelief, type Box } from '../cards/braille-dots';
 import { copy } from '../copy/es';
+import type { InspectorFaces } from './inspector-scene';
 
 // The inspector's card faces, drawn with the 2D canvas (they become three.js textures). Same design as the CSS card
 // (DESIGN_SYSTEM §7): 1000×1400 px, 1 cqw = 10 px. The front frame leaves the art window transparent, so the layers
-// behind it (starfield, galaxy) move with parallax; the plate, the level and the finish are drawn on the frame.
+// behind it (stars, haze, galaxy) move with parallax; the plate, the level and the finish are drawn on the frame. The
+// physical card of the 3D inspector (plan «inspector 3D profesional») also takes its relief as normal maps (the braille
+// finish's dots, the back's braille), the chips over its window as a layer of their own and a haze in the palette.
 export const W = 1000;
 export const H = 1400;
-const WINDOW = { x: 50, y: 50, size: 900, r: 45 };
+/** The art window in the face's pixels. */
+export const WINDOW = { x: 50, y: 50, size: 900, r: 45 } as const;
 const PLATE = { x: 50, y: 990, w: 900, h: 350, r: 45 };
 const SANS = '"Fredoka", system-ui, sans-serif';
 
@@ -20,7 +25,7 @@ const FALLBACK_TIERS = ['#c9d0ea', '#45e3a6', '#6fb7ff', '#b39dff', '#ffc94a', '
 /** The mythic's «Vacío iridiscente»: a near black card in a frame of four turning tones (app.css, .gcard). */
 const MYTHIC_VOID = '#0b0a14';
 /** The tier colour as a hex from the design tokens (the fixed palette if the token is missing or not hex). */
-function tierColor(t: Tier): string {
+export function tierColor(t: Tier): string {
   const v = token(`--color-tier-${t}`, '');
   return /^#[0-9a-f]{6}$/i.test(v) ? v : FALLBACK_TIERS[TIERS.indexOf(t)]!;
 }
@@ -83,22 +88,20 @@ function frame(ctx: CanvasRenderingContext2D, tc: string, tier?: Tier): void {
   ctx.restore();
 }
 
-function brailleDots(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, light: number): void {
+/**
+ * The braille finish's emboss: full braille cells (all eight dots) over the whole face, on the grid of
+ * cards/braille-dots.ts, so the dots painted here and the normal map of drawFrontNormal land on the same pixels.
+ */
+export const FRAME_BRAILLE: readonly string[] = Array.from({ length: 18 }, () => '⣿'.repeat(26));
+const FACE: Box = { x: 0, y: 0, w: W, h: H };
+
+/** The emboss painted with its own light and shadow (a flat face), inside the path `clip` makes, at `alpha`. */
+function paintEmboss(ctx: CanvasRenderingContext2D, colors: readonly string[], clip: () => void, alpha: number): void {
   ctx.save();
-  rounded(ctx, x, y, w, h, 45);
+  clip();
   ctx.clip();
-  for (let py = y + 17; py < y + h; py += 34) {
-    for (let px = x + 17; px < x + w; px += 34) {
-      ctx.fillStyle = `rgba(0,0,0,${0.32 * light})`;
-      ctx.beginPath();
-      ctx.arc(px + 2, py + 2, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = `rgba(255,255,255,${0.5 * light})`;
-      ctx.beginPath();
-      ctx.arc(px - 1, py - 1, 5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+  ctx.globalAlpha = alpha;
+  drawBrailleRelief(ctx, FRAME_BRAILLE, FACE, { colors, blanks: 0, glow: 0 });
   ctx.restore();
 }
 
@@ -114,12 +117,29 @@ function chip(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   ctx.fillText(text, left + 30, y + 42);
 }
 
+/** How a front is drawn. */
+export interface FrontOptions {
+  /** The level and finish chips over the window (the 3D inspector draws them on a layer of their own: drawBadges). */
+  badges?: boolean;
+  /**
+   * The braille finish's dots: painted with their light and shadow (`painted`, a flat face such as the pro scanner's),
+   * or left to the 3D scene's own light, which raises them with drawFrontNormal (`lit`).
+   */
+  relief?: 'painted' | 'lit';
+}
+
+/** The level and the finish as chips, from `left` and up to `right`, at `top`. */
+function badges(ctx: CanvasRenderingContext2D, g: PulledGalaxy & { level?: number }, left: number, right: number, top: number): void {
+  chip(ctx, copy.card.levelShort(g.level ?? 1), left, top, 'left', 'rgba(2,3,10,.66)', token('--color-ink', '#f3f5ff'));
+  if (g.finish !== 'normal') chip(ctx, copy.finishes[g.finish], right, top, 'right', g.finish === 'corrupt' ? token('--color-static', '#ff4d6d') : '#ffe7a8', g.finish === 'corrupt' ? '#fff' : '#3a1700');
+}
+
 /** The front: frame, plate, level and finish, with the art window cut out. */
-export function drawFront(g: PulledGalaxy & { level?: number }): HTMLCanvasElement {
+export function drawFront(g: PulledGalaxy & { level?: number }, { badges: withBadges = true, relief = 'painted' }: FrontOptions = {}): HTMLCanvasElement {
   const [c, ctx] = canvas();
   const tc = tierColor(g.tier);
   frame(ctx, tc, g.tier);
-  if (g.finish === 'braille') brailleDots(ctx, 0, 0, W, H, 1);
+  if (g.finish === 'braille' && relief === 'painted') paintEmboss(ctx, g.tier === 'mythic' ? [...IRIS] : [tc], () => rounded(ctx, 0, 0, W, H, 70), 1);
   if (g.finish === 'corrupt') {
     ctx.save();
     rounded(ctx, 0, 0, W, H, 70);
@@ -145,7 +165,7 @@ export function drawFront(g: PulledGalaxy & { level?: number }): HTMLCanvasEleme
   rounded(ctx, PLATE.x, PLATE.y, PLATE.w, PLATE.h, PLATE.r);
   ctx.fillStyle = p;
   ctx.fill();
-  if (g.finish === 'braille') brailleDots(ctx, PLATE.x, PLATE.y, PLATE.w, PLATE.h, 0.35);
+  if (g.finish === 'braille' && relief === 'painted') paintEmboss(ctx, [token('--color-panel-2', '#20234f')], () => rounded(ctx, PLATE.x, PLATE.y, PLATE.w, PLATE.h, PLATE.r), 0.35);
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = token('--color-ink', '#f3f5ff');
   ctx.font = `700 92px ${SANS}`;
@@ -162,20 +182,58 @@ export function drawFront(g: PulledGalaxy & { level?: number }): HTMLCanvasEleme
   ctx.fillStyle = tc;
   ctx.font = `700 54px ${SANS}`;
   ctx.fillText(copy.tiers[g.tier], PLATE.x + 100, PLATE.y + 290);
-  chip(ctx, copy.card.levelShort(g.level ?? 1), 80, 80, 'left', 'rgba(2,3,10,.66)', token('--color-ink', '#f3f5ff'));
-  if (g.finish !== 'normal') chip(ctx, copy.finishes[g.finish], W - 80, 80, 'right', g.finish === 'corrupt' ? token('--color-static', '#ff4d6d') : '#ffe7a8', g.finish === 'corrupt' ? '#fff' : '#3a1700');
+  if (withBadges) badges(ctx, g, 80, W - 80, 80);
   return c;
 }
 
-/** Where the finish shader may draw and how strongly: the whole card, softer over the name plate. */
+/** The level and finish chips alone, in the window's 900 × 900 px (the 3D inspector lays them over its glass). */
+export function drawBadges(g: PulledGalaxy & { level?: number }): HTMLCanvasElement {
+  const [c, ctx] = canvas(WINDOW.size, WINDOW.size);
+  badges(ctx, g, 80 - WINDOW.x, W - 80 - WINDOW.x, 80 - WINDOW.y);
+  return c;
+}
+
+/** A face-sized tangent-space normal map pointing straight out everywhere. */
+function flatNormals(): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const [c, ctx] = canvas();
+  ctx.fillStyle = 'rgb(128,128,255)';
+  ctx.fillRect(0, 0, W, H);
+  return [c, ctx];
+}
+
+/**
+ * The braille finish's relief as a normal map: every dot of FRAME_BRAILLE a dome (cards/braille-dots.ts), shallower
+ * on the plate so its text stays clean. The 3D scene's light raises the dots, and their shadow is what reads them.
+ */
+export function drawFrontNormal(): HTMLCanvasElement {
+  const [c, ctx] = flatNormals();
+  drawBrailleNormal(ctx, FRAME_BRAILLE, FACE, { blanks: false });
+  rounded(ctx, PLATE.x, PLATE.y, PLATE.w, PLATE.h, PLATE.r);
+  ctx.fillStyle = 'rgba(128,128,255,.75)';
+  ctx.fill();
+  return c;
+}
+
+/** The back's braille as a normal map, on the same grid as its painted relief (BACK.relief), flat everywhere else. */
+export function drawBackNormal(braille: string): HTMLCanvasElement {
+  const [c, ctx] = flatNormals();
+  drawBrailleNormal(ctx, braille, BACK.relief);
+  return c;
+}
+
+/**
+ * Where the finish shader may draw: the frame only. Never the window (the galaxy, and an antimatter galaxy's light
+ * paper, stay as the engine drew them) and never the plate with its text (the owner's request of 2026-11-28).
+ */
 export function drawMask(): HTMLCanvasElement {
   const [c, ctx] = canvas(250, 350);
   rounded(ctx, 0, 0, 250, 350, 18);
   ctx.fillStyle = '#fff';
   ctx.fill();
   ctx.globalCompositeOperation = 'destination-out';
+  rounded(ctx, WINDOW.x / 4, WINDOW.y / 4, WINDOW.size / 4, WINDOW.size / 4, WINDOW.r / 4);
+  ctx.fill();
   rounded(ctx, PLATE.x / 4, PLATE.y / 4, PLATE.w / 4, PLATE.h / 4, PLATE.r / 4);
-  ctx.fillStyle = 'rgba(0,0,0,.72)';
   ctx.fill();
   return c;
 }
@@ -482,6 +540,79 @@ export function drawStarfield(seed: string): HTMLCanvasElement {
     ctx.fill();
   }
   return c;
+}
+
+/** `#rrggbb` as linear-ish luminance 0–1 (sRGB weights on the raw channels: enough to sort tones). */
+function brightness(hex: string): number {
+  const n = Number.parseInt(hex.slice(1, 7), 16);
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+}
+
+/**
+ * The nebula haze behind the galaxy, in its palette's tones (`#rrggbb`), seeded by the galaxy: soft clouds that fade
+ * before the square's edges. On a dark window they are light added to space; on an antimatter galaxy's paper, a pale
+ * wash. Only gradients, never `ctx.filter`, so a canvas that cannot blur still has it.
+ */
+export function drawHaze(seed: string, tones: readonly string[], inverted: boolean): HTMLCanvasElement {
+  const size = 512;
+  const [c, ctx] = canvas(size, size);
+  // On dark space the near-black stops add nothing; on paper the near-white ones show nothing.
+  const usable = tones.filter((t) => (inverted ? brightness(t) < 0.85 && brightness(t) > 0.2 : brightness(t) > 0.12));
+  const pick = usable.length > 0 ? usable : tones.length > 0 ? [...tones] : ['#6fb7ff'];
+  let s = Number(BigInt(seed) % 2147483646n) + 1;
+  const rand = () => (s = (s * 48271) % 2147483647) / 2147483647;
+  ctx.globalCompositeOperation = inverted ? 'source-over' : 'lighter';
+  for (let i = 0; i < 16; i++) {
+    const x = size * (0.18 + rand() * 0.64);
+    const y = size * (0.18 + rand() * 0.64);
+    const r = size * (0.12 + rand() * 0.26);
+    const tone = pick[Math.floor(rand() * pick.length)]!;
+    const a = inverted ? 0.05 + rand() * 0.07 : 0.08 + rand() * 0.12;
+    const cloud = ctx.createRadialGradient(x, y, 0, x, y, r);
+    cloud.addColorStop(0, alpha(tone, a));
+    cloud.addColorStop(0.55, alpha(tone, a * 0.45));
+    cloud.addColorStop(1, alpha(tone, 0));
+    ctx.fillStyle = cloud;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const fade = ctx.createRadialGradient(size / 2, size / 2, size * 0.3, size / 2, size / 2, size / 2);
+  fade.addColorStop(0, 'rgba(0,0,0,1)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, size, size);
+  return c;
+}
+
+/** The palette's tones of `g` as `#rrggbb`: its stops from the least dense to the densest, then its accent. */
+export function paletteTones(g: PulledGalaxy): string[] {
+  const spec = PALETTES.get(g.traits['palette'] ?? '');
+  return spec ? [...spec.stops, spec.accent].map((h) => `#${h.toLowerCase()}`) : [];
+}
+
+/**
+ * Everything the 3D inspector draws a card with but its galaxy image (and that image's glow): the faces, their relief,
+ * the chips, the finish's mask, the haze and what the scene needs to know of the galaxy. `braille` is the seed's
+ * 48-column text; `inverted`, an antimatter palette.
+ */
+export function inspectorFaces(g: PulledGalaxy & { level?: number }, braille: string, { inverted, reduced }: { inverted: boolean; reduced: boolean }): Omit<InspectorFaces, 'galaxy' | 'glow'> {
+  const tones = paletteTones(g);
+  return {
+    front: drawFront(g, { badges: false, relief: 'lit' }),
+    badges: drawBadges(g),
+    frontNormal: g.finish === 'braille' ? drawFrontNormal() : undefined,
+    back: drawBack(g, braille, inverted),
+    backNormal: drawBackNormal(braille),
+    mask: drawMask(),
+    haze: drawHaze(g.seed, tones, inverted),
+    tones,
+    seed: g.seed,
+    tier: g.tier,
+    tierColor: tierColor(g.tier),
+    finish: g.finish,
+    reduced,
+    inverted,
+  };
 }
 
 /**
