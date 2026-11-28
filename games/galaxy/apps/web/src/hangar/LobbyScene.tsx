@@ -115,6 +115,7 @@ export function LobbyScene({ cast, reduced = false }: { cast: SceneCast; reduced
     const flashes: { x: number; y: number; t: number }[] = [];
     let foes: Foe[] = [];
     const lasers: { x0: number; y0: number; x1: number; y1: number; t: number }[] = [];
+    const drifters = Array.from({ length: spec.drifters?.count ?? 0 }, () => ({ x: r(), y: r(), phase: r() * 8, sway: r() * 6 }));
     const rocks = [0, 1, 2].map((i) => ({ v: i, x: [0.04, 0.9, 0.97][i]!, y: [0.86, 0.9, 0.7][i]!, vx: between(-0.6, -0.25), bob: r() * 6 }));
     let nextPlan = 1.2;
     let nextSwarm = 0;
@@ -238,6 +239,16 @@ export function LobbyScene({ cast, reduced = false }: { cast: SceneCast; reduced
         if (m.y < 0) m.y += 1;
         if (m.y > 1) m.y -= 1;
       }
+      if (spec.drifters) {
+        for (const d of drifters) {
+          d.x += (spec.drifters.speed[0] * dt) / w;
+          d.y += (spec.drifters.speed[1] * dt) / h;
+          if (d.x < -0.05) d.x += 1.1;
+          if (d.x > 1.05) d.x -= 1.1;
+          if (d.y < -0.05) d.y += 1.1;
+          if (d.y > 1.05) d.y -= 1.1;
+        }
+      }
       for (const rk of rocks) {
         rk.x += (rk.vx * dt) / w;
         if (rk.x < -0.08) rk.x = 1.06;
@@ -346,21 +357,41 @@ export function LobbyScene({ cast, reduced = false }: { cast: SceneCast; reduced
         }
         ctx!.globalAlpha = 1;
       }
+      // The biome's breathing light (an aurora, shafts of light…), slowly drifting.
+      if (ready(art.breathe)) {
+        const b = reduced ? 0.8 : 0.62 + 0.38 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
+        ctx!.globalAlpha = Math.max(0.2, b);
+        ctx!.drawImage(art.breathe, -Math.round((PANORAMA - w) / 2 + pan * 0.45 + Math.sin(t * 0.11) * 6), h - ROWS);
+        ctx!.globalAlpha = 1;
+      }
       // The landmark, alive.
       const L = spec.landmark;
       if (L && ready(art.landmark)) {
         const fw = art.landmark.naturalWidth / L.frames;
         strip(art.landmark, L.frames, reduced ? 0 : Math.floor(t * L.fps), L.at[0] * w - fw / 2 - pan * 0.6, L.at[1] * h);
       }
-      // Lightning deep in the clouds.
+      // The biome's flashes (lightning deep in the clouds, a glint on the ice…).
       if (spec.flash && ready(art.flash)) {
+        const fw = art.flash.naturalWidth / spec.flash.frames;
+        const fh = art.flash.naturalHeight;
         ctx!.globalCompositeOperation = 'lighter';
-        for (const fl of flashes) strip(art.flash, spec.flash.frames, Math.floor(fl.t * spec.flash.fps), fl.x - 32 - pan * 0.4, fl.y - 24, 0.9);
+        for (const fl of flashes) strip(art.flash, spec.flash.frames, Math.floor(fl.t * spec.flash.fps), fl.x - fw / 2 - pan * 0.4, fl.y - fh / 2, 0.9);
         ctx!.globalCompositeOperation = 'source-over';
       }
       drawFleets('far');
+      // Creatures adrift (the Arrecife's medusas…), each on its own beat and swaying.
+      const D = spec.drifters;
+      if (D && ready(art.drifter)) {
+        const fw = art.drifter.naturalWidth / D.frames;
+        const fh = art.drifter.naturalHeight;
+        for (const d of drifters) {
+          const x = d.x * w + Math.sin(t * 0.6 + d.sway) * 4 - pan * 0.7;
+          const y = (D.band[0] + d.y * (D.band[1] - D.band[0])) * h;
+          strip(art.drifter, D.frames, reduced ? 0 : Math.floor(t * D.fps + d.phase), x - fw / 2, y - fh / 2, 0.92);
+        }
+      }
       // The layers in front of the deep, in parallax.
-      if (ready(art.pillars)) ctx!.drawImage(art.pillars, -Math.round((PANORAMA - w) / 2 + pan), h - ROWS);
+      if (ready(art.front)) ctx!.drawImage(art.front, -Math.round((PANORAMA - w) / 2 + pan), h - ROWS);
       drawFleets('mid');
       // The skirmish.
       const s = skirmish();

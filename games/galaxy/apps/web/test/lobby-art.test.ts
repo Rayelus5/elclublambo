@@ -22,7 +22,7 @@ test('cada bioma con arte tiene su cielo y sus capas de 960×360, y cada tira lo
     if (!existsSync(join(dir(biome), 'sky.png'))) continue;
     painted++;
     expect(size(biome, 'sky'), `${biome} sky`).toEqual([960, 360]);
-    if (existsSync(join(dir(biome), 'pillars.png'))) expect(size(biome, 'pillars'), `${biome} pillars`).toEqual([960, 360]);
+    expect(size(biome, 'front'), `${biome} front`).toEqual([960, 360]);
     const spec = SCENE_SPEC[biome];
     for (const [name, frames] of [
       ['landmark', spec.landmark?.frames],

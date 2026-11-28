@@ -1,7 +1,7 @@
 -- Galaxy Survivor: key art of the lobby «Escenario» (/incursion, the owner's chosen direction).
--- Paints, in editable layers, the launch pad the probe floats over (rim lights chasing, holo emitter breathing),
--- a distant orbital station (blinking beacons, lit windows) and a ringed gas giant, and exports each as a horizontal
--- strip of frames for CSS steps(). Run from games/galaxy:
+-- Paints, in editable layers, the launch pad the probe floats over (rim lights chasing, holo emitter breathing), and
+-- exports it as a horizontal strip of frames for CSS steps(). Each sector's backdrop is painted apart
+-- (art/lobby/paint-<bioma>.lua, 2026-11-28). Run from games/galaxy:
 --   aseprite -b --script-param out=art/lobby --script-param web=apps/web/src/hangar/lobby-art --script art/lobby/paint-lobby.lua
 local OUT = app.params['out']
 local WEB = app.params['web']
@@ -167,82 +167,3 @@ build('launchpad', 160, 64, 8, { 'estructura', 'cubierta', 'luces', 'holo' }, fu
   end)
   return { estructura = base, cubierta = deck, luces = lights, holo = holo }
 end, 0.1)
-
--- ——— The distant station: a ring on spokes around a hub, solar wings, a docking arm, lit windows and beacons
--- that blink. 4 frames.
-build('station', 200, 96, 4, { 'casco', 'paneles', 'luces' }, function(K, f)
-  local hull, panels, lights = K.layer(), K.layer(), K.layer()
-  local cx, cy = 100, 48
-  -- Solar wings, left and right: blue cells in a grid on a spar.
-  for _, side in ipairs({ -1, 1 }) do
-    local x0 = side < 0 and 6 or 150
-    K.rect(hull, side < 0 and 40 or 150, cy - 1, side < 0 and 50 or 160, cy + 1, S[6])
-    for x = x0, x0 + 43 do
-      for y = cy - 13, cy + 13 do
-        local cell = (x % 5 == 0) or (y % 4 == 0)
-        local c = cell and R.ice[1] or ((bayer(x, y) < 0.3) and R.ice[3] or R.ice[2])
-        if y == cy - 13 or y == cy + 13 or x == x0 or x == x0 + 43 then c = S[4] end
-        K.put(panels, x, y, c)
-      end
-    end
-  end
-  -- The ring (a torus seen at an angle): outer band lit on top, dark below; windows along it.
-  K.ellipse(hull, cx, cy, 46, 17, function(dx, dy, d, x, y)
-    if d < 0.74 then return nil end
-    local lit = -dy * 0.6 - dx * 0.2
-    local i = 4 + math.floor((lit + 0.6) * 3)
-    if bayer(x, y) < 0.25 then i = i + 1 end
-    return S[math.max(3, math.min(9, i))]
-  end)
-  -- Spokes and the hub.
-  for i = 0, 3 do
-    local a = i / 4 * math.pi * 2 + math.pi / 4
-    K.line(hull, cx, cy, cx + math.cos(a) * 36, cy + math.sin(a) * 13, S[5])
-  end
-  K.ellipse(hull, cx, cy, 11, 9, function(dx, dy, d, x, y)
-    local i = 6 + (dy < -0.2 and 2 or 0) - (dy > 0.4 and 2 or 0)
-    if bayer(x, y) < 0.2 then i = i + 1 end
-    return S[math.max(3, math.min(10, i))]
-  end)
-  -- The docking arm, up from the hub, with its cradle.
-  K.rect(hull, cx - 2, cy - 30, cx + 2, cy - 9, S[6])
-  K.rect(hull, cx - 7, cy - 34, cx + 7, cy - 30, S[7])
-  K.rect(hull, cx - 7, cy - 34, cx + 7, cy - 34, S[9])
-  -- Windows: warm and cool, a few go dark and light up again.
-  for i = 0, 27 do
-    local a = i / 28 * math.pi * 2
-    local x, y = cx + math.cos(a) * 41, cy + math.sin(a) * 15
-    if math.sin(a) > -0.2 and ((i * 7 + f) % 9 ~= 0) then K.put(lights, x, y, (i % 3 == 0) and R.solar[5] or R.ice[6]) end
-  end
-  -- Beacons: red on the left wing, green on the right, white on the arm; they blink in turn.
-  if f % 2 == 0 then K.rect(lights, 5, cy - 1, 6, cy, R.nova[5]) end
-  if f % 2 == 1 then K.rect(lights, 193, cy - 1, 194, cy, R.term[4]) end
-  if f == 0 or f == 2 then K.rect(lights, cx - 1, cy - 37, cx, cy - 36, R.ice[7]) end
-  K.put(lights, cx, cy, R.uv[5])
-  return { casco = hull, paneles = panels, luces = lights }
-end, 0.4)
-
--- ——— The gas giant: banded, dithered at the terminator, with a ring in front and behind. 1 frame.
-build('planet', 160, 120, 1, { 'planeta', 'anillo' }, function(K)
-  local body, ring = K.layer(), K.layer()
-  local cx, cy, r = 80, 60, 44
-  local bands = { R.uv[2], R.uv[3], R.uv[4], R.ice[2], R.uv[3], R.uv[5], R.uv[3], R.uv[2] }
-  -- The ring behind the planet.
-  K.ellipse(ring, cx, cy, 76, 16, function(dx, dy, d, x, y)
-    if dy < 0 and d > 0.72 and d < 0.97 then return ((math.floor(d * 40)) % 3 == 0) and R.uv[2] or R.uv[4] end
-  end)
-  K.ellipse(body, cx, cy, r, r, function(dx, dy, d, x, y)
-    local band = bands[math.floor((dy * 0.5 + 0.5) * #bands + math.sin(dx * 6) * 0.35) % #bands + 1]
-    -- Light from the upper left; the night side dithers into the dark.
-    local lit = -dx * 0.6 - dy * 0.5 + 0.45
-    if lit < 0 and bayer(x, y) > lit + 1 then return S[1] end
-    if lit < 0.15 and bayer(x, y) > (lit + 0.3) * 2 then return S[2] end
-    if d > 0.95 and dx < 0 then return R.uv[6] end
-    return band
-  end)
-  -- The ring in front.
-  K.ellipse(ring, cx, cy, 76, 16, function(dx, dy, d, x, y)
-    if dy >= 0 and d > 0.72 and d < 0.97 then return ((math.floor(d * 40)) % 3 == 0) and R.uv[3] or R.uv[5] end
-  end)
-  return { planeta = body, anillo = ring }
-end)

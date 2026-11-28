@@ -5,7 +5,7 @@ local L = {}
 
 L.BAYER = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } }
 --- The Bayer 4×4 threshold of a pixel, 0..1.
-function L.bayer(x, y) return (L.BAYER[y % 4 + 1][x % 4 + 1] + 0.5) / 16 end
+function L.bayer(x, y) return (L.BAYER[math.floor(y) % 4 + 1][math.floor(x) % 4 + 1] + 0.5) / 16 end
 
 local COLOURS = {}
 function L.colour(c)
@@ -55,6 +55,19 @@ function L.ridged(x, y, seed, octaves)
     freq = freq * 2.1
   end
   return sum / norm
+end
+
+--- 0..1 with a smooth start and end between `a` and `b`.
+function L.smoothstep(a, b, t)
+  t = math.max(0, math.min(1, (t - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+end
+
+--- How much of a radial glow centred on (gx, gy) with radii (rx, ry) reaches a pixel, 0..1, squared falloff.
+function L.glow(x, y, gx, gy, rx, ry)
+  local ex, ey = (x - gx) / rx, (y - gy) / ry
+  local e = 1 - math.sqrt(ex * ex + ey * ey)
+  return e > 0 and e * e or 0
 end
 
 --- A ramp lookup with Bayer dithering: `t` 0..1 picks between neighbouring shades of `ramp`.

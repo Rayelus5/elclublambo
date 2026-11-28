@@ -287,6 +287,29 @@ for (const [w, h] of [
   }, 60_000);
 }
 
+// Every other sector has its own art too: the Escarcha's ice giant and aurora, the Arrecife's anemone and medusas, the
+// Forja's anvil and hammer, the Fisura's crack and the Señal.
+for (const [id, shot] of [
+  ['frost-rings', 'ice'],
+  ['hollow-reef', 'reef'],
+  ['broken-forge', 'forge'],
+  ['signal-rift', 'rift'],
+] as const) {
+  test(`el fondo de ${id} a 1920×1080: su propio arte, vivo`, async () => {
+    await page.viewport(1920, 1080);
+    const sectors = view.sectors.map((s) => ({ ...s, unlocked: true }));
+    mount(createElement(HangarScreen), { '/hangar': { ...view, sectors, sector: id } });
+    const canvas = await vi.waitFor(() => {
+      const el = document.querySelector<HTMLCanvasElement>('.lobby-scene');
+      if (!el) throw new Error('sin escena');
+      return el;
+    }, { timeout: 10_000 });
+    await new Promise((r) => setTimeout(r, 7000));
+    expect(colours(canvas)).toBeGreaterThan(60);
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/lobby-${shot}-1920.png` });
+  }, 60_000);
+}
+
 test('con movimiento reducido, el fondo es una imagen quieta y no está en blanco', async () => {
   await page.viewport(1920, 1080);
   setPrefs({ motion: 'reduced' });

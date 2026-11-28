@@ -301,13 +301,28 @@ Plan «escáner pro», parte B. Activada por defecto [U, 2026-11-12]; se apaga e
 El fondo de `/incursion` (2026-11-28, el propietario: «muchísimo más currado y animado para cada sector»). Es un lienzo 2D (`hangar/LobbyScene.tsx`) de unas 360 filas escalado por un número entero, con todos los fotogramas de cada sprite y a 30 fotogramas por segundo. Se pausa con la pestaña oculta.
 
 - **El arte de cada sector** se pinta en Aseprite (`art/lobby/paint-<bioma>.lua`, librería `art/lobby/lib.lua`) y se exporta a `hangar/lobby-art/<bioma>/`. Solo se carga el del sector elegido. Cada sector lleva:
-  - **una panorámica de 960×360**, más ancha que la vista para el paralaje y las pantallas ultrapanorámicas: el cielo y una capa en primer término;
-  - **su hito animado**, en el sitio del planeta genérico de antes. En la Nebulosa Exterior es la Colmena, su Núcleo, colosal y a lo lejos, con una ola de luz en sus celdas y el núcleo latiendo;
-  - **sus destellos**, como los relámpagos de la Nebulosa;
-  - **rocas en primer plano** y **motas** de su color y su viento.
+  - **panorámicas de 960×360**, más anchas que la vista para el paralaje y las pantallas ultrapanorámicas:
+    - el cielo (`sky`);
+    - una capa delantera que enmarca la plataforma (`front`);
+    - opcional, una luz que respira (`breathe`, con su brillo animado);
+  - **su hito animado** (`landmark`): su Núcleo, colosal y a lo lejos;
+  - **sus destellos** (`flash`);
+  - **rocas en primer plano** (`rocks`);
+  - opcional, **criaturas o restos a la deriva** (`drifter`);
+  - **motas** de su color y su viento.
 
-  Un bioma aún sin arte usa el cielo pintado en código.
-- **Composición:** la emisión del bioma brilla detrás de la plataforma, las capas la enmarcan y el hito queda arriba a la derecha del escenario. Las flotas vuelan por encima de la plataforma, nunca detrás de la sonda del jugador. La galaxia de la reliquia queda arriba a la izquierda.
+  Cómo se anima cada tira (fotogramas, ritmo, sitio del hito) está en `SCENE_SPEC` (`hangar/lobby-scene/art.ts`). Un bioma aún sin arte usa el cielo pintado en código.
+- **Los cinco sectores:**
+
+  | Sector | Cielo y luz | Capa delantera | Hito | Destellos y deriva |
+  | --- | --- | --- | --- | --- |
+  | **Nebulosa Exterior** | nubes violetas con la emisión rosa tras la sonda | pilares de polvo | la Colmena, con una ola de luz en sus celdas y el núcleo latiendo | relámpagos violetas |
+  | **Anillos de Escarcha** | noche azul con hielos a la deriva; aurora verde y violeta que respira | agujas de cristal de tres caras con luz fría por dentro | el gigante helado con sus anillos girando | destellos en el hielo |
+  | **Arrecife Hueco** | abismo violeta y verde azulado con redes cáusticas, el arrecife hueco en el horizonte (arcos con luz y chimeneas); haces de luz que respiran | coral cuerno de ciervo, esponjas de tubo con la boca encendida, coral cerebro y abanicos | la Anémona, con su corona de tentáculos meciéndose y las puntas encendidas por turnos | pulsos de esporas; medusas que suben |
+  | **Forja Rota** | humo y ceniza sobre un horizonte fundido, la rueda rota y las chimeneas en silueta; el resplandor de la forja respira | un pilar roto con grúa y un engranaje colosal medio enterrado, con grietas de metal fundido | el Yunque, con su núcleo fundido latiendo y un martillo que cuelga de lo alto y golpea con chispas | chispas lejanas; trozos de engranaje que giran |
+  | **Fisura de la Señal** | vacío violeta con líneas de barrido rasgado por la Fisura (blanca, con bordes cian y magenta); bandas de estática que parpadean | torres de antena rotas y monolitos de la señal | la Señal, que emite anillos, late y se rompe en franjas | ráfagas de fallo; fragmentos de señal |
+
+- **Composición:** la luz del bioma brilla detrás de la plataforma, la capa delantera la enmarca y el hito queda arriba a la derecha del escenario. Las flotas vuelan por encima de la plataforma, nunca detrás de la sonda del jugador. La galaxia de la reliquia queda arriba a la izquierda.
 - **El director** (`hangar/lobby-scene/director.ts`, con semilla) decide qué pasa y cuándo. Nunca pasa lo mismo dos veces seguidas.
   - **Flotas:** en formación de V, línea o escolta, con sondas distintas: las del jugador, con sus skins, mezcladas con el resto. Van separadas al menos su ancho más 6 px y a escala entera (×1, o ×2 si pasan cerca), cada una con su llama y su estela, en tres profundidades y en los dos sentidos.
   - **Además:** convoyes lejanos de luces, naves que salen del hiperespacio, cometas y los destellos del bioma.

@@ -1,7 +1,7 @@
 -- Galaxy Survivor: the lobby's key art for the Nebulosa Exterior (biome «nebula», 2026-11-28). Painted in code inside
 -- Aseprite, saved as editable .aseprite files with named layers and exported as PNG strips the lobby's canvas draws.
 --   sky       960×360    the deep: one dithered cloud field, dust lanes, the pink emission behind the probe, stars
---   pillars   960×360    dust pillars that frame the launch pad, lit across toward the glow, with wisps at their tips
+--   front     960×360    dust pillars that frame the launch pad, lit across toward the glow, with wisps at their tips
 --   landmark  104×104×8  the sector's Núcleo, the Colmena, colossal and far: its cells light in a wave, its core beats
 --   flash     64×48×6    violet lightning deep in the clouds (the director fires it now and then)
 --   rocks     40×32×3    foreground rocks, three of them, rim-lit from the glow
@@ -93,7 +93,7 @@ local PILLARS = {
   { x = 618, top = 88, w = 52, seed = 7 },
   { x = 548, top = 214, w = 15, seed = 9 },
 }
-L.build(OUT, WEB, 'pillars', W, H, 1, { 'columnas', 'borde', 'vapor' }, function(K)
+L.build(OUT, WEB, 'front', W, H, 1, { 'columnas', 'borde', 'vapor' }, function(K)
   local body, rim, wisps = K.layer(), K.layer(), K.layer()
   local mask = K.layer()
   for _, p in ipairs(PILLARS) do
