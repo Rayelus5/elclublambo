@@ -787,7 +787,7 @@ grep -E '^PGRST_DB_SCHEMAS=' /opt/supabase/docker/.env
      - se elige el arma inicial.
    - **Enlace directo:** `/taller?sonda=<id>` abre esa sonda.
 49. **Lobby de `/incursion` (estilo «Escenario»):** sin migraciones.
-   - **Fondo:** el bioma del sector elegido animado, con flotas de sondas, la estación y el planeta pintados en Aseprite (`art/lobby/paint-lobby.lua`) y una galaxia real al fondo.
+   - **Fondo:** el arte propio del sector elegido, pintado en Aseprite (`art/lobby/paint-<bioma>.lua`, desde el 28/11): su cielo, su hito animado (su Núcleo), su capa delantera, flotas de sondas y una galaxia real al fondo. La plataforma sale de `art/lobby/paint-lobby.lua`.
    - **Pasos en orden:** 1 ¿Con quién? (Solo o En grupo, sobre el escenario); 2 ¿Dónde? (el sector a la derecha, o la sala); 3 ¿Con qué? (la sonda en su plataforma y las reliquias abajo); y el botón de lanzar.
    - **La sonda:** pulsarla abre `/taller?sonda=<id>`; las flechas cambian la sonda equipada entre las que se tienen.
    - **Grupo dentro del lobby:** «En grupo» deja `?modo=grupo`; desde ahí se crea sala, se entra con código, con un amigo o en una pública, y «Entrar rápido» es el botón grande. En una sala, los compañeros salen en sus plataformas, el líder despega y los demás marcan «Estoy listo». `/incursion/grupo` y `/incursion/sala` llevan al lobby.

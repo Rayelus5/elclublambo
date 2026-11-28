@@ -70,7 +70,12 @@ Después, con AskUserQuestion (o preguntando con opciones, si no eres Claude):
 - `BIOME_LOOK` en `apps/web/src/arena/stage/biomes.ts`;
 - rocas `<prefijo>-1..3` en `sprites/decor.ts`;
 - objetos rompibles en `sprites/props.ts`;
-- su prefijo en `apps/web/test/terrain.test.ts`.
+- su prefijo en `apps/web/test/terrain.test.ts`;
+- **su fondo del lobby:**
+  - un script `art/lobby/paint-<bioma>.lua`, que usa `art/lobby/lib.lua` y toma como modelo los cinco que hay;
+  - su entrada en `SCENE_SPEC` (`apps/web/src/hangar/lobby-scene/art.ts`).
+
+  Mientras no los tenga, el lobby pinta su cielo en código. Revísalo con las capturas `lobby-<bioma>-1920.png` de `hangar.browser.test.ts` (DESIGN_SYSTEM §8 ter bis, CONTENIDO A6).
 
 **Anomalía:**
 - Con los multiplicadores existentes, entrada en `anomalies` (≤20, multiplicadores 0,25–4, descripción ≤160). Se activa con `season.anomaly`: ver la skill `galaxy-temporada`.

@@ -101,7 +101,12 @@ Por eso un cambio hecho en el panel se ve en todas partes sin desplegar. `DEFAUL
   ```
   aseprite -b --script-param out=art/fx --script-param web=apps/web/src/arena/sprites [--script-param preview=<carpeta>] --script art/fx/paint-fx.lua
   ```
-- **Revisa el resultado** con capturas: `VITE_ARENA_SHOTS=1` en `apps/web/test/browser/arena.browser.test.ts` guarda `__shots__/` (arsenal, biomas, sprites, eventos, rayos y saltos).
+- **El fondo del lobby de cada sector** (DESIGN_SYSTEM §8 ter bis) sale de `art/lobby/paint-<bioma>.lua`, que comparten `art/lobby/lib.lua`:
+  ```
+  aseprite -b --script-param out=art/lobby/<bioma> --script-param web=apps/web/src/hangar/lobby-art/<bioma> --script art/lobby/paint-<bioma>.lua
+  ```
+  `<bioma>` es `nebula`, `ice`, `reef`, `forge` o `rift`. Exporta `sky`, `front` y, si la tiene, `breathe` (960×360), y las tiras `landmark`, `flash`, `rocks` y, si la tiene, `drifter`. Los fotogramas y el sitio del hito están en `SCENE_SPEC` (`hangar/lobby-scene/art.ts`). Un bioma nuevo necesita su script y su entrada en `SCENE_SPEC`; mientras no los tenga, el lobby pinta su cielo en código.
+- **Revisa el resultado** con capturas: `VITE_ARENA_SHOTS=1` en `apps/web/test/browser/arena.browser.test.ts` guarda `__shots__/` (arsenal, biomas, sprites, eventos, rayos y saltos), y en `hangar.browser.test.ts` el fondo del lobby de cada sector (`lobby-<bioma>-*`).
 
 ### A7. Textos
 
