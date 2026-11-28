@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { HangarScreen } from '../../src/hangar/HangarScreen';
+import { setPrefs } from '../../src/settings/prefs';
 import { WorkshopScreen } from '../../src/workshop/WorkshopScreen';
 import { ResultsScreen } from '../../src/hangar/ResultsScreen';
 import { TeamResults } from '../../src/coop/TeamResults';
@@ -252,6 +253,75 @@ test('el botón de volver del lobby es solo el icono y sigue diciendo adónde ll
   expect(back.getAttribute('href')).toBe('/');
   expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
   expect(box.width).toBeLessThanOrEqual(50);
+}, 60_000);
+
+// The lobby's backdrop per sector (2026-11-28): the sector's own Aseprite art (the Nebulosa's sky, pillars and its
+// Colmena) with the director's fleets, convoys and skirmish; never blank, also with reduced motion.
+const colours = (canvas: HTMLCanvasElement) => {
+  const g = canvas.getContext('2d')!;
+  const { data } = g.getImageData(0, 0, canvas.width, canvas.height);
+  const seen = new Set<number>();
+  for (let i = 0; i < data.length; i += 16) seen.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
+  return seen.size;
+};
+for (const [w, h] of [
+  [1280, 720],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`el fondo de la Nebulosa Exterior a ${w}×${h}: su arte, vivo y a escala entera`, async () => {
+    await page.viewport(w, h);
+    mount(createElement(HangarScreen), { '/hangar': { ...view, sector: 'outer-nebula' } });
+    const canvas = await vi.waitFor(() => {
+      const el = document.querySelector<HTMLCanvasElement>('.lobby-scene');
+      if (!el) throw new Error('sin escena');
+      return el;
+    }, { timeout: 10_000 });
+    await new Promise((r) => setTimeout(r, 9000));
+    // Whole-number scale: ~360 rows, the CSS size an exact multiple.
+    const k = Math.round(h / 360);
+    expect(canvas.height).toBe(Math.ceil(h / k));
+    expect(parseFloat(canvas.style.width)).toBe(canvas.width * k);
+    expect(colours(canvas)).toBeGreaterThan(60);
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/lobby-nebula-${w}.png` });
+  }, 60_000);
+}
+
+// Every other sector has its own art too: the Escarcha's ice giant and aurora, the Arrecife's anemone and medusas, the
+// Forja's anvil and hammer, the Fisura's crack and the Señal.
+for (const [id, shot] of [
+  ['frost-rings', 'ice'],
+  ['hollow-reef', 'reef'],
+  ['broken-forge', 'forge'],
+  ['signal-rift', 'rift'],
+] as const) {
+  test(`el fondo de ${id} a 1920×1080: su propio arte, vivo`, async () => {
+    await page.viewport(1920, 1080);
+    const sectors = view.sectors.map((s) => ({ ...s, unlocked: true }));
+    mount(createElement(HangarScreen), { '/hangar': { ...view, sectors, sector: id } });
+    const canvas = await vi.waitFor(() => {
+      const el = document.querySelector<HTMLCanvasElement>('.lobby-scene');
+      if (!el) throw new Error('sin escena');
+      return el;
+    }, { timeout: 10_000 });
+    await new Promise((r) => setTimeout(r, 7000));
+    expect(colours(canvas)).toBeGreaterThan(60);
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/lobby-${shot}-1920.png` });
+  }, 60_000);
+}
+
+test('con movimiento reducido, el fondo es una imagen quieta y no está en blanco', async () => {
+  await page.viewport(1920, 1080);
+  setPrefs({ motion: 'reduced' });
+  try {
+    mount(createElement(HangarScreen), { '/hangar': { ...view, sector: 'outer-nebula' } });
+    await new Promise((r) => setTimeout(r, 4000));
+    const canvas = document.querySelector<HTMLCanvasElement>('.lobby-scene')!;
+    expect(colours(canvas)).toBeGreaterThan(40);
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/lobby-nebula-quieto.png' });
+  } finally {
+    setPrefs({ motion: 'system' });
+  }
 }, 60_000);
 
 test('resultados a 1280×720', async () => {

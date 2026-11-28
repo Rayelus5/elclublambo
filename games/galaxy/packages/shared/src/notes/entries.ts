@@ -7,6 +7,19 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-55-lobby-de-cada-sector',
+    version: '1.55',
+    date: '2026-11-28',
+    title: 'Cada sector tiene su propio lobby',
+    summary: 'El fondo del lobby enseña el paisaje, el Núcleo y las criaturas del sector que eliges, y el reverso de las cartas es nuevo',
+    items: [
+      { kind: 'nuevo', text: 'El fondo del lobby es distinto en cada sector, en pixel art: su paisaje, su Núcleo a lo lejos y lo que vive allí, como las medusas del Arrecife Hueco o el martillo del Yunque' },
+      { kind: 'mejora', text: 'Por el fondo del lobby pasan flotas de sondas distintas en formación, entre ellas las tuyas con sus skins, y la fauna del sector pelea a la derecha de tu sonda' },
+      { kind: 'arreglo', text: 'Con el movimiento reducido, el fondo del lobby es una imagen quieta en vez de quedarse en blanco' },
+      { kind: 'mejora', text: 'El reverso de las cartas es nuevo: el braille en relieve punto a punto y siempre dentro de su cuadro, el sello del juego y el nombre que se lee en todos los tramos' },
+    ],
+  },
+  {
     id: 'v1-54-rayos-que-se-ven',
     version: '1.54',
     date: '2026-11-28',
