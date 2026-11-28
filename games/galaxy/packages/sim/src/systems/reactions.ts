@@ -48,9 +48,12 @@ function apply(sim: Sim, r: ReactionDef, e: number, power: number, x: number, y:
   const src: HitSource = { probe, weapon: null, relic: null, element: null, x, y };
   const fx = r.effect;
   switch (fx.kind) {
-    case 'chain':
-      for (const o of nearestEnemies(sim, x, y, fx.range, fx.targets + 1, (o) => o === e).slice(0, fx.targets)) dealDamage(sim, o, power * fx.share, src);
+    case 'chain': {
+      // Each jump leaves from the enemy that reacted (2026-11-28: the arena draws it, in the chain's colour).
+      const jump: HitSource = { ...src, fx: x, fy: y, fe: 'chain' };
+      for (const o of nearestEnemies(sim, x, y, fx.range, fx.targets + 1, (o) => o === e).slice(0, fx.targets)) dealDamage(sim, o, power * fx.share, jump);
       break;
+    }
     case 'explode':
       hitArea(sim, x, y, fx.radius, power * fx.share, src);
       break;

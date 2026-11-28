@@ -5,7 +5,11 @@ import type { ElementId, EventKind } from './content/types';
  * start of every step; a frame that runs several steps reads them after each one.
  */
 export type SimEvent =
-  | { t: 'hit'; x: number; y: number; amount: number; crit: boolean; element: ElementId | null }
+  /**
+   * A hit on the enemy at (x, y). A jump from another enemy (2026-11-28) also says where it jumped from (fx, fy) and,
+   * for an element's or a reaction's jump, whose jump it is (fe): the arena draws its bolt. Render only.
+   */
+  | { t: 'hit'; x: number; y: number; amount: number; crit: boolean; element: ElementId | null; fx?: number; fy?: number; fe?: ElementId }
   | { t: 'kill'; x: number; y: number; enemy: string; elite: boolean }
   | { t: 'hurt'; probe: number; amount: number }
   | { t: 'pickup'; probe: number; kind: 'xp' | 'coin' | 'dust' | 'repair' | 'magnet' | 'component' | 'signal'; value: number }

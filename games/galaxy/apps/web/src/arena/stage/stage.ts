@@ -20,11 +20,14 @@ import { type Warning, warningFrom, warningProgress } from './warnings';
 import { drawCoreBeam, drawCoreWarning, isCoreWarning } from './core-attacks';
 import { type HitTone, hitboxShapes } from './hitboxes';
 import { type AnomalyMark, drawAnomaly, GLITCH_CYAN, GLITCH_LILAC, GLITCH_MAGENTA, GLITCH_RED, landingAlpha, splitOffset, SPLIT_S, TEAR_GAP } from './anomaly';
+import { coneEdge, createRayTextures, rayEnvelope, rayReach } from './beams';
+import { crackle, createZaps, crowdDim, drawZap, drawZapRing, sparkFrame, zapColor } from './zaps';
 
 // The arena renderer (GDD §18.4, DESIGN_SYSTEM §8 quater): PixiJS only draws the simulation. It interpolates between
 // ticks, follows the probe with a pixel-snapped camera capped at 21:9, and adds the juice: hit flashes, numbers,
 // particles, shake, the Static's glitch on elites and the boss, warnings before every strike and the beacon. Under the
-// world, the environment (environment.ts) turns the sky stormy while a Núcleo is up.
+// world, the environment (environment.ts) turns the sky stormy while a Núcleo is up. Lasers fade at their tip
+// (beams.ts) and every jump between enemies is a bolt with a spark on the enemy it strikes (zaps.ts).
 
 export interface StageOptions {
   reduced: boolean;
@@ -111,6 +114,15 @@ const SHOT_SPRITE = [
 const ROTATES = new Set<number>([SHOT.bolt, SHOT.lance, SHOT.ray, SHOT.jet, SHOT.quasar, SHOT.missile, SHOT.shard, SHOT.split, SHOT.turret, SHOT.harpoon]);
 /** The November arsenal's light (Nov plan B3): the lighthouse's warm beam, the hologram's cyan, the sling's lilac. */
 const PHOTON = 0xffc94a;
+/** A laser with no element is the arc's lilac; the lighthouse's white core is warm. */
+const BEAM = 0xb39dff;
+const PHOTON_CORE = 0xfff3c4;
+/** Where a laser's nozzle flash sits, ahead of the probe's centre (world units), and where its tip's flare twinkles (share of its reach). */
+const NOZZLE = 11;
+const FLARE_AT = 0.8;
+/** A lighthouse's sweep leaves faint copies of its beam behind its turn: this far apart (radians), this bright. */
+const SWEEP_STEP = 0.045;
+const SWEEP_GLOW = [0.42, 0.22, 0.1] as const;
 const HOLO = 0x6fe3ff;
 const GRAVITY = 0xb39dff;
 /**
@@ -181,6 +193,30 @@ class SpritePool {
       if (s && (i >= top || !alive[i])) s.visible = false;
     }
   }
+}
+
+/**
+ * A laser's sprites («Rayos que se ven», 2026-11-28): its halo (tinted by its element) and white core laid along it,
+ * the copies a lighthouse's sweep leaves behind, the flash at its nozzle and the flare where it breaks up (each with
+ * its white-hot core). All add light.
+ */
+interface RaySprites {
+  sweep: Sprite[];
+  halo: Sprite;
+  core: Sprite;
+  muzzle: Sprite;
+  muzzleCore: Sprite;
+  flare: Sprite;
+  flareCore: Sprite;
+}
+
+/** `c` moved a share `k` of the way towards white (a tint that keeps a sprite's colours readable). */
+function towardWhite(c: number, k: number): number {
+  const ch = (shift: number) => {
+    const v = (c >> shift) & 255;
+    return Math.round(v + (255 - v) * k) << shift;
+  };
+  return ch(16) | ch(8) | ch(0);
 }
 
 /**
@@ -338,6 +374,12 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   // Light that adds up (beams, flames, blasts): glows on the dark field instead of muddying it.
   const beams = new Graphics({ label: 'beams' });
   beams.blendMode = 'add';
+  // «Rayos que se ven» (2026-11-28): each laser as sprites along it (beams.ts), adding light too; the jumps' bolts and
+  // the struck enemies' rings (zaps.ts) over the fauna, and their sparks over the shots.
+  const rays = new Container({ label: 'rays' });
+  const zapLayer = new Graphics({ label: 'zaps' });
+  zapLayer.blendMode = 'add';
+  const sparkLayer = new Container({ label: 'sparks' });
   const warnings = new Graphics();
   const marks = new Graphics();
   const enemies = new Container({ label: 'enemies' });
@@ -365,7 +407,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   // The admin debug mode's collisions (2026-11-15), over everything in the world.
   const hitboxes = new Graphics({ label: 'hitboxes' });
   let showHitboxes = false;
-  world.addChild(decor, eventFloor, propLayer, propMarks, pickups, areas, warnings, marks, stillRing, enemies, eventMarks, ghostLayer, beams, shots, particles, glitchFx, glowLayer, probes, foeShots, hitboxes);
+  world.addChild(decor, eventFloor, propLayer, propMarks, pickups, areas, warnings, marks, stillRing, enemies, eventMarks, ghostLayer, beams, rays, zapLayer, shots, sparkLayer, particles, glitchFx, glowLayer, probes, foeShots, hitboxes);
   const numbers = new Container();
   // Co-op: arrows at the field's edge towards teammates off screen (Nov plan A2), under the labels.
   const mateArrows = new Graphics();
@@ -422,6 +464,14 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   const chunks = new Map<string, Container>();
 
   const fx = createFx(opts.reduced);
+  const zaps = createZaps();
+  const rayTex = createRayTextures();
+  /** Each laser's sprites, by shot slot, and when the shot in that slot (its generation) first showed. */
+  const raySprites: (RaySprites | undefined)[] = [];
+  const rayBorn = new Map<number, { gen: number; at: number }>();
+  const rayUsed: number[] = [];
+  /** The sparks on struck enemies: a tinted body and a white core each. */
+  const sparkSprites: { body: Sprite; core: Sprite }[] = [];
   const warns: Warning[] = [];
   /** The simulation tick of the last frame drawn (feeds without a tick use it). */
   let lastTick = 0;
@@ -518,16 +568,21 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         const mid = a.angle[i]! * STEP_RAD;
         const half = (a.arc[i]! * STEP_RAD) / 2;
         const flick = opts.reduced ? 0.75 : 0.65 + 0.2 * Math.sin(clock * 40 + i);
-        beams.moveTo(x, y).arc(x, y, r, mid - half, mid + half).closePath().fill({ color: 0xff6a1a, alpha: 0.06 }).stroke({ width: 1, color: 0xff9a3c, alpha: 0.35 });
-        // Tongues of flame of different lengths, flickering out of phase.
+        // Its body out to 70 % of its reach, then its far edge breaks up into a dither (beams.ts coneEdge: as bright as
+        // the body where it starts, fewer dots the farther out) instead of a hard rim; its sides fade with it.
+        beams.moveTo(x, y).arc(x, y, r * 0.7, mid - half, mid + half).closePath().fill({ color: 0xff6a1a, alpha: 0.06 });
+        for (const side of [mid - half, mid + half]) beams.moveTo(x, y).lineTo(x + Math.cos(side) * r * 0.7, y + Math.sin(side) * r * 0.7).stroke({ width: 1, color: 0xff9a3c, alpha: 0.3 });
+        for (const d of coneEdge(x, y, r, mid, half)) beams.rect(Math.round(d.x), Math.round(d.y), 1, 1);
+        beams.fill({ color: 0xff6a1a, alpha: 0.24 });
+        // Tongues of flame of different lengths, flickering out of phase, each fading out in steps at its tip.
         for (let k = -2; k <= 2; k++) {
           const ta = mid + k * half * 0.38;
           const len = r * (opts.reduced ? 0.8 : 0.5 + 0.45 * Math.abs(Math.sin(clock * 9 + k * 1.7 + i)));
           const tw = half * 0.22;
-          beams.moveTo(x, y).arc(x, y, len, ta - tw, ta + tw).closePath().fill({ color: 0xff9a3c, alpha: 0.2 });
+          fadingWedge(x, y, len, ta - tw, ta + tw, 0xff9a3c, 0.2);
         }
-        beams.moveTo(x, y).arc(x, y, r * flick * 0.6, mid - half * 0.45, mid + half * 0.45).closePath().fill({ color: 0xffc94a, alpha: 0.26 });
-        beams.moveTo(x, y).arc(x, y, r * flick * 0.3, mid - half * 0.25, mid + half * 0.25).closePath().fill({ color: 0xfff0c0, alpha: 0.3 });
+        fadingWedge(x, y, r * flick * 0.6, mid - half * 0.45, mid + half * 0.45, 0xffc94a, 0.26);
+        fadingWedge(x, y, r * flick * 0.3, mid - half * 0.25, mid + half * 0.25, 0xfff0c0, 0.3);
       } else if (kind === AREA.field) {
         // A gravity well: a deep violet disc with arcs spiralling in.
         areas.circle(x, y, r).fill({ color: 0x3a2a9a, alpha: 0.2 }).stroke({ width: 1, color: 0x7259ee, alpha: 0.6 });
@@ -594,6 +649,16 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         areas.rect(Math.round(b.x + Math.cos(ang) * (b.radius - 6)), Math.round(b.y + Math.sin(ang) * (b.radius - 6)), 1, 1).fill({ color: 0xbfe3ff, alpha: 0.9 });
       }
     }
+  }
+
+  /**
+   * A slice of flame on the light layer whose tip fades in steps (2026-11-28: no hard rim): full `alpha` to 72 % of
+   * `len`, half to 88 %, a quarter to its end (three slices from (x, y) whose light adds up).
+   */
+  function fadingWedge(x: number, y: number, len: number, a0: number, a1: number, color: number, alpha: number): void {
+    beams.moveTo(x, y).arc(x, y, len, a0, a1).closePath().fill({ color, alpha: alpha * 0.25 });
+    beams.moveTo(x, y).arc(x, y, len * 0.88, a0, a1).closePath().fill({ color, alpha: alpha * 0.25 });
+    beams.moveTo(x, y).arc(x, y, len * 0.72, a0, a1).closePath().fill({ color, alpha: alpha * 0.5 });
   }
 
   /**
@@ -728,6 +793,9 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       const away = en.boss[i] === 1 && sim.boss?.active?.kind === 'blink';
       s.alpha = away ? 0.2 : en.fuseT[i]! > 0 ? 0.5 + 0.5 * Math.sin(clock * 30) : en.hackT[i]! > 0 ? 0.75 : 1;
       s.tint = en.hackT[i]! > 0 ? 0xffc94a : opts.reduced && (en.elite[i] || en.boss[i]) ? 0xffd0dc : 0xffffff;
+      // Struck by a jump (zaps.ts): its hit flash in the jump's colour, then a tint of it for a few ticks.
+      const zapped = zaps.sparks.length > 0 ? zaps.tintAt(x, y, en.radius[i]! + 3, clock) : null;
+      if (zapped !== null) s.tint = towardWhite(zapped, flash ? 0.35 : 0.5);
       const special = en.elite[i]! > 0 || en.boss[i] === 1;
       if (special) marks.circle(x, y + en.radius[i]! * 0.6, en.radius[i]! + 2).stroke({ width: 1, color: pal.danger, alpha: 0.55 });
       // Any shield shows: elites' own and the one a corruptor lends.
@@ -1037,6 +1105,123 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     pickupPool.hideFrom(pk.alive, pk.top);
   }
 
+  /** When the shot in slot `i` (generation `gen`) first showed, on the stage's clock: a laser lights up from there. */
+  function bornAt(i: number, gen: number): number {
+    const b = rayBorn.get(i);
+    if (b && b.gen === gen) return b.at;
+    rayBorn.set(i, { gen, at: clock });
+    return clock;
+  }
+
+  function raySet(i: number): RaySprites {
+    let r = raySprites[i];
+    if (!r) {
+      const make = (ax = 0) => {
+        const s = new Sprite();
+        s.anchor.set(ax, 0.5);
+        s.blendMode = 'add';
+        rays.addChild(s);
+        return s;
+      };
+      const muzzleAx = atlas.defs['fx-muzzle']?.anchor[0] ?? 0.5;
+      r = { sweep: SWEEP_GLOW.map(() => make()), halo: make(), core: make(), muzzle: make(muzzleAx), muzzleCore: make(muzzleAx), flare: make(0.5), flareCore: make(0.5) };
+      raySprites[i] = r;
+    }
+    return r;
+  }
+
+  /**
+   * A laser out of (x0, y0) along `a` (radians): its texture `full` long and `width` wide with `coreRows` of white core,
+   * shown out to `shown` (it shoots out as it appears), tinted `color` with a `coreTint` core, at `env` of its light
+   * (lighting up, dimming) and `flick` for its halo; its nozzle's flash `nozzle` units out. `sweep`: a lighthouse's
+   * copies behind its turn.
+   */
+  function drawRay(i: number, x0: number, y0: number, a: number, full: number, shown: number, width: number, coreRows: number, color: number, coreTint: number, env: number, flick: number, nozzle: number, sweep: boolean): void {
+    const r = raySet(i);
+    rayUsed.push(i);
+    const tex = rayTex.get(full, width, coreRows);
+    const stretch = shown / Math.max(1, Math.round(full));
+    const lay = (s: Sprite, texture: Texture, rot: number, tint: number, al: number) => {
+      s.visible = al > 0.01 && stretch > 0.01;
+      s.texture = texture;
+      s.position.set(x0, y0);
+      s.rotation = rot;
+      s.scale.set(stretch, 1);
+      s.tint = tint;
+      s.alpha = Math.min(1, al);
+    };
+    r.sweep.forEach((s, k) => lay(s, tex.halo, a - (k + 1) * SWEEP_STEP, color, sweep ? env * flick * SWEEP_GLOW[k]! : 0));
+    lay(r.halo, tex.halo, a, color, env * flick);
+    lay(r.core, tex.core, a, coreTint, env * 0.95);
+    // The flash at the nozzle, turned with the beam, and the flare where it breaks up, twinkling.
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const spot = (s: Sprite, id: string, x: number, y: number, rot: number, tint: number, al: number, offset: number) => {
+      const frames = atlas.frames[id];
+      s.visible = !!frames && al > 0.01;
+      if (!frames) return;
+      s.texture = frames[frameOf(id, offset)]!;
+      s.position.set(Math.round(x), Math.round(y));
+      s.rotation = rot;
+      s.tint = tint;
+      s.alpha = Math.min(1, al);
+    };
+    const nx = x0 + cos * nozzle;
+    const ny = y0 + sin * nozzle;
+    spot(r.muzzle, 'fx-muzzle', nx, ny, a, color, env * 0.9, i * 0.7);
+    spot(r.muzzleCore, 'fx-muzzle-core', nx, ny, a, 0xffffff, env, i * 0.7);
+    const flareX = x0 + cos * shown * FLARE_AT;
+    const flareY = y0 + sin * shown * FLARE_AT;
+    spot(r.flare, 'fx-flare', flareX, flareY, 0, color, env * 0.7, i * 1.3);
+    spot(r.flareCore, 'fx-flare-core', flareX, flareY, 0, 0xffffff, env * 0.6, i * 1.3);
+  }
+
+  /** Lasers not drawn this frame (their shot is gone, or its slot holds another kind now) leave nothing behind. */
+  function hideRays(): void {
+    const used = new Set(rayUsed);
+    raySprites.forEach((r, i) => {
+      if (!r || used.has(i)) return;
+      for (const s of [...r.sweep, r.halo, r.core, r.muzzle, r.muzzleCore, r.flare, r.flareCore]) s.visible = false;
+    });
+    rayUsed.length = 0;
+  }
+
+  /** The jumps between enemies (zaps.ts): their bolts and rings on the light layer, the sparks over them. */
+  function drawZaps(): void {
+    zaps.update(clock);
+    const dim = crowdDim(zaps.bolts.length);
+    for (const b of zaps.bolts) drawZap(zapLayer, b, clock - b.at, opts.reduced, dim);
+    const body = atlas.frames['fx-spark'];
+    const core = atlas.frames['fx-spark-core'];
+    let k = 0;
+    for (const s of zaps.sparks) {
+      const age = clock - s.at;
+      drawZapRing(zapLayer, s, age, opts.reduced);
+      const f = sparkFrame(age);
+      if (f < 0 || !body || !core) continue;
+      let sp = sparkSprites[k];
+      if (!sp) {
+        sp = { body: new Sprite(), core: new Sprite() };
+        sp.body.anchor.set(0.5);
+        sp.core.anchor.set(0.5);
+        sparkLayer.addChild(sp.body, sp.core);
+        sparkSprites.push(sp);
+      }
+      sp.body.visible = true;
+      sp.core.visible = true;
+      sp.body.texture = body[f]!;
+      sp.core.texture = core[f]!;
+      sp.body.tint = s.color;
+      sp.body.position.set(Math.round(s.x), Math.round(s.y));
+      sp.core.position.set(Math.round(s.x), Math.round(s.y));
+      k++;
+    }
+    for (; k < sparkSprites.length; k++) {
+      sparkSprites[k]!.body.visible = false;
+      sparkSprites[k]!.core.visible = false;
+    }
+  }
+
   function drawShots(sim: Sim, alpha: number): void {
     const s = sim.shots;
     // Wakes only while the run advances (not under a level-up card).
@@ -1046,17 +1231,20 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       const kind = s.kind[i]!;
       if (drawNovember(sim, i, kind, alpha, live)) continue;
       if (kind === SHOT.beam) {
-        // A beam: a white core inside a halo of its element's colour, from the probe along its aim.
+        // A beam (beams.ts): its halo in its element's colour and a white core, from the probe along its aim, breaking
+        // up at its tip; it shoots out of the nozzle as it appears and dims over its last ticks.
         if (shotPool.list[i]) shotPool.list[i]!.visible = false;
         const a = s.angle[i]! * STEP_RAD;
         const x0 = lerp(s.px[i]!, s.x[i]!, alpha);
         const y0 = lerp(s.py[i]!, s.y[i]!, alpha);
-        const x1 = x0 + Math.cos(a) * s.reach[i]!;
-        const y1 = y0 + Math.sin(a) * s.reach[i]!;
-        const color = pal.element[ELEMENT_IDS[s.element[i]! - 1] ?? ''] ?? 0xb39dff;
-        const flick = opts.reduced ? 0.35 : 0.28 + 0.12 * Math.sin(clock * 50 + i);
-        beams.moveTo(x0, y0).lineTo(x1, y1).stroke({ width: s.radius[i]! * 2 + 2, color, alpha: flick });
-        beams.moveTo(x0, y0).lineTo(x1, y1).stroke({ width: 2, color: 0xf3f5ff, alpha: 0.95 });
+        const color = pal.element[ELEMENT_IDS[s.element[i]! - 1] ?? ''] ?? BEAM;
+        const age = clock - bornAt(i, s.gen[i]!);
+        const env = rayEnvelope(age, s.ttl[i]! + 1 - alpha);
+        const reach = s.reach[i]!;
+        const shown = reach * rayReach(age, opts.reduced);
+        const flick = opts.reduced ? 0.7 : 0.64 + 0.14 * Math.sin(clock * 50 + i);
+        drawRay(i, x0, y0, a, reach, shown, s.radius[i]! * 2 + 2, 2, color, 0xffffff, env, flick, NOZZLE, false);
+        if (live && env > 0.5) fx.drift(i, x0 + Math.cos(a) * shown * 0.95, y0 + Math.sin(a) * shown * 0.95, a, frameDt, color, shown * 0.2);
         continue;
       }
       const id = SHOT_SPRITE[kind] ?? 'bolt';
@@ -1075,6 +1263,14 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
           : kind === SHOT.disc && !opts.reduced
             ? clock * 14
             : 0;
+      if (kind === SHOT.arc) {
+        // The arc crackles as it flies (2026-11-28): a short broken trail behind it, jumping in steps, and a few motes.
+        const color = pal.element[ELEMENT_IDS[s.element[i]! - 1] ?? ''] ?? pal.element['shock'] ?? BEAM;
+        const ax = lerp(s.px[i]!, s.x[i]!, alpha);
+        const ay = lerp(s.py[i]!, s.y[i]!, alpha);
+        crackle(zapLayer, ax, ay, s.angle[i]! * STEP_RAD, 12, color, i * 7919 + s.gen[i]!, Math.floor(clock * 24), opts.reduced);
+        if (live) fx.trail(i, ax, ay, color, frameDt);
+      }
     }
     shotPool.hideFrom(s.alive, s.top);
     const f = sim.foeShots;
@@ -1114,24 +1310,22 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       return false;
     }
     if (kind === SHOT.photon) {
-      // The lighthouse's beam: a long thin ray of warm light out of the probe (which stays in sight), a faint wake
-      // behind its turn and a spark at its tip. Its turning angle (fractional) keeps it smooth between ticks.
+      // The lighthouse's beam (beams.ts): a long thin ray of warm light out of the probe (which stays in sight), a warm
+      // white core, faint copies of itself behind its turn, and its tip breaking up into motes, never a hard end. Its
+      // turning angle (fractional) keeps it smooth between ticks.
       hide();
       const len = Math.hypot(s.tx[i]! - s.x[i]!, s.ty[i]! - s.y[i]!);
       const a = s.reach[i]! * STEP_RAD;
       const cos = Math.cos(a);
       const sin = Math.sin(a);
-      const x0 = x + cos * 8;
-      const y0 = y + sin * 8;
-      const x1 = x + cos * len;
-      const y1 = y + sin * len;
       const color = pal.element[ELEMENT_IDS[s.element[i]! - 1] ?? ''] ?? PHOTON;
-      const flick = opts.reduced ? 0.32 : 0.26 + 0.08 * Math.sin(clock * 37 + i);
-      const back = a - 0.06;
-      beams.moveTo(x0, y0).lineTo(x1, y1).lineTo(x + Math.cos(back) * len, y + Math.sin(back) * len).lineTo(x + Math.cos(back) * 8, y + Math.sin(back) * 8).closePath().fill({ color, alpha: 0.04 });
-      beams.moveTo(x0, y0).lineTo(x1, y1).stroke({ width: s.radius[i]! + 2, color, alpha: flick });
-      beams.moveTo(x0, y0).lineTo(x1, y1).stroke({ width: 1, color: 0xfff3c4, alpha: 0.95 });
-      beams.circle(x1, y1, 2).fill({ color: 0xfff3c4, alpha: 0.9 });
+      const flick = opts.reduced ? 0.62 : 0.55 + 0.1 * Math.sin(clock * 37 + i);
+      const age = clock - bornAt(i, s.gen[i]!);
+      const env = rayEnvelope(age, Infinity);
+      const full = Math.max(8, len - 8);
+      const shown = full * rayReach(age, opts.reduced);
+      drawRay(i, x + cos * 8, y + sin * 8, a, full, shown, s.radius[i]! + 3, 1, color, PHOTON_CORE, env, flick, 1, true);
+      if (live) fx.drift(i, x + cos * (8 + shown * 0.95), y + sin * (8 + shown * 0.95), a, frameDt, color, shown * 0.2);
       return true;
     }
     if (kind === SHOT.sling) {
@@ -1598,6 +1792,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
           case 'hit':
             fx.number(e.x, e.y - 8, e.amount, e.crit);
             if (e.element) fx.burst(e.x, e.y, pal.element[e.element] ?? 0xffffff, 3, 40);
+            // A jump from another enemy (2026-11-28): its bolt, and a spark on the one it struck.
+            if (e.fx !== undefined && e.fy !== undefined) zaps.add(e.fx, e.fy, e.x, e.y, zapColor(pal.element, e), clock);
             break;
           case 'kill':
             fx.burst(e.x, e.y, KILL_COLOR[e.enemy] ?? 0xff4d6d, e.elite ? 16 : 8, e.elite ? 90 : 60);
@@ -1739,7 +1935,10 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       drawCoreBeam(beams, sim, opts.reduced, clock);
       drawEnemies(sim, alpha);
       drawPickups(sim, alpha, c);
+      zapLayer.clear();
       drawShots(sim, alpha);
+      hideRays();
+      drawZaps();
       drawGhosts();
       drawProbes(sim, alpha);
       drawParticles();
@@ -1788,6 +1987,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       for (const box of chunks.values()) box.destroy({ children: true });
       chunks.clear();
       atlas.destroy();
+      rayTex.destroy();
       // Fonts are global to PixiJS: a second run would otherwise warn and keep the old pages (M3a minor 4).
       BitmapFont.uninstall(FONT);
       BitmapFont.uninstall(LABEL_FONT);

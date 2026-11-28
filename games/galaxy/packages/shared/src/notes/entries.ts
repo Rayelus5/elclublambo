@@ -7,6 +7,18 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-54-rayos-que-se-ven',
+    version: '1.54',
+    date: '2026-11-28',
+    title: 'Rayos que se ven',
+    summary: 'Los láseres se deshacen en su punta y cada salto entre enemigos se ve como un rayo',
+    items: [
+      { kind: 'mejora', text: 'Los láseres, como el Rayo continuo o el Faro de fotones, se deshacen poco a poco en su punta en vez de acabar en seco, y el Lanzallamas se difumina en su borde' },
+      { kind: 'mejora', text: 'Los poderes que saltan de enemigo en enemigo, como el Arco voltaico, dibujan un rayo en cada salto y una chispa sobre cada enemigo que alcanzan' },
+      { kind: 'mejora', text: 'Cada salto suena con un chasquido eléctrico, y el Arco voltaico chisporrotea mientras vuela' },
+    ],
+  },
+  {
     id: 'v1-53-mejoras-que-dan',
     version: '1.53',
     date: '2026-11-27',

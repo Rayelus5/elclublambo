@@ -21,7 +21,7 @@ El contenido de las incursiones es la clave de configuración `content`. Su valo
 - **Un comportamiento nuevo** es código: un `kind` de arma, un `behavior` de enemigo, un patrón de jefe, un `quirk` de sonda, un efecto de reacción o una mecánica de anomalía. Toca:
   - `types.ts` y `schema.ts`;
   - el sistema que lo ejecuta (`packages/sim/src/systems/*`);
-  - el dibujo (`apps/web/src/arena/stage/*`);
+  - el dibujo (`apps/web/src/arena/stage/*`). Un láser se dibuja con la textura de `stage/beams.ts`, que se deshace en su punta; nada de líneas con final sólido. Si algo salta de enemigo en enemigo, el golpe del salto dice de dónde sale: `fx` y `fy` en su `HitSource`, y `fe` con su elemento si lo tiene. Es solo dibujo y no cambia la partida, y sin eso la arena no dibuja su rayo (`stage/zaps.ts`; DESIGN_SYSTEM §8 quater);
   - y casi siempre `SIM_VERSION` (A3).
 
 ### A2. Tipos, esquema y datos se mueven juntos
@@ -97,7 +97,11 @@ Por eso un cambio hecho en el panel se ve en todas partes sin desplegar. `DEFAUL
   aseprite -b --script-param out=art/events --script-param web=apps/web/src/arena/sprites --script art/events/paint-events.lua
   ```
   Un sector nuevo necesita su nave en `SECTORS` y su meteorito en `METEORS` del script; sin ellos, la arena pinta los de la Nebulosa.
-- **Revisa el resultado** con capturas: `VITE_ARENA_SHOTS=1` en `apps/web/test/browser/arena.browser.test.ts` guarda `__shots__/` (arsenal, biomas, sprites, eventos).
+- **Los efectos de luz de la arena** (la chispa de los saltos entre enemigos, el destello de la punta de un láser y el de su boquilla) salen de `art/fx/paint-fx.lua`, que escribe `apps/web/src/arena/sprites/fx-art.ts`. Cada uno va en grises que la arena tiñe, más su núcleo blanco (`-core`):
+  ```
+  aseprite -b --script-param out=art/fx --script-param web=apps/web/src/arena/sprites [--script-param preview=<carpeta>] --script art/fx/paint-fx.lua
+  ```
+- **Revisa el resultado** con capturas: `VITE_ARENA_SHOTS=1` en `apps/web/test/browser/arena.browser.test.ts` guarda `__shots__/` (arsenal, biomas, sprites, eventos, rayos y saltos).
 
 ### A7. Textos
 

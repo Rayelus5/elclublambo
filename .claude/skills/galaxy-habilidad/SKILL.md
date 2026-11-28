@@ -49,6 +49,8 @@ Todo en `packages/sim/src/content/default.ts`:
 - en la web:
   - `SHOT_SPRITE` en `apps/web/src/arena/stage/stage.ts`, donde el índice debe ser el valor de `SHOT`;
   - `ROTATES`, `drawShots` o `drawAreas`;
+  - un láser, con `drawRay` y la textura de `stage/beams.ts`, que se deshace en su punta (nunca una línea con final sólido);
+  - si salta de enemigo en enemigo: el golpe del salto lleva `fx` y `fy` en su `HitSource` (y `fe`, su elemento). Es solo dibujo, no sube `SIM_VERSION`, y la arena dibuja el rayo con `stage/zaps.ts`;
   - partículas en `fx.ts`;
   - el sprite del disparo en `arena/sprites/items.ts`.
 
