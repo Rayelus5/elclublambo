@@ -100,7 +100,7 @@ export interface CardBodyOptions {
   /** The tier's colour, its metal. */
   metal: Color;
   mythic: boolean;
-  /** An antimatter galaxy's light paper behind the glass: its reflection is fainter, or it would grey the dark ink. */
+  /** An antimatter galaxy's light paper in the window: no glass over it, whose reflection greyed its dark ink. */
   paper?: boolean;
   /** The studio's environment map, if the scene has it: without it a metal would be black, so the edge is less metallic. */
   env: Texture | null;
@@ -174,9 +174,10 @@ export function buildCardBody(o: CardBodyOptions, bag: Bag): CardBody {
   group.add(stencil);
 
   // A faint glass over the window: only what it reflects of the studio's light boxes, more at a glancing angle
-  // (Fresnel). The studio has no point light, whose spot on smooth glass burnt the window white.
-  if (o.env) {
-    const glass = new Mesh(opening, keep(bag, new MeshPhysicalMaterial({ color: 0x000000, roughness: 0.1, metalness: 0, envMapIntensity: o.paper ? 0.15 : 0.4, transparent: true, blending: AdditiveBlending, depthWrite: false })));
+  // (Fresnel). The studio has no point light, whose spot on smooth glass burnt the window white. None over an
+  // antimatter galaxy's paper: added light can only grey its dark ink, and the paper reads as a window without it.
+  if (o.env && !o.paper) {
+    const glass = new Mesh(opening, keep(bag, new MeshPhysicalMaterial({ color: 0x000000, roughness: 0.1, metalness: 0, envMapIntensity: 0.4, transparent: true, blending: AdditiveBlending, depthWrite: false })));
     glass.position.z = FRONT_Z + 0.001;
     glass.renderOrder = 6;
     group.add(glass);
