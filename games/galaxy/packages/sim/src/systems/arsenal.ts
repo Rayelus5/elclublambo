@@ -501,7 +501,7 @@ function chainFrom(sim: Sim, e: number, dealt: number, x: number, y: number, src
   const def = sim.content.weapons.find((w) => w.id === src.weapon);
   if (def?.special !== 'chain') return;
   const next = nearestEnemies(sim, x, y, CHAIN_RANGE, CHAIN_TARGETS + 1, (o) => o === e);
-  for (const o of next.slice(0, CHAIN_TARGETS)) dealDamage(sim, o, dealt * CHAIN_SHARE, { ...src, weapon: null, element: null, x, y });
+  for (const o of next.slice(0, CHAIN_TARGETS)) dealDamage(sim, o, dealt * CHAIN_SHARE, { ...src, weapon: null, element: null, x, y, fx: x, fy: y });
 }
 
 weaponHooks.update = update;

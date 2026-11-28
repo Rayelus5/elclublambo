@@ -66,6 +66,13 @@ export function playEvents(events: readonly SimEvent[], me = 0): void {
     switch (e.t) {
       case 'hit':
         tone('hit', 0.05, (a, t) => blip(a, t, e.crit ? 900 : 620, 300, 0.05, 0.035));
+        // A jump between enemies («Rayos que se ven», 2026-11-28): a short electric crackle, a bright band of noise that
+        // falls with a faint buzz under it; a crowd of jumps in one instant is one crackle.
+        if (e.fx !== undefined)
+          tone('zap', 0.09, (a, t) => {
+            hiss(a, t, 6200, 1900, 0.07, 0.04, 4);
+            blip(a, t, 1500, 520, 0.05, 0.012, 'sawtooth');
+          });
         break;
       case 'kill':
         tone('kill', 0.06, (a, t) => blip(a, t, 300, 80, 0.09, 0.05, 'triangle'));

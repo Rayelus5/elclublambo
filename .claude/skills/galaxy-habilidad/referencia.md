@@ -33,7 +33,8 @@ Todo lo anterior, más:
 | Esquema | `packages/sim/src/content/schema.ts` (`.default()` en campos nuevos de objetos existentes) |
 | Disparo | `packages/sim/src/systems/weapons.ts` (`SHOT`, `AREA`, `RADIUS`, `PERSISTENT`, `fireOnce`; declara `weaponHooks`) o `systems/arsenal.ts` (`fire`, `update`, `expire`, `pull`; rellena `weaponHooks`) |
 | Estado por disparo | `packages/sim/src/world/pools.ts` › `SHOT_FIELDS`, `AREA_FIELDS` |
-| Dibujo | `apps/web/src/arena/stage/stage.ts` › `SHOT_SPRITE` (índice = valor de `SHOT`), `ROTATES`, `drawShots`, `drawAreas` |
+| Dibujo | `apps/web/src/arena/stage/stage.ts` › `SHOT_SPRITE` (índice = valor de `SHOT`), `ROTATES`, `drawShots`, `drawAreas`, `drawRay` (láseres, textura de `stage/beams.ts`) |
+| Saltos entre enemigos | `fx`, `fy` y `fe` en el `HitSource` del golpe (`packages/sim/src/types.ts`, solo dibujo) y `apps/web/src/arena/stage/zaps.ts` (rayo, chispa `fx-spark` de `art/fx/paint-fx.lua`, tinte) |
 | Partículas | `apps/web/src/arena/stage/fx.ts` |
 | Sprite del disparo | `apps/web/src/arena/sprites/items.ts` › `ITEMS`, más su id en la lista `engine` de `apps/web/test/sprites.test.ts` |
 | Versión | `packages/sim/src/version.ts` › `SIM_VERSION`, más una entrada en `docs/DEPLOY_PRE.md` |

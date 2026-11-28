@@ -42,3 +42,18 @@ test('otros avisos no pitan', () => {
   playEvents([{ t: 'telegraph', kind: 'charge', x: 0, y: 0, angle: 0, ticks: 40, radius: 160 }], 0);
   expect(ctx.started).toHaveLength(0);
 });
+
+// «Rayos que se ven» (2026-11-28): a jump between enemies crackles, short and quiet; a crowd of jumps in the same
+// instant is one crackle, and a plain hit only blips as before.
+test('un salto entre enemigos suena con un chasquido eléctrico, una vez aunque salten muchos a la vez', () => {
+  const jump = (x: number): SimEvent => ({ t: 'hit', x, y: 0, amount: 5, crit: false, element: null, fx: 0, fy: 0, fe: 'shock' });
+  playEvents([{ t: 'hit', x: 0, y: 0, amount: 5, crit: false, element: null }], 0);
+  expect(ctx.started.filter((s) => s.kind === 'buffer')).toHaveLength(0);
+  ctx.started.length = 0;
+  (ctx as unknown as { currentTime: number }).currentTime += 10;
+  playEvents([jump(40), jump(60), jump(80)], 0);
+  expect(ctx.started.filter((s) => s.kind === 'buffer')).toHaveLength(1);
+  ctx.started.length = 0;
+  playEvents([jump(90)], 0);
+  expect(ctx.started.filter((s) => s.kind === 'buffer')).toHaveLength(0);
+});

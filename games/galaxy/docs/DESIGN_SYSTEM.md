@@ -406,8 +406,23 @@ La pantalla del juego en sí (GDD §5, §17.2–17.3). PixiJS v8 solo dibuja la 
 - **Baliza de extracción:** anillo Terminal con puntos braille que giran, haz vertical y arco de progreso mientras estás dentro.
 - **Arsenal (M3b-1):**
   - **Luz aditiva:** rayos, llamas y estallidos van en una capa que suma luz, para que brillen sobre el fondo oscuro en vez de enturbiarlo.
-  - **Rayo continuo:** línea con núcleo blanco de 2 px y halo del color de su elemento (violeta sin elemento), con un leve parpadeo.
-  - **Lanzallamas:** abanico naranja muy tenue, cinco lenguas de fuego que se alargan y encogen desfasadas, y un núcleo Solar y crema junto a la boquilla.
+  - **Láseres que se deshacen en su punta** («Rayos que se ven», 2026-11-28; `arena/stage/beams.ts`). El propietario: «el final de dicho láser… que no se sienta algo tan sólido». Valen para el Rayo continuo, el Rayo de iones y los dos Faros.
+    - **La textura:** pixel art hecho en código, un texel por unidad del mundo (nítida a cualquier zoom entero) y pocos niveles de luz. A lo ancho lleva el núcleo, su color y un halo tenue con las filas del borde tramadas. A lo largo, su último 30 % adelgaza (primero las filas de fuera) y se rompe en una trama Bayer 4×4 hasta no dejar nada.
+    - **El dibujo:** cada rayo son dos sprites a lo largo de su línea, en luz que se suma: el halo, teñido del color de su elemento (lila sin elemento; Solar en los Faros), y el núcleo blanco de 2 px (1 px y crema en los Faros), que se acaba antes que el halo.
+    - **Boquilla y punta:** en la boquilla, un destello de 4 fotogramas girado con el rayo. Al 80 % del alcance, un destello pequeño que titila. En la punta, motas de su luz que siguen su dirección y se apagan.
+    - **Encendido y apagado:** sale disparado desde la boquilla hasta su alcance y se enciende en 80 ms. Se apaga en sus últimos 9 ticks. El halo conserva su leve parpadeo.
+    - **Faros:** detrás de su giro dejan tres copias del rayo cada vez más tenues, en vez del abanico de antes, y ya no tienen el punto duro en la punta.
+    - **Movimiento reducido:** sin parpadeo y el rayo entero desde el principio, que solo se funde al encenderse.
+  - **Lanzallamas:** abanico naranja muy tenue, cinco lenguas de fuego que se alargan y encogen desfasadas, y un núcleo Solar y crema junto a la boquilla. Desde el 2026-11-28 no tiene borde duro. El abanico llega al 70 % de su alcance y de ahí al final se deshace en una trama de puntos, igual de brillante donde empieza y cada vez más rala. Las lenguas y el núcleo se apagan en tres pasos hacia su punta.
+  - **Saltos entre enemigos** («Rayos que se ven», 2026-11-28; `arena/stage/zaps.ts`). El propietario: «que se note que realmente funciona». Cada golpe que salta de un enemigo a otro dice en la simulación de dónde sale (`fx`, `fy` y `fe` en el evento `hit`; solo dibujo, sin cambiar la partida). Saltan el efecto `chain` de las evoluciones, los elementos descarga y rebote, las reacciones en cadena (Cortocircuito, Tormenta) y los rebotes del Arco voltaico y la Tormenta iónica.
+    - **El rayo:** quebrado, desde donde salta hasta el enemigo alcanzado. Lleva tres trazos (halo, color y núcleo blanco) y una rama pequeña, y sus quiebros saltan a 20 pasos por segundo, como la anomalía. Dura 140 ms.
+    - **Su color:** el de quien salta, de la paleta de visión del color. La descarga, el Arco voltaico y el efecto `chain` van en lila. El rebote y las reacciones en cadena, en cian.
+    - **Sobre el enemigo:** una chispa pintada en Aseprite (`art/fx/paint-fx.lua`, 4 fotogramas en 0,2 s, con contorno en los dos primeros). La acompañan un aro eléctrico roto que crece y se apaga y un tinte de su color durante unos 7 ticks (el destello del golpe sale de ese color).
+    - **Arco voltaico:** chisporrotea mientras vuela, con un rastro quebrado corto detrás y unas motas.
+    - **Sonido:** un chasquido eléctrico corto y bajo. Muchos saltos a la vez suenan como uno.
+    - **Topes:** como mucho 40 rayos y 40 chispas a la vez. El mismo salto repetido (el Rayo de iones salta cada 0,15 s) renueva el que ya está. Con muchos a la vez se dibujan más tenues y su núcleo blanco se apaga antes, así que un enjambre se lee en su color.
+    - **Fotosensibilidad:** todo es pequeño y local, sin rellenos ni destellos a pantalla completa.
+    - **Movimiento reducido:** el rayo es recto, sin rama ni parpadeo, y el aro no gira.
   - **Pozo gravitatorio:** disco violeta oscuro con tres arcos lila que giran hacia el centro.
   - **Bombardeo orbital:** retícula roja que late durante el aviso y estallido Solar al acabar; minas y misiles estallan igual.
   - **Sprites:** misil con estela, esquirla de cristal, fragmento Solar, mina con luz roja que parpadea, disco cian que gira, torreta acero que apunta, y la evolución dorada de cada icono.
@@ -417,7 +432,7 @@ La pantalla del juego en sí (GDD §5, §17.2–17.3). PixiJS v8 solo dibuja la 
   - **Aturdido:** dos estrellas Solar que giran sobre la cabeza.
   - **Roto:** cuatro grietas hielo alrededor.
   - **Evolución:** un anillo dorado que crece desde la sonda y una lluvia de chispas Solar.
-- **Movimiento reducido:** sin sacudida ni glitch (un tinte fijo marca élites y jefe), mitad de partículas, números y nombres de reacción sin desplazamiento (solo fundido), y lenguas, remolinos y discos quietos.
+- **Movimiento reducido:** sin sacudida ni glitch (un tinte fijo marca élites y jefe), mitad de partículas, números y nombres de reacción sin desplazamiento (solo fundido), y lenguas, remolinos y discos quietos. Los láseres no parpadean ni salen disparados, y los saltos son rayos rectos sin rama.
 
 ## 8 quinquies. HUD, mejoras, pausa y radio
 
