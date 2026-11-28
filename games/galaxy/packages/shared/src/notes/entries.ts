@@ -7,6 +7,19 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-57-inspector-carta-de-verdad',
+    version: '1.57',
+    date: '2026-11-29',
+    title: 'El inspector 3D es una carta de verdad',
+    summary: 'Al inspeccionar una galaxia la ves como una carta con grosor, metal y una ventana con profundidad, y el braille se lee',
+    items: [
+      { kind: 'mejora', text: 'El inspector 3D enseña la carta con grosor, su canto de metal y reflejos de estudio, y la galaxia dentro de su ventana, con profundidad' },
+      { kind: 'arreglo', text: 'Al girar la carta ya no asoman por fuera las capas de la galaxia ni se ven sus cortes' },
+      { kind: 'arreglo', text: 'Las galaxias de Antimateria se ven en el inspector sobre papel blanco, como en su carta' },
+      { kind: 'mejora', text: 'Los acabados brillan menos y cambian con el ángulo, así el braille se lee, y el Relieve braille se nota por su sombra' },
+    ],
+  },
+  {
     id: 'v1-56-arco-que-se-ve-saltar',
     version: '1.56',
     date: '2026-11-28',
