@@ -21,7 +21,7 @@ import { drawCoreBeam, drawCoreWarning, isCoreWarning } from './core-attacks';
 import { type HitTone, hitboxShapes } from './hitboxes';
 import { type AnomalyMark, drawAnomaly, GLITCH_CYAN, GLITCH_LILAC, GLITCH_MAGENTA, GLITCH_RED, landingAlpha, splitOffset, SPLIT_S, TEAR_GAP } from './anomaly';
 import { coneEdge, createRayTextures, rayEnvelope, rayReach } from './beams';
-import { crackle, createZaps, crowdDim, drawZap, drawZapRing, sparkFrame, zapColor } from './zaps';
+import { createZaps, crowdDim, drawElectrified, drawTether, drawZap, drawZapRing, mixColor, sparkFrame, zapColor, zapTint } from './zaps';
 
 // The arena renderer (GDD §18.4, DESIGN_SYSTEM §8 quater): PixiJS only draws the simulation. It interpolates between
 // ticks, follows the probe with a pixel-snapped camera capped at 21:9, and adds the juice: hit flashes, numbers,
@@ -465,6 +465,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
 
   const fx = createFx(opts.reduced);
   const zaps = createZaps();
+  /** Each arc in flight (by shot slot): where its tether starts, the heading it had (a turn is a bounce), its hops. */
+  const arcTethers = new Map<number, { gen: number; x: number; y: number; angle: number; hops: number }>();
   const rayTex = createRayTextures();
   /** Each laser's sprites, by shot slot, and when the shot in that slot (its generation) first showed. */
   const raySprites: (RaySprites | undefined)[] = [];
@@ -793,9 +795,16 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       const away = en.boss[i] === 1 && sim.boss?.active?.kind === 'blink';
       s.alpha = away ? 0.2 : en.fuseT[i]! > 0 ? 0.5 + 0.5 * Math.sin(clock * 30) : en.hackT[i]! > 0 ? 0.75 : 1;
       s.tint = en.hackT[i]! > 0 ? 0xffc94a : opts.reduced && (en.elite[i] || en.boss[i]) ? 0xffd0dc : 0xffffff;
-      // Struck by a jump (zaps.ts): its hit flash in the jump's colour, then a tint of it for a few ticks.
-      const zapped = zaps.sparks.length > 0 ? zaps.tintAt(x, y, en.radius[i]! + 3, clock) : null;
-      if (zapped !== null) s.tint = towardWhite(zapped, flash ? 0.35 : 0.5);
+      // Struck by a jump (zaps.ts): its hit flash in the jump's colour, then electrified (flickering, fading) for half a
+      // second; the spark follows it as it moves.
+      const zapped = zaps.sparks.length > 0 ? zaps.zappedAt(x, y, en.radius[i]! + 3, clock) : null;
+      if (zapped !== null) {
+        zapped.x = x;
+        zapped.y = y;
+        zapped.r = en.radius[i]!;
+        const k = zapTint(clock - zapped.at, opts.reduced);
+        if (k > 0) s.tint = mixColor(s.tint, towardWhite(zapped.color, flash ? 0.35 : 0.5), k);
+      }
       const special = en.elite[i]! > 0 || en.boss[i] === 1;
       if (special) marks.circle(x, y + en.radius[i]! * 0.6, en.radius[i]! + 2).stroke({ width: 1, color: pal.danger, alpha: 0.55 });
       // Any shield shows: elites' own and the one a corruptor lends.
@@ -1197,6 +1206,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     for (const s of zaps.sparks) {
       const age = clock - s.at;
       drawZapRing(zapLayer, s, age, opts.reduced);
+      drawElectrified(zapLayer, s, age, opts.reduced);
       const f = sparkFrame(age);
       if (f < 0 || !body || !core) continue;
       let sp = sparkSprites[k];
@@ -1264,15 +1274,29 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
             ? clock * 14
             : 0;
       if (kind === SHOT.arc) {
-        // The arc crackles as it flies (2026-11-28): a short broken trail behind it, jumping in steps, and a few motes.
+        // The arc flies tethered by a bolt to where it jumped from (2026-11-28, the owner: «casi no se aprecia»): the
+        // probe that fired it, then each enemy it bounced off (where the bolt of that bounce ends), so its flight from
+        // one to the next is seen. A turn of its heading is a bounce. And a few motes behind it.
         const color = pal.element[ELEMENT_IDS[s.element[i]! - 1] ?? ''] ?? pal.element['shock'] ?? BEAM;
         const ax = lerp(s.px[i]!, s.x[i]!, alpha);
         const ay = lerp(s.py[i]!, s.y[i]!, alpha);
-        crackle(zapLayer, ax, ay, s.angle[i]! * STEP_RAD, 12, color, i * 7919 + s.gen[i]!, Math.floor(clock * 24), opts.reduced);
+        let tether = arcTethers.get(i);
+        if (!tether || tether.gen !== s.gen[i]) {
+          tether = { gen: s.gen[i]!, x: s.px[i]!, y: s.py[i]!, angle: s.angle[i]!, hops: 0 };
+          arcTethers.set(i, tether);
+        } else if (tether.angle !== s.angle[i]) {
+          const hop = zaps.endNear(s.x[i]!, s.y[i]!, 24);
+          tether.x = hop ? hop.x1 : s.px[i]!;
+          tether.y = hop ? hop.y1 : s.py[i]!;
+          tether.angle = s.angle[i]!;
+          tether.hops++;
+        }
+        drawTether(zapLayer, tether.x, tether.y, ax, ay, color, i * 7919 + s.gen[i]! * 31 + tether.hops, Math.floor(clock * 24), opts.reduced);
         if (live) fx.trail(i, ax, ay, color, frameDt);
       }
     }
     shotPool.hideFrom(s.alive, s.top);
+    for (const [i, t] of arcTethers) if (!s.alive[i] || s.gen[i] !== t.gen || s.kind[i] !== SHOT.arc) arcTethers.delete(i);
     const f = sim.foeShots;
     for (let i = 0; i < f.top; i++) {
       if (!f.alive[i]) continue;
@@ -1784,6 +1808,17 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     });
   }
 
+  /** An arc shot in flight right at (x, y) (within its reach of an enemy's body): the bounce there was its own. */
+  function arcAt(x: number, y: number): boolean {
+    const s = lastSim?.shots;
+    if (!s) return false;
+    for (const i of arcTethers.keys()) {
+      if (!s.alive[i] || s.kind[i] !== SHOT.arc) continue;
+      if (Math.abs(s.x[i]! - x) <= 24 && Math.abs(s.y[i]! - y) <= 24) return true;
+    }
+    return false;
+  }
+
   return {
     app,
     feed(events, tick = lastTick) {
@@ -1792,8 +1827,9 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
           case 'hit':
             fx.number(e.x, e.y - 8, e.amount, e.crit);
             if (e.element) fx.burst(e.x, e.y, pal.element[e.element] ?? 0xffffff, 3, 40);
-            // A jump from another enemy (2026-11-28): its bolt, and a spark on the one it struck.
-            if (e.fx !== undefined && e.fy !== undefined) zaps.add(e.fx, e.fy, e.x, e.y, zapColor(pal.element, e), clock);
+            // A jump from another enemy (2026-11-28): its bolt, and a spark on the one it struck. A jump in one tick grows
+            // from where it jumped; an arc's bounce does not (its tether already flew it there).
+            if (e.fx !== undefined && e.fy !== undefined) zaps.add(e.fx, e.fy, e.x, e.y, zapColor(pal.element, e), clock, !arcAt(e.x, e.y));
             break;
           case 'kill':
             fx.burst(e.x, e.y, KILL_COLOR[e.enemy] ?? 0xff4d6d, e.elite ? 16 : 8, e.elite ? 90 : 60);
