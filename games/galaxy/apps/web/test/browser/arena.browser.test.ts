@@ -1166,7 +1166,8 @@ for (const reduced of [false, true]) {
       const C = { x: p.x - 110, y: p.y - 20 };
       const jump = (to: { x: number; y: number }) => ({ t: 'hit' as const, x: to.x, y: to.y, amount: 12, crit: false, element: null, fx: A.x, fy: A.y, fe: 'chain' as const });
       stage.feed([{ t: 'reaction', id: 'short-circuit', x: A.x, y: A.y }, jump(B), jump(C)]);
-      frame();
+      // A jump in one tick grows from where it jumped (ZAP_GROW): a few frames and it has reached its enemies.
+      for (let f = 0; f < 7; f++) frame();
       const px = pixels(canvas);
       // Somewhere across the middle of each bolt (it bends up to 5 units off the line), a cyan pixel.
       const zoom = stage.camera()!.zoom;
@@ -1182,9 +1183,10 @@ for (const reduced of [false, true]) {
         expect(cyan).toBe(true);
       }
       if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/saltos${reduced ? '-reducido' : ''}.png`, element: canvas });
-      // Gone within a third of a second, nothing left (the arcs in flight removed: they crackle while they fly).
+      // Gone within two thirds of a second (the bolts stay ~0.4 s, the struck enemies electrified ~0.5 s), nothing left
+      // (the arcs in flight removed: they fly tethered).
       for (let i = 0; i < sim.shots.top; i++) if (sim.shots.alive[i]) sim.shots.kill(i);
-      for (let f = 0; f < 20; f++) frame();
+      for (let f = 0; f < 42; f++) frame();
       expect(zaps.getLocalBounds().width).toBe(0);
       expect(sparks.children.filter((c) => c.visible)).toHaveLength(0);
     } finally {

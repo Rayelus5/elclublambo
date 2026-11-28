@@ -2,18 +2,23 @@ import { describe, expect, test } from 'vitest';
 import { stagePalette } from '../src/arena/stage/palette';
 import {
   createZaps,
-  crackle,
   crowdDim,
+  drawElectrified,
+  drawTether,
   drawZap,
   drawZapRing,
+  ELECTRIFY_LIFE,
   MAX_SPARKS,
   MAX_ZAPS,
+  mixColor,
   SPARK_FRAMES,
   SPARK_LIFE,
   sparkFrame,
   TINT_LIFE,
+  ZAP_GROW,
   ZAP_LIFE,
   zapColor,
+  zapTint,
   type Zap,
 } from '../src/arena/stage/zaps';
 
@@ -38,20 +43,49 @@ const LILAC = 0xb39dff;
 const strokes = (ops: Op[]) => ops.filter((o) => o.op === 'stroke');
 
 describe('los saltos entre enemigos', () => {
-  test('cada salto es un rayo que dura unos 140 ms y una chispa en el enemigo alcanzado', () => {
+  test('cada salto es un rayo que se queda unos 0,4 s, para que se vea, y deja al enemigo electrificado medio segundo', () => {
+    // The owner (2026-11-28): «el rebote de arco voltaico ocurre demasiado deprisa y casi no se aprecia».
     const z = createZaps();
     z.add(0, 0, 60, 0, LILAC, 10);
     expect(z.bolts).toHaveLength(1);
     expect(z.sparks).toHaveLength(1);
     expect(z.sparks[0]).toMatchObject({ x: 60, y: 0, color: LILAC });
+    expect(ZAP_LIFE).toBeGreaterThanOrEqual(0.35);
+    expect(ZAP_LIFE).toBeLessThanOrEqual(0.45);
     z.update(10 + ZAP_LIFE - 0.01);
     expect(z.bolts).toHaveLength(1);
     z.update(10 + ZAP_LIFE + 0.01);
     expect(z.bolts).toHaveLength(0);
-    expect(ZAP_LIFE).toBeGreaterThanOrEqual(0.12);
-    expect(ZAP_LIFE).toBeLessThanOrEqual(0.16);
-    z.update(10 + SPARK_LIFE + 0.01);
+    // The spark lives on as the enemy's electrified state.
+    expect(ELECTRIFY_LIFE).toBeGreaterThanOrEqual(0.45);
+    expect(ELECTRIFY_LIFE).toBeGreaterThan(SPARK_LIFE);
+    z.update(10 + ZAP_GROW + ELECTRIFY_LIFE - 0.01);
+    expect(z.sparks).toHaveLength(1);
+    z.update(10 + ZAP_GROW + ELECTRIFY_LIFE + 0.01);
     expect(z.sparks).toHaveLength(0);
+  });
+
+  test('un salto instantáneo (un elemento, una reacción) crece de su origen al enemigo, y la chispa salta cuando llega', () => {
+    const z = createZaps();
+    z.add(0, 0, 80, 0, LILAC, 5);
+    expect(ZAP_GROW).toBeGreaterThanOrEqual(0.05);
+    expect(ZAP_GROW).toBeLessThanOrEqual(0.12);
+    expect(z.sparks[0]!.at).toBeCloseTo(5 + ZAP_GROW, 9);
+    const reach = (age: number) => {
+      const p = pen();
+      drawZap(p.g, z.bolts[0]!, age, true);
+      return Math.max(...p.ops.filter((o) => o.op === 'lineTo').map((o) => o.args[0]!));
+    };
+    expect(reach(ZAP_GROW * 0.25)).toBeLessThan(40);
+    expect(reach(ZAP_GROW * 0.75)).toBeGreaterThan(reach(ZAP_GROW * 0.25));
+    expect(reach(ZAP_GROW + 0.01)).toBe(80);
+    // The arc's own bounce already flew there (its tether): drawn whole at once, the spark right away.
+    const arc = createZaps();
+    arc.add(0, 0, 80, 0, LILAC, 5, false);
+    expect(arc.sparks[0]!.at).toBe(5);
+    const p = pen();
+    drawZap(p.g, arc.bolts[0]!, 0.001, true);
+    expect(Math.max(...p.ops.filter((o) => o.op === 'lineTo').map((o) => o.args[0]!))).toBe(80);
   });
 
   test('como mucho 40 rayos y 40 chispas a la vez: los nuevos sustituyen a los más viejos', () => {
@@ -97,7 +131,8 @@ describe('los saltos entre enemigos', () => {
     const z = createZaps();
     z.add(0, 0, 80, 0, LILAC, 0);
     const { g, ops } = pen();
-    expect(drawZap(g, z.bolts[0]!, 0.02, false)).toBe(true);
+    // Grown (past ZAP_GROW): whole, with its fork.
+    expect(drawZap(g, z.bolts[0]!, ZAP_GROW + 0.02, false)).toBe(true);
     const s = strokes(ops);
     expect(s.length).toBeGreaterThanOrEqual(4);
     const widths = s.map((o) => o.style!.width!);
@@ -155,14 +190,49 @@ describe('los saltos entre enemigos', () => {
     expect(radius(late.ops)).toBeGreaterThan(radius(early.ops));
   });
 
-  test('el enemigo alcanzado se tiñe del color del salto unos ticks', () => {
+  test('el enemigo alcanzado se tiñe del color del salto y luego parpadea electrificado hasta apagarse', () => {
     const z = createZaps();
-    z.add(0, 0, 50, 0, 0x6fe3ff, 2);
-    expect(z.tintAt(52, 1, 8, 2.02)).toBe(0x6fe3ff);
-    expect(z.tintAt(120, 0, 8, 2.02)).toBeNull();
-    expect(z.tintAt(52, 1, 8, 2 + TINT_LIFE + 0.01)).toBeNull();
+    z.add(0, 0, 50, 0, 0x6fe3ff, 2, false);
+    expect(z.zappedAt(52, 1, 8, 2.02)?.color).toBe(0x6fe3ff);
+    expect(z.zappedAt(120, 0, 8, 2.02)).toBeNull();
+    expect(z.zappedAt(52, 1, 8, 2 + ELECTRIFY_LIFE + 0.01)).toBeNull();
     expect(TINT_LIFE).toBeGreaterThanOrEqual(4 / 60);
     expect(TINT_LIFE).toBeLessThanOrEqual(12 / 60);
+    // Full colour first, then it flickers (moving) or fades steadily (reduced motion), and it is gone at the end.
+    expect(zapTint(0.01, false)).toBe(1);
+    const flicker = [0.2, 0.25, 0.3, 0.35].map((a) => zapTint(a, false));
+    expect(new Set(flicker.map((v) => v.toFixed(3))).size).toBeGreaterThan(1);
+    let last = 1;
+    for (let a = TINT_LIFE; a < ELECTRIFY_LIFE; a += 0.02) {
+      const v = zapTint(a, true);
+      expect(v).toBeLessThanOrEqual(last + 1e-9);
+      last = v;
+    }
+    expect(zapTint(ELECTRIFY_LIFE + 0.01, false)).toBe(0);
+    expect(zapTint(-0.01, false)).toBe(0);
+    expect(mixColor(0xffffff, 0x000000, 0)).toBe(0xffffff);
+    expect(mixColor(0xffffff, 0x000000, 1)).toBe(0x000000);
+  });
+
+  test('electrificado: microrrayos le cruzan el cuerpo y cambian a saltos; ninguno con movimiento reducido', () => {
+    const z = createZaps();
+    z.add(0, 0, 50, 0, LILAC, 0, false);
+    const s = z.sparks[0]!;
+    s.r = 7;
+    const at = (age: number, reduced = false) => {
+      const p = pen();
+      drawElectrified(p.g, s, age, reduced);
+      return p.ops;
+    };
+    const mid = at(0.3);
+    expect(strokes(mid).length).toBeGreaterThan(0);
+    // Across its body: within its radius (and a pixel) of its centre.
+    for (const o of mid.filter((x) => x.op === 'lineTo' || x.op === 'moveTo')) expect(Math.hypot(o.args[0]! - 50, o.args[1]!)).toBeLessThanOrEqual(8.01);
+    const pts = (ops: Op[]) => ops.filter((o) => o.op === 'lineTo').map((o) => o.args.join(','));
+    expect(pts(at(0.3))).not.toEqual(pts(at(0.36)));
+    expect(at(ELECTRIFY_LIFE + 0.01)).toHaveLength(0);
+    expect(at(0.3, true)).toHaveLength(0);
+    for (const o of mid.filter((x) => x.op === 'fill')) expect(o.style!.alpha!).toBeLessThanOrEqual(0.35);
   });
 
   test('el color del salto: lila la descarga y el arco, cian el rebote y las reacciones en cadena, y de la paleta de visión del color', () => {
@@ -176,20 +246,23 @@ describe('los saltos entre enemigos', () => {
     expect(tritan.element['chain']).not.toBe(pal.element['chain']);
   });
 
-  test('el Arco voltaico chisporrotea detrás: un rastro quebrado corto que cambia a saltos, recto con movimiento reducido', () => {
+  test('el Arco voltaico vuela atado por un rayo al enemigo del que salió, que cambia a saltos, recto con movimiento reducido', () => {
     const a = pen();
-    crackle(a.g, 100, 50, 0, 14, LILAC, 5, 0, false);
+    drawTether(a.g, 10, 50, 100, 50, LILAC, 5, 0, false);
     const b = pen();
-    crackle(b.g, 100, 50, 0, 14, LILAC, 5, 1, false);
+    drawTether(b.g, 10, 50, 100, 50, LILAC, 5, 1, false);
     const pts = (ops: Op[]) => ops.filter((o) => o.op === 'lineTo').map((o) => o.args.join(','));
     expect(pts(a.ops)).not.toEqual(pts(b.ops));
-    // Behind the shot (it flies along angle 0): every point at or left of it, within its length.
-    for (const o of a.ops.filter((x) => x.op === 'lineTo' || x.op === 'moveTo')) {
-      expect(o.args[0]!).toBeLessThanOrEqual(100.001);
-      expect(o.args[0]!).toBeGreaterThanOrEqual(100 - 14.001);
-    }
+    // From where it jumped to where it is: its glow, its colour and a white core.
+    expect(a.ops.find((o) => o.op === 'moveTo')!.args).toEqual([10, 50]);
+    expect(a.ops.some((o) => o.op === 'lineTo' && o.args[0] === 100 && o.args[1] === 50)).toBe(true);
+    expect(strokes(a.ops).some((o) => o.style!.color === 0xf3f5ff)).toBe(true);
+    // A long flight keeps only its last stretch.
+    const far = pen();
+    drawTether(far.g, -500, 50, 100, 50, LILAC, 5, 0, true);
+    expect(Math.min(...far.ops.filter((o) => o.op === 'moveTo').map((o) => o.args[0]!))).toBeGreaterThan(-100);
     const calm = pen();
-    crackle(calm.g, 100, 50, 0, 14, LILAC, 5, 3, true);
+    drawTether(calm.g, 10, 50, 100, 50, LILAC, 5, 3, true);
     for (const o of calm.ops.filter((x) => x.op === 'lineTo' || x.op === 'moveTo')) expect(o.args[1]).toBe(50);
   });
 });
