@@ -7,6 +7,18 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-56-arco-que-se-ve-saltar',
+    version: '1.56',
+    date: '2026-11-28',
+    title: 'El Arco voltaico se ve saltar',
+    summary: 'Los saltos entre enemigos ya no son instantáneos a la vista: se ven viajar, se quedan un momento y electrifican a quien alcanzan',
+    items: [
+      { kind: 'mejora', text: 'El Arco voltaico vuela atado por un rayo al enemigo del que sale, así ves cómo salta de uno a otro, y cada salto se queda un momento a la vista' },
+      { kind: 'mejora', text: 'Los saltos de las descargas y de las reacciones en cadena se ven viajar desde un enemigo hasta el siguiente' },
+      { kind: 'mejora', text: 'Los enemigos alcanzados por un salto se quedan electrificados medio segundo, con chispas que les cruzan el cuerpo' },
+    ],
+  },
+  {
     id: 'v1-55-lobby-de-cada-sector',
     version: '1.55',
     date: '2026-11-28',
