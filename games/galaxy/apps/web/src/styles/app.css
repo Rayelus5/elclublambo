@@ -4888,17 +4888,15 @@
   @media (min-height: 1000px) { .lobby-root { --probe: 240px; --pad-w: 480px; --pad-h: 192px; --mate: 144px; } }
   .lobby-sky { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .lobby-scene { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-  .lobby-galaxy { position: absolute; left: 52%; top: 38%; translate: -50% -50%; inline-size: 560px; block-size: 560px; border-radius: 50%; overflow: hidden; opacity: .3; mix-blend-mode: screen; filter: saturate(1.2); }
+  /* The player's relic galaxy, far away in the upper left of the stage (the sector's own art holds the middle). */
+  .lobby-galaxy { position: absolute; left: 24%; top: 30%; translate: -50% -50%; inline-size: 340px; block-size: 340px; border-radius: 50%; overflow: hidden; opacity: .32; mix-blend-mode: screen; filter: saturate(1.2); }
   .lobby-galaxy-art, .lobby-galaxy-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .lobby-galaxy-art canvas { animation: lobby-spin 180s linear infinite; }
   @keyframes lobby-spin { to { rotate: 1turn; } }
-  .lobby-planet { position: absolute; right: 24%; top: 8%; inline-size: 320px; block-size: 240px; background: no-repeat center / contain; image-rendering: pixelated; opacity: .7; animation: lobby-float 16s ease-in-out infinite; }
-  .lobby-station { position: absolute; left: 16%; top: 9%; inline-size: 400px; block-size: 192px; background: no-repeat 0 0 / 400% 100%; image-rendering: pixelated; opacity: .6; animation: lobby-strip4 1.6s steps(4) infinite, lobby-float 20s ease-in-out infinite reverse; }
   @keyframes lobby-strip4 { to { background-position-x: 133.333%; } }
   @keyframes lobby-strip8 { to { background-position-x: 114.2857%; } }
   @keyframes lobby-float { 50% { translate: 0 -10px; } }
   .lobby-vignette { position: absolute; inset: 0; background: radial-gradient(80% 75% at 50% 45%, transparent 50%, rgb(4 5 15 / .72)), linear-gradient(180deg, rgb(4 5 15 / .5), transparent 16%, transparent 66%, rgb(4 5 15 / .82)); }
-  @media (max-width: 1500px) { .lobby-planet { inline-size: 160px; block-size: 120px; right: 29%; } .lobby-station { inline-size: 200px; block-size: 96px; } }
 
   .lobby { position: relative; z-index: 1; box-sizing: border-box; block-size: 100%; display: grid;
     grid-template-columns: auto minmax(0, 1fr) clamp(320px, 22vw, 420px); grid-template-rows: auto minmax(0, 1fr) auto;
@@ -5296,7 +5294,7 @@
     .lobby-dock .lobby-launch { min-block-size: 64px; }
   }
   :where(:root[data-motion='reduced']) {
-    .lobby-galaxy-art canvas, .lobby-planet, .lobby-station, .lobby-zone, .lobby-halo, .lobby-probe, .lobby-pad, .lobby-mate, .lobby-mate-probe, .lobby-mate-ghost, .lobby-orb-art canvas, .lobby-launch-shine, .lobby-flash { animation: none; }
+    .lobby-galaxy-art canvas, .lobby-zone, .lobby-halo, .lobby-probe, .lobby-pad, .lobby-mate, .lobby-mate-probe, .lobby-mate-ghost, .lobby-slot-art-host canvas, .lobby-launch-shine, .lobby-flash { animation: none; }
     .lobby-root.launching .lobby-probe { animation: none; }
   }
 

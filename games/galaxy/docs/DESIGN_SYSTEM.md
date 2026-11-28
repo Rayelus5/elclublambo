@@ -296,6 +296,24 @@ Plan «escáner pro», parte B. Activada por defecto [U, 2026-11-12]; se apaga e
 
 **Ensayo** (`/admin/escaner-ensayo`): la reproduce con tiradas inventadas, para dirigirla. Detalle en el plan.
 
+## 8 ter bis. Fondo del lobby
+
+El fondo de `/incursion` (2026-11-28, el propietario: «muchísimo más currado y animado para cada sector»). Es un lienzo 2D (`hangar/LobbyScene.tsx`) de unas 360 filas escalado por un número entero, con todos los fotogramas de cada sprite y a 30 fotogramas por segundo. Se pausa con la pestaña oculta.
+
+- **El arte de cada sector** se pinta en Aseprite (`art/lobby/paint-<bioma>.lua`, librería `art/lobby/lib.lua`) y se exporta a `hangar/lobby-art/<bioma>/`. Solo se carga el del sector elegido. Cada sector lleva:
+  - **una panorámica de 960×360**, más ancha que la vista para el paralaje y las pantallas ultrapanorámicas: el cielo y una capa en primer término;
+  - **su hito animado**, en el sitio del planeta genérico de antes. En la Nebulosa Exterior es la Colmena, su Núcleo, colosal y a lo lejos, con una ola de luz en sus celdas y el núcleo latiendo;
+  - **sus destellos**, como los relámpagos de la Nebulosa;
+  - **rocas en primer plano** y **motas** de su color y su viento.
+
+  Un bioma aún sin arte usa el cielo pintado en código.
+- **Composición:** la emisión del bioma brilla detrás de la plataforma, las capas la enmarcan y el hito queda arriba a la derecha del escenario. Las flotas vuelan por encima de la plataforma, nunca detrás de la sonda del jugador. La galaxia de la reliquia queda arriba a la izquierda.
+- **El director** (`hangar/lobby-scene/director.ts`, con semilla) decide qué pasa y cuándo. Nunca pasa lo mismo dos veces seguidas.
+  - **Flotas:** en formación de V, línea o escolta, con sondas distintas: las del jugador, con sus skins, mezcladas con el resto. Van separadas al menos su ancho más 6 px y a escala entera (×1, o ×2 si pasan cerca), cada una con su llama y su estela, en tres profundidades y en los dos sentidos.
+  - **Además:** convoyes lejanos de luces, naves que salen del hiperespacio, cometas y los destellos del bioma.
+  - **La escaramuza:** la fauna del sector contra tres sondas, a la derecha de la plataforma.
+- **Movimiento reducido:** una imagen fija compuesta con una flota y la escaramuza, que se vuelve a pintar cuando llega el arte o cambia el tamaño.
+
 ## 8 ter. Hangar y resultados
 
 Antes y después de cada incursión (GDD §5.1, §8.4, §11.3 bis). Consulta de ui-ux-pro-max: indicador de carga accesible en la acción principal, números con formato español, tablas estrechas y conteos que desaceleran al llegar.

@@ -1,246 +1,223 @@
+import type { BiomeId } from '@galaxy/sim';
 import { useEffect, useRef } from 'react';
-import { spriteDataUrl } from '../arena/sprites';
+import { SPRITES, spriteDataUrl } from '../arena/sprites';
+import { PROBE_ART, PROBE_NOZZLE, SKIN_ART } from '../arena/sprites/probe-art';
 import type { BiomeLook } from '../arena/stage/biomes';
+import { type BiomeImages, loadBiomeArt, SCENE_SPEC } from './lobby-scene/art';
+import { createDirector, type FleetPlan, rng, seedOf } from './lobby-scene/director';
 
-// The lobby's living backdrop (the owner's «fondo épico, como si pasaran cosas»), drawn at a third of the screen and
-// scaled up with crisp pixels. Things happen far away: stars drift in three depths, the sector's nebula breathes, shooting stars,
-// fleets of real probes fly by with their trails, a skirmish against the Static flickers in a corner (lasers,
-// explosions, new swarms), asteroids of the sector's biome tumble in front, and now and then a ship drops out of
-// warp. Reduced motion: one still frame.
+// The lobby's living backdrop (2026-11-28, the owner: «un fondo de lobby muchísimo más currado y animado para cada
+// sector»). Each sector has its own key art painted in Aseprite (hangar/lobby-scene/art.ts): its deep sky, its
+// landmark (the Nebulosa's Colmena…), its layers in parallax, its flashes and its foreground rocks; a seeded director
+// (lobby-scene/director.ts) plays fleets of different probes in formation at three depths, far convoys, ships out of
+// warp, comets and a skirmish against the sector's own fauna. Pixel art: the canvas has ~360 rows and is scaled by a
+// whole number to the screen, sprites are drawn at whole scales with all their frames. 30 frames a second, paused
+// while the tab is hidden. Reduced motion: one composed still frame, drawn again when the art arrives or the size
+// changes.
 
-const SCALE = 3;
+const ROWS = 360;
+const FPS = 30;
+const PANORAMA = 960;
 
-interface Star { x: number; y: number; z: number; tw: number }
-interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number }
-interface Ship { img: HTMLImageElement; x: number; y: number; vx: number; vy: number; size: number }
-interface Foe { a: number; r: number; speed: number; img: HTMLImageElement; hp: number }
-interface Rock { img: HTMLImageElement; x: number; y: number; vx: number; vy: number; rot: number; spin: number; size: number }
-
-function load(id: string, scale = 1): HTMLImageElement {
-  const img = new Image();
-  try {
-    img.src = spriteDataUrl(id, scale);
-  } catch {
-    // An id this build does not have: drawn as nothing.
-  }
-  return img;
-}
-
-const ok = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0;
-
-/** What the scene shows: the sector's biome (its nebula, stars and rocks), its fauna, and the probes that fly by. */
+/** What the scene shows: the sector's biome, its fauna, the player's probes (as drawn) and the seed (the sector). */
 export interface SceneCast {
+  biome: BiomeId;
   look: BiomeLook;
   fauna: string[];
   probes: string[];
+  seed: string;
 }
+
+interface Frames {
+  imgs: HTMLImageElement[];
+  fps: number;
+  w: number;
+  h: number;
+}
+const FRAME_CACHE = new Map<string, Frames>();
+function framesOf(id: string): Frames | null {
+  const hit = FRAME_CACHE.get(id);
+  if (hit) return hit;
+  const def = SPRITES[id] ?? SKIN_ART[id];
+  if (!def) return null;
+  const imgs = def.frames.map((_, f) => {
+    const img = new Image();
+    img.src = spriteDataUrl(id, 1, f);
+    return img;
+  });
+  const out = { imgs, fps: def.fps || 1, w: def.w, h: def.h };
+  FRAME_CACHE.set(id, out);
+  return out;
+}
+const ready = (img: HTMLImageElement | undefined): img is HTMLImageElement => !!img && img.complete && img.naturalWidth > 0;
+
+interface Ship { f: Frames; sprite: string; ox: number; oy: number; scale: number; drift: number; phase: number }
+interface Fleet { plan: FleetPlan; x: number; y: number; ships: Ship[] }
+interface Mote { x: number; y: number; c: string; tw: number; z: number }
+interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; c: string }
+interface Foe { f: Frames; a: number; r: number; speed: number; hp: number }
 
 export function LobbyScene({ cast, reduced = false }: { cast: SceneCast; reduced?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const castRef = useRef(cast);
-  useEffect(() => {
-    castRef.current = cast;
-  }, [cast]);
 
   useEffect(() => {
     const canvas = ref.current!;
     const ctx = canvas.getContext('2d');
     // No canvas here (a test's DOM, a blocked context): the lobby works without its backdrop.
     if (!ctx) return;
-    let w = 0;
-    let h = 0;
+    const spec = SCENE_SPEC[cast.biome] ?? SCENE_SPEC.nebula;
+    const look = cast.look;
+    let art: BiomeImages = {};
+    let alive = true;
+    // Each visit plays its own backdrop: the sector's seed mixed with the moment the scene starts.
+    const seed = seedOf(`${cast.seed}:${Math.floor(performance.timeOrigin + performance.now())}`);
+    const r = rng(seed ^ 0x9e3779b9);
+    const between = (a: number, b: number) => a + r() * (b - a);
+
+    // ——— The size: ~360 rows, a whole scale; the canvas keeps its exact multiple so pixels stay square.
+    let w = 640;
+    let h = ROWS;
     const fit = () => {
-      w = Math.max(160, Math.round(canvas.clientWidth / SCALE));
-      h = Math.max(90, Math.round(canvas.clientHeight / SCALE));
+      const parent = canvas.parentElement;
+      const cw = parent?.clientWidth || canvas.clientWidth || 1280;
+      const ch = parent?.clientHeight || canvas.clientHeight || 720;
+      const k = Math.max(1, Math.round(ch / ROWS));
+      w = Math.ceil(cw / k);
+      h = Math.ceil(ch / k);
       canvas.width = w;
       canvas.height = h;
+      canvas.style.width = `${w * k}px`;
+      canvas.style.height = `${h * k}px`;
       ctx.imageSmoothingEnabled = false;
+      if (reduced) still();
     };
-    fit();
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
-    ro?.observe(canvas);
 
-    const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-    const stars: Star[] = Array.from({ length: 260 }, () => ({ x: Math.random(), y: Math.random(), z: Math.ceil(Math.random() * 3), tw: Math.random() * 6 }));
+    // ——— The cast.
+    const pool = Object.keys(PROBE_ART);
+    const director = createDirector({
+      seed,
+      probes: cast.probes.length ? cast.probes : ['probe-lumen'],
+      pool,
+      width: (id) => (SPRITES[id] ?? SKIN_ART[id])?.w ?? 24,
+      flash: !!spec.flash,
+    });
+    const fauna = cast.fauna.map(framesOf).filter((x): x is Frames => !!x);
+    const defenders = [...new Set([...cast.probes, ...pool])].slice(0, 3).map(framesOf).filter((x): x is Frames => !!x);
+
+    // Stars of the code-painted sky (biomes without their art yet) and the motes in front.
+    const stars = Array.from({ length: 220 }, () => ({ x: r(), y: r(), z: 1 + Math.floor(r() * 3), tw: r() * 6 }));
+    const motes: Mote[] = Array.from({ length: spec.motes.count }, () => ({ x: r(), y: r(), c: spec.motes.colors[Math.floor(r() * spec.motes.colors.length)]!, tw: r() * 6, z: r() < 0.25 ? 2 : 1 }));
+    const fleets: Fleet[] = [];
     const particles: Particle[] = [];
-    const ships: Ship[] = [];
-    const probes = castRef.current.probes.map((id) => load(id, 1));
-    const faunaImgs = castRef.current.fauna.map((id) => load(id, 1));
+    const convoys: { dir: number; x: number; y: number; speed: number; count: number }[] = [];
+    let comet: { x: number; y: number; vx: number; vy: number; t: number } | null = null;
+    let warp: { f: Frames; x: number; y: number; t: number } | null = null;
+    const flashes: { x: number; y: number; t: number }[] = [];
     let foes: Foe[] = [];
-    const rocks: Rock[] = [];
-    let shooting: { x: number; y: number; vx: number; vy: number; life: number } | null = null;
-    let warp: { x: number; y: number; t: number; img: HTMLImageElement } | null = null;
-    let nextFleet = 2;
-    let nextShoot = 1.5;
-    let nextWarp = 5;
+    const lasers: { x0: number; y0: number; x1: number; y1: number; t: number }[] = [];
+    const rocks = [0, 1, 2].map((i) => ({ v: i, x: [0.04, 0.9, 0.97][i]!, y: [0.86, 0.9, 0.7][i]!, vx: between(-0.6, -0.25), bob: r() * 6 }));
+    let nextPlan = 1.2;
     let nextSwarm = 0;
-    let nextLaser = 0.4;
-    let lasers: { x0: number; y0: number; x1: number; y1: number; life: number }[] = [];
+    let nextLaser = 0.6;
+    let nextTrail = 0;
     let t = 0;
-    let last = performance.now();
-    let raf = 0;
 
-    const rockIds = castRef.current.look.rocks;
-    for (let i = 0; i < 5; i++) {
-      rocks.push({ img: load(rockIds[i % rockIds.length]!, 2), x: Math.random(), y: rnd(0.55, 1), vx: rnd(-0.004, -0.0015), vy: rnd(-0.001, 0.001), rot: Math.random() * 6, spin: rnd(-0.4, 0.4), size: rnd(0.8, 1.6) });
+    // Bands where each depth flies (fractions of the height): under the top bar and over the launch pad, so a fleet
+    // never crosses behind the player's probe.
+    const band = (depth: FleetPlan['depth'], y: number) => (depth === 'far' ? 0.1 + y * 0.22 : depth === 'mid' ? 0.15 + y * 0.18 : 0.16 + y * 0.12) * h;
+    const tailOf = (fl: Fleet) => Math.max(0, ...fl.ships.map((s) => -s.ox)) + 60;
+
+    function spawnFleet(plan: FleetPlan) {
+      const ships = plan.ships.map((s) => ({ ...s, f: framesOf(s.sprite)! })).filter((s) => s.f);
+      fleets.push({ plan, x: plan.dir > 0 ? -40 : w + 40, y: band(plan.depth, plan.y), ships });
     }
 
-    const burst = (x: number, y: number, color: string, n: number, speed = 30) => {
+    const skirmish = () => ({ x: Math.round(0.655 * w), y: Math.round(0.56 * h) });
+    const defenderAt = (i: number, s: { x: number; y: number }) => ({ x: s.x + Math.cos(t * 0.5 + (i * Math.PI * 2) / 3) * 40, y: s.y + Math.sin(t * 0.5 + (i * Math.PI * 2) / 3) * 16 });
+    const shipAt = (fl: Fleet, s: Ship) => ({
+      x: Math.round(fl.x + fl.plan.dir * s.ox + Math.sin(t * 0.7 + s.phase) * (s.drift - 1) * 30),
+      y: Math.round(fl.y + s.oy + Math.sin(t * 1.6 + s.phase) * 1.2),
+    });
+
+    function burst(x: number, y: number, colors: string[], n: number, speed: number) {
       for (let i = 0; i < n; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const s = rnd(speed * 0.3, speed);
-        particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, max: rnd(0.4, 0.9), color, size: Math.random() < 0.3 ? 2 : 1 });
+        const a = r() * Math.PI * 2;
+        const s = between(speed * 0.3, speed);
+        particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, max: between(0.35, 0.8), c: colors[Math.floor(r() * colors.length)]! });
       }
-    };
+    }
 
-    const frame = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      t += dt;
-      const look = castRef.current.look;
-      // The deep: the sector's nebula, breathing.
-      ctx.fillStyle = '#070a1c';
-      ctx.fillRect(0, 0, w, h);
-      const blobs = [
-        { x: 0.3 + Math.sin(t * 0.05) * 0.05, y: 0.4, r: 0.55, c: look.nebula[0] },
-        { x: 0.75 + Math.cos(t * 0.04) * 0.05, y: 0.3, r: 0.45, c: look.nebula[1] },
-        { x: 0.55, y: 0.85 + Math.sin(t * 0.03) * 0.04, r: 0.5, c: look.nebula[2] },
-      ];
-      for (const b of blobs) {
-        const g = ctx.createRadialGradient(b.x * w, b.y * h, 0, b.x * w, b.y * h, b.r * Math.max(w, h));
-        g.addColorStop(0, b.c);
-        g.addColorStop(1, 'rgba(7,10,28,0)');
-        ctx.globalAlpha = 0.9;
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
+    function play(dt: number) {
+      nextPlan -= dt;
+      if (nextPlan <= 0) {
+        const { wait, plan } = director.next();
+        nextPlan = wait;
+        if (plan.kind === 'fleet') spawnFleet(plan);
+        else if (plan.kind === 'convoy') convoys.push({ dir: plan.dir, x: plan.dir > 0 ? -30 : w + 30, y: (0.06 + plan.y * 0.3) * h, speed: plan.speed, count: plan.count });
+        else if (plan.kind === 'comet' && !comet) comet = { x: plan.x * w, y: plan.y * h * 0.5, vx: plan.dir * -between(110, 170), vy: between(36, 70), t: 0 };
+        else if (plan.kind === 'warp' && !warp) {
+          const f = framesOf(plan.sprite);
+          // Out of warp in a free part of the stage: left of the launch pad or right of it.
+          const left = plan.x < 0.5;
+          if (f) warp = { f, x: (left ? 0.14 + plan.x * 0.3 : 0.52 + (plan.x - 0.5) * 0.3) * w, y: (0.16 + plan.y * 0.3) * h, t: 0 };
+        } else if (plan.kind === 'flash' && art.flash) flashes.push({ x: (0.08 + plan.x * 0.84) * w, y: (0.06 + plan.y * 0.38) * h, t: 0 });
       }
-      ctx.globalAlpha = 1;
-      // Stars in three depths, drifting left, twinkling.
-      for (const st of stars) {
-        st.x -= (dt * 0.004 * st.z) / 3;
-        if (st.x < 0) st.x += 1;
-        const tw = 0.5 + 0.5 * Math.sin(t * 2 + st.tw);
-        ctx.globalAlpha = st.z === 3 ? 0.9 : st.z === 2 ? 0.6 * (0.6 + tw * 0.4) : 0.35 * tw + 0.15;
-        ctx.fillStyle = st.z === 3 ? look.stars[0] : look.stars[1];
-        const size = st.z === 3 && tw > 0.85 ? 2 : 1;
-        ctx.fillRect(Math.floor(st.x * w), Math.floor(st.y * h), size, size);
+      for (const fl of fleets) fl.x += fl.plan.dir * fl.plan.speed * dt;
+      for (let i = fleets.length - 1; i >= 0; i--) {
+        const fl = fleets[i]!;
+        const tail = tailOf(fl);
+        if ((fl.plan.dir > 0 && fl.x - tail > w + 40) || (fl.plan.dir < 0 && fl.x + tail < -40)) fleets.splice(i, 1);
       }
-      ctx.globalAlpha = 1;
-
-      // Shooting stars.
-      nextShoot -= dt;
-      if (!shooting && nextShoot <= 0) {
-        shooting = { x: rnd(0.2, 1) * w, y: rnd(0, 0.35) * h, vx: -rnd(120, 200), vy: rnd(40, 80), life: 0 };
-        nextShoot = rnd(2.5, 6);
-      }
-      if (shooting) {
-        shooting.life += dt;
-        shooting.x += shooting.vx * dt;
-        shooting.y += shooting.vy * dt;
-        for (let k = 0; k < 14; k++) {
-          ctx.globalAlpha = (1 - k / 14) * Math.max(0, 1 - shooting.life);
-          ctx.fillStyle = k < 2 ? '#ffffff' : look.stars[0];
-          ctx.fillRect(Math.floor(shooting.x - (shooting.vx * k) / 160), Math.floor(shooting.y - (shooting.vy * k) / 160), 1, 1);
-        }
-        ctx.globalAlpha = 1;
-        if (shooting.life > 1.1) shooting = null;
-      }
-
-      // The far skirmish: a swarm of the sector's fauna around a point, probes firing at it.
-      const cx = w * 0.84;
-      const cy = h * 0.2;
-      nextSwarm -= dt;
-      if (foes.length < 6 && nextSwarm <= 0 && faunaImgs.length) {
-        for (let i = 0; i < 4; i++) foes.push({ a: Math.random() * 6.28, r: rnd(6, 18), speed: rnd(0.6, 1.4), img: faunaImgs[Math.floor(Math.random() * faunaImgs.length)]!, hp: Math.ceil(rnd(1, 4)) });
-        nextSwarm = rnd(3, 5);
-      }
-      for (const f of foes) {
-        f.a += f.speed * dt;
-        const x = cx + Math.cos(f.a) * f.r;
-        const y = cy + Math.sin(f.a) * f.r * 0.6;
-        if (ok(f.img)) {
-          ctx.globalAlpha = 0.85;
-          ctx.drawImage(f.img, Math.floor(x - f.img.width / 4), Math.floor(y - f.img.height / 4), Math.ceil(f.img.width / 2), Math.ceil(f.img.height / 2));
-          ctx.globalAlpha = 1;
-        }
-      }
-      // Two defenders orbiting wide, firing.
-      const defenders = [0, 1].map((i) => ({ x: cx + Math.cos(t * 0.5 + i * Math.PI) * 34, y: cy + Math.sin(t * 0.5 + i * Math.PI) * 14 }));
-      defenders.forEach((d, i) => {
-        const img = probes[(i + 1) % Math.max(1, probes.length)];
-        if (img && ok(img)) ctx.drawImage(img, Math.floor(d.x - img.width / 4), Math.floor(d.y - img.height / 4), Math.ceil(img.width / 2), Math.ceil(img.height / 2));
-      });
-      nextLaser -= dt;
-      if (nextLaser <= 0 && foes.length) {
-        const d = defenders[Math.floor(Math.random() * 2)]!;
-        const target = foes[Math.floor(Math.random() * foes.length)]!;
-        const tx = cx + Math.cos(target.a) * target.r;
-        const ty = cy + Math.sin(target.a) * target.r * 0.6;
-        lasers.push({ x0: d.x, y0: d.y, x1: tx, y1: ty, life: 0 });
-        target.hp--;
-        if (target.hp <= 0) {
-          burst(tx, ty, '#ff4d6d', 10, 22);
-          burst(tx, ty, '#ffc94a', 6, 14);
-          foes = foes.filter((f) => f !== target);
-        }
-        nextLaser = rnd(0.15, 0.5);
-      }
-      lasers = lasers.filter((l) => (l.life += dt) < 0.12);
-      for (const l of lasers) {
-        ctx.strokeStyle = '#6fe3ff';
-        ctx.globalAlpha = 1 - l.life / 0.12;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(Math.floor(l.x0) + 0.5, Math.floor(l.y0) + 0.5);
-        ctx.lineTo(Math.floor(l.x1) + 0.5, Math.floor(l.y1) + 0.5);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-
-      // Fleets flying by, in formation, trails behind.
-      nextFleet -= dt;
-      if (nextFleet <= 0 && probes.length) {
-        const y = rnd(0.12, 0.5) * h;
-        const n = Math.floor(rnd(3, 6));
-        const img = probes[Math.floor(Math.random() * probes.length)];
-        const speed = rnd(28, 46);
-        const size = Math.random() < 0.3 ? 1 : 0.6;
-        for (let i = 0; i < n && img; i++) ships.push({ img, x: -10 - i * 9, y: y + (i % 2 ? 5 : -5) * (i > 0 ? 1 : 0), vx: speed, vy: rnd(-2, 2), size });
-        nextFleet = rnd(5, 9);
-      }
-      for (const sh of ships) {
-        sh.x += sh.vx * dt;
-        sh.y += sh.vy * dt;
-        if (Math.random() < 0.6) particles.push({ x: sh.x - 3, y: sh.y, vx: -10, vy: rnd(-2, 2), life: 0, max: 0.6, color: Math.random() < 0.5 ? '#ffc94a' : '#ff9a3c', size: 1 });
-        if (ok(sh.img)) ctx.drawImage(sh.img, Math.floor(sh.x - (sh.img.width * sh.size) / 2), Math.floor(sh.y - (sh.img.height * sh.size) / 2), Math.ceil(sh.img.width * sh.size), Math.ceil(sh.img.height * sh.size));
-      }
-      for (let i = ships.length - 1; i >= 0; i--) if (ships[i]!.x > w + 20) ships.splice(i, 1);
-
-      // A ship dropping out of warp: a streak, a flash, then it drifts away.
-      nextWarp -= dt;
-      if (!warp && nextWarp <= 0 && probes.length) {
-        warp = { x: rnd(0.1, 0.45) * w, y: rnd(0.15, 0.4) * h, t: 0, img: probes[Math.floor(Math.random() * probes.length)]! };
-        nextWarp = rnd(7, 12);
+      for (const c of convoys) c.x += c.dir * c.speed * dt;
+      for (let i = convoys.length - 1; i >= 0; i--) if (convoys[i]!.x < -80 || convoys[i]!.x > w + 80) convoys.splice(i, 1);
+      if (comet) {
+        comet.t += dt;
+        comet.x += comet.vx * dt;
+        comet.y += comet.vy * dt;
+        if (comet.t > 1.6) comet = null;
       }
       if (warp) {
         warp.t += dt;
-        const k = warp.t;
-        if (k < 0.25) {
-          ctx.fillStyle = '#bfe3ff';
-          ctx.globalAlpha = 0.9;
-          ctx.fillRect(Math.floor(warp.x - 60 * (1 - k * 4)), Math.floor(warp.y), Math.ceil(60 * (1 - k * 4)), 1);
-        } else if (k < 0.4) {
-          ctx.fillStyle = '#ffffff';
-          ctx.globalAlpha = 1 - (k - 0.25) / 0.15;
-          ctx.fillRect(Math.floor(warp.x - 3), Math.floor(warp.y - 3), 7, 7);
-        }
-        ctx.globalAlpha = 1;
-        if (k > 0.25 && ok(warp.img)) ctx.drawImage(warp.img, Math.floor(warp.x + (k - 0.25) * 14), Math.floor(warp.y - warp.img.height / 2));
-        if (k > 0.3 && k < 0.32) burst(warp.x, warp.y, '#bfe3ff', 8, 18);
-        if (k > 5) warp = null;
+        if (warp.t > 0.3 && warp.t < 0.32 + dt) burst(warp.x, warp.y, ['#bfe3ff', '#ffffff', '#6fe3ff'], 10, 22);
+        if (warp.t > 6) warp = null;
       }
-
-      // Particles.
+      for (let i = flashes.length - 1; i >= 0; i--) if ((flashes[i]!.t += dt) > (spec.flash?.frames ?? 6) / (spec.flash?.fps ?? 14)) flashes.splice(i, 1);
+      // The skirmish: the sector's fauna swarm round a point right of the launch pad; three probes hold them off.
+      nextSwarm -= dt;
+      if (foes.length < 7 && nextSwarm <= 0 && fauna.length) {
+        for (let i = 0; i < 4; i++) foes.push({ f: fauna[Math.floor(r() * fauna.length)]!, a: r() * Math.PI * 2, r: between(8, 22), speed: between(0.5, 1.2) * (r() < 0.5 ? 1 : -1), hp: 1 + Math.floor(r() * 4) });
+        nextSwarm = between(3, 5);
+      }
+      for (const f of foes) f.a += f.speed * dt;
+      nextLaser -= dt;
+      if (nextLaser <= 0 && foes.length && defenders.length) {
+        const s = skirmish();
+        const d = defenderAt(Math.floor(r() * defenders.length), s);
+        const target = foes[Math.floor(r() * foes.length)]!;
+        const tx = s.x + Math.cos(target.a) * target.r;
+        const ty = s.y + Math.sin(target.a) * target.r * 0.6;
+        lasers.push({ x0: d.x, y0: d.y, x1: tx, y1: ty, t: 0 });
+        target.hp--;
+        if (target.hp <= 0) {
+          burst(tx, ty, ['#ff4d6d', '#ffc94a', '#ffffff'], 12, 24);
+          foes = foes.filter((f) => f !== target);
+        }
+        nextLaser = between(0.18, 0.55);
+      }
+      for (let i = lasers.length - 1; i >= 0; i--) if ((lasers[i]!.t += dt) > 0.14) lasers.splice(i, 1);
+      // Engine trails at a steady rate, whatever the screen's refresh.
+      nextTrail -= dt;
+      if (nextTrail <= 0) {
+        nextTrail = 0.07;
+        for (const fl of fleets) {
+          if (fl.plan.depth === 'far') continue;
+          for (const s of fl.ships) {
+            const p = shipAt(fl, s);
+            const back = -fl.plan.dir * ((PROBE_NOZZLE[s.sprite] ?? 8) + 2) * s.scale;
+            particles.push({ x: p.x + back, y: p.y, vx: -fl.plan.dir * between(6, 14), vy: between(-2, 2), life: 0, max: between(0.4, 0.8), c: r() < 0.5 ? '#ffc94a' : '#ff9a3c' });
+          }
+        }
+      }
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i]!;
         p.life += dt;
@@ -250,42 +227,268 @@ export function LobbyScene({ cast, reduced = false }: { cast: SceneCast; reduced
         }
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.vx *= 0.96;
-        p.vy *= 0.96;
-        ctx.globalAlpha = 1 - p.life / p.max;
-        ctx.fillStyle = p.color;
-        ctx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size);
+        p.vx *= 0.97;
+        p.vy *= 0.97;
       }
-      ctx.globalAlpha = 1;
+      for (const m of motes) {
+        m.x += (spec.motes.wind[0] * m.z * dt) / w;
+        m.y += (spec.motes.wind[1] * m.z * dt) / h;
+        if (m.x < 0) m.x += 1;
+        if (m.x > 1) m.x -= 1;
+        if (m.y < 0) m.y += 1;
+        if (m.y > 1) m.y -= 1;
+      }
+      for (const rk of rocks) {
+        rk.x += (rk.vx * dt) / w;
+        if (rk.x < -0.08) rk.x = 1.06;
+      }
+    }
 
-      // Asteroids in front, tumbling.
-      for (const r of rocks) {
-        r.x += r.vx * dt;
-        r.y += r.vy * dt;
-        r.rot += r.spin * dt;
-        if (r.x < -0.1) {
-          r.x = 1.1;
-          r.y = rnd(0.55, 1);
+    // ——— Drawing.
+    const frameOf = (f: Frames) => f.imgs[Math.floor(t * f.fps) % f.imgs.length];
+    function sprite(f: Frames, x: number, y: number, scale: number, flip: boolean, alpha = 1) {
+      const img = frameOf(f);
+      if (!ready(img)) return;
+      const sw = f.w * scale;
+      const sh = f.h * scale;
+      ctx!.globalAlpha = alpha;
+      if (flip) {
+        ctx!.save();
+        ctx!.translate(Math.round(x + sw / 2), Math.round(y - sh / 2));
+        ctx!.scale(-1, 1);
+        ctx!.drawImage(img, 0, 0, sw, sh);
+        ctx!.restore();
+      } else ctx!.drawImage(img, Math.round(x - sw / 2), Math.round(y - sh / 2), sw, sh);
+      ctx!.globalAlpha = 1;
+    }
+    function strip(img: HTMLImageElement, frames: number, i: number, x: number, y: number, alpha = 1) {
+      const fw = img.naturalWidth / frames;
+      ctx!.globalAlpha = alpha;
+      ctx!.drawImage(img, (i % frames) * fw, 0, fw, img.naturalHeight, Math.round(x), Math.round(y), fw, img.naturalHeight);
+      ctx!.globalAlpha = 1;
+    }
+
+    function drawSky(pan: number) {
+      ctx!.fillStyle = '#03040c';
+      ctx!.fillRect(0, 0, w, h);
+      const base = (PANORAMA - w) / 2;
+      const top = h - ROWS;
+      if (ready(art.sky)) {
+        const x = -Math.round(base + pan * 0.35);
+        ctx!.drawImage(art.sky, x, top);
+        // Wider than the art (an ultra-wide screen): the sky repeats on each side.
+        if (x > 0) ctx!.drawImage(art.sky, x - PANORAMA, top);
+        if (x + PANORAMA < w) ctx!.drawImage(art.sky, x + PANORAMA, top);
+      } else {
+        // No art yet for this biome: the nebula painted in code, breathing.
+        const blobs = [
+          { x: 0.3 + Math.sin(t * 0.05) * 0.05, y: 0.4, r: 0.55, c: look.nebula[0] },
+          { x: 0.75 + Math.cos(t * 0.04) * 0.05, y: 0.3, r: 0.45, c: look.nebula[1] },
+          { x: 0.55, y: 0.85 + Math.sin(t * 0.03) * 0.04, r: 0.5, c: look.nebula[2] },
+        ];
+        for (const b of blobs) {
+          const g = ctx!.createRadialGradient(b.x * w, b.y * h, 0, b.x * w, b.y * h, b.r * Math.max(w, h));
+          g.addColorStop(0, b.c);
+          g.addColorStop(1, 'rgba(7,10,28,0)');
+          ctx!.globalAlpha = 0.9;
+          ctx!.fillStyle = g;
+          ctx!.fillRect(0, 0, w, h);
         }
-        if (!ok(r.img)) continue;
-        const rw = r.img.width * r.size * 0.5;
-        const rh = r.img.height * r.size * 0.5;
-        ctx.save();
-        ctx.translate(Math.floor(r.x * w), Math.floor(r.y * h));
-        ctx.rotate(Math.round(r.rot * 4) / 4);
-        ctx.globalAlpha = 0.9;
-        ctx.drawImage(r.img, -rw / 2, -rh / 2, rw, rh);
-        ctx.restore();
+        ctx!.globalAlpha = 1;
       }
-      ctx.globalAlpha = 1;
-      if (!reduced) raf = requestAnimationFrame(frame);
+      // Stars that twinkle over the painted ones (and are all the stars of a code-painted sky).
+      for (const st of stars) {
+        const tw = 0.5 + 0.5 * Math.sin(t * 2 + st.tw);
+        const a = art.sky ? (st.z === 3 ? 0.55 * tw : 0) : st.z === 3 ? 0.9 : 0.35 * tw + 0.15;
+        if (a <= 0.02) continue;
+        ctx!.globalAlpha = a;
+        ctx!.fillStyle = st.z === 3 ? look.stars[0] : look.stars[1];
+        ctx!.fillRect(Math.floor((((st.x * w - pan * 0.2 * st.z) % w) + w) % w), Math.floor(st.y * h), 1, 1);
+      }
+      ctx!.globalAlpha = 1;
+    }
+
+    function drawFleets(depth: FleetPlan['depth']) {
+      const alpha = depth === 'far' ? 0.55 : 1;
+      for (const fl of fleets) {
+        if (fl.plan.depth !== depth) continue;
+        for (const s of fl.ships) {
+          const p = shipAt(fl, s);
+          // The flame behind its nozzle, flickering.
+          if (depth !== 'far') {
+            const nz = ((PROBE_NOZZLE[s.sprite] ?? 8) + 1) * s.scale;
+            const len = (2 + Math.floor(Math.abs(Math.sin(t * 22 + s.phase)) * 3)) * s.scale;
+            const fx = p.x - fl.plan.dir * nz;
+            ctx!.fillStyle = '#ffc94a';
+            ctx!.fillRect(fl.plan.dir > 0 ? fx - len : fx, p.y - s.scale, len, Math.max(1, 2 * s.scale - 1));
+            ctx!.fillStyle = '#fff3c4';
+            ctx!.fillRect(fl.plan.dir > 0 ? fx - Math.ceil(len / 2) : fx, p.y - Math.floor(s.scale / 2), Math.ceil(len / 2), s.scale);
+          }
+          sprite(s.f, p.x, p.y, s.scale, fl.plan.dir < 0, alpha);
+        }
+      }
+    }
+
+    function draw() {
+      const pan = reduced ? 0 : Math.sin(t * 0.025) * 14;
+      drawSky(pan);
+      // Far convoys: engine lights in a V, tiny and slow.
+      for (const c of convoys) {
+        for (let i = 0; i < c.count; i++) {
+          const rank = Math.ceil(i / 2);
+          const x = Math.round(c.x - c.dir * rank * 4);
+          const y = Math.round(c.y + (i % 2 ? -1 : 1) * rank * 2);
+          ctx!.fillStyle = i === 0 ? '#f3f5ff' : '#bfe3ff';
+          ctx!.globalAlpha = 0.85;
+          ctx!.fillRect(x, y, 1, 1);
+          ctx!.globalAlpha = 0.3;
+          ctx!.fillRect(x - c.dir * 2, y, 2, 1);
+        }
+        ctx!.globalAlpha = 1;
+      }
+      // The landmark, alive.
+      const L = spec.landmark;
+      if (L && ready(art.landmark)) {
+        const fw = art.landmark.naturalWidth / L.frames;
+        strip(art.landmark, L.frames, reduced ? 0 : Math.floor(t * L.fps), L.at[0] * w - fw / 2 - pan * 0.6, L.at[1] * h);
+      }
+      // Lightning deep in the clouds.
+      if (spec.flash && ready(art.flash)) {
+        ctx!.globalCompositeOperation = 'lighter';
+        for (const fl of flashes) strip(art.flash, spec.flash.frames, Math.floor(fl.t * spec.flash.fps), fl.x - 32 - pan * 0.4, fl.y - 24, 0.9);
+        ctx!.globalCompositeOperation = 'source-over';
+      }
+      drawFleets('far');
+      // The layers in front of the deep, in parallax.
+      if (ready(art.pillars)) ctx!.drawImage(art.pillars, -Math.round((PANORAMA - w) / 2 + pan), h - ROWS);
+      drawFleets('mid');
+      // The skirmish.
+      const s = skirmish();
+      for (const f of foes) sprite(f.f, s.x + Math.cos(f.a) * f.r, s.y + Math.sin(f.a) * f.r * 0.6, 1, Math.cos(f.a) > 0, 0.95);
+      defenders.forEach((d, i) => {
+        const p = defenderAt(i, s);
+        sprite(d, p.x, p.y, 1, p.x > s.x, 0.95);
+      });
+      for (const l of lasers) {
+        ctx!.strokeStyle = '#6fe3ff';
+        ctx!.lineWidth = 1;
+        ctx!.globalAlpha = 1 - l.t / 0.14;
+        ctx!.beginPath();
+        ctx!.moveTo(Math.floor(l.x0) + 0.5, Math.floor(l.y0) + 0.5);
+        ctx!.lineTo(Math.floor(l.x1) + 0.5, Math.floor(l.y1) + 0.5);
+        ctx!.stroke();
+        ctx!.fillStyle = '#ffffff';
+        ctx!.fillRect(Math.floor(l.x1), Math.floor(l.y1), 1, 1);
+      }
+      ctx!.globalAlpha = 1;
+      // A ship out of warp: a streak, a flash ring, then it drifts on and fades.
+      if (warp) {
+        const k2 = warp.t;
+        if (k2 < 0.25) {
+          ctx!.fillStyle = '#bfe3ff';
+          ctx!.globalAlpha = 0.9;
+          const len = Math.ceil(70 * (1 - k2 * 4));
+          ctx!.fillRect(Math.floor(warp.x - len), Math.floor(warp.y), len, 1);
+        } else if (k2 < 0.45) {
+          const rr = (k2 - 0.25) * 60;
+          ctx!.globalAlpha = 1 - (k2 - 0.25) / 0.2;
+          ctx!.fillStyle = '#ffffff';
+          for (let a = 0; a < 16; a++) ctx!.fillRect(Math.round(warp.x + Math.cos((a / 16) * Math.PI * 2) * rr), Math.round(warp.y + Math.sin((a / 16) * Math.PI * 2) * rr * 0.7), 1, 1);
+        }
+        ctx!.globalAlpha = 1;
+        if (k2 > 0.25) sprite(warp.f, warp.x + (k2 - 0.25) * 12, warp.y, 1, false, Math.max(0, Math.min(1, (6 - k2) / 1.2)));
+      }
+      // A comet.
+      if (comet) {
+        for (let i = 0; i < 18; i++) {
+          ctx!.globalAlpha = (1 - i / 18) * Math.max(0, 1 - comet.t / 1.6);
+          ctx!.fillStyle = i < 2 ? '#ffffff' : look.stars[0];
+          ctx!.fillRect(Math.floor(comet.x - (comet.vx * i) / 150), Math.floor(comet.y - (comet.vy * i) / 150), 1, 1);
+        }
+        ctx!.globalAlpha = 1;
+      }
+      // Trails and sparks.
+      for (const p of particles) {
+        ctx!.globalAlpha = 1 - p.life / p.max;
+        ctx!.fillStyle = p.c;
+        ctx!.fillRect(Math.floor(p.x), Math.floor(p.y), 1, 1);
+      }
+      ctx!.globalAlpha = 1;
+      // Motes drifting in front.
+      for (const m of motes) {
+        ctx!.globalAlpha = (m.z === 2 ? 0.8 : 0.45) * (0.55 + 0.45 * Math.sin(t * 1.3 + m.tw));
+        ctx!.fillStyle = m.c;
+        ctx!.fillRect(Math.floor(m.x * w), Math.floor(m.y * h), m.z, 1);
+      }
+      ctx!.globalAlpha = 1;
+      drawFleets('near');
+      // Foreground rocks at the edges, drifting.
+      if (spec.rocks && ready(art.rocks)) for (const rk of rocks) strip(art.rocks, spec.rocks.frames, rk.v, rk.x * w - 20, rk.y * h - 16 + Math.sin(t * 0.4 + rk.bob) * 2);
+    }
+
+    // Reduced motion: a still frame with a fleet in view and the skirmish set out.
+    function still() {
+      t = 8;
+      if (!fleets.length) {
+        for (let i = 0; i < 20; i++) {
+          const { plan } = director.next();
+          if (plan.kind === 'fleet' && plan.depth === 'mid') {
+            spawnFleet(plan);
+            fleets[0]!.x = w * 0.42;
+            fleets[0]!.y = h * 0.21;
+            break;
+          }
+        }
+      }
+      if (!foes.length && fauna.length) for (let i = 0; i < 5; i++) foes.push({ f: fauna[i % fauna.length]!, a: (i / 5) * Math.PI * 2, r: 10 + i * 3, speed: 0, hp: 1 });
+      draw();
+    }
+
+    fit();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    if (canvas.parentElement) ro?.observe(canvas.parentElement);
+    void loadBiomeArt(cast.biome).then((a) => {
+      if (!alive) return;
+      art = a;
+      if (reduced) still();
+    });
+    // The sprites decode on their own; a still frame is drawn again once they have.
+    if (reduced) {
+      const imgs = [...fauna, ...defenders, ...fleets.flatMap((f) => f.ships.map((s) => s.f))].flatMap((f) => f.imgs);
+      void Promise.all(imgs.map((i) => i.decode().catch(() => undefined))).then(() => alive && still());
+    }
+
+    let raf = 0;
+    let last = performance.now();
+    let acc = 0;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      acc += dt;
+      if (acc < 1 / FPS) return;
+      const step = Math.min(acc, 0.1);
+      acc = 0;
+      t += step;
+      play(step);
+      draw();
     };
-    raf = requestAnimationFrame(frame);
+    const visibility = () => {
+      cancelAnimationFrame(raf);
+      if (!document.hidden && !reduced) {
+        last = performance.now();
+        raf = requestAnimationFrame(loop);
+      }
+    };
+    if (!reduced) raf = requestAnimationFrame(loop);
+    document.addEventListener('visibilitychange', visibility);
     return () => {
+      alive = false;
       cancelAnimationFrame(raf);
       ro?.disconnect();
+      document.removeEventListener('visibilitychange', visibility);
     };
-  }, [reduced]);
+  }, [cast, reduced]);
 
   return <canvas ref={ref} className="lobby-scene" aria-hidden="true" />;
 }

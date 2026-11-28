@@ -13,8 +13,6 @@ import { TodayMissions } from '../../hub/TodayMissions';
 import { TopBar } from '../../hub/TopBar';
 import { BackLink } from '../../ui/BackLink';
 import { useReducedMotion } from '../../ui/motion';
-import planetUrl from '../lobby-art/planet.png';
-import stationUrl from '../lobby-art/station.png';
 import { LobbyScene } from '../LobbyScene';
 import { GroupPanel, RoomPanel } from './GroupPanel';
 import { LaunchDock } from './LaunchDock';
@@ -74,7 +72,8 @@ export function Lobby({
     .filter((p) => p.unlocked)
     .map((p) => probeDrawing(p.skin, p.sprite))
     .join(',');
-  const cast = useMemo(() => ({ look, fauna: fauna ? fauna.split(',') : [], probes: probes ? probes.split(',') : [] }), [look, fauna, probes]);
+  const biome = (sector?.biome ?? 'nebula') as BiomeId;
+  const cast = useMemo(() => ({ biome, look, fauna: fauna ? fauna.split(',') : [], probes: probes ? probes.split(',') : [], seed: sector?.id ?? 'none' }), [biome, look, fauna, probes, sector?.id]);
   const seed = view.loadout.find((g) => g !== null)?.seed ?? '2026110901';
   const onMode = (m: Mode) => setParams(m === 'group' ? { modo: 'grupo' } : {}, { replace: true });
 
@@ -83,8 +82,6 @@ export function Lobby({
       <div className="lobby-sky" aria-hidden="true">
         <LobbyScene key={sector?.id ?? 'none'} cast={cast} reduced={reduced} />
         <FarGalaxy seed={seed} />
-        <span className="lobby-planet" style={{ backgroundImage: `url(${planetUrl})` }} />
-        <span className="lobby-station" style={{ backgroundImage: `url(${stationUrl})` }} />
         <span className="lobby-vignette" />
       </div>
       <div className="lobby">
