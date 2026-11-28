@@ -66,7 +66,7 @@ export function InspectorView({ galaxy, children, className = '' }: { galaxy: Pu
         return;
       }
       const inverted = PALETTES.get(galaxy.traits['palette'] ?? '')?.mode === 'inverted';
-      const common = { front: drawFront(galaxy), back: drawBack(galaxy, braille.text), starfield: drawStarfield(galaxy.seed), mask: drawMask(), finish: galaxy.finish, reduced, inverted };
+      const common = { front: drawFront(galaxy), back: drawBack(galaxy, braille.text, braille.palette.inverted), starfield: drawStarfield(galaxy.seed), mask: drawMask(), finish: galaxy.finish, reduced, inverted };
       // A drag that leaves the other face showing turns the button with it.
       const events = { onFace: (face: 'front' | 'back') => setBack(face === 'back') };
       let why: string;
