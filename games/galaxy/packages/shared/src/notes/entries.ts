@@ -7,6 +7,16 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-61-mejoras-de-la-estacion',
+    version: '1.61',
+    date: '2026-11-29',
+    title: 'Las mejoras de la estación cuentan el Laboratorio',
+    summary: 'Al mejorar la antena o la refinería, lo que ganas ya incluye lo que te da el Laboratorio',
+    items: [
+      { kind: 'arreglo', text: 'Con mejoras del Laboratorio, el siguiente nivel de la antena o de la refinería salía igual que el actual: ahora lo que ganas cuenta también lo del Laboratorio, como lo que tienes' },
+    ],
+  },
+  {
     id: 'v1-60-cartas-con-detalle',
     version: '1.60',
     date: '2026-11-29',

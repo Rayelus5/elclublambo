@@ -1,4 +1,6 @@
 import type { ConfigValue } from '../config/registry';
+import { antennaRate } from './antenna';
+import { refineryLevel, type RefineryBoost } from './refinery';
 
 // The station's rooms (GDD §10; M4a plan rulings 2–3). Each room is a tool that opens its screen. The tools that the
 // game already has work from the start; the refinery works at level 1 (without it there are no components to repair
@@ -46,13 +48,31 @@ function machineLevels(id: RoomId, cfg: StationConfig): readonly { cost: RoomCos
   return id === 'refinery' ? cfg.refinery : id === 'antenna' ? cfg.antenna.levels : id === 'lab' ? cfg.lab.levels : [];
 }
 
-export function roomStatus(id: RoomId, level: number, cfg: StationConfig): RoomStatus {
+/** The Laboratorio's boosts to the machines (LabEffects' antenna and refinery), applied to what a level gives. */
+export interface MachineBoost {
+  antenna?: number;
+  refinery?: RefineryBoost;
+}
+
+/**
+ * A room's state and its next level's cost. What that level gives carries the Laboratorio's boosts (`boost`), as the
+ * station's «now» does, so the panel compares like with like (2026-11-29: with the antenna boost, levels 4 and 5 both
+ * read «Una señal cada 4 h»).
+ */
+export function roomStatus(id: RoomId, level: number, cfg: StationConfig, boost: MachineBoost = {}): RoomStatus {
   const room = ROOMS[id];
   if (room.kind === 'future') return { state: 'future', level: 0, maxLevel: 0, next: null };
   if (room.kind === 'tool') return { state: 'working', level: 1, maxLevel: 1, next: null };
   const levels = machineLevels(id, cfg);
   const at = levels[level] as { cost: RoomCost; rate?: number; queue?: number } | undefined;
-  const gives = at?.rate === undefined ? undefined : { rate: at.rate, ...(at.queue === undefined ? {} : { capacity: at.queue }) };
+  let gives: { rate: number; capacity?: number } | undefined;
+  if (at?.rate !== undefined) {
+    if (id === 'refinery') {
+      const r = refineryLevel(level + 1, cfg, boost.refinery);
+      gives = { rate: r.rate, capacity: r.queue };
+    } else if (id === 'antenna') gives = { rate: antennaRate(level + 1, cfg, boost.antenna ?? 0) };
+    else gives = { rate: at.rate, ...(at.queue === undefined ? {} : { capacity: at.queue }) };
+  }
   const next = at ? { cost: { ...at.cost }, ...(gives ? { gives } : {}) } : null;
   return { state: level === 0 ? 'broken' : 'working', level, maxLevel: levels.length, next };
 }

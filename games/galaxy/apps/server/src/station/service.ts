@@ -65,7 +65,7 @@ function toView(state: State, cfg: StationConfig, now: Date, wallet: StationView
   const antenna = state.levels.antenna;
   const next = nextRefined(state.refinery, state.levels.refinery, cfg, state.boost.refinery);
   return {
-    rooms: ROOM_IDS.map((id) => ({ id, ...roomStatus(id, state.levels[id], cfg) })),
+    rooms: ROOM_IDS.map((id) => ({ id, ...roomStatus(id, state.levels[id], cfg, state.boost) })),
     refinery: { level: state.levels.refinery, rate: ref.rate, capacity: ref.queue, queue: state.refinery.queue, ready: state.refinery.ready, nextAt: next ? next.toISOString() : null },
     antenna: {
       level: antenna,
