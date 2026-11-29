@@ -221,11 +221,15 @@ export function drawBackNormal(braille: string): HTMLCanvasElement {
   return c;
 }
 
+/** How much of a finish's light falls on the window's glass (a holographic film over the galaxy), 0–1. */
+export const FOIL_ON_GLASS = 0.42;
+
 /**
- * Where the finish shader may draw: the frame only. Never the window (the galaxy, and an antimatter galaxy's light
- * paper, stay as the engine drew them) and never the plate with its text (the owner's request of 2026-11-28).
+ * Where the finish shader may draw, and how much (its alpha): the whole frame; the window's glass at `glass`, like the
+ * film of a holographic card (the owner, 2026-11-29: «los acabados no se aprecian»), but nothing over an antimatter
+ * galaxy's light paper (`glass` 0); never the plate with its text (the owner's request of 2026-11-28).
  */
-export function drawMask(): HTMLCanvasElement {
+export function drawMask({ glass = FOIL_ON_GLASS }: { glass?: number } = {}): HTMLCanvasElement {
   const [c, ctx] = canvas(250, 350);
   rounded(ctx, 0, 0, 250, 350, 18);
   ctx.fillStyle = '#fff';
@@ -235,6 +239,12 @@ export function drawMask(): HTMLCanvasElement {
   ctx.fill();
   rounded(ctx, PLATE.x / 4, PLATE.y / 4, PLATE.w / 4, PLATE.h / 4, PLATE.r / 4);
   ctx.fill();
+  if (glass > 0) {
+    ctx.globalCompositeOperation = 'source-over';
+    rounded(ctx, WINDOW.x / 4, WINDOW.y / 4, WINDOW.size / 4, WINDOW.size / 4, WINDOW.r / 4);
+    ctx.fillStyle = `rgba(255,255,255,${glass})`;
+    ctx.fill();
+  }
   return c;
 }
 
@@ -603,7 +613,7 @@ export function inspectorFaces(g: PulledGalaxy & { level?: number }, braille: st
     frontNormal: g.finish === 'braille' ? drawFrontNormal() : undefined,
     back: drawBack(g, braille, inverted),
     backNormal: drawBackNormal(braille),
-    mask: drawMask(),
+    mask: drawMask({ glass: inverted ? 0 : FOIL_ON_GLASS }),
     haze: drawHaze(g.seed, tones, inverted),
     tones,
     seed: g.seed,

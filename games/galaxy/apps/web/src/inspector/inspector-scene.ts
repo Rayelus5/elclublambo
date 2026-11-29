@@ -91,6 +91,11 @@ const FRAMING = 8.9;
 const RATE = { drag: 30, free: 6, reduced: 18, light: 5 } as const;
 /** The turn it opens with, to show it is a card with depth; none with reduced motion. */
 const ENTRANCE = { yaw: -0.45, pitch: 0.1 } as const;
+/**
+ * Where the card rests with no pointer on it: a little turned, never square to the eye, so its finish catches the light
+ * and its edge shows (2026-11-29, the owner: «los acabados no se aprecian»).
+ */
+const REST = { yaw: 0.14, pitch: -0.05 } as const;
 /** Closer than this to its pose, the card is still. */
 const STILL = 2e-4;
 
@@ -169,7 +174,8 @@ function build(renderer: WebGLRenderer, canvas: HTMLCanvasElement, faces: Inspec
   scene.add(backdrop.group);
 
   const tilt = faces.reduced ? 0.09 : 0.34;
-  const target = new Vector2();
+  // Where the pointer leans the card (x its pitch, y its yaw): at rest, a little turned (REST).
+  const target = new Vector2(REST.pitch, REST.yaw);
   const pointer = new Vector2(0.5, 0.5);
   // The card's pose now (x its pitch, y its yaw), easing towards its goal.
   const pose = faces.reduced ? new Vector2() : new Vector2(ENTRANCE.pitch, ENTRANCE.yaw);
@@ -257,7 +263,7 @@ function build(renderer: WebGLRenderer, canvas: HTMLCanvasElement, faces: Inspec
   }
   function onLeave(): void {
     if (drag) return;
-    target.set(0, 0);
+    target.set(REST.pitch, REST.yaw);
     wantActive = 0;
     wake();
   }
