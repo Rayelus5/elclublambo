@@ -34,11 +34,18 @@ function untilt(el: HTMLElement): void {
   delete el.dataset['active'];
 }
 
+/**
+ * From this width (CSS px) a card draws its galaxy at 192 columns, twice the detail: the big single cards (the
+ * collection's detail, the scanner's reveal, the inspector's flat card). Grids and small cards keep 96, cheaper to draw
+ * (the owner, 2026-11-29, after the demo).
+ */
+export const BIG_CARD = 240;
+
 export function GalaxyCard({
   galaxy,
   size = 200,
   interactive = false,
-  columns = 96,
+  columns,
   children,
 }: {
   galaxy: CardGalaxy;
@@ -47,11 +54,12 @@ export function GalaxyCard({
   /** Card width in CSS pixels (the height follows at 7:5). */
   size?: number;
   interactive?: boolean;
+  /** The engine's detail; by default 192 columns for a card at least BIG_CARD wide, otherwise 96. */
   columns?: Lod;
 }) {
   const nameId = useId();
   const reduced = useReducedMotion();
-  const { ref, canvas, state } = useGalaxyImage(galaxy.seed, columns, size);
+  const { ref, canvas, state } = useGalaxyImage(galaxy.seed, columns ?? (size >= BIG_CARD ? 192 : 96), size);
   const art = useRef<HTMLDivElement>(null);
 
   // In the same commit as data-image="ready", so the card never says ready without its image.

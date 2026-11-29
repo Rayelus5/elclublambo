@@ -7,6 +7,16 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-60-cartas-con-detalle',
+    version: '1.60',
+    date: '2026-11-29',
+    title: 'Las cartas grandes, con más detalle',
+    summary: 'Al ver una galaxia en grande, su imagen se dibuja con el doble de detalle',
+    items: [
+      { kind: 'mejora', text: 'Las cartas grandes, como la del detalle de la colección o la del escáner al revelar, dibujan su galaxia con el doble de puntos: brazos más finos y polvo más delicado' },
+    ],
+  },
+  {
     id: 'v1-59-acabados-que-se-ven',
     version: '1.59',
     date: '2026-11-29',
