@@ -42,7 +42,8 @@ function diff(actual: string, expected: string): string | null {
 describe.each(withPhenomenon.map((c) => [c.name, c] as const))('%s', (_, c) => {
   test.each(LODS)('braille idéntico en %i columnas', (columns) => {
     const lod = lodOf(c, columns);
-    const r = renderBraille(c.traits, BigInt(c.seed), { columns });
+    // The golden references are engine 1.0.0 (the Python engine's).
+    const r = renderBraille(c.traits, BigInt(c.seed), { columns, engine: '1.0.0' });
     expect(diff(r.text, lod.braille)).toBeNull();
     expect(r.on.reduce((s, x) => s + x, 0)).toBe(lod.dots_on);
     expect(r.postfx).toEqual(lod.postfx);

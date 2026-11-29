@@ -7,6 +7,17 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-58-polvo-sin-bloques',
+    version: '1.58',
+    date: '2026-11-29',
+    title: 'El polvo de las galaxias ya no hace bloques',
+    summary: 'Las galaxias con Polvo nebular o Fondo de microondas dibujan sus nubes sin bordes rectos ni bloques cuadrados',
+    items: [
+      { kind: 'arreglo', text: 'El Polvo nebular y el Fondo de microondas ya no dejan bloques de bordes rectos: sus nubes se deshacen en puntos sueltos, como polvo de verdad' },
+      { kind: 'mejora', text: 'Se nota en todas tus galaxias con esos fondos, también en las que ya tenías, sin cambiar sus rasgos, su rareza ni su nombre' },
+    ],
+  },
+  {
     id: 'v1-57-inspector-carta-de-verdad',
     version: '1.57',
     date: '2026-11-29',

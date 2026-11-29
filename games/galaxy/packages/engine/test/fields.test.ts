@@ -50,6 +50,8 @@ describe.each(cases.map((c) => [c.name, c] as const))('fondo: %s', (_, c) => {
       loadPalette(c.traits.palette),
       subSeed32(seed, 'background'),
       subRng(seed, 'background'),
+      // The golden references are engine 1.0.0's background.
+      '1.0.0',
     );
     expect(Array.from(bg.t)).toEqual(s.t_bg);
     expect(bg.color).toHaveLength(3 * s.dots.length);

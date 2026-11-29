@@ -55,6 +55,74 @@ export function warpedFbmAt(x: number, y: number, seed: number, strength = 0.5, 
   return fbmAt(x + strength * (2 * qx - 1), y + strength * (2 * qy - 1), seed, octaves);
 }
 
+// ——— Gradient noise (engine 1.1.0, 2026-11-29; not in the Python engine). Value noise interpolates random heights
+// on the integer lattice, so a steep threshold on it leaves contours lined up with the axes: the «square edges» of the
+// nebular dust and the CMB. Gradient noise interpolates random slopes instead (it is 0.5 on every lattice point) and
+// has no such grain. Its 16 gradients are a fixed table of unit vectors, so it needs no trigonometry at run time and
+// every browser computes the same values (only +, ×, floor and the integer hash).
+const GRADIENTS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [0.9238795325112867, 0.3826834323650898],
+  [0.7071067811865476, 0.7071067811865476],
+  [0.3826834323650898, 0.9238795325112867],
+  [0, 1],
+  [-0.3826834323650898, 0.9238795325112867],
+  [-0.7071067811865476, 0.7071067811865476],
+  [-0.9238795325112867, 0.3826834323650898],
+  [-1, 0],
+  [-0.9238795325112867, -0.3826834323650898],
+  [-0.7071067811865476, -0.7071067811865476],
+  [-0.3826834323650898, -0.9238795325112867],
+  [0, -1],
+  [0.3826834323650898, -0.9238795325112867],
+  [0.7071067811865476, -0.7071067811865476],
+  [0.9238795325112867, -0.3826834323650898],
+];
+
+function slope(cx: number, cy: number, seed: number, dx: number, dy: number): number {
+  const g = GRADIENTS[Math.floor(hash2(cx, cy, seed) * 16)]!;
+  return g[0] * dx + g[1] * dy;
+}
+
+/** Gradient (Perlin) noise in [0, 1]: 0.5 on every lattice point, smooth (quintic fade) in between. */
+export function gradientNoiseAt(x: number, y: number, seed: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+  const uy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+  const a = slope(ix, iy, seed, fx, fy);
+  const b = slope(ix + 1, iy, seed, fx - 1, fy);
+  const c = slope(ix, iy + 1, seed, fx, fy - 1);
+  const d = slope(ix + 1, iy + 1, seed, fx - 1, fy - 1);
+  const top = a + (b - a) * ux;
+  const bottom = c + (d - c) * ux;
+  return Math.min(1, Math.max(0, 0.5 + 0.75 * (top + (bottom - top) * uy)));
+}
+
+/** Fractional Brownian motion of gradient noise, normalised to [0, 1] (the same octaves as fbmAt). */
+export function gradientFbmAt(x: number, y: number, seed: number, octaves = 5, lacunarity = 2.03, gain = 0.5): number {
+  let total = 0;
+  let amp = 0.5;
+  let freq = 1.0;
+  let norm = 0.0;
+  for (let i = 0; i < octaves; i++) {
+    total += amp * gradientNoiseAt(x * freq + i * 17.13, y * freq - i * 11.71, seed + i * 1013);
+    norm += amp;
+    amp *= gain;
+    freq *= lacunarity;
+  }
+  return total / norm;
+}
+
+/** Gradient fBm with domain warping (the same warp as warpedFbmAt): clouds and dust without a lattice. */
+export function gradientWarpedFbmAt(x: number, y: number, seed: number, strength = 0.5, octaves = 5): number {
+  const qx = gradientFbmAt(x + 1.7, y + 9.2, seed + 1, 4);
+  const qy = gradientFbmAt(x + 8.3, y + 2.8, seed + 2, 4);
+  return gradientFbmAt(x + strength * (2 * qx - 1), y + strength * (2 * qy - 1), seed, octaves);
+}
+
 /** Cellular noise: distances to the first, second and third nearest feature points, written into `out`. */
 export function worleyAt(x: number, y: number, seed: number, jitter: number, out: Float64Array): void {
   const ix0 = Math.floor(x);

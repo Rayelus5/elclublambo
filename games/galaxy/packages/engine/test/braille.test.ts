@@ -3,7 +3,8 @@ import { drawTraits, renderBraille, renderFromSeed, subRng, tokenSeed, toText } 
 import { LODS, loadCases, lodOf } from './golden';
 
 // ENGINE_PORT §1.2 and §6: the whole braille render of every case without a phenomenon, character for character,
-// in the three LODs, plus the colour and radius of the sample dots (what compose and the shader receive).
+// in the three LODs, plus the colour and radius of the sample dots (what compose and the shader receive). The golden
+// references are engine 1.0.0 (the Python engine's), so it is the one drawn here; organic-dust.test.ts covers 1.1.0.
 const plain = loadCases().filter((c) => c.traits.phenomenon === 'none');
 
 function diff(actual: string, expected: string): string | null {
@@ -30,7 +31,7 @@ const count = (on: Uint8Array) => on.reduce((s, x) => s + x, 0);
 describe.each(plain.map((c) => [c.name, c] as const))('%s', (_, c) => {
   test.each(LODS)('braille idéntico en %i columnas', (columns) => {
     const lod = lodOf(c, columns);
-    const r = renderBraille(c.traits, BigInt(c.seed), { columns });
+    const r = renderBraille(c.traits, BigInt(c.seed), { columns, engine: '1.0.0' });
     expect(diff(r.text, lod.braille)).toBeNull();
     expect([r.nx, r.ny]).toEqual([lod.nx, lod.ny]);
     expect(count(r.on)).toBe(lod.dots_on);

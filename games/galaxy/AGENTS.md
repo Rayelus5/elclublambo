@@ -67,7 +67,7 @@ pnpm viene de corepack y se usa Node 22. Desde la raíz del repo, con `-C games/
 - **Simulación determinista.**
   - Lo que cambie cómo juega la misma semilla sube `SIM_VERSION` (`packages/sim/src/version.ts`) y regenera las partidas de referencia (`packages/sim/test/golden-runs.ts`).
   - En `packages/sim/src` está prohibido `Math.random`, `Date` y la trigonometría nativa.
-- **El motor de galaxias está congelado.** Un rasgo nuevo cambia galaxias que ya tienen los jugadores: decisión del propietario.
+- **El motor de galaxias está congelado.** Un rasgo nuevo, o un cambio en cómo se dibuja, cambia galaxias que ya tienen los jugadores: decisión del propietario. La versión 1.1.0 (2026-11-29) quitó los bloques cuadrados del polvo y del fondo de microondas: ver «Versionado» en `docs/ENGINE_PORT.md`.
 - **El contenido son datos.** `DEFAULT_CONTENT` es el valor por defecto de la clave viva `content`. En PRE manda lo publicado; lo nuevo hay que volver a publicarlo. Detalles en `docs/CONTENIDO.md`.
 - **Los admins editan el contenido en el panel** (`/admin/configuracion/content`, el editor de contenido). Por eso un campo nuevo de `content` necesita su descripción en `apps/web/src/admin/content/descriptors/` (`admin-content-descriptors.test.ts` falla hasta tenerla), un dibujo nuevo regenerar el catálogo de arte y un tipo de arma nuevo su fila en `WEAPON_FIELDS` (CONTENIDO A6 y A7).
 - **La configuración viva** se publica por clave y sustituye los campos de primer nivel enteros. Ids permanentes. Temporadas y eventos, a medianoche de Madrid.

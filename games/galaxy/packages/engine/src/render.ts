@@ -5,11 +5,12 @@ import type { PhenomenonVisual, PostfxConfig, PostfxOverride, Traits } from './c
 import { buildParams, galaxyField, type GalaxyField } from './fields';
 import { smoothstep } from './noise';
 import { galaxyMatter, glitch, lightLayer } from './phenomena';
-import { BrailleGrid, dither, toText } from './raster';
+import { BAYER4, BrailleGrid, dither, toText } from './raster';
 import { subRng } from './rng/generator';
 import { subSeed32 } from './rng/seed';
 import { backgroundStars, galaxyStars, glintCenters } from './stars';
 import { drawTraits } from './traits';
+import { ENGINE_VERSION, type EngineVersion } from './version';
 
 // pipeline.render_traits (ENGINE_PORT §1.2): traits → fields → phenomena → braille dots, colours and radii.
 // The image itself (glow, vignette, tonemap, CRT) is composed from `dotColor`/`dotRadius` by src/gpu.
@@ -22,7 +23,13 @@ export interface RenderOptions {
   columns: Lod;
   width?: number;
   height?: number;
+  /** The engine version to draw: the current one by default, 1.0.0 for the golden references. */
+  engine?: EngineVersion;
 }
+
+/** The backgrounds stippled at random where they outweigh the galaxy (engine 1.1.0), and how much Bayer stays in it. */
+const STIPPLED = new Set(['nebular_dust', 'cmb']);
+const STIPPLE_ORDER = 0.15;
 
 export interface BrailleRender {
   columns: number;
@@ -118,7 +125,8 @@ export function renderBraille(traits: Traits, seed: bigint, opts: RenderOptions)
   const params = buildParams(traits, seed, grid.snap(0.0, 0.0));
   const matter = galaxyMatter(phenomenon, u, v, params, phSpec, phRng, phSeed);
   const gal = galaxyField(u, v, params, RENDER.density_gain, grid.uvStep, matter);
-  const bg = backgroundField(u, v, traits.background, bgSpec, palette, subSeed32(seed, 'background'), subRng(seed, 'background'));
+  const version = opts.engine ?? ENGINE_VERSION;
+  const bg = backgroundField(u, v, traits.background, bgSpec, palette, subSeed32(seed, 'background'), subRng(seed, 'background'), version);
   const light = lightLayer(phenomenon, u, v, params, palette, phSpec, phRng, grid, phSeed);
 
   // How it is drawn: braille dithering of the combined density.
@@ -144,6 +152,18 @@ export function renderBraille(traits: Traits, seed: bigint, opts: RenderOptions)
   // On paper there is no glow to fill in: the same presence needs more ink dots.
   const tDots = palette.inverted ? t.map((x) => Math.pow(x, 0.7)) : t;
   const on = dither(tDots, nx, bcfg.dither_jitter, bcfg.min_density, subRng(seed, 'dither'));
+  // Engine 1.1.0: where the nebular dust or the CMB outweighs the galaxy, a random stipple (almost no Bayer, its own
+  // stream so nothing else moves) instead of the ordered grid, which filled dense dust with an even block of dots.
+  if (version !== '1.0.0' && STIPPLED.has(traits.background)) {
+    const noise = subRng(seed, 'dust-stipple').randomArray(n);
+    for (let k = 0; k < n; k++) {
+      const tb = bg.t[k]!;
+      if (tb <= 0 || tb <= gal.t[k]!) continue;
+      const threshold = STIPPLE_ORDER * BAYER4[Math.floor(k / nx) % 4]![(k % nx) % 4]! + (1 - STIPPLE_ORDER) * noise[k]!;
+      const td = tDots[k]!;
+      on[k] = td > bcfg.min_density && td * 1.1 > threshold ? 1 : 0;
+    }
+  }
 
   const rngStars = subRng(seed, 'stars');
   const far = backgroundStars(n, bgSpec.stars, palette, rngStars);
