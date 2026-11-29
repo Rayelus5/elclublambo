@@ -145,6 +145,25 @@ test('con 200 cartas solo se piden las visibles y nunca más de 12 a la vez', as
   expect(peak).toBeLessThanOrEqual(12);
 });
 
+test('las cartas grandes se dibujan con el doble de detalle (192 columnas); las pequeñas, con 96', async () => {
+  // The owner (2026-11-29, after the demo): the big single cards (collection detail, scanner reveal, the inspector's
+  // flat card) gain finer dots; grids and small cards keep 96, cheaper to draw.
+  request.mockImplementation(async () => ({ text: '' }) as never);
+  const { container } = render(
+    <div>
+      <GalaxyCard galaxy={galaxy({ id: 'big', seed: '1' })} size={280} />
+      <GalaxyCard galaxy={galaxy({ id: 'small', seed: '2' })} size={200} />
+      <GalaxyCard galaxy={galaxy({ id: 'fixed', seed: '3' })} size={280} columns={96} />
+    </div>,
+  );
+  FakeObserver.last!.show([...container.querySelectorAll('article')]);
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+  const asked = new Map(request.mock.calls.map(([seed, columns]) => [seed, columns]));
+  expect(asked.get(1n)).toBe(192);
+  expect(asked.get(2n)).toBe(96);
+  expect(asked.get(3n)).toBe(96);
+});
+
 test('el reverso muestra exactamente el braille de 48 columnas de su semilla y sus rasgos', async () => {
   request.mockImplementation(async (seed: bigint, columns: Lod) => renderFromSeed(seed, { columns }));
   const g = galaxy({ seed: '777', traits: { galaxy_type: 'ring', palette: 'solar_gold', phenomenon: 'none' } });
