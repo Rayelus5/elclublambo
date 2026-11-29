@@ -86,6 +86,21 @@ describe('las salas', () => {
     expect(roomStatus('refinery', 5, cfg).next).toBeNull();
   });
 
+  test('lo que da el siguiente nivel lleva las mejoras del Laboratorio, como lo de ahora: la comparación tiene sentido', () => {
+    // The owner (2026-11-29, «rayelus», antenna 4 to 5 with the Laboratorio's boost): «Una señal cada 4 h» both now and
+    // next. Now was boosted (0.2 × 1.25) and the next level was not (0.25).
+    const boost = { antenna: 0.25, refinery: { rate: 0.2, queue: 0.5 } };
+    const now = antennaRate(4, cfg, boost.antenna);
+    const next = roomStatus('antenna', 4, cfg, boost).next!.gives!.rate;
+    expect(next).toBeCloseTo(antennaRate(5, cfg, boost.antenna), 12);
+    expect(next).toBeGreaterThan(now);
+    const ref = roomStatus('refinery', 1, cfg, boost).next!.gives!;
+    const level2 = refineryLevel(2, cfg, boost.refinery);
+    expect(ref).toEqual({ rate: level2.rate, capacity: level2.queue });
+    // Without a Laboratorio it is the level as configured.
+    expect(roomStatus('antenna', 4, cfg).next!.gives).toEqual({ rate: 0.25 });
+  });
+
   test('la clave rechaza costes negativos, niveles que bajan y campos de más', () => {
     const bad = structuredClone(cfg) as { refinery: { rate: number; queue: number; cost: { components: number; coins: number } }[] };
     bad.refinery[1]!.cost.components = -1;
