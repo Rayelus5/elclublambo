@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { ENGINE_VERSION } from '@galaxy/engine';
 import { generateGalaxy, type GachaView, type PullResponse } from '@galaxy/shared';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { inTransaction } from '../../src/db/tx';
@@ -151,7 +152,8 @@ test('cada tirada auditada reproduce su galaxia desde la semilla de la tirada (R
     expect(g.seed.toString()).toBe(r.galaxySeed);
     expect(g.dna).toBe(r.dna);
     expect(g.name).toBe(r.name);
-    expect(r.engine_version).toBe('1.0.0');
+    // Each pull records the engine version that drew it (1.1.0 since the dust without blocks).
+    expect(r.engine_version).toBe(ENGINE_VERSION);
   }
 });
 

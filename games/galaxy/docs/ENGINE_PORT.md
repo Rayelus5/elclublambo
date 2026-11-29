@@ -9,9 +9,21 @@
 
 ## Versionado (M2a)
 
-- `ENGINE_VERSION = '1.0.0'` (`packages/engine/src/version.ts`). Las galaxias que tienen los jugadores no cambian nunca: una semilla da siempre los mismos rasgos y el mismo braille en la versión con que se creó.
-- `test/golden/v1` congela los visuales v1: 26 casos × 3 LOD exportados de Python con `tools/golden/export.py` (determinista: dos exportaciones dan los mismos bytes). `test/version.test.ts` fija el SHA-256 de todo ese braille junto a la versión.
-- Si un cambio del motor altera cualquier galaxia: exportar a `golden/v2`, subir `ENGINE_VERSION` y fijar el hash nuevo. La versión forma parte de la clave de la caché del navegador y el servidor la guardará con cada galaxia (M2b), para renderizar cada una con su versión.
+- `ENGINE_VERSION` (`packages/engine/src/version.ts`): lo que dibuja una semilla solo cambia con una versión nueva, y con el OK del propietario, porque cambia también las galaxias que ya tienen los jugadores.
+- `test/golden/v1` congela los visuales v1: 26 casos × 3 LOD exportados de Python con `tools/golden/export.py` (determinista: dos exportaciones dan los mismos bytes). `test/version.test.ts` fija el SHA-256 de ese braille, comprueba que el motor lo sigue dibujando en la 1.0.0 y fija también el hash del braille de la versión actual.
+- La versión forma parte de la clave de la caché del navegador y el servidor la guarda con cada galaxia.
+- **1.1.0** (2026-11-29, decisión del propietario: «a todas»). Los fondos «Polvo nebular» y «Fondo de microondas» dejaban bloques de bordes rectos, por dos causas:
+  - **El ruido de valor:** interpola alturas al azar en la red entera, así que un umbral fuerte deja contornos alineados con los ejes.
+  - **El tramado Bayer:** donde el polvo se satura, rellena un bloque con la misma rejilla.
+
+  La 1.1.0 lo arregla así:
+  - **Ruido de gradiente** (`gradientNoiseAt`, `gradientFbmAt` y `gradientWarpedFbmAt` en `noise.ts`). Vale 0,5 en cada nudo de la red y usa 16 gradientes fijos, sin trigonometría al ejecutarse, así que da lo mismo en todos los navegadores.
+  - **El polvo nunca hace meseta:** una nube más fina lo recorre por dentro.
+  - **Punteado al azar:** donde esos fondos pesan más que la galaxia, el umbral es 0,15 de Bayer y 0,85 de azar, con su propio flujo `dust-stipple`, así que no se mueve nada más.
+
+  Se aplica a todas las galaxias, también a las que ya existen. Los rasgos, la rareza y los nombres no cambian, y la galaxia en sí (brazos, núcleo, estrellas y destellos) queda igual punto a punto. Lo comprueba `test/organic-dust.test.ts`.
+
+  La 1.0.0 se sigue dibujando con `engine: '1.0.0'` (`RenderOptions` y `backgroundField`), así que las referencias de Python siguen comprobando todo lo demás.
 - Lo que el port reproduce: rasgos, DNA, parámetros, ruido, campos (error relativo ≤ 1e-12 por ulps de libm), `t_bg` y `light.t` en float32 exactos, braille y colores y radios de los puntos idénticos. El posprocesado en WebGL2 es equivalente a la vista (error medio ≤ 6/255, percentil 99 ≤ 40/255; medido 0,5–2,1 y 7–14).
 
 ---

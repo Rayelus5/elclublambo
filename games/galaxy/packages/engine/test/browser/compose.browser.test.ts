@@ -47,7 +47,7 @@ const HEAVY_MS = 45_000;
 
 describe.each(cases.map((c) => [c.name, c] as const))('%s', (_, c) => {
   test('la composición WebGL2 se parece a la imagen de Python', async () => {
-    const render = renderBraille(c.traits, BigInt(c.seed), { columns: 192 });
+    const render = renderBraille(c.traits, BigInt(c.seed), { columns: 192, engine: '1.0.0' });
     const canvas = document.createElement('canvas');
     expect(composeWebGL(canvas, render, 2048)).toBe(true);
     const e = error(pixels(canvas), await golden(c));
@@ -59,7 +59,7 @@ describe.each(cases.map((c) => [c.name, c] as const))('%s', (_, c) => {
 
 test('sin contexto WebGL2 (perdido) devuelve false sin lanzar', () => {
   const c = cases[0]!;
-  const render = renderBraille(c.traits, BigInt(c.seed), { columns: 48 });
+  const render = renderBraille(c.traits, BigInt(c.seed), { columns: 48, engine: '1.0.0' });
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true })!;
   gl.getExtension('WEBGL_lose_context')!.loseContext();
@@ -68,7 +68,7 @@ test('sin contexto WebGL2 (perdido) devuelve false sin lanzar', () => {
 
 test('el respaldo 2D dibuja los puntos sobre el fondo (Review Focus 4)', async () => {
   const c = cases[0]!;
-  const render = renderBraille(c.traits, BigInt(c.seed), { columns: 192 });
+  const render = renderBraille(c.traits, BigInt(c.seed), { columns: 192, engine: '1.0.0' });
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
@@ -84,7 +84,7 @@ test('el respaldo 2D dibuja los puntos sobre el fondo (Review Focus 4)', async (
 
 test('tras perder y recuperar el contexto vuelve a dibujar (no reutiliza programas muertos)', async () => {
   const c = cases[0]!;
-  const render = renderBraille(c.traits, BigInt(c.seed), { columns: 48 });
+  const render = renderBraille(c.traits, BigInt(c.seed), { columns: 48, engine: '1.0.0' });
   const canvas = document.createElement('canvas');
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
   expect(composeWebGL(canvas, render, 256)).toBe(true);
@@ -107,7 +107,7 @@ test('tras perder y recuperar el contexto vuelve a dibujar (no reutiliza program
 
 test('un punto apagado no oscurece el papel de Antimatter al componer pequeño', async () => {
   const c = JSON.parse(await read('cases/07_elliptical_supernova_antimatter.json')) as Case;
-  const r = renderBraille(c.traits, BigInt(c.seed), { columns: 192 });
+  const r = renderBraille(c.traits, BigInt(c.seed), { columns: 192, engine: '1.0.0' });
   const off: BrailleRender = { ...r, dotRadius: new Float32Array(r.dotRadius.length).fill(-1), dotColor: new Float32Array(r.dotColor.length) };
   const centre = (size: number) => {
     const canvas = document.createElement('canvas');
