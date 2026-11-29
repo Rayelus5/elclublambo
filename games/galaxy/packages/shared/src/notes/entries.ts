@@ -14,7 +14,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     summary: 'Holo, Prismático, Corrupto y Fisura brillan otra vez en el inspector 3D, también sobre el cristal de la galaxia',
     items: [
       { kind: 'mejora', text: 'En el inspector 3D cada acabado se ve de verdad: el arcoíris del Holo, el brillo del Prismático, las líneas del Corrupto y las vetas de la Fisura' },
-      { kind: 'mejora', text: 'El brillo del acabado también pasa por el cristal de la ventana, como en una carta holográfica, y se mueve con el ratón' },
+      { kind: 'mejora', text: 'El acabado cubre toda la carta, también el cristal de la galaxia, como la película de una carta holográfica, y se mueve con el ratón' },
       { kind: 'mejora', text: 'La carta descansa un poco girada, así su acabado coge la luz y se ve su canto' },
     ],
   },

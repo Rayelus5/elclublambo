@@ -221,15 +221,20 @@ export function drawBackNormal(braille: string): HTMLCanvasElement {
   return c;
 }
 
-/** How much of a finish's light falls on the window's glass (a holographic film over the galaxy), 0–1. */
-export const FOIL_ON_GLASS = 0.42;
+/**
+ * How much of a finish's light falls on the window's glass and on the plate, 0–1: the foil is in front of the whole card,
+ * like a holographic card's film (the owner, 2026-11-29: «tiene que estar en primer plano»); softer on the plate, so
+ * its text still reads.
+ */
+export const FOIL_ON_GLASS = 0.85;
+export const FOIL_ON_PLATE = 0.3;
 
 /**
- * Where the finish shader may draw, and how much (its alpha): the whole frame; the window's glass at `glass`, like the
- * film of a holographic card (the owner, 2026-11-29: «los acabados no se aprecian»), but nothing over an antimatter
- * galaxy's light paper (`glass` 0); never the plate with its text (the owner's request of 2026-11-28).
+ * Where the finish shader draws, and how much (its alpha): the whole frame; the window's glass at `glass` and the plate
+ * at `plate`, like the film over a holographic card (the owner, 2026-11-29: «los acabados no se aprecian… tiene que
+ * estar en primer plano»), but nothing over an antimatter galaxy's light paper (`glass` 0).
  */
-export function drawMask({ glass = FOIL_ON_GLASS }: { glass?: number } = {}): HTMLCanvasElement {
+export function drawMask({ glass = FOIL_ON_GLASS, plate = FOIL_ON_PLATE }: { glass?: number; plate?: number } = {}): HTMLCanvasElement {
   const [c, ctx] = canvas(250, 350);
   rounded(ctx, 0, 0, 250, 350, 18);
   ctx.fillStyle = '#fff';
@@ -239,10 +244,15 @@ export function drawMask({ glass = FOIL_ON_GLASS }: { glass?: number } = {}): HT
   ctx.fill();
   rounded(ctx, PLATE.x / 4, PLATE.y / 4, PLATE.w / 4, PLATE.h / 4, PLATE.r / 4);
   ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
   if (glass > 0) {
-    ctx.globalCompositeOperation = 'source-over';
     rounded(ctx, WINDOW.x / 4, WINDOW.y / 4, WINDOW.size / 4, WINDOW.size / 4, WINDOW.r / 4);
     ctx.fillStyle = `rgba(255,255,255,${glass})`;
+    ctx.fill();
+  }
+  if (plate > 0) {
+    rounded(ctx, PLATE.x / 4, PLATE.y / 4, PLATE.w / 4, PLATE.h / 4, PLATE.r / 4);
+    ctx.fillStyle = `rgba(255,255,255,${plate})`;
     ctx.fill();
   }
   return c;
