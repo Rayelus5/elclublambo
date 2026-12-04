@@ -146,8 +146,10 @@ export function ArenaScreen({
   const [manualAim, setAim] = useState(storedAim);
   const aimRef = useRef(manualAim);
   // PERKINS's first line, unless this player has heard it (marked as heard once shown, below).
-  // The first run ever explains the controls; after that, a new sector introduces itself once.
+  // The first run ever explains the controls; after that, a new sector introduces itself once. The tutorial's first run
+  // starts silent: its briefing says the controls, and the coaching talks once the player takes off (tutorial v2).
   const [radio, setRadio] = useState<string | null>(() => {
+    if (coached) return null;
     if (!radioSeen('start')) return copy.arena.radio.start;
     const intro = sectorRadio(run.content, run.sector);
     return intro && !radioSeen(`sector:${run.sector}`) ? intro : null;
@@ -486,8 +488,9 @@ export function ArenaScreen({
       seen.current = { level: h.level, boss: !!h.boss, beacon: !!h.beacon, layer: h.layer, low: h.hp <= h.maxHp * 0.3 };
       // The first level-up ever (M7c): PERKINS says what it is, once.
       if (h.offer) say('levelup', copy.arena.radio.levelup);
-      // The tutorial's coaching (polish phase 3): one line at a time, never over another, each once.
-      if (coachRef.current && !radioRef.current) {
+      // The tutorial's coaching (polish phase 3): one line at a time, never over another, each once, and only after the
+      // briefing (a line behind it would time out unseen).
+      if (coachRef.current && !briefingRef.current && !radioRef.current) {
         const c = copy.tour.coach;
         const line: [string, string] | null =
           h.hp <= h.maxHp * 0.3 && !radioSeen('coach:lowhp') ? ['coach:lowhp', c.lowHp]
@@ -511,11 +514,8 @@ export function ArenaScreen({
   }, [sim, say, notices]);
 
   useEffect(() => {
-    if (radio === copy.arena.radio.start) {
-      markRadioSeen('start');
-      // It says what the tutorial's first coaching line would (polish phase 3).
-      markRadioSeen('coach:move');
-    } else if (radio && radio === sectorRadio(run.content, run.sector)) markRadioSeen(`sector:${run.sector}`);
+    if (radio === copy.arena.radio.start) markRadioSeen('start');
+    else if (radio && radio === sectorRadio(run.content, run.sector)) markRadioSeen(`sector:${run.sector}`);
   }, [radio, run.sector, run.content]);
 
   useEffect(() => {
@@ -692,6 +692,8 @@ export function ArenaScreen({
       {briefing ? (
         <Briefing
           onLaunch={() => {
+            // The briefing said what the run's opening line would.
+            markRadioSeen('start');
             briefingRef.current = false;
             setBriefing(false);
             loopRef.current?.resume();

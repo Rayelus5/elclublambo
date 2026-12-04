@@ -1,0 +1,99 @@
+import { createElement, Fragment } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { Radio } from '../../src/arena/hud/Overlays';
+import { copy } from '../../src/copy/es';
+import { PerkinsCelebration } from '../../src/perkins/Celebration';
+import { PerkinsCard } from '../../src/perkins/PerkinsCard';
+import '../../src/styles/app.css';
+
+// PERKINS in a real browser (tutorial v2): his cards (an info step, an action step docked, a wide one), the radio of
+// the first run and the tutorial's end. Each fits the screen, his face is drawn from its strip, the card keeps the size
+// of its whole text while it types, and the chips sit on the line. VITE_TOUR_SHOTS=1 saves them.
+
+let root: Root | null = null;
+afterEach(() => {
+  root?.unmount();
+  root = null;
+  document.body.innerHTML = '';
+});
+
+const t = copy.tour;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function mount(node: Parameters<typeof createElement>[0], props: Record<string, unknown>) {
+  document.body.style.cssText = 'margin:0;background:radial-gradient(circle at 30% 20%,#1b1f55,#070a1c 70%);min-height:100vh;';
+  const host = document.createElement('div');
+  host.style.cssText = 'position:relative;min-height:100vh;';
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => root!.render(createElement(node, props)));
+  return host;
+}
+
+for (const [w, h] of [
+  [1280, 720],
+  [1920, 1080],
+] as const) {
+  test(`las tarjetas de PERKINS se escriben sin crecer y caben a ${w}×${h}`, async () => {
+    await page.viewport(w, h);
+    const host = mount(Fragment, {
+      children: [
+        createElement('div', { key: 'a', style: { position: 'absolute', left: 40, top: 40 } }, createElement(PerkinsCard, { text: t.station.gift(30), chapter: t.chapters.station, next: { label: t.next, onClick: () => {} }, secondary: { label: t.skip, onClick: () => {} } })),
+        createElement('div', { key: 'b', style: { position: 'absolute', left: 520, top: 40 } }, createElement(PerkinsCard, { text: t.scanner.pull, chapter: t.chapters.scanner, hint: t.scanner.pullHint, size: 'compact', secondary: { label: t.skip, onClick: () => {} } })),
+        createElement('div', { key: 'c', style: { position: 'absolute', left: 40, top: 330 } }, createElement(PerkinsCard, { text: t.hub.wallet, chapter: t.chapters.hub, size: 'wide', next: { label: t.next, onClick: () => {} } })),
+      ],
+    });
+    const cards = [...host.querySelectorAll<HTMLElement>('.pk-card')];
+    expect(cards).toHaveLength(3);
+    // Measured once its entrance (a small scale) is over and its fonts are in.
+    await document.fonts.ready;
+    await wait(500);
+    const before = cards.map((c) => c.getBoundingClientRect().height);
+    if (import.meta.env['VITE_TOUR_SHOTS']) await page.screenshot({ path: `__shots__/perkins-typing-${w}.png` });
+    await wait(3500);
+    // Typed out: the same size as while typing (the hidden copy of the text holds it).
+    cards.forEach((c, i) => expect(Math.abs(c.getBoundingClientRect().height - before[i]!)).toBeLessThan(1));
+    for (const c of cards) {
+      expect(c.querySelector('.pk-caret')).toBeNull();
+      expect(c.querySelector('.pk-typed')!.textContent).toBe(c.querySelector('.sr-only')!.textContent);
+      const r = c.getBoundingClientRect();
+      expect(r.right).toBeLessThanOrEqual(w);
+      expect(r.bottom).toBeLessThanOrEqual(h);
+      // His face: the strip as a background, eight frames wide.
+      const face = getComputedStyle(c.querySelector('.pk-face')!);
+      expect(face.backgroundImage).toContain('url(');
+      expect(face.backgroundSize).toBe('800% 100%');
+    }
+    // A chip sits on its line, as tall as about one and a half letters.
+    const chip = host.querySelector<HTMLElement>('.pk-typed .pk-res.k-components')!;
+    expect(chip.getBoundingClientRect().height).toBeLessThan(32);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    if (import.meta.env['VITE_TOUR_SHOTS']) await page.screenshot({ path: `__shots__/perkins-cards-${w}.png` });
+  });
+
+  test(`la radio de la incursión y la celebración final a ${w}×${h}`, async () => {
+    await page.viewport(w, h);
+    const host = mount(Fragment, {
+      children: [
+        createElement('div', { key: 'r', className: 'arena', style: { position: 'absolute', inset: 0 } }, createElement(Radio, { text: copy.tour.coach.lowHp, onClose: () => {} })),
+      ],
+    });
+    await wait(2500);
+    const radio = host.querySelector<HTMLElement>('.hud-radio')!;
+    expect(radio.querySelector('.hud-radio-who')!.textContent).toContain('PERKINS');
+    expect(radio.getBoundingClientRect().bottom).toBeLessThanOrEqual(h);
+    if (import.meta.env['VITE_TOUR_SHOTS']) await page.screenshot({ path: `__shots__/perkins-radio-${w}.png` });
+    root!.unmount();
+    root = createRoot(host);
+    flushSync(() => root!.render(createElement(PerkinsCelebration, { title: t.finished, text: t.finishedText, ok: t.finishedOk, onClose: () => {} })));
+    await wait(900);
+    const party = document.querySelector<HTMLElement>('.pk-celebrate')!;
+    const r = party.getBoundingClientRect();
+    expect(r.bottom).toBeLessThanOrEqual(h);
+    expect(r.right).toBeLessThanOrEqual(w);
+    if (import.meta.env['VITE_TOUR_SHOTS']) await page.screenshot({ path: `__shots__/perkins-end-${w}.png` });
+  });
+}

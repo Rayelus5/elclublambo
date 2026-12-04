@@ -1,16 +1,24 @@
 import type { OnboardingView, TutorialView } from '@galaxy/shared';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { copy } from '../src/copy/es';
+import { parseRich } from '../src/perkins/rich';
+import { richPlain } from '../src/perkins/RichText';
+import { setPrefs } from '../src/settings/prefs';
 import { emitTour } from '../src/tour/bus';
-import { chapterSteps, COUNTED } from '../src/tour/steps';
+import { chapterSteps } from '../src/tour/steps';
 import { TourProvider } from '../src/tour/TourProvider';
 import { jsonResponse, mockApi, renderAt } from './render';
 
-// The guided tour (GDD §12.2; polish phase 3): PERKINS's cards, one step at a time, moved by «Siguiente», by what the
-// player does or by where they go; skippable; a pill brings a wandering player back.
-afterEach(() => vi.unstubAllGlobals());
+// The guided tour (GDD §12.2; polish phase 3, tutorial v2): PERKINS's cards, one step at a time under the chapter's
+// name, moved by «Siguiente», by what the player does or by where they go; skippable; a pill brings a wandering player
+// back; a celebration at the end. With reduced motion the cards' text is there at once (one press moves on).
+beforeEach(() => setPrefs({ motion: 'reduced' }));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setPrefs({ motion: 'system' });
+});
 
 const t = copy.tour;
 const me = { id: 'a1', username: 'nuevo', roles: [] };
@@ -45,27 +53,32 @@ function Screen({ marks }: { marks: string[] }) {
 }
 
 const card = () => screen.getByRole('dialog', { name: t.label });
+/** A card's text as a screen reader hears it (the chips' words, without the marks). */
+const plain = (text: string) => richPlain(parseRich(text));
+const said = (text: string) => screen.findByText(plain(text), { selector: '.sr-only' });
 
-test('las tarjetas del inicio avanzan con Siguiente y cuentan el progreso', async () => {
+test('las tarjetas del inicio avanzan con Siguiente y dicen el capítulo, sin contar los pasos', async () => {
   api({ status: 'active', chapter: 'hub', gift: 0 });
   renderAt('/', { '/': <Screen marks={['wallet', 'play', 'home', 'scanner']} /> });
-  expect(await screen.findByText(t.hub.hello)).toBeInTheDocument();
-  expect(within(card()).getByText(t.count(1, COUNTED.length))).toBeInTheDocument();
+  expect(await said(t.hub.hello)).toBeInTheDocument();
+  expect(within(card()).getByText(t.chapters.hub!)).toBeInTheDocument();
+  expect(within(card()).queryByText(/\d+ de \d+/)).toBeNull();
   await userEvent.click(within(card()).getByRole('button', { name: t.next }));
-  expect(await screen.findByText(t.hub.wallet)).toBeInTheDocument();
-  expect(screen.getByText(t.count(2, COUNTED.length))).toBeInTheDocument();
+  expect(await said(t.hub.wallet)).toBeInTheDocument();
+  // Resources are chips with their icon, in their colour.
+  expect(card().querySelector('.pk-typed .pk-res.k-dust')).not.toBeNull();
 });
 
 test('un paso de acción no tiene Siguiente y deja usar lo señalado', async () => {
   api({ status: 'active', chapter: 'hub', gift: 0 });
   renderAt('/', { '/': <Screen marks={['wallet', 'play', 'home', 'scanner']} /> });
   for (const text of [t.hub.hello, t.hub.wallet, t.hub.play, t.hub.home]) {
-    await screen.findByText(text);
+    await said(text);
     await userEvent.click(within(card()).getByRole('button', { name: t.next }));
   }
   const region = await screen.findByRole('region', { name: t.label });
-  expect(within(region).getByText(t.hub.scanner)).toBeInTheDocument();
-  expect(within(region).getByText(t.doIt)).toBeInTheDocument();
+  expect(within(region).getByText(plain(t.hub.scanner), { selector: '.sr-only' })).toBeInTheDocument();
+  expect(within(region).getByText(t.hub.scannerHint)).toBeInTheDocument();
   expect(within(region).queryByRole('button', { name: t.next })).toBeNull();
 });
 
@@ -73,26 +86,26 @@ test('saltar pide confirmación y lo guarda en el servidor', async () => {
   const puts: unknown[] = [];
   api({ status: 'active', chapter: 'hub', gift: 0 }, puts);
   renderAt('/', { '/': <Screen marks={[]} /> });
-  await screen.findByText(t.hub.hello);
+  await said(t.hub.hello);
   await userEvent.click(within(card()).getByRole('button', { name: t.skip }));
   const ask = screen.getByRole('alertdialog', { name: t.skipTitle });
   // The card steps aside while asking (its veil would cover the question).
   expect(screen.queryByRole('dialog', { name: t.label })).toBeNull();
   await userEvent.click(within(ask).getByRole('button', { name: t.skipConfirm }));
   await vi.waitFor(() => expect(puts).toEqual([{ action: 'skip' }]));
-  await vi.waitFor(() => expect(screen.queryByText(t.hub.hello)).toBeNull());
+  await vi.waitFor(() => expect(screen.queryByText(t.hub.hello, { selector: '.sr-only' })).toBeNull());
 });
 
 test('un paso que espera algo avanza cuando la pantalla lo cuenta', async () => {
   api({ status: 'active', chapter: 'scanner', gift: 0 });
   renderAt('/escaner', { '/escaner': <Screen marks={['odds', 'pity', 'pull10']} /> });
   for (const text of [t.scanner.odds, t.scanner.pity]) {
-    await screen.findByText(text);
+    await said(text);
     await userEvent.click(within(card()).getByRole('button', { name: t.next }));
   }
-  expect(await screen.findByText(t.scanner.pull)).toBeInTheDocument();
+  expect(await said(t.scanner.pull)).toBeInTheDocument();
   act(() => emitTour('scanner:pulled'));
-  expect(await screen.findByText(t.scanner.reveal)).toBeInTheDocument();
+  expect(await said(t.scanner.reveal)).toBeInTheDocument();
   act(() => emitTour('scanner:revealClosed'));
   expect(await screen.findByRole('button', { name: t.scanner.toHangar })).toBeInTheDocument();
 });
@@ -106,7 +119,29 @@ test('terminar un capítulo lo cuenta al servidor y lo celebra', async () => {
   act(() => emitTour('run:ended'));
   await vi.waitFor(() => expect(puts).toEqual([{ action: 'advance', chapter: 'results' }]));
   expect(screen.getByRole('status')).toHaveTextContent(t.chapterDone(t.chapters.run ?? ''));
-  expect(await screen.findByText(t.results.loot)).toBeInTheDocument();
+  expect(await said(t.results.loot)).toBeInTheDocument();
+});
+
+test('el último paso cierra el tutorial con la celebración de PERKINS', async () => {
+  const puts: unknown[] = [];
+  api({ status: 'active', chapter: 'station', gift: 30 }, puts);
+  renderAt('/estacion', { '/estacion': <Screen marks={['room-refinery', 'room-antenna']} /> });
+  // The antenna's steps are skipped when a room is already repaired: here they wait for events.
+  for (const text of [t.station.gift(30), t.station.resources, t.station.refinery]) {
+    await said(text);
+    await userEvent.click(within(card()).getByRole('button', { name: t.next }));
+  }
+  await said(t.station.antenna);
+  act(() => emitTour('station:opened:antenna'));
+  await said(t.station.repair);
+  act(() => emitTour('station:repaired'));
+  await said(t.station.bye);
+  await userEvent.click(within(card()).getByRole('button', { name: t.next }));
+  await vi.waitFor(() => expect(puts).toEqual([{ action: 'advance', chapter: 'done' }]));
+  const party = await screen.findByRole('dialog', { name: t.finished });
+  expect(within(party).getByText(t.finishedText)).toBeInTheDocument();
+  await userEvent.click(within(party).getByRole('button', { name: t.finishedOk }));
+  expect(screen.queryByRole('dialog', { name: t.finished })).toBeNull();
 });
 
 test('si el jugador se va a otra pantalla, una píldora le lleva de vuelta', async () => {
@@ -121,12 +156,12 @@ test('el tour no aparece si se saltó ni en el panel de administración', async 
   const fetch = api({ status: 'skipped', chapter: 'hub', gift: 0 });
   renderAt('/', { '/': <Screen marks={[]} /> });
   await vi.waitFor(() => expect(fetch.mock.calls.some(([url]) => url === '/galaxy/api/tutorial')).toBe(true));
-  expect(screen.queryByText(t.hub.hello)).toBeNull();
+  expect(screen.queryByText(t.hub.hello, { selector: '.sr-only' })).toBeNull();
   vi.unstubAllGlobals();
   api({ status: 'active', chapter: 'hub', gift: 0 });
   renderAt('/admin', { '/admin': <Screen marks={[]} /> });
   await new Promise((r) => setTimeout(r, 50));
-  expect(screen.queryByText(t.hub.hello)).toBeNull();
+  expect(screen.queryByText(t.hub.hello, { selector: '.sr-only' })).toBeNull();
 });
 
 // The welcome pulls are made by the very step that waits for the reveal to close: when the onboarding says they are

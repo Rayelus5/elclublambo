@@ -1,6 +1,6 @@
 import { TUTORIAL_CHAPTERS, type OnboardingView, type TutorialChapter } from '@galaxy/shared';
 import { useQuery } from '@tanstack/react-query';
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../api/client';
@@ -9,19 +9,23 @@ import { useMe } from '../auth/useMe';
 import { copy } from '../copy/es';
 import { Dialog } from '../ui/Dialog';
 import { anyDialogOpen } from '../ui/dialogs';
+import { playPerkins } from '../perkins/perkins-sfx';
+import { PerkinsCard } from '../perkins/PerkinsCard';
+import { PerkinsCelebration } from '../perkins/Celebration';
 import { Icon } from '../ui/Icon';
 import { onTour } from './bus';
-import { chapterSteps, CHAPTER_ROUTE, COUNTED, type TourStep } from './steps';
+import { chapterSteps, CHAPTER_ROUTE, type TourStep } from './steps';
 
-// The guided tour (GDD §12.2; polish phase 3): a veil with a hole around what matters, a ring that beats round it, an
-// arrow that points at it and PERKINS's card with what to do, one step at a time; a docked card when a panel is open;
-// a pill that brings the player back when they wander; a burst of stars when a chapter is done. Skippable at any
-// moment (Saltar tutorial, or Escape), and never in the admin panel or over the arena (the arena coaches itself).
+// The guided tour (GDD §12.2; polish phase 3, tutorial v2): a veil with a rounded hole around what matters, a ring that
+// beats round it, a pointer at it and PERKINS's card (perkins/PerkinsCard) with what to do, one step at a time, under
+// the chapter's name (never a counter); a docked card when a panel is open; a pill that brings the player back when
+// they wander; a chord and a burst of stars when a chapter is done, and PERKINS's celebration at the end. Skippable at
+// any moment (Saltar tutorial, or Escape), and never in the admin panel or over the arena (the arena coaches itself).
 
 const t = copy.tour;
 const PAD = 10;
-/** About how tall a card is, to choose where it fits. */
-const CARD_H = 190;
+/** About how tall a card is, until it is measured. */
+const CARD_H = 200;
 
 function clip(h: { x: number; y: number; w: number; h: number }, vw: number, vh: number) {
   const x = Math.max(4, h.x);
@@ -67,11 +71,53 @@ function useOtherDialog(): boolean {
   return open;
 }
 
-function CoachMark({ step, position, onNext, onSkip, onGo, gift }: { step: TourStep; position: number; onNext: () => void; onSkip: () => void; onGo: () => void; gift: number }) {
+/** The card's size once drawn (an estimate until then: tests and browsers without ResizeObserver keep it). */
+function useCardSize(ref: RefObject<HTMLDivElement | null>): { w: number; h: number } {
+  const [size, setSize] = useState({ w: 400, h: CARD_H });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver !== 'function') return;
+    const ro = new ResizeObserver(() => setSize((p) => (p.w === el.offsetWidth && p.h === el.offsetHeight ? p : { w: el.offsetWidth, h: el.offsetHeight })));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return size;
+}
+
+type Pointer = { x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' };
+
+/**
+ * Where the card goes: below what it points at, above, to its right or to its left, the first side where the whole
+ * card fits on screen; in the bottom right corner when none does or when it is docked; centred without a target.
+ * The pointer goes between the card and the hole.
+ */
+export function placeCard(hole: { x: number; y: number; w: number; h: number } | null, card: { w: number; h: number }, vw: number, vh: number, docked: boolean): { style: CSSProperties; pointer: Pointer | null } {
+  if (docked) return { style: { right: 24, bottom: 24 }, pointer: null };
+  if (!hole) return { style: { left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }, pointer: null };
+  const M = 16;
+  const GAP = 44;
+  const clampX = (v: number) => Math.min(Math.max(M, v), vw - card.w - M);
+  const clampY = (v: number) => Math.min(Math.max(M, v), vh - card.h - M);
+  const cx = hole.x + hole.w / 2;
+  const cy = hole.y + hole.h / 2;
+  const sides: { x: number; y: number; pointer: Pointer }[] = [
+    { x: clampX(cx - card.w / 2), y: hole.y + hole.h + GAP, pointer: { x: cx - 16, y: hole.y + hole.h + 6, dir: 'up' } },
+    { x: clampX(cx - card.w / 2), y: hole.y - card.h - GAP, pointer: { x: cx - 16, y: hole.y - 38, dir: 'down' } },
+    { x: hole.x + hole.w + GAP, y: clampY(cy - card.h / 2), pointer: { x: hole.x + hole.w + 8, y: cy - 16, dir: 'left' } },
+    { x: hole.x - card.w - GAP, y: clampY(cy - card.h / 2), pointer: { x: hole.x - 40, y: cy - 16, dir: 'right' } },
+  ];
+  const fit = sides.find((o) => o.x >= M && o.x + card.w <= vw - M && o.y >= M && o.y + card.h <= vh - M);
+  if (!fit) return { style: { right: 24, bottom: 24 }, pointer: null };
+  return { style: { left: fit.x, top: fit.y }, pointer: fit.pointer };
+}
+
+function CoachMark({ step, onNext, onSkip, onGo, gift }: { step: TourStep; onNext: () => void; onSkip: () => void; onGo: () => void; gift: number }) {
   const rect = useTargetRect(step.target);
   const otherDialog = useOtherDialog();
-  const docked = step.docked || otherDialog;
+  const docked = !!step.docked || otherDialog;
   const nextRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const size = useCardSize(cardRef);
   const modal = step.kind === 'info' && !docked;
   useEffect(() => {
     if (modal) nextRef.current?.focus();
@@ -80,39 +126,20 @@ function CoachMark({ step, position, onNext, onSkip, onGo, gift }: { step: TourS
   const vh = typeof window === 'undefined' ? 800 : window.innerHeight;
   // The hole, kept inside the screen (a whole column can be taller than it).
   const hole = rect && !docked ? clip({ x: rect.left - PAD, y: rect.top - PAD, w: rect.width + PAD * 2, h: rect.height + PAD * 2 }, vw, vh) : null;
-  // The card goes under the hole if it fits, else over it, else beside it; centred without a target; in a corner when
-  // docked. The arrow points from the card at the hole.
-  let cardStyle: CSSProperties;
-  let pointer: { x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' } | null = null;
-  if (docked) cardStyle = { right: 24, bottom: 24 };
-  else if (!hole) cardStyle = { left: '50%', top: '50%', transform: 'translate(-50%, -50%)' };
-  else {
-    const width = Math.min(380, vw - 32);
-    const left = Math.min(Math.max(16, hole.x + hole.w / 2 - width / 2), vw - width - 16);
-    const midY = Math.min(Math.max(16, hole.y + hole.h / 2 - CARD_H / 2), vh - CARD_H - 16);
-    if (hole.y + hole.h + CARD_H + 60 < vh) {
-      cardStyle = { left, top: hole.y + hole.h + 44, width };
-      pointer = { x: hole.x + hole.w / 2 - 16, y: hole.y + hole.h + 6, dir: 'up' };
-    } else if (hole.y - CARD_H - 60 > 0) {
-      cardStyle = { left, bottom: vh - hole.y + 44, width };
-      pointer = { x: hole.x + hole.w / 2 - 16, y: hole.y - 38, dir: 'down' };
-    } else if (vw - (hole.x + hole.w) > width + 60) {
-      cardStyle = { left: hole.x + hole.w + 48, top: midY, width };
-      pointer = { x: hole.x + hole.w + 8, y: midY + CARD_H / 2 - 16, dir: 'left' };
-    } else if (hole.x > width + 60) {
-      cardStyle = { left: hole.x - width - 48, top: midY, width };
-      pointer = { x: hole.x - 40, y: midY + CARD_H / 2 - 16, dir: 'right' };
-    } else cardStyle = { left, bottom: 24, width };
-  }
+  const { style, pointer } = placeCard(hole, size, vw, vh, docked);
+  const hint = step.kind === 'action' && !step.go ? (step.hint?.() ?? (docked ? t.inPanel : t.doIt)) : undefined;
+  const button = step.go ? { label: step.go.label, onClick: onGo } : step.kind === 'info' ? { label: t.next, onClick: onNext } : undefined;
   return createPortal(
     <div className={`tour${docked ? ' docked' : ''}`}>
       {!docked ? (
         hole ? (
           <>
+            {/* Four blocks keep the rest of the screen out of reach; the hole drawn over them is only light. */}
             <div className="tour-veil" style={{ left: 0, top: 0, width: '100%', height: Math.max(0, hole.y) }} />
             <div className="tour-veil" style={{ left: 0, top: hole.y + hole.h, width: '100%', bottom: 0 }} />
             <div className="tour-veil" style={{ left: 0, top: hole.y, width: Math.max(0, hole.x), height: hole.h }} />
             <div className="tour-veil" style={{ left: hole.x + hole.w, top: hole.y, right: 0, height: hole.h }} />
+            <div className="pk-hole" style={{ left: hole.x, top: hole.y, width: hole.w, height: hole.h }} aria-hidden="true" />
             {step.kind === 'info' ? <div className="tour-block" style={{ left: hole.x, top: hole.y, width: hole.w, height: hole.h }} /> : null}
             <div className="tour-ring" style={{ left: hole.x, top: hole.y, width: hole.w, height: hole.h }} aria-hidden="true" />
             {pointer ? (
@@ -122,55 +149,25 @@ function CoachMark({ step, position, onNext, onSkip, onGo, gift }: { step: TourS
             ) : null}
           </>
         ) : (
-          <div className="tour-veil" style={{ inset: 0 }} />
+          <div className="tour-veil dim" style={{ inset: 0 }} />
         )
       ) : null}
-      <div
+      <PerkinsCard
+        ref={cardRef}
         className={`tour-card ${step.kind}`}
-        style={cardStyle}
+        style={style}
         role={modal ? 'dialog' : 'region'}
         aria-modal={modal || undefined}
         aria-label={t.label}
         aria-live={modal ? undefined : 'polite'}
-      >
-        <span className="tour-avatar" aria-hidden="true">
-          <Icon name="radar" />
-        </span>
-        <div className="tour-body">
-          <p className="tour-who">PERKINS</p>
-          <p className="tour-text">{step.text({ gift })}</p>
-          {step.kind === 'action' && !step.go ? (
-            <p className="tour-hint">
-              <span className="tour-hand" aria-hidden="true">
-                <Icon name="target" />
-              </span>
-              {docked ? t.inPanel : t.doIt}
-            </p>
-          ) : null}
-          <div className="tour-foot">
-            <span className="tour-count">{t.count(position, COUNTED.length)}</span>
-            <span className="tour-dots" aria-hidden="true">
-              {COUNTED.map((s, i) => (
-                <i key={s.id} className={i < position ? 'on' : undefined} />
-              ))}
-            </span>
-          </div>
-          <div className="tour-actions">
-            <button type="button" className="lip pill small tour-skip-btn" onClick={onSkip}>
-              {t.skip}
-            </button>
-            {step.go ? (
-              <button type="button" className="lip pill pill-solar" onClick={onGo} ref={nextRef}>
-                {step.go.label}
-              </button>
-            ) : step.kind === 'info' ? (
-              <button type="button" className="lip pill pill-solar" onClick={onNext} ref={nextRef}>
-                {t.next}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </div>
+        size={docked ? 'compact' : 'normal'}
+        chapter={t.chapters[step.chapter]}
+        text={step.text({ gift })}
+        hint={hint}
+        next={button}
+        nextRef={nextRef}
+        secondary={{ label: t.skip, onClick: onSkip }}
+      />
     </div>,
     document.body,
   );
@@ -189,6 +186,7 @@ export function TourProvider() {
   const [place, setPlace] = useState<{ chapter: TutorialChapter | null; id: string | null }>({ chapter: null, id: null });
   const [asking, setAsking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
   const chapter = v?.chapter ?? 'done';
   const here = place.chapter === chapter ? place.id : null;
   const steps = useMemo(() => chapterSteps(chapter, here, onboarding.data), [chapter, here, onboarding.data]);
@@ -198,7 +196,13 @@ export function TourProvider() {
   const advanceChapter = useCallback(() => {
     const next = TUTORIAL_CHAPTERS[TUTORIAL_CHAPTERS.indexOf(chapter) + 1] ?? 'done';
     update.mutate({ action: 'advance', chapter: next });
-    setToast(next === 'done' ? t.finished : t.chapterDone(t.chapters[chapter] ?? ''));
+    if (next === 'done') {
+      setCelebrate(true);
+      playPerkins('finish');
+    } else {
+      setToast(t.chapterDone(t.chapters[chapter] ?? ''));
+      playPerkins('chapter');
+    }
     setPlace({ chapter: next, id: null });
   }, [chapter, update]);
   const next = useCallback(() => {
@@ -238,11 +242,10 @@ export function TourProvider() {
   }, [active, chapter]);
 
   const hiddenHere = pathname.startsWith('/admin') || pathname === '/sonda' || pathname === '/entrar' || pathname === '/crear-cuenta';
-  const position = step ? COUNTED.findIndex((s) => s.id === step.id) + 1 : 0;
   return (
     <>
       {active && step && !asking && !hiddenHere && !step.hidden && pathname === step.route && !(chapter === 'station' && update.isPending) ? (
-        <CoachMark key={step.id} step={step} position={position} gift={v?.gift ?? 0} onNext={next} onSkip={() => setAsking(true)} onGo={() => step.go && navigate(step.go.to)} />
+        <CoachMark key={step.id} step={step} gift={v?.gift ?? 0} onNext={next} onSkip={() => setAsking(true)} onGo={() => step.go && navigate(step.go.to)} />
       ) : null}
       {active && step && !hiddenHere && pathname !== step.route && pathname !== CHAPTER_ROUTE[chapter] ? (
         <Link to={CHAPTER_ROUTE[chapter]} className="lip pill tour-pill">
@@ -261,6 +264,7 @@ export function TourProvider() {
           <span>{toast}</span>
         </div>
       ) : null}
+      {celebrate ? <PerkinsCelebration title={t.finished} text={t.finishedText} ok={t.finishedOk} onClose={() => setCelebrate(false)} /> : null}
       {asking ? (
         <Dialog title={t.skipTitle} role="alertdialog" className="tour-skip" onClose={() => setAsking(false)}>
           <p>{t.skipText}</p>
