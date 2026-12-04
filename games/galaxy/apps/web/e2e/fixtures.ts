@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { TUTORIAL_TIPS } from '@galaxy/shared';
+import type { TutorialTip } from '@galaxy/shared';
 import { expect, type Locator, type Page, test as base } from '@playwright/test';
 
 // Rate limits live in the database per client IP (registration, login, pulls). Every test gets its own address, so
@@ -26,6 +26,10 @@ export const test = base.extend<{ freshIp: void; classicReveal: void }>({
   ],
 });
 
+// Types only from the shared package here: its code brings the engine's JSON, which Playwright's loader refuses. The
+// record makes the compiler ask for every tip the server knows.
+const TIPS: Record<TutorialTip, true> = { taller: true, colisionador: true, laboratorio: true, comunicaciones: true, planetario: true, temporada: true };
+
 /**
  * A new account gets the guided tour (polish phase 3); a test about something else leaves it, as a player can. PERKINS's
  * tips (tutorial v2) would then open over the screens a spec plays, so they are kept as seen too, as after a first visit.
@@ -34,7 +38,7 @@ export async function skipTutorial(page: Page): Promise<void> {
   const headers = { origin: new URL(page.url()).origin };
   const res = await page.request.put('/galaxy/api/tutorial', { data: { action: 'skip' }, headers });
   expect(res.status()).toBe(200);
-  for (const id of TUTORIAL_TIPS) {
+  for (const id of Object.keys(TIPS)) {
     const tip = await page.request.put('/galaxy/api/tutorial', { data: { action: 'tip', id }, headers });
     expect(tip.status()).toBe(200);
   }
