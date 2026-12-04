@@ -74,6 +74,22 @@ for (const [w, h] of [
     if (import.meta.env['VITE_TOUR_SHOTS']) await page.screenshot({ path: `__shots__/perkins-cards-${w}.png` });
   });
 
+  test(`la tarjeta del tour acoplada va abajo a la derecha a ${w}×${h}`, async () => {
+    await page.viewport(w, h);
+    mount(Fragment, {
+      children: createElement(
+        'div',
+        { className: 'tour docked' },
+        createElement(PerkinsCard, { className: 'tour-card action', style: { right: 24, bottom: 24 }, size: 'compact', text: t.scanner.reveal, chapter: t.chapters.scanner, secondary: { label: t.skip, onClick: () => {} } }),
+      ),
+    });
+    await wait(600);
+    const r = document.querySelector<HTMLElement>('.tour-card')!.getBoundingClientRect();
+    expect(Math.round(w - r.right)).toBe(24);
+    expect(Math.round(h - r.bottom)).toBe(24);
+    expect(r.top).toBeGreaterThan(0);
+  });
+
   test(`la radio de la incursión y la celebración final a ${w}×${h}`, async () => {
     await page.viewport(w, h);
     const host = mount(Fragment, {
