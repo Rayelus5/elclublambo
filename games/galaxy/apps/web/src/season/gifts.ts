@@ -32,7 +32,7 @@ export function giftsReward(gifts: readonly Gift[], view: GiftView): Reward {
       if (g.currency === 'coins' || g.currency === 'dust' || g.currency === 'signal') out[g.currency] += g.amount;
       else if (g.currency.startsWith('signal:')) out.eventSignals += g.amount;
       else if (g.currency.startsWith('season:')) out.shards += g.amount;
-      else out.cards!.push({ kind: 'resource', name: giftWords(g, view) });
+      else out.cards!.push({ kind: 'resource', name: giftWords(g, view), res: g.currency });
     } else if (g.kind === 'cosmetic') out.cards!.push({ kind: g.piece, name: pieceName(g.piece, g.id, view.cosmetics) });
     else if (g.kind === 'galaxy') out.cards!.push({ kind: 'galaxy', name: giftWords(g, view), tier: g.tier });
     else if (g.kind === 'probe') out.cards!.push({ kind: 'probe', name: view.probes.find((p) => p.id === g.probe)?.name ?? g.probe });

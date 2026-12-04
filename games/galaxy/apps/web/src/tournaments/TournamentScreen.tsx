@@ -30,6 +30,7 @@ import { Celebration } from '../ui/Celebration';
 import { Countdown } from '../ui/Countdown';
 import { Icon, type IconName } from '../ui/Icon';
 import { useReducedMotion } from '../ui/motion';
+import { resourceIcon } from '../ui/resources';
 import { CashBadge, EntryAction, MyStatus, StateChip, toCollect, TournamentArt, useEntryFlow } from './parts';
 import { autoNote, ChoiceDialog, ChoiceTile } from './SkinChoice';
 import { dateTime, feeWords, isBest, rewardOf } from './words';
@@ -57,7 +58,7 @@ function ruleLines(d: TournamentDetail, names: ReturnType<typeof useContentNames
   if (d.filters.mode === 'coop') out.push({ icon: 'clan', text: t.onlyCoop });
   if (d.filters.minLevel !== null) out.push({ icon: 'up', text: t.minLevel(d.filters.minLevel) });
   if (d.maxEntrants !== null) out.push({ icon: 'clan', text: t.cap(d.maxEntrants) });
-  if (d.entry) out.push({ icon: 'coin', text: t.feeRule(feeWords(d.entry)) });
+  if (d.entry) out.push({ icon: resourceIcon(d.entry.currency), text: t.feeRule(feeWords(d.entry)) });
   if (d.exclusive) out.push({ icon: 'lock', text: t.exclusiveHint });
   out.push({ icon: 'exit', text: t.leaveRule });
   out.push({ icon: 'shield', text: t.cleanRule });
@@ -592,7 +593,7 @@ export function TournamentScreen() {
                     {t.entrants(d.entrants, d.maxEntrants)}
                   </span>
                   <span className="tn-chip">
-                    <Icon name="coin" />
+                    <Icon name={d.entry ? resourceIcon(d.entry.currency) : 'coin'} />
                     {d.entry ? t.fee(feeWords(d.entry)) : t.free}
                   </span>
                 </div>

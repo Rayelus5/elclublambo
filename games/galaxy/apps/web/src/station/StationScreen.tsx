@@ -11,6 +11,7 @@ import { MailboxDialog } from '../mail/Mailbox';
 import { useUi } from '../state/ui';
 import { Dialog } from '../ui/Dialog';
 import { Icon, type IconName } from '../ui/Icon';
+import { resourceIcon, resourceLook, type ResourceTone } from '../ui/resources';
 import { roomSheet, roomSheetUrl } from './art';
 import { HomeLink } from '../ui/BackLink';
 import { WalletBar } from '../hub/WalletBar';
@@ -22,6 +23,9 @@ import { emitTour } from '../tour/bus';
 // with the new view.
 
 const t = copy.station;
+// What the rooms cost and the refinery makes (DESIGN_SYSTEM §2.1 «Recursos»).
+const COMPONENTS = resourceLook('components');
+const COINS = resourceLook('coins');
 
 /** Where each working tool leads (Comunicaciones opens its panel instead). The hangar room is the probes' Taller. */
 const SCREEN: Partial<Record<RoomId, string>> = { scanner: '/escaner', planetarium: '/planetario', hangar: '/taller', collider: '/coleccion', lab: '/laboratorio', archive: '/codice', trophies: '/trofeos' };
@@ -83,10 +87,11 @@ function PanelHead({ room, lead }: { room: StationRoomView; lead: string }) {
   );
 }
 
-function Stat({ icon, label, value }: { icon: IconName; label: string; value: string }) {
+/** A figure of a room; `res`, one about a resource, takes its icon and colour (DESIGN_SYSTEM §2.1 «Recursos»). */
+function Stat({ icon, res, label, value }: { icon?: IconName; res?: ResourceTone; label: string; value: string }) {
   return (
-    <div className="panel-stat">
-      <Icon name={icon} />
+    <div className={res ? `panel-stat ${resourceLook(res).className}` : 'panel-stat'}>
+      <Icon name={res ? resourceIcon(res) : (icon ?? 'station')} />
       <span>
         <small>{label}</small>
         <b>{value}</b>
@@ -125,14 +130,15 @@ function Upgrade({ room, view }: { room: StationRoomView; view: StationView }) {
           ))}
         </ul>
       ) : null}
+      {/* The cost in its resources' icons and colours; the button keeps the wrench: it is the action. */}
       <div className="panel-cost">
-        <span className={short.components > 0 ? 'short' : undefined}>
-          <Icon name="wrench" />
+        <span className={`${COMPONENTS.className}${short.components > 0 ? ' short' : ''}`}>
+          <Icon name={COMPONENTS.icon} />
           {fmt(components)}
         </span>
         {coins > 0 ? (
-          <span className={short.coins > 0 ? 'short' : undefined}>
-            <Icon name="coin" />
+          <span className={`${COINS.className}${short.coins > 0 ? ' short' : ''}`}>
+            <Icon name={COINS.icon} />
             {fmt(coins)}
           </span>
         ) : null}
@@ -180,8 +186,8 @@ function RefineryPanel({ view, onClose }: { view: StationView; onClose: () => vo
     <Dialog title={t.rooms.refinery} onClose={onClose} className="station-panel">
       <PanelHead room={room} lead={t.refinery.lead} />
       <div className="panel-stats">
-        <Stat icon="cube" label={t.refinery.rateLabel} value={t.refinery.rate(r.rate)} />
-        <Stat icon="wrench" label={t.refinery.ready} value={fmt(r.ready)} />
+        <Stat res="material" label={t.refinery.rateLabel} value={t.refinery.rate(r.rate)} />
+        <Stat res="components" label={t.refinery.ready} value={fmt(r.ready)} />
         <Stat icon="station" label={t.refinery.capacityLabel} value={fmt(r.capacity)} />
       </div>
       <div className="panel-meter">
@@ -198,7 +204,7 @@ function RefineryPanel({ view, onClose }: { view: StationView; onClose: () => vo
       </div>
       {r.ready > 0 ? (
         <button type="button" className="lip pill pill-solar panel-primary" disabled={collect.isPending} onClick={() => collect.mutate()}>
-          <Icon name="wrench" />
+          <Icon name={COMPONENTS.icon} />
           <span>{t.refinery.collect(r.ready)}</span>
         </button>
       ) : null}
@@ -216,7 +222,7 @@ function RefineryPanel({ view, onClose }: { view: StationView; onClose: () => vo
               </button>
             ))}
             <button type="button" className="lip pill panel-load-go" disabled={amount < 1 || load.isPending} onClick={() => load.mutate(amount)}>
-              <Icon name="cube" />
+              <Icon name={resourceIcon('material')} />
               <span>{t.refinery.loadN(amount)}</span>
             </button>
           </div>
@@ -266,7 +272,7 @@ function AntennaPanel({ view, onClose }: { view: StationView; onClose: () => voi
         <>
           <div className="panel-stats">
             <Stat icon="radar" label={t.antenna.rateLabel} value={t.antenna.rate(a.rate)} />
-            <Stat icon="ticket" label={t.antenna.waiting} value={t.antenna.accrued(a.accrued)} />
+            <Stat res="signal" label={t.antenna.waiting} value={t.antenna.accrued(a.accrued)} />
           </div>
           <div className="panel-meter">
             <span className="panel-bar-label">
@@ -282,7 +288,7 @@ function AntennaPanel({ view, onClose }: { view: StationView; onClose: () => voi
           </div>
           {a.accrued > 0 ? (
             <button type="button" className="lip pill pill-solar panel-primary" disabled={collect.isPending} onClick={() => collect.mutate()}>
-              <Icon name="ticket" />
+              <Icon name={resourceIcon('signal')} />
               <span>{t.antenna.collectN(a.accrued)}</span>
             </button>
           ) : null}

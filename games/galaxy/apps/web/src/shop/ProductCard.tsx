@@ -1,18 +1,18 @@
 import { SHOP_CURRENCIES, type ShopAmounts, type ShopProductView } from '@galaxy/shared';
 import { type CSSProperties, useRef, useState } from 'react';
 import { copy } from '../copy/es';
-import { Icon, type IconName } from '../ui/Icon';
+import { Icon } from '../ui/Icon';
+import { resourceIcon } from '../ui/resources';
 import { PieceArt } from '../cosmetics/PieceArt';
 import { artOf, SPRITE } from './art';
 import { eur, usePackArt } from './art-hooks';
 import { lastSaleDay, ownedCount, SetArt } from './SetArt';
 
 // A product of the shop (shop and lab plan, F5; the approved F0 mockup): its art, name, what it gives (with its gift
-// and, now, its extra), its badge and its price on the button. A product this account cannot buy says why and its
+// and, now, its extra; each currency with its icon from the resource registry), its badge and its price on the button. A product this account cannot buy says why and its
 // button is off.
 
 const t = copy.shop;
-export const CURRENCY_ICON: Record<keyof ShopAmounts, IconName> = { coins: 'coin', dust: 'dust', components: 'wrench' };
 
 /** Whether a set gives only probe skins (2026-11-17). */
 export const allSkins = (p: Pick<ShopProductView, 'pieces'>) => !!p.pieces?.every((x) => x.kind === 'skin');
@@ -104,7 +104,7 @@ export function ProductCard({ product, index, firstPercent, reduced, onBuy }: { 
       ) : single ? (
         <>
           <span className={`pack-amount cur-${single}`}>
-            <Icon name={CURRENCY_ICON[single]} />
+            <Icon name={resourceIcon(single)} />
             {t.amounts[single](product.total[single])}
           </span>
           <span className="pack-bonus">{product.bonus[single] > 0 ? t.gift(product.base[single] - product.bonus[single], product.bonus[single]) : null}</span>
@@ -115,7 +115,7 @@ export function ProductCard({ product, index, firstPercent, reduced, onBuy }: { 
           <span className="pack-amount several">
             {given.map((c) => (
               <span key={c} className={`cur-${c}`}>
-                <Icon name={CURRENCY_ICON[c]} />
+                <Icon name={resourceIcon(c)} />
                 {t.amounts[c](product.total[c])}
               </span>
             ))}

@@ -7,7 +7,7 @@ import { useReducedMotion } from '../ui/motion';
 import { SpriteLoop } from '../ui/SpriteLoop';
 import { currencyLook, type GiftCatalog, giftWords } from './words';
 
-// A gift drawn (mail v2, P3; the owner: «muy intuitiva y visual»): a currency's coin in its colour, the piece itself
+// A gift drawn (mail v2, P3; the owner: «muy intuitiva y visual»): a currency's icon in its colour, the piece itself
 // (the avatar, the frame round a face, the title in its style, the skin moving), a sealed galaxy card in its tier's
 // colour with its finish's sheen, the probe flying, XP and season points as badges. Always next to its words: the
 // drawing alone is decoration.
@@ -27,9 +27,10 @@ export function GiftArt({ gift, catalog, compact = false }: { gift: Gift; catalo
     );
   switch (gift.kind) {
     case 'currency': {
+      // Its resource's icon and colour, the same as in the wallet (DESIGN_SYSTEM §2.1 «Recursos»).
       const look = currencyLook(gift.currency, catalog);
       return (
-        <span className={`gift-ico k-${look.tone}`} aria-hidden="true">
+        <span className={`gift-ico ${look.className}`} aria-hidden="true">
           <Icon name={look.icon} />
         </span>
       );

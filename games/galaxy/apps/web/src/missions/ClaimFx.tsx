@@ -3,21 +3,22 @@ import { type CSSProperties, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { copy } from '../copy/es';
 import { Icon, type IconName } from '../ui/Icon';
+import { resourceIcon, type ResourceTone } from '../ui/resources';
 import type { Reward, RewardCard } from './ready';
 
 // The reward flying to the wallet (open beta): from the «Recoger» pressed, a few chips of each currency it gives arc
-// up to that currency in the wallet, one after another; the wallet then counts up. Any wallet marked `data-wallet` is
-// a target (Missions and the season screen, season shop plan PR 4), the season currency flies as its shard, and a
-// piece (title, frame, avatar, skin) has nowhere to fly: it pops where it was collected as a little card with its
-// name and fades. A season's gifts of any kind (plan «temporadas como fichas», PR 4) pop the same way: a galaxy in its
-// tier's colour, a probe, a resource the wallet does not show. Nothing with reduced motion.
+// up to that currency in the wallet, one after another, with its icon and colour from the resource registry; the
+// wallet then counts up. Any wallet marked `data-wallet` is a target (Missions and the season screen, season shop plan
+// PR 4), the season currency flies as its shard, and a piece (title, frame, avatar, skin) has nowhere to fly: it pops
+// where it was collected as a little card with its name and fades. A season's gifts of any kind (plan «temporadas como
+// fichas», PR 4) pop the same way: a galaxy in its tier's colour, a probe, a resource the wallet does not show.
+// Nothing with reduced motion.
 
-type Kind = 'coins' | 'dust' | 'signal' | 'event-signal' | 'shards';
+type Kind = Extract<ResourceTone, 'coins' | 'dust' | 'signal' | 'event-signal' | 'shards'>;
 type Chip = { id: number; kind: Kind; x: number; y: number; dx: number; dy: number; delay: number };
 type PieceKind = RewardCard['kind'];
-type Piece = { id: number; kind: PieceKind; name: string; tier?: string; x: number; y: number; delay: number };
+type Piece = { id: number; kind: PieceKind; name: string; tier?: string; res?: string; x: number; y: number; delay: number };
 
-const ICON: Record<Kind, IconName> = { coins: 'coin', dust: 'dust', signal: 'ticket', 'event-signal': 'ticket', shards: 'shard' };
 const PIECE_ICON: Record<PieceKind, IconName> = { title: 'starOn', frame: 'trophy', avatar: 'trophy', skin: 'probe', galaxy: 'comet', probe: 'probe', resource: 'cube' };
 /** The cards worth a celebration: a piece, a galaxy, a probe (a resource is not). */
 export const BIG_CARDS: ReadonlySet<PieceKind> = new Set(['title', 'frame', 'avatar', 'skin', 'galaxy', 'probe']);
@@ -90,12 +91,12 @@ export function useClaimFx(reduced: boolean) {
                 className={`claim-chip ${c.kind}`}
                 style={{ left: `${c.x}px`, top: `${c.y}px`, '--dx': `${c.dx}px`, '--dy': `${c.dy}px`, animationDelay: `${c.delay}ms` } as CSSProperties}
               >
-                <Icon name={ICON[c.kind]} />
+                <Icon name={resourceIcon(c.kind)} />
               </span>
             ))}
             {pieces.map((p) => (
               <span key={p.id} className={`claim-piece ${p.kind}`} data-tier={p.tier} style={{ left: `${p.x}px`, top: `${p.y}px`, animationDelay: `${p.delay}ms` }}>
-                <Icon name={PIECE_ICON[p.kind]} />
+                <Icon name={p.kind === 'resource' && p.res ? resourceIcon(p.res) : PIECE_ICON[p.kind]} />
                 <small>{copy.missions.piece[p.kind]}</small>
                 <b>{p.name}</b>
               </span>

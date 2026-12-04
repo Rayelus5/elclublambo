@@ -49,6 +49,17 @@
   --color-iris-2: #6fe3ff;
   --color-iris-3: #ffc94a;
   --color-iris-4: #b39dff;
+  /* One colour per resource, the same on every screen (DESIGN_SYSTEM §2.1 «Recursos», the owner's table of 2026-12-04):
+     anything that paints a resource uses these (or the `res-<tone>` classes), never its family's token or a loose hex.
+     They follow their family, so the colour-blind palettes reach them too. */
+  --color-res-coins: var(--color-solar);
+  --color-res-dust: var(--color-uv-soft);
+  --color-res-signal: var(--color-nova);
+  --color-res-material: var(--color-solar-2);
+  --color-res-components: var(--color-terminal);
+  --color-res-shards: var(--color-sky);
+  /* Sky is deep: the shards' words and numbers take this lighter tone on the dark panels. */
+  --color-res-shards-text: #8ea4ff;
   --font-display: 'Bungee', sans-serif;
   --font-sans: 'Fredoka', system-ui, sans-serif;
   --font-braille: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', monospace;
@@ -388,13 +399,17 @@
   :where(:root[data-motion='reduced']) { .avatar-art.anim, .avatar-frame.anim { animation: none; } }
   .res { display: inline-flex; align-items: center; gap: 7px; height: 38px; white-space: nowrap; padding: 0 14px 0 10px; border-radius: 99px; background: rgb(0 0 0 / .28); font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; }
   .res .ico { font-size: 20px; }
-  .res.dust { color: var(--color-ice); }
-  .res.coins { color: var(--color-solar); }
-  .res.signal { color: var(--color-nova); }
-  .res.event-signal { position: relative; color: var(--color-uv-soft); }
-  .res.event-signal .ico { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-uv) 70%, transparent)); }
-  .res.shards { color: var(--color-uv-soft); }
-  .res.shards .ico { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-uv-soft) 60%, transparent)); }
+  /* Each resource in its colour (DESIGN_SYSTEM §2.1 «Recursos»): the icon takes it, the number stays ink. An event's
+     signals are signals, with a Solar star on the ticket; the season's shard glows a little to lift its deep Sky. */
+  .res.dust { color: var(--color-res-dust); }
+  .res.coins { color: var(--color-res-coins); }
+  .res.signal { color: var(--color-res-signal); }
+  .res.event-signal { position: relative; color: var(--color-res-signal); }
+  .res.event-signal .ico { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-res-signal) 55%, transparent)); }
+  .res.material { color: var(--color-res-material); }
+  .res.components { color: var(--color-res-components); }
+  .res.shards { color: var(--color-res-shards); }
+  .res.shards .ico { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-res-shards) 75%, transparent)); }
   .res.event-signal::after { content: ''; position: absolute; inset-block-start: 6px; inset-inline-start: 22px; inline-size: 8px; block-size: 8px; background: var(--color-solar); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
   /* With the event ticket (and Discord) the home's bar needs about 1840 px: up to 1859 px its shortcuts keep only their icon. */
   @media (max-width: 1859px) {
@@ -770,7 +785,7 @@
   .fuse-progress .ico { font-size: 26px; color: var(--color-solar); }
   .fuse-progress b { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .fuse-progress span { color: var(--color-ink-soft); font-size: 15px; }
-  .fuse-cost { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-weight: 600; font-size: 15px; color: var(--color-ice); }
+  .fuse-cost { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-weight: 600; font-size: 15px; color: var(--color-res-dust); }
   .fuse-cost .short { color: var(--color-static); }
   .fuse-actions { display: flex; gap: 10px; }
   .fuse-bar .summary { grid-column: 1 / -1; margin: 0; }
@@ -823,16 +838,16 @@
   .pull-have { display: inline-flex; align-items: center; gap: 12px; font-size: 13.5px; font-weight: 700; color: var(--color-ink-mute); font-variant-numeric: tabular-nums; }
   .pull-have-item { display: inline-flex; align-items: center; gap: 5px; }
   .pull-have-item .ico { font-size: 16px; }
-  .pull-have-signal .ico { color: var(--color-nova); }
-  .pull-have-uv .ico { color: var(--color-uv-soft); }
-  .pull-have-coins .ico { color: var(--color-solar); }
+  .pull-have-signal .ico { color: var(--color-res-signal); }
+  .pull-have-uv .ico { color: var(--color-res-signal); }
+  .pull-have-coins .ico { color: var(--color-res-coins); }
   .pull-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .pull-btn { --r: 18px; --lip-h: 5px; position: relative; display: grid; justify-items: center; align-content: center; gap: 7px; min-block-size: 124px; padding: 12px 6px 11px; color: var(--color-ink); }
   .pull-btn .pull-n { font: 400 22px/1 var(--font-display); color: inherit; }
   .pull-btn .pull-price { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 99px; background: rgb(0 0 0 / .2); font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pull-btn .pull-price .ico { font-size: 15px; }
   .pull-btn.pull-coins .pull-price, .pull-btn.pull-event .pull-price { background: rgb(0 0 0 / .3); }
-  .pull-btn.pull-coins .pull-price .ico { color: var(--color-solar); filter: drop-shadow(0 0 4px rgb(255 201 74 / .6)); }
+  .pull-btn.pull-coins .pull-price .ico { color: var(--color-res-coins); filter: drop-shadow(0 0 4px rgb(255 201 74 / .6)); }
   /* «Mejor precio»: a Nova ribbon over the size that costs least per scan. */
   .pull-btn .pull-best { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 2px 10px; border-radius: 99px; background: linear-gradient(180deg, var(--color-nova), var(--color-nova-2)); color: #fff; font: 700 11px var(--font-sans); white-space: nowrap; box-shadow: 0 2px 0 var(--color-nova-lip), 0 0 14px rgb(255 107 122 / .5); }
   .pull-btn.solar { --lip-c: var(--color-solar-lip); color: var(--color-on-solar); background: linear-gradient(160deg, #ffe17a, var(--color-solar) 45%, var(--color-solar-2)); }
@@ -879,7 +894,7 @@
   .scanner-tab.tab-event > .ico { color: var(--color-solar); }
   .scanner-tab.tab-event[aria-pressed='true'] { --lip-c: var(--color-uv-lip); color: #fff; background: linear-gradient(160deg, #b9a6ff, var(--color-uv) 50%, var(--color-uv-2)); }
   .scanner-tab-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 8px; border-radius: 99px; background: rgb(0 0 0 / .3); color: #fff; font: 800 14px var(--font-sans); }
-  .scanner-tab-badge .ico { font-size: 16px; color: #d7ccff; }
+  .scanner-tab-badge .ico { font-size: 16px; color: var(--color-res-signal); }
   .banner-sub { font-size: 14px; font-weight: 700; color: var(--color-uv-soft); }
   .scanner.is-event .scanner-terminal, .scanner.is-event .scanner-side { background-image: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--color-uv) 30%, transparent), transparent 70%); outline: 2px solid color-mix(in srgb, var(--color-uv-soft) 40%, transparent); outline-offset: -2px; }
   /* As tall as the deep scanner's (the owner, 2026-11-17); only its bezel turns violet. */
@@ -1466,9 +1481,10 @@
   .hud-right { justify-self: end; display: flex; align-items: center; gap: 14px; }
   .hud-res { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 16px; }
   .hud-res .ico { font-size: 20px; }
-  .hud-res.coin .ico { color: var(--color-solar); }
-  .hud-res.dust .ico { color: var(--color-ice); }
-  .hud-res.components .ico { color: var(--color-terminal); }
+  .hud-res.coin .ico { color: var(--color-res-coins); }
+  .hud-res.dust .ico { color: var(--color-res-dust); }
+  .hud-res.components .ico { color: var(--color-res-components); }
+  .hud-res.signals .ico { color: var(--color-res-signal); }
   .hud-res.kills .ico { color: var(--color-nova); }
   .hud-pause.pill { --lip-h: 3px; width: 44px; height: 44px; padding: 0; justify-content: center; }
   .hud-kit { position: absolute; left: 20px; bottom: 18px; display: grid; gap: 8px; }
@@ -1551,6 +1567,7 @@
   .panel-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 0 0 14px; }
   .panel-stat { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgb(0 0 0 / .25); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .05); }
   .panel-stat > .ico { font-size: 22px; color: var(--color-terminal); flex: none; }
+  .panel-stat[class*='res-'] > .ico { color: var(--k); }
   .panel-stat span { display: grid; min-inline-size: 0; }
   .panel-stat small { color: var(--color-ink-mute); font-size: 12px; font-weight: 700; }
   .panel-stat b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1558,7 +1575,7 @@
   .panel-meter .panel-bar-label { display: flex; justify-content: space-between; color: var(--color-ink-soft); font-size: 14px; font-weight: 600; }
   .panel-meter .panel-bar-label b { color: var(--color-ink); font-variant-numeric: tabular-nums; }
   .panel-meter small { color: var(--color-ink-mute); font-size: 13px; }
-  .panel-bar.signal i { background: linear-gradient(90deg, var(--color-nova), #ff9aa8); }
+  .panel-bar.signal i { background: linear-gradient(90deg, var(--color-res-signal), #ff9aa8); }
   .station-panel .panel-primary { display: flex; inline-size: 100%; justify-content: center; margin: 0 0 14px; height: 50px; font-size: 17px; }
   .panel-load, .panel-upgrade { display: grid; gap: 10px; padding: 14px; margin-block-end: 12px; border-radius: 16px; background: rgb(0 0 0 / .22); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .05); }
   .panel-load h3, .panel-upgrade h3 { margin: 0; font-size: 15px; color: var(--color-ink-soft); }
@@ -1577,7 +1594,7 @@
   .panel-compare b { color: var(--color-terminal); }
   .panel-cost { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .panel-cost > span { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; }
-  .panel-cost > span .ico { font-size: 18px; color: var(--color-solar); }
+  .panel-cost > span .ico { font-size: 18px; color: var(--k, var(--color-solar)); }
   .panel-cost > span.short { color: var(--color-static); }
   .station-panel .panel-cost .station-upgrade { margin: 0 0 0 auto; }
   .panel-maxed { margin: 0 0 12px; color: var(--color-terminal); font-weight: 700; }
@@ -1597,11 +1614,9 @@
   .station-panel .panel-lead { margin: 0; color: var(--color-ink-soft); line-height: 1.5; }
   .panel-bar-label { display: block; font-size: 13px; font-weight: 700; color: var(--color-ink-soft); font-variant-numeric: tabular-nums; }
   .panel-bar { display: block; height: 10px; border-radius: 999px; background: rgb(0 0 0 / .4); overflow: hidden; }
-  .panel-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-solar-2), var(--color-solar)); }
+  .panel-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-res-material), var(--color-solar)); }
   .panel-note { margin: 0 0 12px; font-size: 14px; color: var(--color-ink-mute); }
   .panel-upgrade .panel-note { margin: 0; }
-  .res.material .ico { color: #ff9a3c; }
-  .res.components .ico { color: var(--color-terminal); }
   /* Always two decks of five; only a narrow window stacks them in two columns. */
   @media (max-width: 1100px) { .station-decks { gap: 10px 8px; } }
   @media (max-width: 760px) { .station-decks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -1916,7 +1931,7 @@
   .af-tiers i[data-tier='rare'] { --tier-c: var(--color-tier-rare); }
   .af-tiers i[data-tier='epic'] { --tier-c: var(--color-tier-epic); }
   .af-tiers i[data-tier='legendary'] { --tier-c: var(--color-tier-legendary); }
-  .af-dust { display: inline-flex; align-items: center; gap: 4px; color: var(--color-ice); font-weight: 700; }
+  .af-dust { display: inline-flex; align-items: center; gap: 4px; color: var(--color-res-dust); font-weight: 700; }
   .af-dust .ico { inline-size: 16px; block-size: 16px; }
   .af-total { font-weight: 800; margin: 12px 0 0; }
   .af-empty { color: var(--color-ink-soft); margin: 0; }
@@ -1982,7 +1997,8 @@
   .results-paid h3 { width: 100%; }
   .result-paid { display: inline-flex; align-items: center; gap: 8px; font: 400 32px var(--font-display); }
   .result-paid .ico { font-size: 30px; }
-  .result-paid.coins .ico { color: var(--color-solar); } .result-paid.dust .ico { color: var(--color-ice); } .result-paid.signal .ico { color: var(--color-nova); }
+  .result-paid.coins .ico { color: var(--color-res-coins); } .result-paid.dust .ico { color: var(--color-res-dust); } .result-paid.signal .ico { color: var(--color-res-signal); }
+  .result-paid.material .ico { color: var(--color-res-material); } .result-paid.components .ico { color: var(--color-res-components); }
   .results-actions { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
   .results.sending { padding-top: 12vh; }
 
@@ -2164,9 +2180,6 @@
   .lb-prize-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; }
   .lb-prize { --k: var(--color-solar); display: inline-flex; align-items: center; gap: 4px; max-inline-size: 100%; box-sizing: border-box; padding: 2px 8px 2px 5px; border-radius: 99px; background: color-mix(in oklab, var(--k) 14%, transparent); color: color-mix(in oklab, var(--k) 55%, var(--color-ink)); font-size: 12px; font-weight: 700; line-height: 18px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .lb-prize .ico { inline-size: 14px; block-size: 14px; flex: none; color: var(--k); }
-  .lb-prize.k-dust { --k: var(--color-ice); }
-  .lb-prize.k-signal { --k: var(--color-nova); }
-  .lb-prize.k-shards { --k: var(--color-uv-soft); }
   .lb-prize.k-cosmetic { --k: var(--color-terminal); }
   .lb-prize.none { --k: var(--color-ink-mute); }
   .lb-podium-prize { background: radial-gradient(90% 120% at 0% 0%, rgb(255 201 74 / .12), transparent 70%); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--color-solar) 30%, transparent); }
@@ -3035,9 +3048,9 @@
   .gift.taken .gift-art { animation: none; filter: saturate(.5) brightness(.85); }
   .gift-items { grid-area: items; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .gift-item { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: rgb(0 0 0 / .25); font-weight: 700; color: var(--color-ink); }
-  .gift-item.coins .ico { color: var(--color-solar); }
-  .gift-item.dust .ico { color: var(--color-ice); }
-  .gift-item.signal .ico { color: var(--color-nova); }
+  .gift-item.coins .ico { color: var(--color-res-coins); }
+  .gift-item.dust .ico { color: var(--color-res-dust); }
+  .gift-item.signal .ico { color: var(--color-res-signal); }
   .gift > .pill, .gift-done, .gift .field-error { grid-area: action; }
   .gift-done { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 800; color: var(--color-terminal); }
   /* The economy simulator (DESIGN_SYSTEM §8 quatervicies). */
@@ -4062,9 +4075,9 @@
   @keyframes season-ready { 50% { box-shadow: 0 0 0 4px var(--color-void), 0 0 18px var(--color-solar); } }
   .season-reward-icon { display: grid; place-items: center; inline-size: 48px; block-size: 48px; border-radius: 14px; --k: var(--color-solar); background: color-mix(in oklab, var(--k) 18%, transparent); color: var(--k); }
   .season-reward-icon .ico { inline-size: 28px; block-size: 28px; filter: drop-shadow(0 0 6px color-mix(in oklab, var(--k) 55%, transparent)); }
-  .season-reward-icon.k-dust { --k: var(--color-ice); }
-  .season-reward-icon.k-signal { --k: var(--color-nova); }
-  .season-reward-icon.k-shards { --k: var(--color-uv-soft); }
+  .season-reward-icon.k-dust { --k: var(--color-res-dust); }
+  .season-reward-icon.k-signal { --k: var(--color-res-signal); }
+  .season-reward-icon.k-shards { --k: var(--color-res-shards); }
   .season-reward-icon.k-cosmetic { --k: var(--color-terminal); }
   .season-reward { min-block-size: 2.6em; font-size: 14px; font-weight: 600; line-height: 1.3; }
   /* A prize drawn as its gifts (PR 4 of «temporadas como fichas»): each one's art beside its words, wrapping. */
@@ -4098,8 +4111,8 @@
   .season-shop button:disabled { opacity: .45; filter: grayscale(.5); cursor: default; }
   .results-points .ico { inline-size: 16px; block-size: 16px; vertical-align: -3px; margin-inline-end: 4px; }
   /* A flex row: Tailwind's base makes every svg a block, which in a plain box drops the shard icon below its number. */
-  .results-shards { display: inline-flex; align-items: center; gap: 4px; }
-  .results-shards .ico { margin: 0; vertical-align: 0; }
+  .results-shards { display: inline-flex; align-items: center; gap: 4px; color: var(--color-res-shards-text); }
+  .results-shards .ico { margin: 0; vertical-align: 0; color: var(--color-res-shards); }
   :where(:root[data-motion='reduced']) { .season-track ol > li.ready .season-node { animation: none; } .season-track ol { scroll-behavior: auto; } }
   @media (max-width: 900px) { .season-score { flex-wrap: wrap; } .season-score-next { flex-basis: 100%; margin-inline-start: 0; } }
   /* First steps and the Guía (DESIGN_SYSTEM §8 octovicies). */
@@ -4326,12 +4339,12 @@
   .dissolve-fx.reduced .dissolve-card { animation: dissolve-fade .5s ease both; }
   @keyframes dissolve-fade { 0% { opacity: 1; } 100% { opacity: 0; } }
   .claim-chip { position: fixed; display: grid; place-items: center; inline-size: 26px; block-size: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: rgb(0 0 0 / .45); font-size: 16px; animation: chip-fly .9s cubic-bezier(.5, -0.35, .4, 1) both; }
-  .claim-chip.coins { color: var(--color-solar); box-shadow: 0 0 12px color-mix(in srgb, var(--color-solar) 60%, transparent); }
-  .claim-chip.dust { color: var(--color-uv-soft, #b39dff); box-shadow: 0 0 12px color-mix(in srgb, var(--color-uv) 60%, transparent); }
-  .claim-chip.signal { color: var(--color-nova); box-shadow: 0 0 12px color-mix(in srgb, var(--color-nova) 60%, transparent); }
-  .claim-chip.event-signal { color: var(--color-uv-soft); box-shadow: 0 0 12px color-mix(in srgb, var(--color-uv) 70%, transparent); }
-  /* The season currency: its violet shard (DESIGN_SYSTEM §8 novovicies), in the wallet and in flight. */
-  .claim-chip.shards { color: var(--color-uv-soft); box-shadow: 0 0 12px color-mix(in srgb, var(--color-uv-soft) 65%, transparent); }
+  .claim-chip.coins { color: var(--color-res-coins); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-coins) 60%, transparent); }
+  .claim-chip.dust { color: var(--color-res-dust); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-dust) 60%, transparent); }
+  .claim-chip.signal { color: var(--color-res-signal); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-signal) 60%, transparent); }
+  .claim-chip.event-signal { color: var(--color-res-signal); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-signal) 70%, transparent); }
+  /* The season currency: its Sky shard (DESIGN_SYSTEM §8 novovicies), in the wallet and in flight. */
+  .claim-chip.shards { color: var(--color-res-shards-text); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-shards) 75%, transparent); }
   /* A piece collected (title, frame, avatar, skin) has nowhere to fly: a little Terminal card pops over the button
      with its name, rises a little and fades. */
   .claim-piece { position: fixed; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px; padding: 6px 12px 7px 8px; border-radius: 12px; background: var(--color-panel-2); box-shadow: inset 0 0 0 2px var(--color-terminal), 0 0 18px color-mix(in srgb, var(--color-terminal) 45%, transparent), 0 4px 0 var(--color-panel-lip); white-space: nowrap; translate: -50% -50%; animation: piece-pop 1.8s cubic-bezier(.34, 1.56, .64, 1) both; }
@@ -4532,9 +4545,7 @@
   .news-boost-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--color-ink); overflow-wrap: anywhere; }
   .news-rates { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .news-rate { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgb(0 0 0 / .22); color: var(--color-ink); font-weight: 800; font-size: 15px; }
-  .news-rate .ico { font-size: 18px; color: var(--color-terminal); }
-  .news-rate.coins .ico { color: var(--color-solar); }
-  .news-rate.dust .ico { color: var(--color-ice); }
+  .news-rate .ico { font-size: 18px; color: var(--k, var(--color-terminal)); }
   .news-until { margin: 0; color: var(--color-ink-mute); font-size: 13.5px; font-weight: 600; }
   .news-empty { display: flex; align-items: center; gap: 14px; margin: 14px 0 4px; color: var(--color-ink-soft); }
   .news-empty > .ico { flex: none; font-size: 30px; color: var(--color-ice); }
@@ -5392,9 +5403,9 @@
   .shop-tab { --r: 24px; display: inline-flex; align-items: center; gap: 8px; block-size: 48px; padding: 0 22px; border: 0; background: var(--color-panel); color: var(--color-ink-soft); font: 700 16px var(--font-sans); cursor: pointer; }
   .shop-tab[aria-selected='true'] { background: var(--color-panel-2); color: var(--color-ink); outline: 2px solid var(--color-solar); outline-offset: -2px; }
   .shop-tab:focus-visible { outline: 3px solid var(--color-sky); outline-offset: 2px; }
-  .shop-tab.tone-coins .ico, .cur-coins .ico { color: var(--color-solar); }
-  .shop-tab.tone-dust .ico, .cur-dust .ico { color: var(--color-uv-soft); }
-  .shop-tab.tone-components .ico, .cur-components .ico { color: var(--color-terminal); }
+  .shop-tab.tone-coins .ico, .cur-coins .ico { color: var(--color-res-coins); }
+  .shop-tab.tone-dust .ico, .cur-dust .ico { color: var(--color-res-dust); }
+  .shop-tab.tone-components .ico, .cur-components .ico { color: var(--color-res-components); }
   .shop-tab.tone-packs .ico { color: var(--color-nova); }
   .shop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
   .pack-card { --r: 26px; --lip-h: 7px; --g: rgb(255 201 74 / .22); position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: 18px 18px 20px; text-align: center; background: linear-gradient(180deg, var(--color-panel-2), var(--color-panel)); animation: pack-rise .5s var(--ease-bounce) both; animation-delay: calc(var(--i, 0) * 70ms); }
@@ -5465,7 +5476,7 @@
   .music-now { margin: 14px 0 0; color: var(--color-ink-soft); font-variant-numeric: tabular-nums; }
   .hub-notes .hub-notes-badge { background: var(--color-terminal); color: var(--color-on-terminal); }
   .hub-shop .hub-shop-badge { background: var(--color-nova); color: var(--color-on-nova); box-shadow: 0 0 14px color-mix(in oklab, var(--color-nova) 60%, transparent); }
-  .claim-chip.components { color: var(--color-terminal); box-shadow: 0 0 12px color-mix(in srgb, var(--color-terminal) 60%, transparent); }
+  .claim-chip.components { color: var(--color-res-components); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-components) 60%, transparent); }
   .claim-chip.shop-chip { inline-size: 32px; block-size: 32px; margin: -16px 0 0 -16px; font-size: 20px; }
   @media (max-width: 1400px) {
     .shop-featured { grid-template-columns: 200px minmax(0, 1fr); }
@@ -5565,8 +5576,7 @@
   .lab-side-arrow { color: var(--color-solar); inline-size: 24px; block-size: 24px; stroke-width: 2.6; }
   .lab-side-cost { display: flex; gap: 10px; }
   .lab-side-cost span { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; border-radius: 14px; background: rgb(0 0 0 / .2); font-weight: 700; font-size: 18px; }
-  .lab-side-cost span .ico { color: var(--color-uv-soft); }
-  .lab-side-cost span + span .ico { color: var(--color-terminal); }
+  .lab-side-cost span .ico { color: var(--k, var(--color-res-dust)); }
   .lab-side-cost span.short { color: var(--color-nova); }
   .lab-side-req { margin: 0; font-size: 14px; color: var(--color-ink-soft); }
   .lab-side-season { margin: 0; font-size: 13px; color: var(--color-uv-soft); }
@@ -5792,6 +5802,19 @@
   :is(.mail-type, .mail-type-chip, .letter, .gift-ico).k-nova { --k: var(--color-nova); }
   :is(.mail-type, .mail-type-chip, .letter, .gift-ico).k-uv { --k: var(--color-uv-soft); }
   :is(.mail-type, .mail-type-chip, .letter, .gift-ico).k-ice { --k: var(--color-ice); }
+
+  /* One colour per resource (DESIGN_SYSTEM §2.1 «Recursos»): `res-<tone>` (from ui/resources.ts) gives a gift, a prize
+     chip, a cost or a stat its resource's colour in `--k`. Here, after the mail palette, so a gift's resource wins over
+     its default. An event's signals are signals with a Solar star in the corner, as in the wallet. */
+  .res-coins { --k: var(--color-res-coins); }
+  .res-dust { --k: var(--color-res-dust); }
+  .res-signal { --k: var(--color-res-signal); }
+  .res-event-signal { --k: var(--color-res-signal); }
+  .res-material { --k: var(--color-res-material); }
+  .res-components { --k: var(--color-res-components); }
+  .res-shards { --k: var(--color-res-shards); }
+  .lb-prize.res-shards { color: var(--color-res-shards-text); }
+  .gift-ico.res-event-signal::after { content: ''; position: absolute; inset-block-start: 3px; inset-inline-end: 3px; inline-size: 10px; block-size: 10px; background: var(--color-solar); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
 
   /* The compose form: the form on the left, the letter as the player sees it beside it on wide screens. */
   .comms-compose-grid { display: grid; gap: 20px; }
@@ -6218,6 +6241,7 @@
   .tn-points { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
   .tn-points li { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgb(255 255 255 / .04); font-size: 15.5px; line-height: 1.35; }
   .tn-points li .ico { inline-size: 38px; block-size: 38px; padding: 9px; box-sizing: border-box; border-radius: 12px; background: color-mix(in oklab, var(--color-solar) 16%, transparent); color: var(--color-solar); }
+  .tn-points li[class*='res-'] .ico { background: color-mix(in oklab, var(--k) 16%, transparent); color: var(--k); }
   .tn-points li.warn .ico { background: color-mix(in oklab, var(--color-nova) 16%, transparent); color: var(--color-nova); }
   .tn-short { margin: 12px 0 0; font-weight: 700; color: var(--color-nova); }
   .tn-dialog .modal-actions .pill .ico { inline-size: 20px; block-size: 20px; }

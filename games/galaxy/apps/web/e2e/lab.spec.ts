@@ -52,9 +52,9 @@ test('el laboratorio: repararlo, comprar Blindaje reforzado y salir con su vida'
   await page.getByRole('button', { name: /^Blindaje reforzado, nivel 0 de 5/ }).click();
   await page.getByRole('complementary', { name: 'Blindaje reforzado' }).getByRole('button', { name: 'Mejorar a nivel 1' }).click();
   await expect(page.getByRole('button', { name: /^Blindaje reforzado, nivel 1 de 5/ })).toBeVisible();
-  // Propulsores opens (it needs Blindaje reforzado); the wallet is empty now, so it waits for material.
+  // Propulsores opens (it needs Blindaje reforzado); the wallet is empty now, so it waits for resources.
   await page.getByRole('button', { name: /^Propulsores, nivel 0 de 5, disponible/ }).click();
-  await expect(page.getByRole('complementary', { name: 'Propulsores' }).getByRole('button', { name: 'Te falta material' })).toBeDisabled();
+  await expect(page.getByRole('complementary', { name: 'Propulsores' }).getByRole('button', { name: 'Te faltan recursos' })).toBeDisabled();
   // The list is one press away, the same tree.
   await page.getByRole('button', { name: 'Lista', exact: true }).click();
   await expect(page.getByRole('list', { name: 'Sonda' }).locator('.lab-node').filter({ has: page.getByText('Blindaje reforzado', { exact: true }) })).toContainText('Nivel 1 de 5');

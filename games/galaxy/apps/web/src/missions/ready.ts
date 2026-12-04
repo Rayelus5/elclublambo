@@ -6,7 +6,8 @@ export type MissionTab = 'daily' | 'weekly' | 'season' | 'events' | 'achievement
 export const MISSION_TABS: MissionTab[] = ['daily', 'weekly', 'season', 'events', 'achievements'];
 
 /** What pops as a card where a reward is collected: a piece, a galaxy, a probe or a resource the wallet does not show. */
-export type RewardCard = { kind: 'title' | 'frame' | 'avatar' | 'skin' | 'galaxy' | 'probe' | 'resource'; name: string; tier?: string };
+/** `res`: a resource card's currency (material or components), for its icon. */
+export type RewardCard = { kind: 'title' | 'frame' | 'avatar' | 'skin' | 'galaxy' | 'probe' | 'resource'; name: string; tier?: string; res?: string };
 
 /**
  * What a reward gives; the season's ones add their currency (`shards`), an avatar and a probe skin (season shop plan,

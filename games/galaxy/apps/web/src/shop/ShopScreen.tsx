@@ -10,6 +10,7 @@ import { Countdown } from '../ui/Countdown';
 import { Dialog } from '../ui/Dialog';
 import { Icon, type IconName } from '../ui/Icon';
 import { useReducedMotion } from '../ui/motion';
+import { resourceIcon } from '../ui/resources';
 import { eur } from './art-hooks';
 import { CheckoutDialog } from './CheckoutDialog';
 import { amountsText, blockText, giftText, PackCanvas, ProductCard } from './ProductCard';
@@ -23,9 +24,10 @@ import { usePurchaseFx } from './PurchaseFx';
 const t = copy.shop;
 type Tab = ShopProductView['tab'];
 const TABS: { tab: Tab; slug: string; icon: IconName }[] = [
-  { tab: 'coins', slug: 'monedas', icon: 'coin' },
-  { tab: 'dust', slug: 'polvo', icon: 'dust' },
-  { tab: 'components', slug: 'componentes', icon: 'wrench' },
+  // The resources' tabs carry their icons (DESIGN_SYSTEM §2.1 «Recursos»).
+  { tab: 'coins', slug: 'monedas', icon: resourceIcon('coins') },
+  { tab: 'dust', slug: 'polvo', icon: resourceIcon('dust') },
+  { tab: 'components', slug: 'componentes', icon: resourceIcon('components') },
   { tab: 'packs', slug: 'packs', icon: 'star' },
   // Nov plan C5: the shop's cosmetics; the tab shows only while there is something in it.
   { tab: 'style', slug: 'estilo', icon: 'starOn' },
