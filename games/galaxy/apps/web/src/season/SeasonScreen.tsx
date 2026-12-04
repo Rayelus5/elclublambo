@@ -286,7 +286,7 @@ export function SeasonScreen() {
         ) : (
           <>
             {closing}
-            <section className="lip panel season-score" aria-label={t.scoreTitle}>
+            <section className="lip panel season-score" aria-label={t.scoreTitle} data-tour="season-score">
               {v.tier ? (
                 <TierEmblem tier={v.tier} scale={2} />
               ) : nextT ? (

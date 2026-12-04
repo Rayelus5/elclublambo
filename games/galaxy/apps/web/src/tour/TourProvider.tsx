@@ -189,7 +189,14 @@ export function placeCard(hole: { x: number; y: number; w: number; h: number } |
   return { style: { left: fit.x, top: fit.y }, pointer: fit.pointer };
 }
 
-function CoachMark({ step: own, onNext, onSkip, onGo, ctx }: { step: TourStep; onNext: () => void; onSkip: () => void; onGo: () => void; ctx: TourCtx }) {
+/** A tip's card (delivery F) says «Consejo» where a step names its chapter, has its own button and no «Saltar tutorial». */
+export interface CoachTip {
+  label: string;
+  name: string;
+  next: string;
+}
+
+export function CoachMark({ step: own, onNext, onSkip, onGo, ctx, tip }: { step: TourStep; onNext: () => void; onSkip?: () => void; onGo: () => void; ctx: TourCtx; tip?: CoachTip }) {
   const otherDialog = useOtherDialog();
   // A panel's step whose panel was closed points at the room that opens it again (after a moment: opening it takes a
   // frame or two, and the step can start before its panel is drawn).
@@ -219,7 +226,7 @@ function CoachMark({ step: own, onNext, onSkip, onGo, ctx }: { step: TourStep; o
   const { style, pointer } = placeCard(hole, size, vw, vh, docked);
   const hint = step.kind === 'action' && !step.go ? (step.hint?.() ?? (docked ? t.inPanel : t.doIt)) : undefined;
   // PERKINS's rush moves on by itself.
-  const button = step.go ? { label: step.go.label, onClick: onGo } : step.kind === 'info' && !step.auto ? { label: t.next, onClick: onNext } : undefined;
+  const button = step.go ? { label: step.go.label, onClick: onGo } : step.kind === 'info' && !step.auto ? { label: tip?.next ?? t.next, onClick: onNext } : undefined;
   return createPortal(
     <div className={`tour${docked ? ' docked' : ''}`}>
       {!docked ? (
@@ -249,10 +256,10 @@ function CoachMark({ step: own, onNext, onSkip, onGo, ctx }: { step: TourStep; o
         style={style}
         role={modal ? 'dialog' : 'region'}
         aria-modal={modal || undefined}
-        aria-label={t.label}
+        aria-label={tip?.name ?? t.label}
         aria-live={modal ? undefined : 'polite'}
         size={docked ? 'compact' : step.extra ? 'wide' : 'normal'}
-        chapter={t.chapters[step.chapter]}
+        chapter={tip?.label ?? t.chapters[step.chapter]}
         text={step.text(ctx)}
         extra={step.extra === 'cycle' ? <CycleDiagram /> : step.extra === 'vs' ? <MaterialVsComponents /> : undefined}
         doneMood={step.mood}
@@ -260,7 +267,7 @@ function CoachMark({ step: own, onNext, onSkip, onGo, ctx }: { step: TourStep; o
         hint={hint}
         next={button}
         nextRef={nextRef}
-        secondary={{ label: t.skip, onClick: onSkip }}
+        secondary={onSkip ? { label: t.skip, onClick: onSkip } : undefined}
       />
     </div>,
     document.body,

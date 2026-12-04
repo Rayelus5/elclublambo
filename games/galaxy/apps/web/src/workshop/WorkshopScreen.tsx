@@ -122,7 +122,7 @@ function Sheet({ probe, maxHp, maxSpeed, onLeveled }: { probe: ProbeCard; maxHp:
       </section>
       {probe.unlocked ? (
         <>
-          <section className="workshop-section" aria-label={t.upgrade}>
+          <section className="workshop-section" aria-label={t.upgrade} data-tour="workshop-upgrade">
             <h3>{t.upgrade}</h3>
             <ProbeLevel probe={probe} onLeveled={onLeveled} />
           </section>

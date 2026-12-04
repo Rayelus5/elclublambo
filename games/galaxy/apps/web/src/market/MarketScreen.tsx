@@ -264,7 +264,7 @@ export function MarketScreen() {
           </div>
         </header>
         <div className="market-banner" aria-hidden="true" style={postUrl ? { backgroundImage: `url(${postUrl})` } : undefined} />
-        <nav className="tabs market-tabs" aria-label={t.tabsLabel}>
+        <nav className="tabs market-tabs" aria-label={t.tabsLabel} data-tour="market-tabs">
           {(['buy', 'sell', 'mine', 'offers', 'trades', 'stats'] as const).map((k) => (
             <Link key={k} to={SLUG[k] ? `/mercado?pestana=${SLUG[k]}` : '/mercado'} aria-current={k === tab ? 'page' : undefined}>
               {LABEL[k]}

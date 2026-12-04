@@ -7,6 +7,17 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-67-consejos-de-perkins',
+    version: '1.67',
+    date: '2026-12-04',
+    title: 'Consejos de PERKINS',
+    summary: 'La primera vez que abres una pantalla nueva, PERKINS te cuenta para qué sirve',
+    items: [
+      { kind: 'nuevo', text: 'La primera vez que abres el Taller, el Colisionador, el Laboratorio, el mercado, el Planetario o la Temporada, PERKINS te da un consejo corto sobre lo que importa ahí' },
+      { kind: 'nuevo', text: 'Cada consejo sale una sola vez, también si cambias de dispositivo. En Ajustes, en Ayuda, puedes volver a verlos' },
+    ],
+  },
+  {
     id: 'v1-66-el-tutorial-sigue-donde-lo-dejaste',
     version: '1.66',
     date: '2026-12-04',

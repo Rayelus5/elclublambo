@@ -4973,6 +4973,8 @@ export const copy = {
     firstSteps: 'Enseñar otra vez los primeros pasos',
     tutorial: 'Repetir el tutorial',
     firstStepsDone: 'Los primeros pasos vuelven a salir en el inicio si te queda alguno',
+    tips: 'Volver a ver los consejos',
+    tipsDone: 'PERKINS te los volverá a dar al abrir cada pantalla',
     // Open beta: the game's cursor, and help during a run.
     cursor: 'Cursor',
     cursorOn: 'Usar el cursor del juego',
@@ -5040,6 +5042,8 @@ export const copy = {
     firstStepsHint: 'La lista de tareas del principio vuelve al inicio',
     tutorialTitle: 'Tutorial',
     tutorialHint: 'Empieza otra vez desde el principio',
+    tipsTitle: 'Consejos de PERKINS',
+    tipsHint: 'Te vuelve a explicar cada pantalla la próxima vez que la abras',
   },
   redshift: {
     title: 'Corrimiento al rojo',
@@ -5086,6 +5090,22 @@ export const copy = {
     skipText: 'Puedes repetirlo cuando quieras desde Ajustes, y la Guía siempre está en el menú.',
     keep: 'Seguir el tutorial',
     skipConfirm: 'Saltar',
+    // Out of the tour, PERKINS explains a screen the first time it is opened (delivery F): one card, never again. The
+    // numbers the admin can change (how many galaxies fuse, the currencies' names) are never written here.
+    tips: {
+      label: 'Consejo',
+      name: 'Consejo de PERKINS',
+      gotIt: 'Entendido',
+      taller: ['Aquí subes de nivel tus sondas. Cada nivel cuesta {res:components} y {res:coins}, y la hace más fuerte en la incursión.'],
+      colisionador: [
+        'Junta galaxias de la misma rareza y te doy una de la rareza siguiente. Las que no quieras, desintégralas a cambio de {res:dust}.',
+        'Con [[Automática]] fusiono todo lo que puedo de una vez. Tus favoritas y las que llevas equipadas no se tocan.',
+      ],
+      laboratorio: ['Aquí mejoras tu sonda, tus reliquias y la estación. Cada nodo se paga con {res:dust} y {res:components}.'],
+      comunicaciones: ['Aquí compras y vendes galaxias a otros jugadores con {res:coins}. En [[Trueques|solar]] las cambias por otras galaxias.'],
+      planetario: ['Expón aquí tus mejores galaxias. Te dan prestigio, y el prestigio te da algo más de experiencia en cada incursión.'],
+      temporada: ['Cada incursión suma puntos de temporada. Con ellos subes de tramo y ganas los premios de la ruta y la moneda de su tienda.'],
+    },
     // PERKINS's rich text (perkins/rich.ts): {res:kind} is a resource chip, [[word]] an action in ice, [[word|solar]] a
     // place. One idea per card, direct, no lore. Amounts the admin can change come in as arguments, never written here.
     hub: {
