@@ -5856,6 +5856,8 @@ export const copy = {
     popup_started: 'Esa campaña ya empezó o ya la ha visto alguien. Termínala en vez de retirarla',
     popup_ended: 'Esa campaña ya terminó',
     popup_wrong_kind: 'Eso no se puede hacer con este tipo de campaña',
+    tutorial_rush_unavailable: 'Ahora no puedes acelerar la refinería',
+    refinery_empty: 'La refinería está vacía. Cárgala primero',
   } satisfies Record<ApiErrorCode, string | ((details: Record<string, unknown>) => string)>,
   // What is wrong with a tournament's record (tournamentIssues in packages/shared): the panel shows it next to the field.
   tournamentIssues: {

@@ -353,7 +353,11 @@ export interface RedshiftTable {
   updated_at: Timestamp;
 }
 
-/** Polish phase 3: an account's guided tutorial (chapter reached, skipped, done, and its one gift). */
+/**
+ * Polish phase 3: an account's guided tutorial (chapter reached, skipped, done, and its one gift). Tutorial plan D–G:
+ * the exact step, the sped-up first refinery load and the material top-up (once per account), the tips seen, the
+ * station chapter's replay and its offer to veterans (null: still to be offered).
+ */
 export interface TutorialTable {
   account_id: string;
   chapter: string;
@@ -362,6 +366,12 @@ export interface TutorialTable {
   skipped_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
   done_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
   gift_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  step: ColumnType<string | null, string | null | undefined, string | null>;
+  rush_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  material_gift_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  tips: ColumnType<string[], string[] | undefined, string[]>;
+  replay: ColumnType<'station' | null, 'station' | null | undefined, 'station' | null>;
+  station_offer_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
 }
 
 /** M7a: the titles and frames an account has earned (and avatars, Nov plan C2; probe skins, part C of the plan «skins»). */

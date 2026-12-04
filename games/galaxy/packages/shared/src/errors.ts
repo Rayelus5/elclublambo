@@ -260,6 +260,9 @@ export const API_ERROR_CODES = [
   'popup_started',
   'popup_ended',
   'popup_wrong_kind',
+  // The tutorial's sped-up first refinery load (tutorial plan, delivery D).
+  'tutorial_rush_unavailable',
+  'refinery_empty',
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];

@@ -249,7 +249,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerCatalogRoutes(api, { db: deps.db, config });
     registerCodexRoutes(api, { db: deps.db, config });
     registerOnboardingRoutes(api, { db: deps.db });
-    registerTutorialRoutes(api, { db: deps.db, config });
+    registerTutorialRoutes(api, { db: deps.db, config, now, live });
     registerSettingsRoutes(api, { db: deps.db });
     registerNotesRoutes(api, { db: deps.db, env: deps.env });
     registerSeasonRoutes(api, { db: deps.db, config, now, seasons });
