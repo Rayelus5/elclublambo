@@ -11,7 +11,7 @@ import { richPlain } from '../src/perkins/RichText';
 import { setPrefs } from '../src/settings/prefs';
 import { TipHost } from '../src/tour/TipHost';
 import { TIPS, tipFor } from '../src/tour/tips';
-import { jsonResponse, mockApi, renderAt } from './render';
+import { jsonResponse, locationOf, mockApi, renderAt } from './render';
 
 // PERKINS's tips (tutorial v2, delivery F): out of the tour, the first visit to a screen brings one or two cards
 // pointed at what matters there; «Entendido» keeps them as seen on the server, for good. Never during the tour, never
@@ -34,7 +34,11 @@ function api(over: Partial<TutorialView> = {}, puts: unknown[] = []) {
     'PUT /galaxy/api/tutorial': (body) => {
       puts.push(body);
       const b = body as { action: string; id?: string };
-      return jsonResponse(200, b.action === 'tip' ? { ...view, tips: [...view.tips, b.id] } : view);
+      // As the server answers: a tip seen, the offer answered (a replay starts the station chapter).
+      if (b.action === 'tip') return jsonResponse(200, { ...view, tips: [...view.tips, b.id] });
+      if (b.action === 'offer') return jsonResponse(200, { ...view, stationOffer: false });
+      if (b.action === 'replay') return jsonResponse(200, { ...view, status: 'active', chapter: 'station', replay: 'station', stationOffer: false });
+      return jsonResponse(200, view);
     },
   });
 }
@@ -137,6 +141,44 @@ test('Escape también lo da por visto', async () => {
   await tip();
   await userEvent.keyboard('{Escape}');
   await vi.waitFor(() => expect(puts).toEqual([{ action: 'tip', id: 'planetario' }]));
+});
+
+// The veterans' offer (delivery G): one who finished or skipped the tutorial before the new station chapter is asked
+// once, on the title screen.
+const offer = copy.tour.offer;
+const offered = () => screen.findByRole('dialog', { name: offer.name }, { timeout: 2000 });
+
+test('a quien ya hizo el tutorial, PERKINS le ofrece la estación nueva en el inicio: «Ver» la empieza allí', async () => {
+  const puts: unknown[] = [];
+  api({ stationOffer: true }, puts);
+  at('/', 'play');
+  const card = await offered();
+  expect(within(card).getByText(offer.label)).toBeInTheDocument();
+  expect(within(card).getByText(plain(offer.text), { selector: '.sr-only' })).toBeInTheDocument();
+  await userEvent.click(within(card).getByRole('button', { name: offer.see }));
+  await vi.waitFor(() => expect(puts).toEqual([{ action: 'replay', chapter: 'station' }]));
+  expect(locationOf(screen.getByTestId('location')).pathname).toBe('/estacion');
+});
+
+test('«Ahora no» lo guarda y no vuelve a preguntar', async () => {
+  const puts: unknown[] = [];
+  api({ stationOffer: true }, puts);
+  at('/', 'play');
+  await userEvent.click(within(await offered()).getByRole('button', { name: offer.later }));
+  await vi.waitFor(() => expect(puts).toEqual([{ action: 'offer', answer: 'later' }]));
+  expect(shown()).toBeNull();
+});
+
+test('sin oferta pendiente, o fuera del inicio, no pregunta nada', async () => {
+  api({ stationOffer: false });
+  const first = at('/', 'play');
+  await wait(900);
+  expect(shown()).toBeNull();
+  first.unmount();
+  api({ stationOffer: true, tips: ['taller'] });
+  at('/taller', 'workshop-upgrade');
+  await wait(900);
+  expect(shown()).toBeNull();
 });
 
 // The registry against the game: every tip the server knows has its screen, and the mark it points at is drawn there.

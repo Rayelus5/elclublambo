@@ -43,15 +43,17 @@ const overlap = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right
 const SCREENS = {
   '/laboratorio': { mark: 'lab-hud', style: { position: 'absolute', top: 24, right: 24, width: 280, height: 64 } },
   '/mercado': { mark: 'market-tabs', style: { position: 'absolute', top: 150, left: 40, right: 40, height: 52 } },
+  // The title screen's «Jugar», for the veterans' offer.
+  '/': { mark: 'play', style: { position: 'absolute', bottom: 120, left: 80, width: 320, height: 72 } },
 } as const;
 
-function mount(path: keyof typeof SCREENS): void {
+function mount(path: keyof typeof SCREENS, view: TutorialView = tutorial): void {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       const p = String(url);
       if (p.endsWith('/auth/me')) return json({ id: 'a1', username: 'veterana', roles: [] });
-      return json(tutorial);
+      return json(view);
     }),
   );
   document.body.style.margin = '0';
@@ -77,6 +79,26 @@ for (const [w, h] of [
   [1280, 720],
   [1920, 1080],
 ] as const) {
+  test(`la oferta a los veteranos a ${w}×${h}: en el centro, entera, con «Ver» y «Ahora no»`, async () => {
+    setPrefs({ motion: 'full' });
+    await page.viewport(w, h);
+    mount('/', { ...tutorial, stationOffer: true });
+    const card = await until(() => document.querySelector<HTMLElement>('.tour-card'));
+    await Promise.all(card.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished));
+    expect(card.getAttribute('aria-label')).toBe(copy.tour.offer.name);
+    const buttons = [...card.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(buttons).toEqual(expect.arrayContaining([copy.tour.offer.see, copy.tour.offer.later]));
+    const r = card.getBoundingClientRect();
+    expect(r.left).toBeGreaterThanOrEqual(0);
+    expect(r.top).toBeGreaterThanOrEqual(0);
+    expect(r.right).toBeLessThanOrEqual(w);
+    expect(r.bottom).toBeLessThanOrEqual(h);
+    // In the middle of the screen.
+    expect(Math.abs((r.left + r.right) / 2 - w / 2)).toBeLessThan(40);
+    await wait(3000);
+    if (import.meta.env['VITE_TOUR_SHOTS']) await page.screenshot({ path: `__shots__/tour-offer-${w}.png` });
+  });
+
   for (const path of ['/laboratorio', '/mercado'] as const) {
     test(`el consejo de ${path} a ${w}×${h}: junto a lo que señala, entero y sin taparlo`, async () => {
       setPrefs({ motion: 'full' });
