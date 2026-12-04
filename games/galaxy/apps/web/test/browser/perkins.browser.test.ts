@@ -103,8 +103,9 @@ for (const [w, h] of [
       ],
     });
     await document.fonts.ready;
-    // Every piece of the cycle lit (the last one at about 3 s).
-    await wait(3600);
+    // Every piece of the cycle lit (the last one at about 3 s) and the cards in: waited for, not timed, since a busy
+    // machine runs them late.
+    await Promise.all(host.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished));
     if (import.meta.env['VITE_TOUR_SHOTS']) await page.screenshot({ path: `__shots__/perkins-station-${w}.png` });
     for (const c of host.querySelectorAll<HTMLElement>('.pk-card')) {
       const r = c.getBoundingClientRect();
