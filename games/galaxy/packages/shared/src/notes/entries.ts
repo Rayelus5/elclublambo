@@ -7,6 +7,21 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-63-perkins-tiene-cara',
+    version: '1.63',
+    date: '2026-12-04',
+    title: 'PERKINS tiene cara',
+    summary: 'El tutorial habla con PERKINS en persona: su retrato, su voz y textos más claros',
+    items: [
+      { kind: 'nuevo', text: 'PERKINS tiene retrato: parpadea, habla mientras escribe y sonríe al acabar el tutorial' },
+      { kind: 'mejora', text: 'Sus tarjetas se escriben solas con sonidos suaves. Pulsa la tarjeta o Siguiente para verla entera de golpe' },
+      { kind: 'mejora', text: 'Los recursos salen con su icono y su color, y las salas y los botones que tienes que pulsar van resaltados' },
+      { kind: 'mejora', text: 'Ya no hay contador de pasos: cada tarjeta dice en qué capítulo estás' },
+      { kind: 'mejora', text: 'El briefing de la primera incursión y la radio hablan con la misma voz y el mismo retrato' },
+      { kind: 'arreglo', text: 'En tu primera incursión, PERKINS te dice cómo moverte en cuanto despegas: antes ese consejo se perdía detrás del briefing' },
+    ],
+  },
+  {
     id: 'v1-62-un-color-para-cada-recurso',
     version: '1.62',
     date: '2026-12-04',

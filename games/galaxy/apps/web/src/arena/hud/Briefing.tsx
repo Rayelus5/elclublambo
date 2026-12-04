@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { copy } from '../../copy/es';
+import { playPerkins } from '../../perkins/perkins-sfx';
+import { PerkinsPortrait } from '../../perkins/Portrait';
 import { Icon } from '../../ui/Icon';
 import { useKeybinds, useKeyLabels } from '../../settings/keybinds';
 import { KeyCapLabel } from '../../ui/KeyCap';
 
-// The tutorial's briefing (polish phase 3): before the first run moves, four things to know, shown rather than told
-// (keys that light up in turn, the probe firing on its own, the data crystals, the dash's key and its jump), and
-// «Despegar». The run waits behind it.
+// The tutorial's briefing (polish phase 3, tutorial v2): PERKINS, in the same voice as the tour, with four things to
+// know before the first run moves, shown rather than told (keys that light up in turn, the probe firing on its own,
+// the data crystals, the dash's key and its jump), and «Despegar». The run waits behind it.
 
 const t = copy.tour.run;
 
@@ -16,11 +18,22 @@ export function Briefing({ onLaunch, onSkip }: { onLaunch: () => void; onSkip: (
   const k = useKeyLabels();
   const binds = useKeybinds();
   const cap = (code: string | null) => <KeyCapLabel code={code} empty="·" />;
-  useEffect(() => go.current?.focus(), []);
+  useEffect(() => {
+    go.current?.focus();
+    playPerkins('appear');
+  }, []);
   return (
     <div className="briefing" role="dialog" aria-modal="true" aria-labelledby="briefing-title">
       <div className="briefing-card">
-        <h2 id="briefing-title">{t.briefingTitle}</h2>
+        <header className="briefing-head">
+          <span className="pk-por" aria-hidden="true">
+            <PerkinsPortrait />
+          </span>
+          <div>
+            <b className="pk-who">{copy.perkins.name}</b>
+            <h2 id="briefing-title">{t.briefingTitle}</h2>
+          </div>
+        </header>
         <ul className="briefing-tips">
           <li>
             <span className="briefing-keys" aria-hidden="true">
@@ -67,7 +80,7 @@ export function Briefing({ onLaunch, onSkip }: { onLaunch: () => void; onSkip: (
           </li>
         </ul>
         <div className="briefing-actions">
-          <button type="button" className="lip pill small" onClick={onSkip}>
+          <button type="button" className="lip pill small briefing-skip" onClick={onSkip}>
             {copy.tour.skip}
           </button>
           <button type="button" ref={go} className="lip pill pill-solar briefing-go" onClick={onLaunch}>

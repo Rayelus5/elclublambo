@@ -1765,8 +1765,12 @@
   .hud-beacon-label { display: grid; justify-items: center; padding: 6px 10px; border-radius: 12px; background: rgb(4 40 28 / .9); border: 2px solid var(--color-terminal-2); color: var(--color-ink); font-size: 13px; white-space: nowrap; }
   .hud-beacon-label b { color: var(--color-terminal); font-size: 14px; }
   .hud-radio { --r: 16px; --lip-h: 4px; position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(560px, 60vw); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; pointer-events: auto; animation: radio-in .35s var(--ease-bounce) both; }
-  .hud-radio-who { font: 400 14px var(--font-display); color: var(--color-terminal); }
+  .hud-radio-who { display: block; font: 400 13px var(--font-display); color: var(--color-terminal); }
   .hud-radio p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--color-ink); }
+  /* PERKINS's face on the radio, one screen pixel per pixel; the line keeps its full size while it types. */
+  .hud-radio .pk-por { inline-size: 44px; block-size: 44px; border-radius: 12px; }
+  .hud-radio .pk-face { inline-size: 32px; block-size: 32px; }
+  .hud-radio .pk-text { display: block; font-size: inherit; }
   .hud-radio-close { width: 36px; height: 36px; border-radius: 10px; background: var(--color-panel-2); color: var(--color-ink-soft); font-size: 20px; cursor: pointer; border: 0; }
   .hud-radio-close:focus-visible, .levelup-card:focus-visible { outline: 3px solid var(--color-ice); outline-offset: 3px; }
   @keyframes radio-in { from { opacity: 0; transform: translate(-50%, 12px); } }
@@ -3317,7 +3321,10 @@
   /* The guided tour (polish phase 3): a veil with a hole, a beating ring and a bouncing arrow on what matters, PERKINS's
      card, a pill that brings the player back, and a burst of stars when a chapter is done. Above everything. */
   .tour { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
-  .tour-veil { position: fixed; background: rgb(4 6 22 / .72); pointer-events: auto; }
+  .tour-veil { position: fixed; pointer-events: auto; }
+  .tour-veil.dim { background: rgb(4 6 26 / .73); animation: fade .3s ease both; }
+  /* The light: a rounded hole in a veil as wide as the screen (the blocks around it only stop the clicks). */
+  .pk-hole { position: fixed; border-radius: 18px; box-shadow: 0 0 0 200vmax rgb(4 6 26 / .73); pointer-events: none; animation: fade .3s ease both; }
   .tour-block { position: fixed; pointer-events: auto; }
   .tour-ring { position: fixed; border-radius: 18px; box-shadow: 0 0 0 3px var(--color-solar), 0 0 26px 4px rgb(255 201 74 / .55); animation: tour-ring 1.4s ease-in-out infinite; pointer-events: none; }
   @keyframes tour-ring { 50% { box-shadow: 0 0 0 6px rgb(255 201 74 / .35), 0 0 34px 8px rgb(255 201 74 / .3); } }
@@ -3329,32 +3336,75 @@
   @keyframes tour-bob-down { 50% { translate: 0 -8px; } }
   @keyframes tour-bob-left { 50% { translate: 8px 0; } }
   @keyframes tour-bob-right { 50% { translate: -8px 0; } }
-  .tour-card { position: fixed; display: flex; gap: 14px; inline-size: min(380px, calc(100vw - 32px)); padding: 16px 18px; border-radius: 20px; background: linear-gradient(170deg, #23286a, #161a46); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .08), 0 18px 44px rgb(0 0 0 / .55), 0 0 0 1px rgb(114 89 238 / .5); color: var(--color-ink); pointer-events: auto; animation: tour-in .28s var(--ease-bounce) both; }
-  .tour.docked .tour-card { inline-size: min(340px, calc(100vw - 32px)); }
-  @keyframes tour-in { from { opacity: 0; translate: 0 10px; } }
-  .tour-avatar { flex: none; display: grid; place-items: center; inline-size: 46px; block-size: 46px; border-radius: 14px; background: radial-gradient(circle at 35% 35%, #7cf0c4, var(--color-terminal) 55%, #0b7352); color: var(--color-on-terminal); box-shadow: 0 0 16px rgb(69 227 166 / .45); }
-  .tour-avatar .ico { font-size: 26px; animation: tour-scan 3s linear infinite; }
-  @keyframes tour-scan { to { transform: rotate(360deg); } }
-  .tour-body { display: grid; gap: 8px; min-inline-size: 0; }
-  .tour-who { margin: 0; color: var(--color-terminal); font-size: 12px; font-weight: 800; letter-spacing: .06em; }
-  .tour-text { margin: 0; font-size: 16px; line-height: 1.45; }
-  .tour-hint { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--color-solar); font-weight: 700; font-size: 14px; }
-  .tour-hand { display: grid; place-items: center; inline-size: 24px; block-size: 24px; border-radius: 50%; background: rgb(255 201 74 / .18); animation: tour-tap 1.2s ease-in-out infinite; }
-  .tour-hand .ico { font-size: 15px; }
-  @keyframes tour-tap { 40% { transform: scale(.82); } 60% { transform: scale(1.08); } }
-  .tour-foot { display: flex; align-items: center; gap: 10px; }
-  .tour-count { color: var(--color-ink-mute); font-size: 12px; font-weight: 800; white-space: nowrap; }
-  .tour-dots { display: flex; flex: 1; min-inline-size: 0; gap: 3px; }
-  .tour-dots i { flex: 0 1 6px; min-inline-size: 3px; block-size: 6px; border-radius: 3px; background: rgb(255 255 255 / .14); }
-  .tour-dots i.on { background: var(--color-terminal); }
-  .tour-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .tour-skip-btn { opacity: .85; }
+  /* The tour's card is placed on the screen (left/top, or right/bottom when docked): it beats .pk-card's relative. */
+  .tour-card.pk-card { position: fixed; }
   .tour-pill { position: fixed; z-index: 85; left: 50%; bottom: 22px; translate: -50% 0; display: inline-flex; align-items: center; gap: 8px; --lip-c: var(--color-uv-lip); background: linear-gradient(180deg, var(--color-uv-soft), var(--color-uv)); color: #fff; box-shadow: 0 10px 28px rgb(0 0 0 / .45); animation: tour-in .3s ease both; }
   .tour-toast { position: fixed; z-index: 95; left: 50%; top: 22px; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 999px; background: var(--color-terminal); color: var(--color-on-terminal); font-weight: 800; box-shadow: 0 10px 30px rgb(0 0 0 / .45), 0 0 24px rgb(69 227 166 / .5); animation: tour-in .3s var(--ease-bounce) both; }
   .tour-burst { position: absolute; left: 50%; top: 50%; pointer-events: none; }
   .tour-burst i { position: absolute; inline-size: 8px; block-size: 8px; background: var(--color-solar); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: tour-star .9s ease-out both; }
   @keyframes tour-star { from { transform: rotate(calc(var(--i) * 36deg)) translateY(0) scale(.4); opacity: 1; } to { transform: rotate(calc(var(--i) * 36deg)) translateY(-70px) scale(1.2); opacity: 0; } }
-  :where(:root[data-motion='reduced']) { .tour-ring, .tour-pointer, .tour-hand, .tour-avatar .ico, .tour-burst i { animation: none; } .tour-card, .tour-pill, .tour-toast { animation: none; } }
+  :where(:root[data-motion='reduced']) { .tour-ring, .tour-pointer, .tour-burst i { animation: none; } .tour-pill, .tour-toast, .tour-veil.dim { animation: none; } }
+
+  /* PERKINS (tutorial v2, DESIGN_SYSTEM «PERKINS y el tutorial»): his card for the tour, the tips, the briefing and the
+     radio; his pixel-art portrait (two screen pixels per pixel, three when big); his rich text, with each resource as a
+     chip in its colour and keywords in theirs. The card holds the size of its whole text while it types. */
+  .pk-card { position: relative; display: flex; gap: 14px; inline-size: min(410px, calc(100vw - 32px)); padding: 16px 18px 14px; border-radius: 22px; background: linear-gradient(165deg, #262c74, #171b4a 70%); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .08), inset 0 2px 0 rgb(255 255 255 / .12), 0 6px 0 var(--color-panel-lip), 0 22px 50px rgb(0 0 0 / .6); color: var(--color-ink); text-align: start; pointer-events: auto; animation: pk-in .42s var(--ease-bounce) both; }
+  .pk-card.compact { gap: 11px; inline-size: min(350px, calc(100vw - 32px)); padding: 13px 14px 12px; }
+  .pk-card.wide { inline-size: min(900px, calc(100vw - 32px)); }
+  @keyframes pk-in { from { opacity: 0; translate: 0 14px; scale: .96; } }
+  .pk-por { flex: none; display: grid; place-items: center; inline-size: 72px; block-size: 72px; border-radius: 18px; background: radial-gradient(circle at 50% 40%, #123d4a, #0a1230 70%); box-shadow: inset 0 0 0 2px rgb(69 227 166 / .2), 0 0 22px rgb(69 227 166 / .14); }
+  .pk-face { display: block; inline-size: 64px; block-size: 64px; background-size: 800% 100%; background-repeat: no-repeat; background-position: 0 0; image-rendering: pixelated; }
+  .pk-card.compact .pk-por { inline-size: 68px; block-size: 68px; border-radius: 16px; }
+  .pk-por.big { inline-size: 112px; block-size: 112px; border-radius: 26px; }
+  .pk-por.big .pk-face { inline-size: 96px; block-size: 96px; }
+  .pk-body { display: grid; flex: 1; align-content: start; gap: 9px; min-inline-size: 0; }
+  .pk-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pk-who { color: var(--color-terminal); font-size: 13px; font-weight: 800; letter-spacing: .05em; }
+  .pk-chap { padding: 2px 10px; border-radius: 999px; background: rgb(255 255 255 / .07); color: var(--color-ink-soft); font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .pk-text { position: relative; margin: 0; font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+  .pk-card.compact .pk-text { font-size: 15px; }
+  .pk-ghost { visibility: hidden; }
+  .pk-typed { position: absolute; inset: 0; }
+  .pk-caret { display: inline-block; inline-size: .5em; block-size: 1em; margin-inline-start: 1px; vertical-align: -.15em; border-radius: 2px; background: var(--color-terminal); animation: pk-caret .8s steps(1) infinite; }
+  @keyframes pk-caret { 50% { opacity: 0; } }
+  .pk-kw { color: var(--color-ice); font-weight: 800; }
+  .pk-kw.solar { color: var(--color-solar); }
+  .pk-kw.nova { color: var(--color-nova); }
+  .pk-kw.terminal { color: var(--color-terminal); }
+  .pk-kw.uv { color: var(--color-uv-soft); }
+  .pk-kw.sky { color: #8ea4ff; }
+  .pk-res { --c: var(--color-ink); display: inline-flex; align-items: center; gap: 4px; block-size: 1.55em; padding: 0 8px 0 5px; border-radius: 999px; background: color-mix(in oklab, var(--c) 18%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--c) 45%, transparent); color: color-mix(in oklab, var(--c) 80%, #fff); font-weight: 800; white-space: nowrap; vertical-align: -.1em; }
+  .pk-res .ico { inline-size: 1.05em; block-size: 1.05em; color: var(--c); }
+  .pk-typed .pk-res { animation: pk-pop .32s var(--ease-bounce) both; }
+  @keyframes pk-pop { from { opacity: 0; scale: .4; } }
+  .pk-res.k-coins { --c: var(--color-res-coins); }
+  .pk-res.k-dust { --c: var(--color-res-dust); }
+  .pk-res.k-signal { --c: var(--color-res-signal); }
+  .pk-res.k-material { --c: var(--color-res-material); }
+  .pk-res.k-components { --c: var(--color-res-components); }
+  .pk-hint { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-solar); font-size: 14px; font-weight: 800; }
+  .pk-hand { display: grid; place-items: center; inline-size: 26px; block-size: 26px; border-radius: 50%; background: rgb(255 201 74 / .18); animation: pk-tap 1.2s ease-in-out infinite; }
+  .pk-hand .ico { font-size: 16px; }
+  @keyframes pk-tap { 40% { scale: .82; } 60% { scale: 1.1; } }
+  .pk-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-block-start: 2px; }
+  .pk-actions .lip.pill.small { height: 38px; padding: 0 14px 0 16px; font-size: 14px; font-weight: 700; }
+  .pk-actions .pk-next .ico { font-size: 18px; }
+  .pk-actions .lip.pill.small.pk-secondary { --lip-h: 0px; padding: 0 6px; background: none; box-shadow: none; color: var(--color-ink-soft); font-weight: 700; }
+  .pk-actions .pk-secondary:hover { color: var(--color-ink); }
+  /* The tutorial's end: PERKINS pleased, in the middle of falling confetti. */
+  .modal.pk-celebrate { display: grid; justify-items: center; gap: 12px; inline-size: min(440px, 100%); overflow: hidden; text-align: center; box-shadow: inset 0 0 0 2px rgb(69 227 166 / .27), 0 0 60px rgb(69 227 166 / .2), 0 8px 0 var(--color-panel-lip); }
+  .modal.pk-celebrate .modal-title { order: 1; margin: 0; padding: 0; color: var(--color-terminal); font-family: var(--font-display, inherit); font-size: 28px; }
+  .modal.pk-celebrate .pk-por { order: 0; }
+  .modal.pk-celebrate p { order: 2; margin: 0; color: var(--color-ink-soft); }
+  .modal.pk-celebrate .modal-actions { order: 3; justify-content: center; }
+  .pk-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .modal.pk-celebrate > :not(.pk-confetti) { position: relative; z-index: 1; }
+  .pk-confetti i { position: absolute; inset-block-start: -14px; inset-inline-start: var(--x); inline-size: 8px; block-size: 12px; border-radius: 2px; background: var(--color-terminal); rotate: var(--turn); animation: pk-fall var(--dur) linear var(--delay) infinite; }
+  .pk-confetti i:nth-child(4n + 1) { background: var(--color-solar); }
+  .pk-confetti i:nth-child(4n + 2) { background: var(--color-uv-soft); }
+  .pk-confetti i:nth-child(4n + 3) { background: var(--color-nova); }
+  @keyframes pk-fall { to { translate: 0 560px; rotate: calc(var(--turn) + 540deg); } }
+  :where(:root[data-motion='reduced']) { .pk-card, .pk-typed .pk-res, .pk-caret, .pk-hand, .pk-hole { animation: none; } .pk-confetti { display: none; } }
   /* The config forms (polish phase 4): categories on the home, then each key as a form with «Qué cambia» beside it. */
   .cf-categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; margin-block-start: 18px; }
   .cf-category { display: grid; align-content: start; gap: 12px; padding: 18px; }
@@ -3983,8 +4033,11 @@
   :where(:root[data-motion='reduced']) { .atn-metric { transition: none; } .atn-metric:hover { transform: none; } }
   /* The tutorial run's briefing: three tips shown in motion, over the waiting arena. */
   .briefing { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgb(4 6 22 / .7); }
-  .briefing-card { display: grid; gap: 18px; inline-size: min(900px, 100%); padding: 24px 26px; border-radius: 24px; background: linear-gradient(170deg, #23286a, #161a46); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .08), 0 22px 50px rgb(0 0 0 / .55); color: var(--color-ink); animation: tour-in .3s var(--ease-bounce) both; }
+  .briefing-card { display: grid; gap: 18px; inline-size: min(900px, 100%); padding: 24px 26px; border-radius: 24px; background: linear-gradient(165deg, #262c74, #171b4a 70%); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .08), inset 0 2px 0 rgb(255 255 255 / .12), 0 6px 0 var(--color-panel-lip), 0 22px 50px rgb(0 0 0 / .6); color: var(--color-ink); animation: pk-in .42s var(--ease-bounce) both; }
+  .briefing-head { display: flex; align-items: center; gap: 16px; }
+  .briefing-head > div { display: grid; gap: 2px; }
   .briefing-card h2 { margin: 0; font: 400 30px var(--font-display); }
+  .briefing-skip.lip.pill.small { --lip-h: 0px; padding: 0 6px; background: none; box-shadow: none; color: var(--color-ink-soft); font-weight: 700; }
   .briefing-tips { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
   .briefing-tips li { display: grid; justify-items: center; gap: 6px; padding: 16px 12px; border-radius: 18px; background: rgb(0 0 0 / .25); text-align: center; }
   .briefing-tips b { font-size: 16px; }

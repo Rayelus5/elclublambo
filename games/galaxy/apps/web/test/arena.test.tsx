@@ -3,7 +3,7 @@ import { DEFAULT_CONTENT, offerFor, type Sim } from '@galaxy/sim';
 import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ArenaScreen, type RunEnd } from '../src/arena/ArenaScreen';
-import { arenaZoom, markRadioSeen, setArenaZoom } from '../src/arena/settings';
+import { arenaZoom, markRadioSeen, radioSeen, setArenaZoom } from '../src/arena/settings';
 import { copy } from '../src/copy/es';
 import { keyLabels } from '../src/settings/keybinds';
 import { useUi } from '../src/state/ui';
@@ -393,6 +393,26 @@ test('un Enter rápido en dos subidas seguidas elige de la oferta que está en p
   fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' });
   clock.frames(2);
   expect(sim.status).toBe('running');
+});
+
+// The first run ever (tutorial v2): the briefing says the controls, so nothing talks behind it, and once the player
+// takes off PERKINS's first coaching line (how to move) plays: the run's opening line used to mark it as heard and
+// time out unseen behind the briefing.
+test('en la primera incursión de la cuenta nada habla tras el briefing y al despegar PERKINS dice cómo moverse', async () => {
+  clock = manualClock();
+  render(<ArenaScreen run={run} onEnd={(e) => (ended = e)} onSave={(e) => (saved = e)} clock={clock} onSim={(s) => (sim = s)} coached />);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  const briefing = screen.getByRole('dialog', { name: copy.tour.run.briefingTitle });
+  tick(150);
+  expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
+  fireEvent.click(within(briefing).getByRole('button', { name: copy.tour.run.launch }));
+  clock.frames(5);
+  tick(150);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(copy.tour.coach.move(keyLabels()));
+  // His opening line is not for later runs either: the briefing said it.
+  expect(radioSeen('start')).toBe(true);
 });
 
 test('la primera incursión del tutorial espera tras la tarjeta de controles y PERKINS la guía', async () => {
