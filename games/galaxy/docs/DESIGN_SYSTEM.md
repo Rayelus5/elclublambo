@@ -49,13 +49,15 @@ Es distinta de la web de ElClub a propósito: nada de Base Blue, Cerulean ni Arc
 | Monedas | `coins` | `--res-coins` (Solar) | `#ffc94a` | `coin` |
 | Polvo estelar | `dust` | `--res-dust` (`--uv-soft`, el morado de la tienda) | `#9b86ff` | `dust` |
 | Señales de galaxia | `signal` | `--res-signal` (Nova) | `#ff6b7a` | `ticket`, siempre |
-| Señales de evento | `signal:<id>` | `--res-signal`, con una estrella Solar en la esquina del ticket | `#ff6b7a` | `ticket` |
+| Señales de evento | `signal:<id>` | `--res-event-signal` (`--uv-soft`, morado como siempre, con un brillo UV), con una estrella Solar en la esquina del ticket | `#9b86ff` | `ticket` |
 | Material en bruto | `material` | `--res-material` (`--solar-2`) | `#ff9a3c` | `cube`, siempre |
 | Componentes | `components` | `--res-components` (Terminal) | `#45e3a6` | `nut` |
 | Moneda de temporada (Esquirlas) | `season:<id>` | `--res-shards` (Sky) y, para su texto sobre fondo oscuro, `--res-shards-text` | `#4767f2` / `#8ea4ff` | `shard` |
 
 - **El registro** es `apps/web/src/ui/resources.ts`: `resourceLook(moneda)` da el tono, el icono, el token, la clase `res-<tono>`, el nombre en singular y en plural (de `copy.resources` en `es.ts`) y `amount(n)`; `resourceIcon(moneda)` da solo el icono. Ninguna pantalla guarda su propio mapa de moneda a icono.
 - **En el CSS:** el chip del monedero es `.res.<tono>` (el icono lleva el color y la cifra sigue en tinta); cualquier otra ficha, coste, estadística o regalo lleva `res-<tono>`, que pone el color en `--k`. Los tokens siguen a su familia, así que las paletas para daltonismo (§2.1 bis) también los cambian.
+- **Las señales de evento, moradas** (el propietario, 2026-12-04): junto a las señales de galaxia en Nova nunca se confunden. Comparten el morado con el polvo, pero no el icono (el ticket con su estrella frente al destello).
+- **Cada ficha de señales lleva a su escáner:** las señales al Escáner profundo, las de evento al de evento, también desde la otra pestaña del escáner. La pestaña elegida va en la dirección (`?tipo=evento`), así que la ficha del escáner en pantalla no es enlace.
 - **La tuerca** (`nut`), el icono nuevo de los componentes: una tuerca hexagonal de lado plano arriba, con su agujero, en la rejilla de 24×24 y el trazo de 2,2 de todos los iconos (relleno al 22 % y contorno). Es la pieza que cae en las incursiones. **La llave** (`wrench`) queda solo para las acciones «Reparar» y «Mejorar».
 
 ### 2.1 bis Visión del color

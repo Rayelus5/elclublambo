@@ -7,6 +7,17 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-64-senales-de-evento-moradas',
+    version: '1.64',
+    date: '2026-12-04',
+    title: 'Las señales de evento, otra vez moradas',
+    summary: 'En el escáner ya no se confunden las señales de evento con las normales',
+    items: [
+      { kind: 'arreglo', text: 'Las señales de evento vuelven a ser moradas, con su estrella, y las normales siguen en rojo' },
+      { kind: 'arreglo', text: 'En la barra de recursos, las señales de evento te llevan al escáner de evento y las normales al Escáner profundo, también si ya estás en la otra pestaña del escáner' },
+    ],
+  },
+  {
     id: 'v1-63-perkins-tiene-cara',
     version: '1.63',
     date: '2026-12-04',

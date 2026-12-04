@@ -4,8 +4,8 @@ import type { IconName } from './Icon';
 // One colour and one icon for every resource, the same on every screen (the owner, 2026-12-04; DESIGN_SYSTEM §2.1
 // «Recursos»): the wallet, the results, the shop, gifts and mail, missions, the season, tournaments, the lab, the
 // station, the arena's HUD and the news read them here, and so will the tutorial's rich text. Coins Solar with the
-// coin, star dust purple (UV-soft, as the paid shop always drew it), signals Nova with the ticket (an event's too; the
-// wallet adds its Solar star), raw material orange with the cube, components Terminal with their own nut (the wrench
+// coin, star dust purple (UV-soft, as the paid shop always drew it), signals Nova with the ticket (an event's purple, as
+// they always were, with the wallet's Solar star), raw material orange with the cube, components Terminal with their own nut (the wrench
 // is only the «Reparar» and «Mejorar» actions'), and the season's currency Sky with its shard.
 
 /** The resource families, as the CSS names them: `.res.<tone>` in a wallet, `.res-<tone>` for any chip or tile. */
@@ -40,7 +40,7 @@ const STYLE: Record<ResourceTone, { icon: IconName; token: ResourceLook['token']
   coins: { icon: 'coin', token: '--color-res-coins' },
   dust: { icon: 'dust', token: '--color-res-dust' },
   signal: { icon: 'ticket', token: '--color-res-signal' },
-  'event-signal': { icon: 'ticket', token: '--color-res-signal' },
+  'event-signal': { icon: 'ticket', token: '--color-res-event-signal' },
   material: { icon: 'cube', token: '--color-res-material' },
   components: { icon: 'nut', token: '--color-res-components' },
   shards: { icon: 'shard', token: '--color-res-shards' },
