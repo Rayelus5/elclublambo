@@ -531,6 +531,13 @@ export function HelpSection() {
           </button>
         )}
       </SettingRow>
+      <SettingRow label={t.tipsTitle} hint={t.tipsHint}>
+        {() => (
+          <button type="button" className="lip pill small setting-button" onClick={() => restart.mutate({ action: 'tipsReset' }, { onSuccess: () => setDone(t.tipsDone) })}>
+            {t.tips}
+          </button>
+        )}
+      </SettingRow>
       <SettingRow label={t.tutorialTitle} hint={t.tutorialHint}>
         {() => (
           <button
@@ -570,6 +577,7 @@ export function HelpSectionInRun() {
         [
           [t.radioTitle, t.radioHint, t.radio],
           [t.firstStepsTitle, t.firstStepsHint, t.firstSteps],
+          [t.tipsTitle, t.tipsHint, t.tips],
           [t.tutorialTitle, t.tutorialHint, t.tutorial],
         ] as const
       ).map(([title, hint, action]) => (

@@ -1679,6 +1679,12 @@ La IA de la estación tiene cara y voz (tutorial v2, 2026-12-04, sobre la demo q
 
 **El paso exacto** (entrega E): cada paso al que llega el jugador se guarda en el servidor (`PUT /tutorial {action:'step'}`, una vez por paso; su respuesta nunca pisa la vista, por si llega después de un avance). Al recargar, el tour sigue en ese paso o, si en su partida ya no toca (las tiradas de bienvenida hechas, nada que cargar), en el primero que le sigue. Los pasos acoplados de la estación señalan su sala si el panel está cerrado, así que también se retoman bien.
 
+**Los consejos** (entrega F): fuera del tutorial, la primera visita a seis pantallas trae la tarjeta de PERKINS con la etiqueta «Consejo», el foco sobre lo que importa ahí y «Entendido» (o «Siguiente» si son dos). Escape también la cierra. No lleva «Saltar tutorial».
+- **El registro** es `tour/tips.ts`: Taller (`workshop-upgrade`), Colisionador en `/coleccion` (`collider-actions`, dos tarjetas: fusionar y desintegrar, y la automática), Laboratorio (`lab-hud`), Comunicaciones en `/mercado` (`market-tabs`), Planetario (`planetarium-dome`) y Temporada (`season-score`). Los ids son los de `TUTORIAL_TIPS`, y el servidor guarda los vistos, así que no se repiten en otro dispositivo.
+- **Cuándo sale:** nunca durante el tutorial, y solo con su marca dibujada y sin otra ventana abierta durante un momento. Por eso una pantalla que aún carga, o una temporada cerrada, lo dejan para luego.
+- **Los textos** no escriben cifras ni nombres que cambia el admin (cuántas galaxias se fusionan, el nombre de la moneda de temporada). Una prueba lo comprueba.
+- **Ajustes › Ayuda › Consejos de PERKINS** («Volver a ver los consejos») los vacía; «Repetir el tutorial» también.
+
 ## 9. Copy
 
 - Tú, frases cortas, verbos claros. Botones que dicen lo que pasa («Entrar», «Crear cuenta», «Verificar código»).

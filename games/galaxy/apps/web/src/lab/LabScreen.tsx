@@ -155,7 +155,7 @@ export function LabScreen() {
               ))}
             </div>
           ) : null}
-          <div className="lip panel hud">
+          <div className="lip panel hud" data-tour="lab-hud">
             {v ? (
               <>
                 <Resource kind="dust" amount={v.wallet.dust} label={copy.hub.resource.dust(v.wallet.dust)} />

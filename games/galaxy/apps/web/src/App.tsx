@@ -2,6 +2,7 @@ import { type ReactNode, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { startMusic, stopMusic } from './audio/music';
 import { UiSounds } from './audio/UiSounds';
+import { TipHost } from './tour/TipHost';
 import { TourProvider } from './tour/TourProvider';
 import { useMe } from './auth/useMe';
 import { CollectionScreen } from './collection/CollectionScreen';
@@ -137,6 +138,7 @@ export function App() {
       <DocumentTitle />
       <UiSounds />
       <TourProvider />
+      <TipHost />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/escaner" element={<SignedIn><ScannerScreen /></SignedIn>} />
