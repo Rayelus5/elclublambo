@@ -16,7 +16,8 @@ const t = copy.tour;
 const me = { id: 'a1', username: 'nuevo', roles: [] };
 const fresh: OnboardingView = { probeTest: true, firstRun: false, welcomePulls: false, repairRoom: false, equipRelic: false };
 
-function api(view: TutorialView, puts: unknown[] = []) {
+function api(base: Pick<TutorialView, 'status' | 'chapter' | 'gift'>, puts: unknown[] = []) {
+  const view: TutorialView = { step: null, rush: true, tips: [], stationOffer: false, replay: null, ...base };
   return mockApi({
     'GET /galaxy/api/auth/me': () => jsonResponse(200, me),
     'GET /galaxy/api/tutorial': () => jsonResponse(200, view),

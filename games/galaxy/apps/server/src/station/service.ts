@@ -134,6 +134,19 @@ export function collectRefinery(deps: RunsDeps, trx: Db, accountId: string, key:
   });
 }
 
+/**
+ * PERKINS's sped-up first load (tutorial plan, delivery D; the caller checked the tutorial allows it): the refinery,
+ * advanced to now, has its whole queue ready to collect at once. No wallet moves (the player collects it as always);
+ * 409 `refinery_empty` with nothing queued.
+ */
+export function rushRefinery(deps: RunsDeps, trx: Db, accountId: string): Promise<StationView> {
+  return change(deps, trx, accountId, async (state, _cfg, now) => {
+    const { queue, ready } = state.refinery;
+    if (queue <= 0) throw new HttpError(409, 'refinery_empty');
+    await saveRefinery(trx, accountId, { queue: 0, ready: ready + queue, clock: now });
+  });
+}
+
 export function collectAntenna(deps: RunsDeps, trx: Db, accountId: string, key: string): Promise<StationView> {
   return change(deps, trx, accountId, async (state, cfg, now) => {
     const { signals, clock } = antennaAccrued(state.antennaClock, state.levels.antenna, cfg, now, state.boost.antenna);

@@ -22,8 +22,8 @@ const survey: PopupView = {
   questions: [{ type: 'scale', id: 'rec', prompt: PROMPT, range: '1-5', low: 'Poco probable', high: 'Muy probable', subject: null }],
   reward: [],
 };
-const done: TutorialView = { status: 'done', chapter: 'done', gift: 0 };
-const active: TutorialView = { status: 'active', chapter: 'hub', gift: 0 };
+const done: TutorialView = { status: 'done', chapter: 'done', gift: 0, step: null, rush: true, tips: [], stationOffer: false, replay: null };
+const active: TutorialView = { status: 'active', chapter: 'hub', gift: 0, step: null, rush: true, tips: [], stationOffer: false, replay: null };
 const gacha = (leftovers: GachaView['leftovers'] = []): GachaView => ({
   banners: [],
   costs: { coins: 100, coinsFive: 475, coinsTen: 900, signals: 1 },

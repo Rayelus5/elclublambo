@@ -813,6 +813,15 @@ export const configSchemas = {
   // superadmin publishes `mailLimits`).
   mail: mailConfigSchema,
   mailLimits: mailLimitsSchema,
+  /**
+   * The guided tutorial (GDD §12.2; tutorial plan, delivery D): the material a player is topped up to, once, on reaching
+   * the station's chapter (or replaying it), so the refinery's guided load always has something to load.
+   */
+  tutorial: z
+    .object({
+      materialGift: z.number().int().min(0).max(1000).default(40),
+    })
+    .strict(),
 } as const;
 
 export type ConfigKey = keyof typeof configSchemas;
