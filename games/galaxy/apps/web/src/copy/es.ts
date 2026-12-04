@@ -7,6 +7,18 @@ import { type ApiErrorCode, pieceName, type PopupIssueCode, type PopupKind, type
 /** Numbers as players read them in Spanish (12.480). */
 export const fmt = (n: number) => new Intl.NumberFormat('es-ES').format(n);
 const NEWS_CURRENCIES: Record<string, string> = { coins: 'Monedas', dust: 'Polvo', material: 'Material', signal: 'Señales' };
+/** Each resource's name, one and many (DESIGN_SYSTEM §2.1 «Recursos»): the registry (`ui/resources.ts`) and the gifts. */
+const RESOURCE_NAMES = {
+  coins: { one: 'Moneda', many: 'Monedas' },
+  dust: { one: 'Polvo estelar', many: 'Polvo estelar' },
+  signal: { one: 'Señal de galaxia', many: 'Señales de galaxia' },
+  material: { one: 'Material en bruto', many: 'Material en bruto' },
+  components: { one: 'Componente', many: 'Componentes' },
+  /** An event's own signals, with its name. */
+  eventSignal: (event: string) => ({ one: `Señal de ${event}`, many: `Señales de ${event}` }),
+  /** The season's currency when its live name is not at hand. */
+  season: { one: 'Moneda de temporada', many: 'Monedas de temporada' },
+};
 
 type QuirkOf<K extends Quirk['kind']> = Extract<Quirk, { kind: K }>;
 /** A quirk's text from its live numbers. */
@@ -217,6 +229,8 @@ function seasonReward(r: { coins: number; dust: number; signal: number; shards: 
 
 export const copy = {
   brand: 'Galaxy Survivor',
+  /** Each resource's name, one and many (ui/resources.ts reads them). */
+  resources: RESOURCE_NAMES,
   brailleBrand: '⠛⠁⠇⠁⠭⠽ ⠎⠥⠗⠧⠊⠧⠕⠗',
   // The game is played by invitation only (the owner, 2026-11-24).
   beta: 'Beta Cerrada',
@@ -3637,7 +3651,8 @@ export const copy = {
       next: 'Siguiente nivel',
       close: 'Cerrar el panel',
       locked: 'Bloqueado',
-      short: 'Te falta material',
+      // Dust and/or components (2026-12-04).
+      short: 'Te faltan recursos',
       maxedToast: (name: string) => `${name} al máximo`,
       redshift: 'Corrimiento al rojo',
     },
@@ -3799,12 +3814,12 @@ export const copy = {
   // Gifts of every kind (mail v2, 2026-11-16): their words, the panel's picker and why one is big.
   gifts: {
     currency: {
-      coins: 'Monedas',
-      dust: 'Polvo estelar',
-      signal: 'Señales de galaxia',
-      material: 'Material en bruto',
-      components: 'Componentes',
-      eventSignal: (event: string) => `Señales de ${event}`,
+      coins: RESOURCE_NAMES.coins.many,
+      dust: RESOURCE_NAMES.dust.many,
+      signal: RESOURCE_NAMES.signal.many,
+      material: RESOURCE_NAMES.material.many,
+      components: RESOURCE_NAMES.components.many,
+      eventSignal: (event: string) => RESOURCE_NAMES.eventSignal(event).many,
     },
     amount: {
       coins: (n: number) => `${fmt(n)} monedas`,
@@ -5153,7 +5168,7 @@ export const copy = {
       upgrades: { title: 'Las mejoras', points: ['Al subir de nivel eliges una mejora entre varias; el sector espera.', 'Las armas y las pasivas suben de nivel. Algunas parejas evolucionan.', 'Tus reliquias, las galaxias equipadas, dan bonos desde el principio.'] },
       layers: { title: 'Capas, Núcleos y baliza', points: ['Cada capa acaba con un Núcleo de la Estática.', 'Al purgarlo se abre una baliza: llega y aguanta dentro para extraer.', 'Si no extraes, bajas a la capa siguiente: más difícil y mejor botín.'] },
       galaxies: { title: 'Las galaxias', points: ['El Escáner transcribe galaxias nuevas con señales o monedas.', 'Cada una tiene su rareza, su acabado y sus rasgos.', 'En la colección las fusionas para subir de rareza o las desintegras por polvo.'] },
-      station: { title: 'La estación', points: ['Repara las salas con componentes de las incursiones.', 'La refinería convierte material en componentes mientras no juegas.', 'La antena junta señales y el laboratorio da mejoras permanentes.'] },
+      station: { title: 'La estación', points: ['Repara las salas con componentes de la refinería y de las incursiones.', 'La refinería convierte material en componentes mientras no juegas.', 'La antena junta señales y el laboratorio da mejoras permanentes.'] },
       social: { title: 'Con los demás', points: ['Únete a un clan y habla en su chat.', 'Vende en el mercado o propón trueques de galaxias.', 'Las misiones, los logros y el Catálogo dan premios y puntos de temporada.'] },
     },
   },

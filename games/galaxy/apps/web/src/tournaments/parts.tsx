@@ -10,7 +10,8 @@ import type { GiftCatalog } from '../gifts/words';
 import { giftWords } from '../gifts/words';
 import { Countdown } from '../ui/Countdown';
 import { Dialog } from '../ui/Dialog';
-import { Icon, type IconName } from '../ui/Icon';
+import { Icon } from '../ui/Icon';
+import { resourceIcon, resourceLook } from '../ui/resources';
 import { ChoiceMark } from './SkinChoice';
 import { blockText, dateTime, dayOf, exclusiveClashes, feeWords } from './words';
 
@@ -20,8 +21,6 @@ import { blockText, dateTime, dayOf, exclusiveClashes, feeWords } from './words'
 
 const t = copy.tournaments;
 type View = Pick<GiftCatalog, 'events' | 'season' | 'cosmetics' | 'probes'>;
-
-const FEE_ICON: Record<'coins' | 'dust' | 'signal', IconName> = { coins: 'coin', dust: 'dust', signal: 'ticket' };
 
 /** The banner the admin uploaded, or a drawn one in the state's colour; always decoration (the title is beside it). */
 export function TournamentArt({ card, className = 'tn-art' }: { card: Pick<TournamentCard, 'banner' | 'state'>; className?: string }) {
@@ -183,7 +182,7 @@ export function EntryAction({
         <span>{t.join}</span>
         {fee ? (
           <span className="tn-join-fee">
-            <Icon name={FEE_ICON[fee.currency]} />
+            <Icon name={resourceIcon(fee.currency)} />
             {fmt(fee.amount)}
           </span>
         ) : null}
@@ -249,8 +248,9 @@ export function useEntryFlow(all: readonly TournamentCard[]): { ask: (card: Tour
     dialogs = (
       <Dialog title={t.joinDialog.title(c.title)} className="tn-dialog" onClose={close}>
         <ul className="tn-points">
-          <li>
-            <Icon name={fee ? FEE_ICON[fee.currency] : 'coin'} />
+          {/* The fee in its currency's icon and colour (DESIGN_SYSTEM §2.1 «Recursos»). */}
+          <li className={fee ? resourceLook(fee.currency).className : undefined}>
+            <Icon name={fee ? resourceIcon(fee.currency) : 'coin'} />
             <span>{fee ? t.joinDialog.fee(feeWords(fee)) : t.joinDialog.free}</span>
           </li>
           {c.exclusive ? (
@@ -279,7 +279,7 @@ export function useEntryFlow(all: readonly TournamentCard[]): { ask: (card: Tour
             {t.joinDialog.cancel}
           </button>
           <button type="button" className="lip pill pill-solar" disabled={entry.isPending || short > 0} aria-busy={entry.isPending || undefined} onClick={confirm}>
-            {fee ? <Icon name={FEE_ICON[fee.currency]} /> : <Icon name="plus" />}
+            {fee ? <Icon name={resourceIcon(fee.currency)} /> : <Icon name="plus" />}
             <span>{fee ? t.joinDialog.confirmFee(feeWords(fee)) : t.joinDialog.confirm}</span>
           </button>
         </div>
@@ -295,8 +295,8 @@ export function useEntryFlow(all: readonly TournamentCard[]): { ask: (card: Tour
             <span>{t.leaveDialog.body}</span>
           </li>
           {c.entry ? (
-            <li>
-              <Icon name={FEE_ICON[c.entry.currency]} />
+            <li className={resourceLook(c.entry.currency).className}>
+              <Icon name={resourceIcon(c.entry.currency)} />
               <span>{t.leaveDialog.fee}</span>
             </li>
           ) : null}

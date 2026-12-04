@@ -265,6 +265,15 @@ const PATHS = {
       <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
     </>
   ),
+  /** The components (2026-12-04, the approved tutorial demo): a flat-top hex nut with its hole, the piece that drops in
+   * the runs. The wrench stays for the «Reparar» and «Mejorar» actions. */
+  nut: (
+    <>
+      <path d="M7.6 4.4h8.8L20.8 12l-4.4 7.6H7.6L3.2 12z" fill="currentColor" stroke="none" opacity=".22" />
+      <path d="M7.6 4.4h8.8L20.8 12l-4.4 7.6H7.6L3.2 12z" />
+      <circle cx="12" cy="12" r="3.2" />
+    </>
+  ),
   star: (
     <>
       <path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.5l-5.1 2.7 1-5.6-4.1-4 5.7-.8z" strokeLinejoin="round" />

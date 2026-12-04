@@ -21,6 +21,7 @@ import { errorText } from "../auth/useMe";
 import { copy, fmt } from "../copy/es";
 import { WalletBar } from "../hub/WalletBar";
 import { Icon } from "../ui/Icon";
+import { resourceIcon } from "../ui/resources";
 import { againPlan } from "./again";
 import { preloadProCinema } from "./pro/ProShell";
 import { RevealStage } from "./RevealStage";
@@ -229,7 +230,7 @@ function PullButton({
         ×{count}
       </span>
       <span className="pull-price" aria-hidden="true">
-        <Icon name={pay === "signal" ? "ticket" : "coin"} />
+        <Icon name={resourceIcon(pay)} />
         {fmt(cost)}
       </span>
     </button>

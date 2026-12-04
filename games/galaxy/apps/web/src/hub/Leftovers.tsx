@@ -4,6 +4,7 @@ import { copy } from '../copy/es';
 import { playClaim } from '../missions/sfx';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
+import { resourceIcon } from '../ui/resources';
 
 // Event signals left over (open beta): when an event and its scanner are over, the server turns what a player still
 // holds into star dust. The next time the top bar shows (home or lobby), this window tells them so, once: each event,
@@ -31,12 +32,12 @@ export function LeftoversNotice() {
             <b className="leftover-name">{l.label}</b>
             <div className="leftover-swap">
               <span className="res event-signal">
-                <Icon name="ticket" />
+                <Icon name={resourceIcon('event-signal')} />
                 <b>{copy.hub.resource.eventSignal(l.signals)}</b>
               </span>
               <span className="leftover-into">{t.into}</span>
               <span className="res dust">
-                <Icon name="dust" />
+                <Icon name={resourceIcon('dust')} />
                 <b>{copy.hub.resource.dust(l.dust)}</b>
               </span>
             </div>

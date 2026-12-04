@@ -7,6 +7,20 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-62-un-color-para-cada-recurso',
+    version: '1.62',
+    date: '2026-12-04',
+    title: 'Un color para cada recurso',
+    summary: 'Cada recurso tiene su color y su icono, y son los mismos en todo el juego',
+    items: [
+      { kind: 'mejora', text: 'El polvo estelar es siempre morado, como en la tienda, y la moneda de la temporada pasa a azul cielo' },
+      { kind: 'mejora', text: 'Los componentes estrenan icono: una tuerca verde, y la llave queda para Reparar y Mejorar' },
+      { kind: 'mejora', text: 'El material en bruto va siempre en naranja con su cubo, y las señales en rojo con su ticket, también las de evento' },
+      { kind: 'mejora', text: 'Los ves igual en la barra de arriba, los resultados, la tienda, los regalos, las misiones, la temporada, los torneos, el Laboratorio y la estación' },
+      { kind: 'arreglo', text: 'En el Laboratorio, el botón dice «Te faltan recursos» cuando te falta polvo, componentes o los dos' },
+    ],
+  },
+  {
     id: 'v1-61-mejoras-de-la-estacion',
     version: '1.61',
     date: '2026-11-29',

@@ -7,6 +7,7 @@ import { copy, fmt } from '../copy/es';
 import { Icon } from '../ui/Icon';
 import { emitTour } from '../tour/bus';
 import { useReducedMotion } from '../ui/motion';
+import { resourceIcon } from '../ui/resources';
 import { RunLine } from '../tournaments/RunLine';
 
 // The results of a run (GDD §5.1, §11.3 bis): how it ended, what each layer paid at its depth, the half without
@@ -35,8 +36,7 @@ function useCountUp(target: number, ms = 900): number {
   return shown;
 }
 
-const PAID_ICON = { coins: 'coin', dust: 'dust', signal: 'ticket', material: 'cube', components: 'wrench' } as const;
-
+/** What reached the wallet, each with its resource's icon and colour (DESIGN_SYSTEM §2.1 «Recursos»). */
 function Paid({ kind, value }: { kind: 'coins' | 'dust' | 'signal' | 'material' | 'components'; value: number }) {
   const shown = useCountUp(value);
   const label =
@@ -51,7 +51,7 @@ function Paid({ kind, value }: { kind: 'coins' | 'dust' | 'signal' | 'material' 
             : copy.results.signals(value);
   return (
     <span className={`result-paid ${kind}`} role="img" aria-label={label}>
-      <Icon name={PAID_ICON[kind]} />
+      <Icon name={resourceIcon(kind)} />
       <b aria-hidden="true">{fmt(shown)}</b>
     </span>
   );
@@ -109,7 +109,7 @@ export function ResultsScreen({ result, onAgain, team }: { result: RunResult; on
           <span className="results-points results-shards">
             <span aria-hidden="true">{copy.social.shards(r.progress.shards)}</span>
             <span className="sr-only">{copy.social.shardsLabel(r.progress.shards)}</span>
-            <Icon name="shard" />
+            <Icon name={resourceIcon('shards')} />
           </span>
         ) : null}
       </section>

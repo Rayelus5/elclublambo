@@ -6,6 +6,7 @@ import { currencyLook, giftWords } from '../gifts/words';
 import { type GiftView, useGiftView } from '../season/gifts';
 import { seasonSpan } from '../season/SeasonPreview';
 import { Icon, type IconName } from '../ui/Icon';
+import { resourceLook } from '../ui/resources';
 import { TierEmblem, tierProgress } from './parts';
 import { SeasonCountdown } from './SeasonCountdown';
 
@@ -21,7 +22,8 @@ import { SeasonCountdown } from './SeasonCountdown';
 
 const t = copy.social;
 
-type Chip = { key: string; icon: IconName; text: string; kind: 'coins' | 'dust' | 'signal' | 'shards' | 'cosmetic' | 'galaxy'; tier?: string };
+/** `tone`: its colour class, a resource's `res-<tone>` (DESIGN_SYSTEM §2.1 «Recursos») or a piece's or a galaxy's. */
+type Chip = { key: string; icon: IconName; text: string; tone: string; tier?: string };
 
 const PIECE_ICON: Record<'title' | 'frame' | 'avatar' | 'skin', IconName> = { title: 'trophy', frame: 'star', avatar: 'starOn', skin: 'probe' };
 
@@ -30,25 +32,24 @@ function giftChip(g: Gift, i: number, view: GiftView): Chip {
   const key = `g${i}`;
   if (g.kind === 'currency') {
     const look = currencyLook(g.currency, view);
-    const kind = g.currency === 'coins' ? 'coins' : g.currency === 'dust' ? 'dust' : g.currency.startsWith('signal') ? 'signal' : g.currency.startsWith('season:') ? 'shards' : 'cosmetic';
-    return { key, icon: look.icon, text: fmt(g.amount), kind };
+    return { key, icon: look.icon, text: fmt(g.amount), tone: look.className };
   }
-  if (g.kind === 'galaxy') return { key, icon: 'comet', text: giftWords(g, view), kind: 'galaxy', tier: g.tier };
-  if (g.kind === 'cosmetic') return { key, icon: PIECE_ICON[g.piece], text: giftWords(g, view), kind: 'cosmetic' };
-  return { key, icon: g.kind === 'probe' ? 'probe' : g.kind === 'xp' ? 'up' : 'podium', text: giftWords(g, view), kind: 'cosmetic' };
+  if (g.kind === 'galaxy') return { key, icon: 'comet', text: giftWords(g, view), tone: 'k-galaxy', tier: g.tier };
+  if (g.kind === 'cosmetic') return { key, icon: PIECE_ICON[g.piece], text: giftWords(g, view), tone: 'k-cosmetic' };
+  return { key, icon: g.kind === 'probe' ? 'probe' : g.kind === 'xp' ? 'up' : 'podium', text: giftWords(g, view), tone: 'k-cosmetic' };
 }
 
 /** A prize as drawn chips: each currency with its amount, then each piece with its name. */
 function chipsOf(r: SeasonReward): Chip[] {
   const out: Chip[] = [];
-  if (r.coins) out.push({ key: 'coins', icon: 'coin', text: fmt(r.coins), kind: 'coins' });
-  if (r.dust) out.push({ key: 'dust', icon: 'dust', text: fmt(r.dust), kind: 'dust' });
-  if (r.signal) out.push({ key: 'signal', icon: 'ticket', text: fmt(r.signal), kind: 'signal' });
-  if (r.shards) out.push({ key: 'shards', icon: 'shard', text: fmt(r.shards), kind: 'shards' });
-  if (r.title) out.push({ key: 'title', icon: 'trophy', text: t.prizeChip.title(r.title), kind: 'cosmetic' });
-  if (r.frame) out.push({ key: 'frame', icon: 'star', text: t.prizeChip.frame(r.frame), kind: 'cosmetic' });
-  if (r.avatar) out.push({ key: 'avatar', icon: 'starOn', text: t.prizeChip.avatar(r.avatar), kind: 'cosmetic' });
-  if (r.skin) out.push({ key: 'skin', icon: 'probe', text: t.prizeChip.skin(r.skin), kind: 'cosmetic' });
+  for (const k of ['coins', 'dust', 'signal', 'shards'] as const) {
+    const look = resourceLook(k);
+    if (r[k]) out.push({ key: k, icon: look.icon, text: fmt(r[k]), tone: look.className });
+  }
+  if (r.title) out.push({ key: 'title', icon: 'trophy', text: t.prizeChip.title(r.title), tone: 'k-cosmetic' });
+  if (r.frame) out.push({ key: 'frame', icon: 'star', text: t.prizeChip.frame(r.frame), tone: 'k-cosmetic' });
+  if (r.avatar) out.push({ key: 'avatar', icon: 'starOn', text: t.prizeChip.avatar(r.avatar), tone: 'k-cosmetic' });
+  if (r.skin) out.push({ key: 'skin', icon: 'probe', text: t.prizeChip.skin(r.skin), tone: 'k-cosmetic' });
   return out;
 }
 
@@ -65,7 +66,7 @@ function Prizes({ reward, gifts = [], trophy = false, view }: { reward: SeasonRe
       <span className="lb-prize-chips" aria-hidden="true">
         {chips.length === 0 && !trophy ? <span className="lb-prize none">{t.noPrize}</span> : null}
         {chips.map((c) => (
-          <span key={c.key} className={`lb-prize k-${c.kind}`} data-tier={c.tier}>
+          <span key={c.key} className={`lb-prize ${c.tone}`} data-tier={c.tier}>
             <Icon name={c.icon} />
             {c.text}
           </span>
