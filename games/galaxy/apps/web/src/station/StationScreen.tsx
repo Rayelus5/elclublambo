@@ -16,6 +16,7 @@ import { roomSheet, roomSheetUrl } from './art';
 import { HomeLink } from '../ui/BackLink';
 import { WalletBar } from '../hub/WalletBar';
 import { emitTour } from '../tour/bus';
+import { useRushFx } from '../perkins/rush-fx';
 
 // The station (GDD §10, DESIGN_SYSTEM §8 septies): the base is the menu. Two decks of five rooms in a side cut; a
 // working tool opens its screen, the machines (refinery, antenna) and Comunicaciones open their panels, a broken room
@@ -142,7 +143,7 @@ function Upgrade({ room, view }: { room: StationRoomView; view: StationView }) {
             {fmt(coins)}
           </span>
         ) : null}
-        <button type="button" className="lip pill pill-solar station-upgrade" disabled={!affordable || upgrade.isPending} aria-label={`${label}: ${t.cost(components, coins)}`} onClick={() => upgrade.mutate({ id: room.id, level: room.level + 1 }, { onSuccess: () => (room.level === 0 ? emitTour('station:repaired') : undefined) })}>
+        <button type="button" className="lip pill pill-solar station-upgrade" disabled={!affordable || upgrade.isPending} aria-label={`${label}: ${t.cost(components, coins)}`} data-tour={`upgrade-${room.id}`} onClick={() => upgrade.mutate({ id: room.id, level: room.level + 1 }, { onSuccess: () => (room.level === 0 ? emitTour(`station:repaired:${room.id}`) : undefined) })}>
           <Icon name="wrench" />
           <span>{label}</span>
         </button>
@@ -177,6 +178,8 @@ function RefineryPanel({ view, onClose }: { view: StationView; onClose: () => vo
   const load = useLoadRefinery();
   const collect = useCollectRefinery();
   const error = load.error ?? collect.error;
+  // PERKINS speeding up the first load (the tutorial's station chapter): the queue drains fast.
+  const rushing = useRushFx();
   const presets: [string, number][] = [
     [t.refinery.quarter, Math.max(1, Math.floor(fits / 4))],
     [t.refinery.half, Math.max(1, Math.floor(fits / 2))],
@@ -190,9 +193,17 @@ function RefineryPanel({ view, onClose }: { view: StationView; onClose: () => vo
         <Stat res="components" label={t.refinery.ready} value={fmt(r.ready)} />
         <Stat icon="station" label={t.refinery.capacityLabel} value={fmt(r.capacity)} />
       </div>
-      <div className="panel-meter">
+      <div className={`panel-meter${rushing ? ' pk-rushing' : ''}`} data-tour="refinery-meter">
         <span className="panel-bar-label">
-          <span>{t.refinery.queue}</span>
+          <span>
+            {t.refinery.queue}
+            {rushing ? (
+              <span className="pk-ff" aria-hidden="true">
+                <Icon name="next" />
+                <Icon name="next" />
+              </span>
+            ) : null}
+          </span>
           <b>
             {fmt(r.queue)} / {fmt(r.capacity)}
           </b>
@@ -203,13 +214,13 @@ function RefineryPanel({ view, onClose }: { view: StationView; onClose: () => vo
         <small>{r.queue > 0 ? t.refinery.finishesIn(duration(r.queue / r.rate)) : material === 0 ? t.refinery.empty : t.refinery.idle}</small>
       </div>
       {r.ready > 0 ? (
-        <button type="button" className="lip pill pill-solar panel-primary" disabled={collect.isPending} onClick={() => collect.mutate()}>
+        <button type="button" className="lip pill pill-solar panel-primary" data-tour="refinery-collect" disabled={collect.isPending} onClick={() => collect.mutate(undefined, { onSuccess: () => emitTour('station:refinery:collected') })}>
           <Icon name={COMPONENTS.icon} />
           <span>{t.refinery.collect(r.ready)}</span>
         </button>
       ) : null}
       {fits > 0 ? (
-        <section className="panel-load" aria-label={t.refinery.loadTitle}>
+        <section className="panel-load" aria-label={t.refinery.loadTitle} data-tour="refinery-load">
           <h3>{t.refinery.loadTitle}</h3>
           <div className="panel-slider">
             <input type="range" min={1} max={fits} step={1} value={Math.max(1, amount)} aria-label={t.refinery.amount} aria-valuetext={t.refinery.amountOf(amount)} onChange={(e) => setChosen(Number(e.target.value))} />
@@ -221,7 +232,7 @@ function RefineryPanel({ view, onClose }: { view: StationView; onClose: () => vo
                 {label}
               </button>
             ))}
-            <button type="button" className="lip pill panel-load-go" disabled={amount < 1 || load.isPending} onClick={() => load.mutate(amount)}>
+            <button type="button" className="lip pill panel-load-go" disabled={amount < 1 || load.isPending} onClick={() => load.mutate(amount, { onSuccess: () => emitTour('station:refinery:loaded') })}>
               <Icon name={resourceIcon('material')} />
               <span>{t.refinery.loadN(amount)}</span>
             </button>
@@ -274,7 +285,7 @@ function AntennaPanel({ view, onClose }: { view: StationView; onClose: () => voi
             <Stat icon="radar" label={t.antenna.rateLabel} value={t.antenna.rate(a.rate)} />
             <Stat res="signal" label={t.antenna.waiting} value={t.antenna.accrued(a.accrued)} />
           </div>
-          <div className="panel-meter">
+          <div className="panel-meter" data-tour="antenna-meter">
             <span className="panel-bar-label">
               <span>{t.antenna.fill}</span>
               <b>

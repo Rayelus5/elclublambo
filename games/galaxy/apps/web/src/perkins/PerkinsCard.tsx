@@ -35,10 +35,12 @@ export interface PerkinsCardProps extends Omit<HTMLAttributes<HTMLDivElement>, '
   doneMood?: PerkinsMood;
   /** His voice: the blip on arriving and the typing (off for a card that is only shown again). */
   voice?: boolean;
+  /** The whole text is out (typed or finished by a press); may be called again, it only says so. */
+  onDone?: () => void;
   ref?: Ref<HTMLDivElement>;
 }
 
-export function PerkinsCard({ text, chapter, hint, extra, size = 'normal', next, nextRef, secondary, doneMood = 'idle', voice = true, className = '', ref, ...rest }: PerkinsCardProps) {
+export function PerkinsCard({ text, chapter, hint, extra, size = 'normal', next, nextRef, secondary, doneMood = 'idle', voice = true, onDone, className = '', ref, ...rest }: PerkinsCardProps) {
   const reduced = useReducedMotion();
   const parts = useMemo(() => parseRich(text), [text]);
   const plain = useMemo(() => richPlain(parts), [parts]);
@@ -48,6 +50,9 @@ export function PerkinsCard({ text, chapter, hint, extra, size = 'normal', next,
   useEffect(() => {
     if (voice) playPerkins('appear');
   }, [voice, text]);
+  useEffect(() => {
+    if (done) onDone?.();
+  }, [done, onDone]);
 
   const press = (b: PerkinsButton) => () => {
     if (!done) {

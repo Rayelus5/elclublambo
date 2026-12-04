@@ -1,13 +1,14 @@
-import type { OnboardingView, TutorialView } from '@galaxy/shared';
+import type { OnboardingView, StationView, TutorialView } from '@galaxy/shared';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { copy } from '../src/copy/es';
 import { parseRich } from '../src/perkins/rich';
 import { richPlain } from '../src/perkins/RichText';
 import { setPrefs } from '../src/settings/prefs';
 import { emitTour } from '../src/tour/bus';
-import { chapterSteps } from '../src/tour/steps';
+import { chapterSteps, type TourCtx } from '../src/tour/steps';
 import { TourProvider } from '../src/tour/TourProvider';
 import { jsonResponse, mockApi, renderAt } from './render';
 
@@ -24,17 +25,32 @@ const t = copy.tour;
 const me = { id: 'a1', username: 'nuevo', roles: [] };
 const fresh: OnboardingView = { probeTest: true, firstRun: false, welcomePulls: false, repairRoom: false, equipRelic: false };
 
-function api(base: Pick<TutorialView, 'status' | 'chapter' | 'gift'>, puts: unknown[] = []) {
+/** A new player's station: the refinery at level 1 and empty, the antenna broken, the material of their first run. */
+function station(over: { refinery?: Partial<StationView['refinery']>; antenna?: Partial<StationView['antenna']>; material?: number } = {}): StationView {
+  return {
+    rooms: [
+      { id: 'refinery', state: 'working', level: 1, maxLevel: 5, next: null },
+      { id: 'antenna', state: over.antenna?.level ? 'working' : 'broken', level: over.antenna?.level ?? 0, maxLevel: 5, next: { cost: { components: 30, coins: 0 } } },
+    ],
+    refinery: { level: 1, rate: 20, capacity: 150, queue: 0, ready: 0, nextAt: null, ...over.refinery },
+    antenna: { level: 0, rate: 0.125, capHours: 8, accrued: 0, fullAt: null, ...over.antenna },
+    wallet: { coins: 0, dust: 0, signal: 0, material: over.material ?? 48, components: 30 } as StationView['wallet'],
+  };
+}
+
+function api(base: Pick<TutorialView, 'status' | 'chapter' | 'gift'> & Partial<TutorialView>, puts: unknown[] = [], extra: Parameters<typeof mockApi>[0] = {}) {
   const view: TutorialView = { step: null, rush: true, tips: [], stationOffer: false, replay: null, ...base };
   return mockApi({
     'GET /galaxy/api/auth/me': () => jsonResponse(200, me),
     'GET /galaxy/api/tutorial': () => jsonResponse(200, view),
     'GET /galaxy/api/onboarding': () => jsonResponse(200, fresh),
+    'GET /galaxy/api/station': () => jsonResponse(200, station()),
     'PUT /galaxy/api/tutorial': (body) => {
       puts.push(body);
       const b = body as { action: string; chapter?: TutorialView['chapter'] };
       return jsonResponse(200, b.action === 'skip' ? { ...view, status: 'skipped' } : { ...view, chapter: b.chapter ?? view.chapter });
     },
+    ...extra,
   });
 }
 
@@ -122,25 +138,151 @@ test('terminar un capítulo lo cuenta al servidor y lo celebra', async () => {
   expect(await said(t.results.loot)).toBeInTheDocument();
 });
 
-test('el último paso cierra el tutorial con la celebración de PERKINS', async () => {
+/** The station with its two machines: a room opens its panel (a dialog) with the marks the tour points at in it. */
+function FakeStation() {
+  const [open, setOpen] = useState<null | 'refinery' | 'antenna'>(null);
+  const room = (id: 'refinery' | 'antenna') => () => {
+    setOpen(id);
+    emitTour(`station:opened:${id}`);
+  };
+  return (
+    <>
+      <button type="button" data-tour="room-refinery" onClick={room('refinery')}>
+        Refinería
+      </button>
+      <button type="button" data-tour="room-antenna" onClick={room('antenna')}>
+        Antena
+      </button>
+      {open ? (
+        <div role="dialog" aria-label={`panel-${open}`}>
+          {open === 'refinery' ? ['refinery-meter', 'refinery-load', 'refinery-collect'].map((m) => <span key={m} data-tour={m} />) : <span data-tour="antenna-meter" />}
+          <button type="button" onClick={() => setOpen(null)}>
+            Cerrar
+          </button>
+        </div>
+      ) : null}
+      <TourProvider />
+    </>
+  );
+}
+const rate = copy.station.refinery.rate(20);
+const nextButton = () => screen.getByRole('button', { name: t.next });
+
+test('la estación enseña el ciclo, se carga la refinería, PERKINS la acelera, se recoge y se repara la antena', async () => {
   const puts: unknown[] = [];
-  api({ status: 'active', chapter: 'station', gift: 30 }, puts);
-  renderAt('/estacion', { '/estacion': <Screen marks={['room-refinery', 'room-antenna']} /> });
-  // The antenna's steps are skipped when a room is already repaired: here they wait for events.
-  for (const text of [t.station.gift(30), t.station.resources, t.station.refinery]) {
-    await said(text);
-    await userEvent.click(within(card()).getByRole('button', { name: t.next }));
-  }
+  const rushes: unknown[] = [];
+  api({ status: 'active', chapter: 'station', gift: 30 }, puts, {
+    'POST /galaxy/api/tutorial/rush': (body) => {
+      rushes.push(body);
+      return jsonResponse(200, station({ refinery: { queue: 0, ready: 48 }, material: 0 }));
+    },
+  });
+  renderAt('/estacion', { '/estacion': <FakeStation /> });
+  await said(t.station.gift(30));
+  await userEvent.click(nextButton());
+  // The cycle, piece by piece, and material against components, in a wide card.
+  await said(t.station.cycle.text);
+  expect(screen.getByRole('img', { name: t.station.cycle.label })).toBeInTheDocument();
+  expect(card()).toHaveClass('wide');
+  await userEvent.click(nextButton());
+  await said(t.station.vs.text);
+  expect(screen.getByText(t.station.vs.material.title)).toBeInTheDocument();
+  expect(screen.getByText(t.station.vs.components.title)).toBeInTheDocument();
+  await userEvent.click(nextButton());
+  await said(t.station.openRefinery);
+  await userEvent.click(screen.getByRole('button', { name: 'Refinería' }));
+  // Inside the panel the card docks in a corner and lights up what to press.
+  expect(await said(t.station.load(48))).toBeInTheDocument();
+  expect(screen.getByText(t.station.loadHint)).toBeInTheDocument();
+  await vi.waitFor(() => expect(document.querySelector('[data-tour="refinery-load"]')).toHaveClass('pk-glow'));
+  act(() => emitTour('station:refinery:loaded'));
+  // PERKINS speeds up the first load himself, and the components are ready at once.
+  expect(await said(t.station.rush(rate))).toBeInTheDocument();
+  // (He lets the player read it first.)
+  await vi.waitFor(() => expect(rushes).toHaveLength(1), { timeout: 3000 });
+  expect(await screen.findByText(plain(t.station.collect), { selector: '.sr-only' }, { timeout: 3000 })).toBeInTheDocument();
+  act(() => emitTour('station:refinery:collected'));
+  await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
   await said(t.station.antenna);
-  act(() => emitTour('station:opened:antenna'));
-  await said(t.station.repair);
-  act(() => emitTour('station:repaired'));
+  await userEvent.click(screen.getByRole('button', { name: 'Antena' }));
+  await said(t.station.repair(30, true));
+  // Only the antenna's repair moves it on.
+  act(() => emitTour('station:repaired:lab'));
+  await new Promise((r) => setTimeout(r, 30));
+  expect(screen.getByText(plain(t.station.repair(30, true)), { selector: '.sr-only' })).toBeInTheDocument();
+  act(() => emitTour('station:repaired:antenna'));
+  await said(t.station.signals(8));
+  await userEvent.click(nextButton());
   await said(t.station.bye);
-  await userEvent.click(within(card()).getByRole('button', { name: t.next }));
+  await userEvent.click(nextButton());
   await vi.waitFor(() => expect(puts).toEqual([{ action: 'advance', chapter: 'done' }]));
   const party = await screen.findByRole('dialog', { name: t.finished });
   expect(within(party).getByText(t.finishedText)).toBeInTheDocument();
   await userEvent.click(within(party).getByRole('button', { name: t.finishedOk }));
+  expect(screen.queryByRole('dialog', { name: t.finished })).toBeNull();
+});
+
+test('si cierras la refinería a medias, PERKINS te pide que la abras otra vez', async () => {
+  api({ status: 'active', chapter: 'station', gift: 30 });
+  renderAt('/estacion', { '/estacion': <FakeStation /> });
+  for (const text of [t.station.gift(30), t.station.cycle.text, t.station.vs.text]) {
+    await said(text);
+    await userEvent.click(nextButton());
+  }
+  await said(t.station.openRefinery);
+  await userEvent.click(screen.getByRole('button', { name: 'Refinería' }));
+  await said(t.station.load(48));
+  await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  expect(await said(t.station.reopenRefinery)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Refinería' }));
+  expect(await said(t.station.load(48))).toBeInTheDocument();
+});
+
+test('si ya usó el acelerón, la refinería trabaja sola y no se espera a recoger', async () => {
+  const rushes: unknown[] = [];
+  api({ status: 'active', chapter: 'station', gift: 30, rush: false }, [], {
+    'POST /galaxy/api/tutorial/rush': () => {
+      rushes.push(1);
+      return jsonResponse(409, { error: 'tutorial_rush_unavailable' });
+    },
+  });
+  renderAt('/estacion', { '/estacion': <FakeStation /> });
+  for (const text of [t.station.gift(30), t.station.cycle.text, t.station.vs.text]) {
+    await said(text);
+    await userEvent.click(nextButton());
+  }
+  await said(t.station.openRefinery);
+  await userEvent.click(screen.getByRole('button', { name: 'Refinería' }));
+  await said(t.station.load(48));
+  act(() => emitTour('station:refinery:loaded'));
+  expect(await said(t.station.wait(rate))).toBeInTheDocument();
+  await userEvent.click(nextButton());
+  expect(await said(t.station.antenna)).toBeInTheDocument();
+  expect(rushes).toEqual([]);
+});
+
+test('quien repite la estación no oye lo del regalo y acaba sin celebración, con su aviso', async () => {
+  const puts: unknown[] = [];
+  api({ status: 'active', chapter: 'station', gift: 30, replay: 'station', rush: false }, puts, {
+    'GET /galaxy/api/station': () => jsonResponse(200, station({ antenna: { level: 2 }, material: 0 })),
+  });
+  renderAt('/estacion', { '/estacion': <FakeStation /> });
+  expect(await said(t.station.again)).toBeInTheDocument();
+  for (const text of [t.station.again, t.station.cycle.text, t.station.vs.text]) {
+    await said(text);
+    await userEvent.click(nextButton());
+  }
+  await said(t.station.openRefinery);
+  await userEvent.click(screen.getByRole('button', { name: 'Refinería' }));
+  // Nothing to load and no rush left: how the refinery works, then (the antenna works already) what signals are for.
+  expect(await said(t.station.wait(rate))).toBeInTheDocument();
+  await userEvent.click(nextButton());
+  expect(await said(t.station.signals(8))).toBeInTheDocument();
+  await userEvent.click(nextButton());
+  await said(t.station.bye);
+  await userEvent.click(nextButton());
+  await vi.waitFor(() => expect(puts).toEqual([{ action: 'advance', chapter: 'done' }]));
+  expect(screen.getByRole('status')).toHaveTextContent(t.chapterDone(t.chapters.station ?? ''));
   expect(screen.queryByRole('dialog', { name: t.finished })).toBeNull();
 });
 
@@ -166,10 +308,32 @@ test('el tour no aparece si se saltó ni en el panel de administración', async 
 
 // The welcome pulls are made by the very step that waits for the reveal to close: when the onboarding says they are
 // done, that step must not vanish under the player (the chapter used to end, or restart on a reload).
+const ctx = (over: Partial<TourCtx> = {}): TourCtx => ({ gift: 30, replay: false, rush: true, onboarding: fresh, station: station(), ...over });
+
 test('el paso en el que estás no se salta aunque su condición se cumpla mientras', () => {
-  const done = { ...fresh, welcomePulls: true };
+  const done = ctx({ onboarding: { ...fresh, welcomePulls: true } });
   expect(chapterSteps('scanner', null, done).map((s) => s.id)).toEqual(['scan-odds', 'scan-pity', 'scan-relics']);
   expect(chapterSteps('scanner', 'scan-reveal', done).map((s) => s.id)).toEqual(['scan-odds', 'scan-pity', 'scan-reveal', 'scan-relics']);
-  expect(chapterSteps('scanner', 'scan-reveal', fresh).map((s) => s.id)).toEqual(['scan-odds', 'scan-pity', 'scan-pull', 'scan-reveal', 'scan-relics']);
+  expect(chapterSteps('scanner', 'scan-reveal', ctx()).map((s) => s.id)).toEqual(['scan-odds', 'scan-pity', 'scan-pull', 'scan-reveal', 'scan-relics']);
+});
+
+test('los pasos de la estación siguen a la refinería y a la antena de cada jugador', () => {
+  const ids = (c: TourCtx, here: string | null = null) => chapterSteps('station', here, c).map((s) => s.id.replace('station-', ''));
+  const head = ['gift', 'cycle', 'vs', 'open-refinery'];
+  const tail = ['open-antenna', 'repair', 'signals', 'bye'];
+  // A new player: load, the rush, collect.
+  expect(ids(ctx())).toEqual([...head, 'load', 'rush', 'collect', ...tail]);
+  // The rush already used: the refinery works on its own and there is nothing to collect yet.
+  expect(ids(ctx({ rush: false }))).toEqual([...head, 'load', 'wait', ...tail]);
+  // Components waiting already: collect them.
+  expect(ids(ctx({ rush: false, station: station({ refinery: { ready: 12 } }) }))).toEqual([...head, 'load', 'collect', ...tail]);
+  // No material and a full queue: no load, the rush speeds up what is queued.
+  expect(ids(ctx({ station: station({ refinery: { queue: 150 }, material: 0 }) }))).toEqual([...head, 'rush', 'collect', ...tail]);
+  // Nothing at all to refine: how it works, and nothing to wait for.
+  expect(ids(ctx({ station: station({ material: 0 }) }))).toEqual([...head, 'wait', ...tail]);
+  // The antenna works already: straight to what signals are for.
+  expect(ids(ctx({ station: station({ antenna: { level: 1 } }) }))).toEqual([...head, 'load', 'rush', 'collect', 'signals', 'bye']);
+  // The step the player is on never vanishes (the rush used up under them).
+  expect(ids(ctx({ rush: false, station: station({ refinery: { queue: 0, ready: 0 }, material: 0 }) }), 'station-rush')).toContain('rush');
 });
 

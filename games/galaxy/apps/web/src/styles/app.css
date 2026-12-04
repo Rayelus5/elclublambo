@@ -3407,6 +3407,46 @@
   .pk-confetti i:nth-child(4n + 3) { background: var(--color-nova); }
   @keyframes pk-fall { to { translate: 0 560px; rotate: calc(var(--turn) + 540deg); } }
   :where(:root[data-motion='reduced']) { .pk-card, .pk-typed .pk-res, .pk-caret, .pk-hand, .pk-hole { animation: none; } .pk-confetti { display: none; } }
+  /* The station chapter's pictures (tutorial v2): the cycle, piece by piece in the colour of what it is or carries,
+     and material against components. Inside PERKINS's wide card. */
+  .pk-cycle { display: flex; align-items: center; gap: 8px; margin-block: 4px 2px; }
+  .pk-cycle-step { display: flex; align-items: center; gap: 8px; }
+  .pk-node { --c: var(--color-ice); display: grid; justify-items: center; gap: 4px; min-inline-size: 92px; padding: 10px 8px; border-radius: 16px; background: rgb(255 255 255 / .04); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--c) 50%, transparent), 0 0 20px color-mix(in oklab, var(--c) 28%, transparent); animation: pk-node-on .45s var(--ease-bounce) var(--at) both; }
+  /* An icon takes the room scene's height (44 px), so every piece of the cycle is the same size. */
+  .pk-node > .ico { inline-size: 30px; block-size: 44px; color: var(--c); }
+  .pk-node b { font-size: 13px; line-height: 1.15; text-align: center; }
+  .pk-node-art { display: block; inline-size: 64px; block-size: 44px; background-size: 256px 44px; image-rendering: pixelated; animation: pk-room 0.8s steps(4) infinite; }
+  @keyframes pk-room { to { background-position-x: -256px; } }
+  @keyframes pk-node-on { from { opacity: .3; scale: .9; box-shadow: none; } }
+  .pk-node.t-material, .pk-flow.t-material { --c: var(--color-res-material); }
+  .pk-node.t-refinery { --c: var(--color-solar); }
+  .pk-node.t-components, .pk-flow.t-components { --c: var(--color-res-components); }
+  .pk-flow { --c: var(--color-ice); position: relative; flex: none; inline-size: 26px; block-size: 4px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / .1); }
+  .pk-flow::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 10px; border-radius: 2px; background: var(--c); animation: pk-flow .9s linear var(--at) infinite backwards; }
+  @keyframes pk-flow { from { translate: -10px 0; } to { translate: 30px 0; } }
+  .pk-uses { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .pk-uses li { display: flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 10px; background: color-mix(in oklab, var(--color-res-components) 9%, transparent); color: color-mix(in oklab, var(--color-res-components) 30%, #fff); font-size: 13px; font-weight: 700; animation: pk-use-on .4s var(--ease-bounce) var(--at) both; }
+  .pk-uses .ico { inline-size: 16px; block-size: 16px; color: var(--color-res-components); }
+  @keyframes pk-use-on { from { opacity: 0; translate: -8px 0; } }
+  .pk-vs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-block-start: 2px; }
+  .pk-vs-side { --c: var(--color-ink); padding: 12px 14px; border-radius: 16px; background: color-mix(in oklab, var(--c) 10%, rgb(255 255 255 / .02)); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--c) 30%, transparent); }
+  .pk-vs-side.t-material { --c: var(--color-res-material); }
+  .pk-vs-side.t-components { --c: var(--color-res-components); }
+  .pk-vs-side h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: color-mix(in oklab, var(--c) 75%, #fff); font-size: 16px; font-weight: 800; }
+  .pk-vs-side h4 .ico { inline-size: 26px; block-size: 26px; color: var(--c); }
+  .pk-vs-side ul { margin: 0; padding-inline-start: 18px; color: var(--color-ink-soft); font-size: 14px; line-height: 1.45; list-style: disc; }
+  .pk-vs-side li::marker { color: var(--c); }
+  @media (max-width: 1100px) { .pk-cycle { flex-wrap: wrap; } }
+  :where(:root[data-motion='reduced']) { .pk-node, .pk-flow::after, .pk-uses li, .pk-node-art { animation: none; } }
+  /* Inside a panel the docked card lights up what to press, and PERKINS's rush drains the refinery's queue fast. */
+  .pk-glow { outline: 2px solid var(--color-solar); outline-offset: 4px; animation: pk-glow 1.4s ease-in-out infinite; }
+  @keyframes pk-glow { 50% { outline-color: rgb(255 201 74 / .25); outline-offset: 7px; } }
+  .pk-ff { display: inline-flex; align-items: center; margin-inline-start: 8px; padding: 1px 8px; border-radius: 99px; background: color-mix(in oklab, var(--color-res-components) 20%, transparent); color: var(--color-res-components); vertical-align: middle; animation: pk-ff .5s ease-in-out infinite alternate; }
+  .pk-ff .ico { inline-size: 14px; block-size: 14px; margin-inline: -3px; }
+  @keyframes pk-ff { to { opacity: .55; } }
+  .panel-meter.pk-rushing .panel-bar > i { animation: pk-drain 1.8s cubic-bezier(.55, 0, .75, .4) forwards; }
+  @keyframes pk-drain { to { inline-size: 0; } }
+  :where(:root[data-motion='reduced']) { .pk-glow, .pk-ff, .panel-meter.pk-rushing .panel-bar > i { animation: none; } }
   /* The config forms (polish phase 4): categories on the home, then each key as a form with «Qué cambia» beside it. */
   .cf-categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; margin-block-start: 18px; }
   .cf-category { display: grid; align-content: start; gap: 12px; padding: 18px; }

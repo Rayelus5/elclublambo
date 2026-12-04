@@ -1669,6 +1669,12 @@ La IA de la estación tiene cara y voz (tutorial v2, 2026-12-04, sobre la demo q
   - Las cantidades que cambia el admin llegan como argumento y nunca se escriben en el texto.
 - **El foco del tour:** un velo del 73 % con un hueco redondeado alrededor de lo que importa, un anillo Solar que late y un puntero que va y viene. La tarjeta se pone debajo, encima, a la derecha o a la izquierda, en el primer lado donde cabe entera según su tamaño medido; si no cabe en ninguno, va a la esquina inferior derecha.
 - **Sonidos** (`perkins/perkins-sfx.ts`, sintetizados, con un poco de eco): un pitido suave al aparecer, un tic muy flojo cada tres letras, un pop por ficha, un acorde breve para «Siguiente», otro de cuatro notas al terminar un capítulo y una escala completa al acabar el tutorial. La radio suena a radio. Su voz sigue el interruptor de sonidos de la interfaz en Ajustes; todo sigue el volumen de efectos y el silencio general.
+- **El capítulo de la estación** (`tour/steps.ts`, GDD §12.2):
+  - **El ciclo:** en la tarjeta ancha, Incursión, Material, Refinería (su sala en pixel art, animada) y Componentes, unidos por enlaces por los que corre lo que llevan en su color, y a la derecha sus tres usos. Cada pieza se enciende por turno con un pop (`perkins/StationDiagrams.tsx`).
+  - **Material frente a componentes:** dos columnas en su color, con su icono, de dónde salen y para qué sirven.
+  - **Dentro de un panel** la tarjeta va a la esquina y lo que hay que pulsar (Cargar, Recoger, Reparar) lleva un anillo Solar que late (`.pk-glow`). Si el jugador cierra el panel a medias, al medio segundo la tarjeta señala la sala para abrirlo otra vez.
+  - **El acelerón de PERKINS:** con su cara pensativa, deja leer su tarjeta, y la cola de la refinería se vacía en 1,8 s con un avance rápido junto a la barra y su sonido. Después suenan las notas de recoger. Con movimiento reducido no hay animación, solo la pausa para leer.
+  - Lo que el jugador ya tiene decide los pasos: sin nada que cargar no hay carga, sin acelerón la refinería «trabaja sola», con la antena reparada se salta su reparación. Quien repite el capítulo (veteranos) no oye lo del regalo y acaba con la píldora de capítulo, sin celebración.
 - **Capítulo terminado:** la píldora Terminal de arriba, «La estación: hecho», con su ráfaga de estrellas. **Tutorial completado:** un diálogo con PERKINS contento a 3×, el título en Bungee Terminal, una línea, «Buen viaje» y confeti que cae detrás (sin confeti con movimiento reducido).
 
 ## 9. Copy

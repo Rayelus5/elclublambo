@@ -7,6 +7,21 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-65-la-estacion-paso-a-paso',
+    version: '1.65',
+    date: '2026-12-04',
+    title: 'La estación, paso a paso',
+    summary: 'PERKINS te enseña la estación con un dibujo del ciclo y te deja cargar la refinería tú mismo',
+    items: [
+      { kind: 'nuevo', text: 'Un dibujo animado del ciclo: las incursiones dan material, la refinería lo convierte en componentes y con ellos reparas y mejoras salas, subes sondas y pagas el Laboratorio' },
+      { kind: 'nuevo', text: 'PERKINS te explica la diferencia entre el material en bruto y los componentes' },
+      { kind: 'nuevo', text: 'Cargas la refinería tú mismo, PERKINS acelera esa primera carga y recoges los componentes al momento. Solo pasa una vez por cuenta' },
+      { kind: 'mejora', text: 'Dentro de la refinería y de la antena, lo que tienes que pulsar se ilumina' },
+      { kind: 'mejora', text: 'Si cierras la refinería o la antena a medias, PERKINS te señala la sala para abrirla otra vez' },
+      { kind: 'mejora', text: 'Si llegas a la estación sin material suficiente, PERKINS te da el que falta para la primera carga' },
+    ],
+  },
+  {
     id: 'v1-64-senales-de-evento-moradas',
     version: '1.64',
     date: '2026-12-04',
