@@ -187,3 +187,15 @@ export const CHAPTER_ROUTE: Record<TutorialChapter, string> = { hub: '/', scanne
 export function chapterSteps(chapter: TutorialChapter, here: string | null, ctx: TourCtx): TourStep[] {
   return TOUR_STEPS.filter((s) => s.chapter === chapter && (s.id === here || !s.skipIf?.(ctx)));
 }
+
+/**
+ * Where a reload resumes (delivery E): at the step the server kept, or, if this player's game skips it now (the reveal
+ * after the welcome pulls, collecting what was already collected), at the first step after it. Never kept by force: a
+ * step whose moment has passed would wait for nothing.
+ */
+export function resumeAt(steps: readonly TourStep[], saved: string | null): number {
+  const order = saved ? TOUR_STEPS.findIndex((s) => s.id === saved) : -1;
+  if (order < 0) return 0;
+  const i = steps.findIndex((s) => TOUR_STEPS.indexOf(s) >= order);
+  return i < 0 ? Math.max(0, steps.length - 1) : i;
+}

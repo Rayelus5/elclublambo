@@ -7,6 +7,14 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-66-el-tutorial-sigue-donde-lo-dejaste',
+    version: '1.66',
+    date: '2026-12-04',
+    title: 'El tutorial sigue donde lo dejaste',
+    summary: 'Si recargas o vuelves otro día, PERKINS retoma el paso exacto en el que estabas',
+    items: [{ kind: 'mejora', text: 'El tutorial recuerda el paso exacto en el que ibas: al recargar ya no empieza el capítulo desde el principio' }],
+  },
+  {
     id: 'v1-65-la-estacion-paso-a-paso',
     version: '1.65',
     date: '2026-12-04',

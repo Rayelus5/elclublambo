@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { useStation } from '../api/station';
-import { tourActive, useTutorial, useTutorialRush, useTutorialUpdate } from '../api/tutorial';
+import { tourActive, useTutorial, useTutorialRush, useTutorialStep, useTutorialUpdate } from '../api/tutorial';
 import { useMe } from '../auth/useMe';
 import { copy } from '../copy/es';
 import { PerkinsCelebration } from '../perkins/Celebration';
@@ -18,7 +18,7 @@ import { anyDialogOpen } from '../ui/dialogs';
 import { Icon } from '../ui/Icon';
 import { useReducedMotion } from '../ui/motion';
 import { onTour } from './bus';
-import { chapterSteps, CHAPTER_ROUTE, type TourCtx, type TourStep } from './steps';
+import { chapterSteps, CHAPTER_ROUTE, resumeAt, type TourCtx, type TourStep } from './steps';
 
 // The guided tour (GDD §12.2; polish phase 3, tutorial v2): a veil with a rounded hole around what matters, a ring that
 // beats round it, a pointer at it and PERKINS's card (perkins/PerkinsCard) with what to do, one step at a time, under
@@ -271,6 +271,7 @@ export function TourProvider() {
   const me = useMe().data;
   const tutorial = useTutorial(!!me);
   const update = useTutorialUpdate();
+  const { mutate: saveStep } = useTutorialStep();
   const v = tutorial.data;
   const active = !!me && tourActive(v);
   const onboarding = useQuery({ queryKey: ['onboarding'], queryFn: () => api<OnboardingView>('/onboarding'), enabled: active, staleTime: 10_000 });
@@ -287,8 +288,15 @@ export function TourProvider() {
   const here = place.chapter === chapter ? place.id : null;
   const ctx = useMemo<TourCtx>(() => ({ gift: v?.gift ?? 0, replay: !!v?.replay, rush: !!v?.rush, onboarding: onboarding.data, station: station.data }), [v?.gift, v?.replay, v?.rush, onboarding.data, station.data]);
   const steps = useMemo(() => chapterSteps(chapter, here, ctx), [chapter, here, ctx]);
-  const index = here ? Math.max(0, steps.findIndex((s) => s.id === here)) : 0;
+  // Until the player moves, the step the server kept (a reload resumes there); after, the one they are on.
+  const index = here ? Math.max(0, steps.findIndex((s) => s.id === here)) : resumeAt(steps, v?.step ?? null);
   const step = steps[index];
+  // Each step reached is kept on the server (once: the cache moves with it).
+  const stepId = step?.id;
+  const savedStep = v?.step ?? null;
+  useEffect(() => {
+    if (active && stepId && stepId !== savedStep) saveStep({ chapter, step: stepId });
+  }, [active, stepId, savedStep, chapter, saveStep]);
 
   const advanceChapter = useCallback(() => {
     const next = TUTORIAL_CHAPTERS[TUTORIAL_CHAPTERS.indexOf(chapter) + 1] ?? 'done';

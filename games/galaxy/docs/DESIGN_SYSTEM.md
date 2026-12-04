@@ -1677,6 +1677,8 @@ La IA de la estación tiene cara y voz (tutorial v2, 2026-12-04, sobre la demo q
   - Lo que el jugador ya tiene decide los pasos: sin nada que cargar no hay carga, sin acelerón la refinería «trabaja sola», con la antena reparada se salta su reparación. Quien repite el capítulo (veteranos) no oye lo del regalo y acaba con la píldora de capítulo, sin celebración.
 - **Capítulo terminado:** la píldora Terminal de arriba, «La estación: hecho», con su ráfaga de estrellas. **Tutorial completado:** un diálogo con PERKINS contento a 3×, el título en Bungee Terminal, una línea, «Buen viaje» y confeti que cae detrás (sin confeti con movimiento reducido).
 
+**El paso exacto** (entrega E): cada paso al que llega el jugador se guarda en el servidor (`PUT /tutorial {action:'step'}`, una vez por paso; su respuesta nunca pisa la vista, por si llega después de un avance). Al recargar, el tour sigue en ese paso o, si en su partida ya no toca (las tiradas de bienvenida hechas, nada que cargar), en el primero que le sigue. Los pasos acoplados de la estación señalan su sala si el panel está cerrado, así que también se retoman bien.
+
 ## 9. Copy
 
 - Tú, frases cortas, verbos claros. Botones que dicen lo que pasa («Entrar», «Crear cuenta», «Verificar código»).

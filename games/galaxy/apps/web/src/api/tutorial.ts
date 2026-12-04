@@ -60,6 +60,24 @@ export function useTutorialUpdate() {
 }
 
 /**
+ * The exact step the player reached (delivery E), so a reload resumes there. Its own mutation: saving a step never
+ * holds the card back (the chapter's updates do, for the station's gift). The cache moves at once, so a step is sent
+ * once.
+ */
+export function useTutorialStep() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { chapter: TutorialView['chapter']; step: string }) => api<TutorialView>('/tutorial', { method: 'PUT', body: { action: 'step', ...body } }),
+    onMutate: (body) => {
+      const prev = qc.getQueryData<TutorialView>(TUTORIAL_KEY);
+      if (prev) qc.setQueryData(TUTORIAL_KEY, expected(prev, { action: 'step', ...body }));
+    },
+    // Nothing else to read: the answer could even be older than an advance sent meanwhile (a step is only kept while
+    // its chapter is the current one), so it never replaces the view.
+  });
+}
+
+/**
  * PERKINS speeds up the refinery's first load (delivery D): the whole queue is ready to collect at once. It answers with
  * the station; the station and the tutorial (its `rush` is spent) are read again either way. Errors:
  * `tutorial_rush_unavailable` (not in the station chapter, or already used) and `refinery_empty`.
