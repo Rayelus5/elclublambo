@@ -194,6 +194,8 @@ export interface CoachTip {
   label: string;
   name: string;
   next: string;
+  /** The second button's label, in place of «Saltar tutorial» (the veterans' «Ahora no»). */
+  alt?: string;
 }
 
 export function CoachMark({ step: own, onNext, onSkip, onGo, ctx, tip }: { step: TourStep; onNext: () => void; onSkip?: () => void; onGo: () => void; ctx: TourCtx; tip?: CoachTip }) {
@@ -267,7 +269,7 @@ export function CoachMark({ step: own, onNext, onSkip, onGo, ctx, tip }: { step:
         hint={hint}
         next={button}
         nextRef={nextRef}
-        secondary={onSkip ? { label: t.skip, onClick: onSkip } : undefined}
+        secondary={onSkip ? { label: tip?.alt ?? t.skip, onClick: onSkip } : undefined}
       />
     </div>,
     document.body,

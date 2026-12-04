@@ -5092,6 +5092,14 @@ export const copy = {
     skipConfirm: 'Saltar',
     // Out of the tour, PERKINS explains a screen the first time it is opened (delivery F): one card, never again. The
     // numbers the admin can change (how many galaxies fuse, the currencies' names) are never written here.
+    // A veteran who finished or skipped the tutorial before the new station chapter: one offer on the title screen.
+    offer: {
+      label: 'Novedad',
+      name: 'Novedad de PERKINS',
+      text: 'He rehecho la explicación de la estación: ahora es más clara y tiene la refinería en marcha. ¿La vemos? Son dos minutos.',
+      see: 'Ver',
+      later: 'Ahora no',
+    },
     tips: {
       label: 'Consejo',
       name: 'Consejo de PERKINS',

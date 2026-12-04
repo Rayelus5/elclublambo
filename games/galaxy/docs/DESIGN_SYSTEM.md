@@ -1685,6 +1685,12 @@ La IA de la estación tiene cara y voz (tutorial v2, 2026-12-04, sobre la demo q
 - **Los textos** no escriben cifras ni nombres que cambia el admin (cuántas galaxias se fusionan, el nombre de la moneda de temporada). Una prueba lo comprueba.
 - **Ajustes › Ayuda › Consejos de PERKINS** («Volver a ver los consejos») los vacía; «Repetir el tutorial» también.
 
+**La oferta a los veteranos** (entrega G): quien terminó o saltó el tutorial antes de la estación nueva (`stationOffer` del servidor, que marcó la migración) ve una vez, en el centro del inicio, la tarjeta «Novedad»: «He rehecho la explicación de la estación…». Lleva dos botones:
+- **«Ver»** juega solo ese capítulo (`{action:'replay', chapter:'station'}`) y lleva a la estación;
+- **«Ahora no»** (o Escape) no vuelve a preguntar (`{action:'offer'}`).
+
+Espera a que el inicio tenga dibujado su «Jugar» y a que no haya otra ventana abierta, y va antes que cualquier consejo. Vive en `tour/TipHost.tsx`, con los consejos.
+
 ## 9. Copy
 
 - Tú, frases cortas, verbos claros. Botones que dicen lo que pasa («Entrar», «Crear cuenta», «Verificar código»).

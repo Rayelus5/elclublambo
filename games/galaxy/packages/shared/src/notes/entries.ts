@@ -7,6 +7,14 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-68-la-estacion-nueva-para-veteranos',
+    version: '1.68',
+    date: '2026-12-04',
+    title: 'La estación nueva, también para veteranos',
+    summary: 'Si ya habías hecho el tutorial, PERKINS te ofrece ver la nueva explicación de la estación',
+    items: [{ kind: 'nuevo', text: 'Si ya habías terminado o saltado el tutorial, PERKINS te ofrece una vez en el inicio ver la nueva explicación de la estación. Si dices que no, no vuelve a preguntar' }],
+  },
+  {
     id: 'v1-67-consejos-de-perkins',
     version: '1.67',
     date: '2026-12-04',
