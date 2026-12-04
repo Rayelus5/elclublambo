@@ -48,14 +48,15 @@ for (const [w, h] of [
     });
     const cards = [...host.querySelectorAll<HTMLElement>('.pk-card')];
     expect(cards).toHaveLength(3);
-    // Measured once its entrance (a small scale) is over and its fonts are in.
+    // Measured once its entrance (a small scale) is over and its fonts are in, by its layout height (a scale does not
+    // change it): on a slow machine 500 ms caught the entrance halfway.
     await document.fonts.ready;
-    await wait(500);
-    const before = cards.map((c) => c.getBoundingClientRect().height);
+    await Promise.all(cards.flatMap((c) => c.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
+    const before = cards.map((c) => c.offsetHeight);
     if (import.meta.env['VITE_TOUR_SHOTS']) await page.screenshot({ path: `__shots__/perkins-typing-${w}.png` });
     await wait(3500);
     // Typed out: the same size as while typing (the hidden copy of the text holds it).
-    cards.forEach((c, i) => expect(Math.abs(c.getBoundingClientRect().height - before[i]!)).toBeLessThan(1));
+    cards.forEach((c, i) => expect(Math.abs(c.offsetHeight - before[i]!)).toBeLessThan(1));
     for (const c of cards) {
       expect(c.querySelector('.pk-caret')).toBeNull();
       expect(c.querySelector('.pk-typed')!.textContent).toBe(c.querySelector('.sr-only')!.textContent);
