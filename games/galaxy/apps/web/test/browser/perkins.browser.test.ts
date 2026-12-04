@@ -83,8 +83,10 @@ for (const [w, h] of [
         createElement(PerkinsCard, { className: 'tour-card action', style: { right: 24, bottom: 24 }, size: 'compact', text: t.scanner.reveal, chapter: t.chapters.scanner, secondary: { label: t.skip, onClick: () => {} } }),
       ),
     });
-    await wait(600);
-    const r = document.querySelector<HTMLElement>('.tour-card')!.getBoundingClientRect();
+    // Measured once its entrance (a slide up) is over: on a slow machine 600 ms caught it halfway.
+    const card = document.querySelector<HTMLElement>('.tour-card')!;
+    await Promise.all(card.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished));
+    const r = card.getBoundingClientRect();
     expect(Math.round(w - r.right)).toBe(24);
     expect(Math.round(h - r.bottom)).toBe(24);
     expect(r.top).toBeGreaterThan(0);
