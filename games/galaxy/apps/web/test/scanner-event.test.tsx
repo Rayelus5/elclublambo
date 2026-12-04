@@ -56,6 +56,27 @@ test('el escáner de evento se distingue: su pestaña dice «Escáner de evento�
   expect(within(document.querySelector<HTMLElement>('.pull-head')!).getByText(copy.hub.resource.eventSignal(4))).toBeInTheDocument();
 });
 
+// The wallet's chips lead to their scanner (the owner, 2026-12-04): the event signals to the event's, the signals to the
+// deep one, also from the other tab of this very screen (the tab chosen is in the address, so the chips know it).
+test('en el escáner, cada ficha de señales de la barra lleva a su escáner, también desde la otra pestaña', async () => {
+  mockApi({ 'GET /galaxy/api/gacha': () => jsonResponse(200, view()) });
+  renderAt('/escaner', { '/escaner': <ScannerScreen /> });
+  const eventChip = await screen.findByRole('link', { name: new RegExp(copy.hub.resource.goTo.eventScanner) });
+  // On the deep scanner its own signals are not a link (you are there).
+  expect(screen.queryByRole('link', { name: new RegExp(copy.hub.resource.goTo.scanner) })).toBeNull();
+  await userEvent.click(eventChip);
+  expect(screen.getByRole('button', { name: new RegExp(t.eventTab) })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('heading', { level: 1, name: t.eventTab })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('link', { name: new RegExp(copy.hub.resource.goTo.scanner) }));
+  expect(screen.getByRole('button', { name: new RegExp(standard.name) })).toHaveAttribute('aria-pressed', 'true');
+  // A tab chosen by hand moves the address too: the chips follow it.
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(t.eventTab) }));
+  expect(screen.queryByRole('link', { name: new RegExp(copy.hub.resource.goTo.eventScanner) })).toBeNull();
+  await userEvent.click(screen.getByRole('link', { name: new RegExp(copy.hub.resource.goTo.scanner) }));
+  expect(screen.getByRole('button', { name: new RegExp(standard.name) })).toHaveAttribute('aria-pressed', 'true');
+  expect(document.querySelector('.scanner.is-event')).toBeNull();
+});
+
 test('la destacada del evento se anuncia en grande: el rasgo, cuántos escaneos faltan para que sea segura y el camino hecho', async () => {
   mockApi({ 'GET /galaxy/api/gacha': () => jsonResponse(200, view()) });
   renderAt('/escaner', { '/escaner': <ScannerScreen /> });

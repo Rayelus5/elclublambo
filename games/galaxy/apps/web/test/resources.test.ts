@@ -22,9 +22,10 @@ test('cada moneda del monedero tiene su icono y su color decididos', () => {
   expect(resourceLook('components')).toMatchObject({ tone: 'components', icon: 'nut', token: '--color-res-components', className: 'res-components' });
 });
 
-test('las señales de un evento son señales (Nova y el ticket) y la moneda de temporada es la esquirla Sky', () => {
+test('las señales de un evento son el ticket en morado y la moneda de temporada es la esquirla Sky', () => {
   const event = resourceLook('signal:cometas', { eventName: () => 'Lluvia de cometas' });
-  expect(event).toMatchObject({ tone: 'event-signal', icon: 'ticket', token: '--color-res-signal', className: 'res-event-signal' });
+  // Purple as they always were (the owner, 2026-12-04): beside the signals' Nova they never look alike.
+  expect(event).toMatchObject({ tone: 'event-signal', icon: 'ticket', token: '--color-res-event-signal', className: 'res-event-signal' });
   expect(event.many).toBe(r.eventSignal('Lluvia de cometas').many);
   expect(event.amount(3)).toBe(copy.gifts.amount.eventSignal(3, 'Lluvia de cometas'));
   const season = resourceLook('season:s1', { seasonName: 'Esquirlas' });
@@ -66,6 +67,7 @@ test('la hoja de estilos tiene un token por recurso, del color decidido, y nada 
   expect(theme).toContain('--color-res-coins: var(--color-solar);');
   expect(theme).toContain('--color-res-dust: var(--color-uv-soft);');
   expect(theme).toContain('--color-res-signal: var(--color-nova);');
+  expect(theme).toContain('--color-res-event-signal: var(--color-uv-soft);');
   expect(theme).toContain('--color-res-material: var(--color-solar-2);');
   expect(theme).toContain('--color-res-components: var(--color-terminal);');
   expect(theme).toContain('--color-res-shards: var(--color-sky);');
@@ -73,6 +75,13 @@ test('la hoja de estilos tiene un token por recurso, del color decidido, y nada 
   // Material was a loose hex: only the theme names its orange now.
   expect(css.slice(css.indexOf('}', css.indexOf('@theme {')))).not.toMatch(/#ff9a3c/i);
   for (const tone of RESOURCE_TONES) expect(css, tone).toMatch(new RegExp(`\\.res-${tone} \\{ --k: var\\(${resourceLook(tone).token}\\); \\}`));
+});
+
+test('lo que pinta las señales de evento usa su morado, nunca el Nova de las señales', () => {
+  const rules = css.split('\n').filter((l) => /event-signal|pull-have-uv|scanner-tab-badge \.ico/.test(l) && /(?:color|--k|box-shadow|filter)\s*:/.test(l));
+  expect(rules.length).toBeGreaterThanOrEqual(5);
+  for (const l of rules) expect(l, l.trim()).not.toContain('--color-res-signal');
+  expect(css).toContain('.res.event-signal { position: relative; color: var(--color-res-event-signal); }');
 });
 
 test('lo que pinta un recurso usa su token: el polvo ya no es hielo ni las esquirlas violeta', () => {

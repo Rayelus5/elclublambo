@@ -55,6 +55,8 @@
   --color-res-coins: var(--color-solar);
   --color-res-dust: var(--color-uv-soft);
   --color-res-signal: var(--color-nova);
+  /* An event's signals stay purple (the owner, 2026-12-04): beside the signals' Nova they never look alike. */
+  --color-res-event-signal: var(--color-uv-soft);
   --color-res-material: var(--color-solar-2);
   --color-res-components: var(--color-terminal);
   --color-res-shards: var(--color-sky);
@@ -404,8 +406,8 @@
   .res.dust { color: var(--color-res-dust); }
   .res.coins { color: var(--color-res-coins); }
   .res.signal { color: var(--color-res-signal); }
-  .res.event-signal { position: relative; color: var(--color-res-signal); }
-  .res.event-signal .ico { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-res-signal) 55%, transparent)); }
+  .res.event-signal { position: relative; color: var(--color-res-event-signal); }
+  .res.event-signal .ico { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-uv) 70%, transparent)); }
   .res.material { color: var(--color-res-material); }
   .res.components { color: var(--color-res-components); }
   .res.shards { color: var(--color-res-shards); }
@@ -839,7 +841,7 @@
   .pull-have-item { display: inline-flex; align-items: center; gap: 5px; }
   .pull-have-item .ico { font-size: 16px; }
   .pull-have-signal .ico { color: var(--color-res-signal); }
-  .pull-have-uv .ico { color: var(--color-res-signal); }
+  .pull-have-uv .ico { color: var(--color-res-event-signal); }
   .pull-have-coins .ico { color: var(--color-res-coins); }
   .pull-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .pull-btn { --r: 18px; --lip-h: 5px; position: relative; display: grid; justify-items: center; align-content: center; gap: 7px; min-block-size: 124px; padding: 12px 6px 11px; color: var(--color-ink); }
@@ -894,7 +896,7 @@
   .scanner-tab.tab-event > .ico { color: var(--color-solar); }
   .scanner-tab.tab-event[aria-pressed='true'] { --lip-c: var(--color-uv-lip); color: #fff; background: linear-gradient(160deg, #b9a6ff, var(--color-uv) 50%, var(--color-uv-2)); }
   .scanner-tab-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 8px; border-radius: 99px; background: rgb(0 0 0 / .3); color: #fff; font: 800 14px var(--font-sans); }
-  .scanner-tab-badge .ico { font-size: 16px; color: var(--color-res-signal); }
+  .scanner-tab-badge .ico { font-size: 16px; color: color-mix(in oklab, var(--color-res-event-signal) 45%, #fff); }
   .banner-sub { font-size: 14px; font-weight: 700; color: var(--color-uv-soft); }
   .scanner.is-event .scanner-terminal, .scanner.is-event .scanner-side { background-image: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--color-uv) 30%, transparent), transparent 70%); outline: 2px solid color-mix(in srgb, var(--color-uv-soft) 40%, transparent); outline-offset: -2px; }
   /* As tall as the deep scanner's (the owner, 2026-11-17); only its bezel turns violet. */
@@ -4395,7 +4397,7 @@
   .claim-chip.coins { color: var(--color-res-coins); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-coins) 60%, transparent); }
   .claim-chip.dust { color: var(--color-res-dust); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-dust) 60%, transparent); }
   .claim-chip.signal { color: var(--color-res-signal); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-signal) 60%, transparent); }
-  .claim-chip.event-signal { color: var(--color-res-signal); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-signal) 70%, transparent); }
+  .claim-chip.event-signal { color: var(--color-res-event-signal); box-shadow: 0 0 12px color-mix(in srgb, var(--color-uv) 70%, transparent); }
   /* The season currency: its Sky shard (DESIGN_SYSTEM §8 novovicies), in the wallet and in flight. */
   .claim-chip.shards { color: var(--color-res-shards-text); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-shards) 75%, transparent); }
   /* A piece collected (title, frame, avatar, skin) has nowhere to fly: a little Terminal card pops over the button
@@ -5862,7 +5864,7 @@
   .res-coins { --k: var(--color-res-coins); }
   .res-dust { --k: var(--color-res-dust); }
   .res-signal { --k: var(--color-res-signal); }
-  .res-event-signal { --k: var(--color-res-signal); }
+  .res-event-signal { --k: var(--color-res-event-signal); }
   .res-material { --k: var(--color-res-material); }
   .res-components { --k: var(--color-res-components); }
   .res-shards { --k: var(--color-res-shards); }

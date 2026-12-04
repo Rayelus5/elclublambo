@@ -22,6 +22,8 @@ const RGB = {
   coins: 'rgb(255, 201, 74)',
   dust: 'rgb(155, 134, 255)',
   signal: 'rgb(255, 107, 122)',
+  /** An event's signals: purple, never the signals' Nova (the owner, 2026-12-04). */
+  eventSignal: 'rgb(155, 134, 255)',
   material: 'rgb(255, 154, 60)',
   components: 'rgb(69, 227, 166)',
   shards: 'rgb(71, 103, 242)',
@@ -185,7 +187,7 @@ for (const [w, h] of WIDTHS) {
     expect(colour(ico('coins'))).toBe(RGB.coins);
     expect(colour(ico('dust'))).toBe(RGB.dust);
     expect(colour(ico('signal'))).toBe(RGB.signal);
-    expect(colour(ico('event-signal'))).toBe(RGB.signal);
+    expect(colour(ico('event-signal'))).toBe(RGB.eventSignal);
     expect(colour(ico('material'))).toBe(RGB.material);
     expect(colour(ico('components'))).toBe(RGB.components);
     expect(colour(ico('shards'))).toBe(RGB.shards);
@@ -253,7 +255,7 @@ for (const [w, h] of WIDTHS) {
     expect(colour(ico('coins'))).toBe(RGB.coins);
     expect(colour(ico('dust'))).toBe(RGB.dust);
     expect(colour(ico('signal'))).toBe(RGB.signal);
-    expect(colour(ico('event-signal'))).toBe(RGB.signal);
+    expect(colour(ico('event-signal'))).toBe(RGB.eventSignal);
     expect(colour(ico('material'))).toBe(RGB.material);
     expect(colour(ico('components'))).toBe(RGB.components);
     expect(colour(ico('shards'))).toBe(RGB.shards);
