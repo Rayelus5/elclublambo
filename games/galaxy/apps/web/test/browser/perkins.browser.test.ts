@@ -7,6 +7,7 @@ import { Radio } from '../../src/arena/hud/Overlays';
 import { copy } from '../../src/copy/es';
 import { PerkinsCelebration } from '../../src/perkins/Celebration';
 import { PerkinsCard } from '../../src/perkins/PerkinsCard';
+import { CycleDiagram, MaterialVsComponents } from '../../src/perkins/StationDiagrams';
 import '../../src/styles/app.css';
 
 // PERKINS in a real browser (tutorial v2): his cards (an info step, an action step docked, a wide one), the radio of
@@ -91,6 +92,37 @@ for (const [w, h] of [
     expect(Math.round(w - r.right)).toBe(24);
     expect(Math.round(h - r.bottom)).toBe(24);
     expect(r.top).toBeGreaterThan(0);
+  });
+
+  test(`el ciclo de la estación y material frente a componentes caben en su tarjeta ancha a ${w}×${h}`, async () => {
+    await page.viewport(w, h);
+    const host = mount(Fragment, {
+      children: [
+        createElement('div', { key: 'c', style: { position: 'absolute', left: 24, top: 24 } }, createElement(PerkinsCard, { text: t.station.cycle.text, chapter: t.chapters.station, size: 'wide', extra: createElement(CycleDiagram), next: { label: t.next, onClick: () => {} } })),
+        createElement('div', { key: 'v', style: { position: 'absolute', left: 24, top: Math.round(h / 2) } }, createElement(PerkinsCard, { text: t.station.vs.text, chapter: t.chapters.station, size: 'wide', extra: createElement(MaterialVsComponents), next: { label: t.next, onClick: () => {} } })),
+      ],
+    });
+    await document.fonts.ready;
+    // Every piece of the cycle lit (the last one at about 3 s).
+    await wait(3600);
+    if (import.meta.env['VITE_TOUR_SHOTS']) await page.screenshot({ path: `__shots__/perkins-station-${w}.png` });
+    for (const c of host.querySelectorAll<HTMLElement>('.pk-card')) {
+      const r = c.getBoundingClientRect();
+      expect(r.right).toBeLessThanOrEqual(w);
+      expect(r.bottom).toBeLessThanOrEqual(h);
+    }
+    // The cycle in one row inside its card, its pieces in the colour of what they are.
+    const cycle = host.querySelector<HTMLElement>('.pk-cycle')!;
+    expect(cycle.scrollWidth).toBeLessThanOrEqual(cycle.clientWidth + 1);
+    const nodes = [...cycle.querySelectorAll<HTMLElement>('.pk-node')];
+    expect(nodes).toHaveLength(4);
+    expect(new Set(nodes.map((n) => n.getBoundingClientRect().top)).size).toBe(1);
+    // Material and components each in its own colour.
+    const colour = (n: HTMLElement) => getComputedStyle(n.querySelector('.ico')!).color;
+    expect(colour(nodes[1]!)).not.toBe(colour(nodes[3]!));
+    expect(Number(getComputedStyle(cycle.querySelector('.pk-uses li:last-child')!).opacity)).toBe(1);
+    expect(host.querySelectorAll('.pk-vs-side')).toHaveLength(2);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
   });
 
   test(`la radio de la incursión y la celebración final a ${w}×${h}`, async () => {

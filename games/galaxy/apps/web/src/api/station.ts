@@ -9,8 +9,8 @@ import { syncWallet } from './wallet';
 
 export const STATION_KEY = ['station'] as const;
 
-export function useStation() {
-  return useQuery({ queryKey: STATION_KEY, queryFn: () => api<StationView>('/station'), refetchInterval: 60_000 });
+export function useStation(enabled = true) {
+  return useQuery({ queryKey: STATION_KEY, queryFn: () => api<StationView>('/station'), refetchInterval: 60_000, enabled });
 }
 
 function useStationAction<T>(intent: (v: T) => string, request: (v: T) => { path: string; body?: unknown }) {

@@ -4,17 +4,21 @@ import { type CSSProperties, type RefObject, useCallback, useEffect, useMemo, us
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../api/client';
-import { tourActive, useTutorial, useTutorialUpdate } from '../api/tutorial';
+import { useStation } from '../api/station';
+import { tourActive, useTutorial, useTutorialRush, useTutorialUpdate } from '../api/tutorial';
 import { useMe } from '../auth/useMe';
 import { copy } from '../copy/es';
-import { Dialog } from '../ui/Dialog';
-import { anyDialogOpen } from '../ui/dialogs';
+import { PerkinsCelebration } from '../perkins/Celebration';
 import { playPerkins } from '../perkins/perkins-sfx';
 import { PerkinsCard } from '../perkins/PerkinsCard';
-import { PerkinsCelebration } from '../perkins/Celebration';
+import { setRushFx } from '../perkins/rush-fx';
+import { CycleDiagram, MaterialVsComponents } from '../perkins/StationDiagrams';
+import { Dialog } from '../ui/Dialog';
+import { anyDialogOpen } from '../ui/dialogs';
 import { Icon } from '../ui/Icon';
+import { useReducedMotion } from '../ui/motion';
 import { onTour } from './bus';
-import { chapterSteps, CHAPTER_ROUTE, type TourStep } from './steps';
+import { chapterSteps, CHAPTER_ROUTE, type TourCtx, type TourStep } from './steps';
 
 // The guided tour (GDD §12.2; polish phase 3, tutorial v2): a veil with a rounded hole around what matters, a ring that
 // beats round it, a pointer at it and PERKINS's card (perkins/PerkinsCard) with what to do, one step at a time, under
@@ -26,6 +30,11 @@ const t = copy.tour;
 const PAD = 10;
 /** About how tall a card is, until it is measured. */
 const CARD_H = 200;
+/** How long PERKINS lets the player read the rush's card before he starts, and how long the fast-forward plays. */
+const RUSH_READ_MS = 700;
+const RUSH_PLAY_MS = 1800;
+/** How long a panel's step waits, once the panel is gone, before pointing at the room that opens it again. */
+const AWAY_MS = 500;
 
 function clip(h: { x: number; y: number; w: number; h: number }, vw: number, vh: number) {
   const x = Math.max(4, h.x);
@@ -71,6 +80,75 @@ function useOtherDialog(): boolean {
   return open;
 }
 
+/** A docked step lights up what to press inside the panel (a ring round it), found again as the panel redraws. */
+function useGlow(target: string | undefined, on: boolean): void {
+  useEffect(() => {
+    if (!on || !target) return;
+    let lit: HTMLElement | null = null;
+    const find = () => {
+      const el = document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
+      if (el === lit) return;
+      lit?.classList.remove('pk-glow');
+      el?.classList.add('pk-glow');
+      lit = el;
+    };
+    find();
+    const id = setInterval(find, 200);
+    return () => {
+      clearInterval(id);
+      lit?.classList.remove('pk-glow');
+    };
+  }, [target, on]);
+}
+
+/**
+ * PERKINS speeds up the refinery's first load (the station chapter): once the player has read his card, the panel
+ * plays the fast-forward, the server makes the whole queue ready and the tour moves on to collecting. If the server
+ * says no (the rush was used in another tab), the tour moves on after a moment, by then knowing there is nothing to
+ * collect. With reduced motion there is no fast-forward, only the pause to read.
+ */
+function useRush(on: boolean, onNext: () => void): () => void {
+  const reduced = useReducedMotion();
+  const { mutateAsync } = useTutorialRush();
+  const [read, setRead] = useState(false);
+  const latest = useRef(onNext);
+  useEffect(() => {
+    latest.current = onNext;
+  });
+  useEffect(() => {
+    if (!on || !read) return;
+    let alive = true;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const later = (ms: number, fn: () => void) => timers.push(setTimeout(() => alive && fn(), ms));
+    later(RUSH_READ_MS, () => {
+      if (!reduced) {
+        setRushFx(true);
+        playPerkins('rush');
+      }
+      later(reduced ? 0 : RUSH_PLAY_MS, () => {
+        mutateAsync().then(
+          () => {
+            if (!alive) return;
+            setRushFx(false);
+            playPerkins('collect');
+            latest.current();
+          },
+          () => {
+            setRushFx(false);
+            later(600, () => latest.current());
+          },
+        );
+      });
+    });
+    return () => {
+      alive = false;
+      timers.forEach(clearTimeout);
+      setRushFx(false);
+    };
+  }, [on, read, reduced, mutateAsync]);
+  return useCallback(() => setRead(true), []);
+}
+
 /** The card's size once drawn (an estimate until then: tests and browsers without ResizeObserver keep it). */
 function useCardSize(ref: RefObject<HTMLDivElement | null>): { w: number; h: number } {
   const [size, setSize] = useState({ w: 400, h: CARD_H });
@@ -111,10 +189,22 @@ export function placeCard(hole: { x: number; y: number; w: number; h: number } |
   return { style: { left: fit.x, top: fit.y }, pointer: fit.pointer };
 }
 
-function CoachMark({ step, onNext, onSkip, onGo, gift }: { step: TourStep; onNext: () => void; onSkip: () => void; onGo: () => void; gift: number }) {
-  const rect = useTargetRect(step.target);
+function CoachMark({ step: own, onNext, onSkip, onGo, ctx }: { step: TourStep; onNext: () => void; onSkip: () => void; onGo: () => void; ctx: TourCtx }) {
   const otherDialog = useOtherDialog();
+  // A panel's step whose panel was closed points at the room that opens it again (after a moment: opening it takes a
+  // frame or two, and the step can start before its panel is drawn).
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    if (!own.away || otherDialog) return;
+    const id = setTimeout(() => setGone(true), AWAY_MS);
+    return () => clearTimeout(id);
+  }, [own.away, otherDialog]);
+  const away = own.away && gone && !otherDialog ? own.away : null;
+  const step: TourStep = away ? { ...own, target: away.target, docked: false, text: away.text ?? own.text, hint: away.hint ?? own.hint, kind: away.text ? 'action' : own.kind } : own;
+  const rect = useTargetRect(step.target);
   const docked = !!step.docked || otherDialog;
+  useGlow(step.target, docked);
+  const typed = useRush(step.auto === 'rush', onNext);
   const nextRef = useRef<HTMLButtonElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const size = useCardSize(cardRef);
@@ -128,7 +218,8 @@ function CoachMark({ step, onNext, onSkip, onGo, gift }: { step: TourStep; onNex
   const hole = rect && !docked ? clip({ x: rect.left - PAD, y: rect.top - PAD, w: rect.width + PAD * 2, h: rect.height + PAD * 2 }, vw, vh) : null;
   const { style, pointer } = placeCard(hole, size, vw, vh, docked);
   const hint = step.kind === 'action' && !step.go ? (step.hint?.() ?? (docked ? t.inPanel : t.doIt)) : undefined;
-  const button = step.go ? { label: step.go.label, onClick: onGo } : step.kind === 'info' ? { label: t.next, onClick: onNext } : undefined;
+  // PERKINS's rush moves on by itself.
+  const button = step.go ? { label: step.go.label, onClick: onGo } : step.kind === 'info' && !step.auto ? { label: t.next, onClick: onNext } : undefined;
   return createPortal(
     <div className={`tour${docked ? ' docked' : ''}`}>
       {!docked ? (
@@ -160,9 +251,12 @@ function CoachMark({ step, onNext, onSkip, onGo, gift }: { step: TourStep; onNex
         aria-modal={modal || undefined}
         aria-label={t.label}
         aria-live={modal ? undefined : 'polite'}
-        size={docked ? 'compact' : 'normal'}
+        size={docked ? 'compact' : step.extra ? 'wide' : 'normal'}
         chapter={t.chapters[step.chapter]}
-        text={step.text({ gift })}
+        text={step.text(ctx)}
+        extra={step.extra === 'cycle' ? <CycleDiagram /> : step.extra === 'vs' ? <MaterialVsComponents /> : undefined}
+        doneMood={step.mood}
+        onDone={typed}
         hint={hint}
         next={button}
         nextRef={nextRef}
@@ -180,6 +274,8 @@ export function TourProvider() {
   const v = tutorial.data;
   const active = !!me && tourActive(v);
   const onboarding = useQuery({ queryKey: ['onboarding'], queryFn: () => api<OnboardingView>('/onboarding'), enabled: active, staleTime: 10_000 });
+  // The station chapter follows the player's refinery and antenna.
+  const station = useStation(active && v?.chapter === 'station');
   const { pathname } = useLocation();
   const navigate = useNavigate();
   // Where the player is, by the step's id (not its position: the list shrinks when a condition is met meanwhile).
@@ -189,14 +285,16 @@ export function TourProvider() {
   const [celebrate, setCelebrate] = useState(false);
   const chapter = v?.chapter ?? 'done';
   const here = place.chapter === chapter ? place.id : null;
-  const steps = useMemo(() => chapterSteps(chapter, here, onboarding.data), [chapter, here, onboarding.data]);
+  const ctx = useMemo<TourCtx>(() => ({ gift: v?.gift ?? 0, replay: !!v?.replay, rush: !!v?.rush, onboarding: onboarding.data, station: station.data }), [v?.gift, v?.replay, v?.rush, onboarding.data, station.data]);
+  const steps = useMemo(() => chapterSteps(chapter, here, ctx), [chapter, here, ctx]);
   const index = here ? Math.max(0, steps.findIndex((s) => s.id === here)) : 0;
   const step = steps[index];
 
   const advanceChapter = useCallback(() => {
     const next = TUTORIAL_CHAPTERS[TUTORIAL_CHAPTERS.indexOf(chapter) + 1] ?? 'done';
     update.mutate({ action: 'advance', chapter: next });
-    if (next === 'done') {
+    // A veteran's replay of the station ends like a chapter: they had finished the tutorial already.
+    if (next === 'done' && !v?.replay) {
       setCelebrate(true);
       playPerkins('finish');
     } else {
@@ -204,7 +302,7 @@ export function TourProvider() {
       playPerkins('chapter');
     }
     setPlace({ chapter: next, id: null });
-  }, [chapter, update]);
+  }, [chapter, update, v?.replay]);
   const next = useCallback(() => {
     if (index + 1 < steps.length) setPlace({ chapter, id: steps[index + 1]!.id });
     else advanceChapter();
@@ -245,7 +343,7 @@ export function TourProvider() {
   return (
     <>
       {active && step && !asking && !hiddenHere && !step.hidden && pathname === step.route && !(chapter === 'station' && update.isPending) ? (
-        <CoachMark key={step.id} step={step} gift={v?.gift ?? 0} onNext={next} onSkip={() => setAsking(true)} onGo={() => step.go && navigate(step.go.to)} />
+        <CoachMark key={step.id} step={step} ctx={ctx} onNext={next} onSkip={() => setAsking(true)} onGo={() => step.go && navigate(step.go.to)} />
       ) : null}
       {active && step && !hiddenHere && pathname !== step.route && pathname !== CHAPTER_ROUTE[chapter] ? (
         <Link to={CHAPTER_ROUTE[chapter]} className="lip pill tour-pill">

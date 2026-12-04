@@ -476,13 +476,15 @@ El precio tachado de una rebaja es el más bajo de los 30 días anteriores (dire
 
 ### 12.2 Primeros minutos (onboarding) [D]
 
-1. Creas la cuenta.
-2. Haces el **test de la sonda**.
-3. Juegas una **incursión tutorial** de 2–3 minutos guiada por PERKINS.
-4. Haces las **tiradas de bienvenida**, que traen la primera Legendaria.
-5. PERKINS te enseña la estación: reparas la primera sala y equipas tu primera reliquia.
+1. Creas la cuenta y haces el **test de la sonda**.
+2. **Inicio:** PERKINS te enseña tus recursos y dónde se juega.
+3. **Escáner:** haces las **tiradas de bienvenida**, que traen la primera Legendaria.
+4. **Hangar:** eliges sector, conoces tu sonda y equipas tu primera reliquia.
+5. **Incursión:** el briefing y, al despegar, PERKINS te dice cómo moverte por la radio.
+6. **Resultados:** lo que traes, y a la estación.
+7. **La estación** (tutorial v2, 2026-12-04): te regala los componentes de la reparación de la antena y te enseña el ciclo (las incursiones dan material, la refinería lo convierte en componentes y los componentes reparan y mejoran salas, suben sondas y pagan el Laboratorio), y la diferencia entre material y componentes. Después lo haces: abres la refinería, la cargas, **PERKINS acelera esa primera carga** (una vez por cuenta) y recoges los componentes. Al final reparas la antena y te explica para qué sirven las señales.
 
-Cada paso enseña una sola cosa y se puede saltar si ya lo sabes. Hay además una **Guía** consultable en todo momento: capítulos con animaciones de ejemplo.
+Cada paso enseña una sola cosa, y el tutorial se puede saltar en cualquier momento. PERKINS habla con su retrato y su voz (DESIGN_SYSTEM §8 quinquagies quater). Lo que ya está hecho en tu partida se salta solo: sin material que cargar no hay carga, y si ya usaste el acelerón, la refinería trabaja sola. Si llegas a la estación con menos material del que hace falta, te completa la cantidad que marca el ajuste vivo `tutorial.materialGift` (una vez por cuenta). Hay además una **Guía** consultable en todo momento: capítulos con animaciones de ejemplo.
 
 ### 12.3 Misiones y logros [D]
 
