@@ -8,7 +8,7 @@ import { parseRich } from '../src/perkins/rich';
 import { richPlain } from '../src/perkins/RichText';
 import { setPrefs } from '../src/settings/prefs';
 import { emitTour } from '../src/tour/bus';
-import { chapterSteps, type TourCtx } from '../src/tour/steps';
+import { chapterSteps, resumeAt, type TourCtx } from '../src/tour/steps';
 import { TourProvider } from '../src/tour/TourProvider';
 import { jsonResponse, mockApi, renderAt } from './render';
 
@@ -38,7 +38,8 @@ function station(over: { refinery?: Partial<StationView['refinery']>; antenna?: 
   };
 }
 
-function api(base: Pick<TutorialView, 'status' | 'chapter' | 'gift'> & Partial<TutorialView>, puts: unknown[] = [], extra: Parameters<typeof mockApi>[0] = {}) {
+/** The tutorial's server. `puts` gets what the player did (skip, advance…); `saved`, each step the tour kept. */
+function api(base: Pick<TutorialView, 'status' | 'chapter' | 'gift'> & Partial<TutorialView>, puts: unknown[] = [], extra: Parameters<typeof mockApi>[0] = {}, saved: unknown[] = []) {
   const view: TutorialView = { step: null, rush: true, tips: [], stationOffer: false, replay: null, ...base };
   return mockApi({
     'GET /galaxy/api/auth/me': () => jsonResponse(200, me),
@@ -46,8 +47,8 @@ function api(base: Pick<TutorialView, 'status' | 'chapter' | 'gift'> & Partial<T
     'GET /galaxy/api/onboarding': () => jsonResponse(200, fresh),
     'GET /galaxy/api/station': () => jsonResponse(200, station()),
     'PUT /galaxy/api/tutorial': (body) => {
-      puts.push(body);
       const b = body as { action: string; chapter?: TutorialView['chapter'] };
+      (b.action === 'step' ? saved : puts).push(body);
       return jsonResponse(200, b.action === 'skip' ? { ...view, status: 'skipped' } : { ...view, chapter: b.chapter ?? view.chapter });
     },
     ...extra,
@@ -110,6 +111,45 @@ test('saltar pide confirmación y lo guarda en el servidor', async () => {
   await userEvent.click(within(ask).getByRole('button', { name: t.skipConfirm }));
   await vi.waitFor(() => expect(puts).toEqual([{ action: 'skip' }]));
   await vi.waitFor(() => expect(screen.queryByText(t.hub.hello, { selector: '.sr-only' })).toBeNull());
+});
+
+// The exact step (tutorial v2, delivery E): each step reached is kept on the server, once, and a reload resumes there.
+test('el tutorial guarda en el servidor cada paso al que llegas, una vez', async () => {
+  const saved: unknown[] = [];
+  api({ status: 'active', chapter: 'hub', gift: 0 }, [], {}, saved);
+  renderAt('/', { '/': <Screen marks={['wallet', 'play']} /> });
+  await said(t.hub.hello);
+  await vi.waitFor(() => expect(saved).toEqual([{ action: 'step', chapter: 'hub', step: 'hub-hello' }]));
+  await userEvent.click(within(card()).getByRole('button', { name: t.next }));
+  await said(t.hub.wallet);
+  await userEvent.click(within(card()).getByRole('button', { name: t.next }));
+  await said(t.hub.play);
+  await vi.waitFor(() =>
+    expect(saved).toEqual([
+      { action: 'step', chapter: 'hub', step: 'hub-hello' },
+      { action: 'step', chapter: 'hub', step: 'hub-wallet' },
+      { action: 'step', chapter: 'hub', step: 'hub-play' },
+    ]),
+  );
+});
+
+test('al recargar, el tutorial sigue en el paso guardado sin volver a guardarlo', async () => {
+  const saved: unknown[] = [];
+  api({ status: 'active', chapter: 'hub', gift: 0, step: 'hub-play' }, [], {}, saved);
+  renderAt('/', { '/': <Screen marks={['wallet', 'play', 'home']} /> });
+  expect(await said(t.hub.play)).toBeInTheDocument();
+  expect(screen.queryByText(plain(t.hub.hello), { selector: '.sr-only' })).toBeNull();
+  await userEvent.click(within(card()).getByRole('button', { name: t.next }));
+  await said(t.hub.home);
+  await vi.waitFor(() => expect(saved).toEqual([{ action: 'step', chapter: 'hub', step: 'hub-home' }]));
+});
+
+test('si el paso guardado ya no toca (la revelación tras las tiradas de bienvenida), sigue en el siguiente', async () => {
+  api({ status: 'active', chapter: 'scanner', gift: 0, step: 'scan-reveal' }, [], {
+    'GET /galaxy/api/onboarding': () => jsonResponse(200, { ...fresh, welcomePulls: true }),
+  });
+  renderAt('/escaner', { '/escaner': <Screen marks={['odds', 'pity', 'pull10']} /> });
+  expect(await screen.findByRole('button', { name: t.scanner.toHangar })).toBeInTheDocument();
 });
 
 test('un paso que espera algo avanza cuando la pantalla lo cuenta', async () => {
@@ -315,6 +355,20 @@ test('el paso en el que estás no se salta aunque su condición se cumpla mientr
   expect(chapterSteps('scanner', null, done).map((s) => s.id)).toEqual(['scan-odds', 'scan-pity', 'scan-relics']);
   expect(chapterSteps('scanner', 'scan-reveal', done).map((s) => s.id)).toEqual(['scan-odds', 'scan-pity', 'scan-reveal', 'scan-relics']);
   expect(chapterSteps('scanner', 'scan-reveal', ctx()).map((s) => s.id)).toEqual(['scan-odds', 'scan-pity', 'scan-pull', 'scan-reveal', 'scan-relics']);
+});
+
+test('un paso guardado se retoma en su sitio, o en el primero que le sigue si este jugador ya no lo tiene', () => {
+  const all = chapterSteps('station', null, ctx());
+  expect(resumeAt(all, null)).toBe(0);
+  expect(resumeAt(all, 'no-existe')).toBe(0);
+  expect(all[resumeAt(all, 'station-load')]!.id).toBe('station-load');
+  // Without material to load there is no loading step: it resumes at the next one the player has.
+  const empty = chapterSteps('station', null, ctx({ station: station({ material: 0 }) }));
+  expect(empty.map((s) => s.id)).not.toContain('station-load');
+  const at = empty[resumeAt(empty, 'station-load')]!;
+  expect(empty.indexOf(at)).toBeGreaterThan(empty.findIndex((s) => s.id === 'station-open-refinery'));
+  // A step of another chapter, earlier in the tour, starts this one from its beginning.
+  expect(resumeAt(all, 'hub-hello')).toBe(0);
 });
 
 test('los pasos de la estación siguen a la refinería y a la antena de cada jugador', () => {
