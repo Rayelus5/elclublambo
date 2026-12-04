@@ -5,6 +5,9 @@ import { expect, test } from './fixtures';
 // PERKINS's cards move with «Siguiente» and with the player's own clicks (the Escáner), and «Saltar tutorial» ends
 // it for good (a reload brings no card back). Writes e2e_* accounts only.
 const PASS = 'una-clave-larga-e2e';
+// PERKINS types his cards out (tutorial v2), and a first press on «Siguiente» only finishes the text: with reduced
+// motion it is all there at once and one press moves on (the typing has its own tests).
+test.use({ reducedMotion: 'reduce' });
 
 test('una cuenta nueva empieza el tour tras su sonda, lo sigue y lo puede saltar', async ({ page }) => {
   const username = `e2e_${randomBytes(4).toString('hex')}`;
@@ -20,17 +23,17 @@ test('una cuenta nueva empieza el tour tras su sonda, lo sigue y lo puede saltar
 
   const card = page.getByRole('dialog', { name: 'Tutorial' });
   await expect(card).toContainText('Soy PERKINS');
-  for (const text of ['Aquí arriba están tus recursos', 'Jugar lanza una incursión', 'En la Estación reparas salas']) {
+  for (const text of ['Aquí arriba tienes tus recursos', 'Jugar lanza una incursión', 'En la Estación reparas salas']) {
     await card.getByRole('button', { name: 'Siguiente' }).click();
     await expect(card).toContainText(text);
   }
   await card.getByRole('button', { name: 'Siguiente' }).click();
   // An action step leaves the target usable: the player opens the Escáner themselves.
   const action = page.getByRole('region', { name: 'Tutorial' });
-  await expect(action).toContainText('Pulsa el Escáner.');
+  await expect(action).toContainText('Pulsa el Escáner');
   await page.getByRole('link', { name: /^Escáner Obtén nuevas galaxias/ }).click();
   await expect(page).toHaveURL(/\/galaxy\/escaner$/);
-  await expect(card).toContainText('probabilidades de cada rareza');
+  await expect(card).toContainText('la probabilidad de cada rareza');
   await expect(page.getByRole('status').filter({ hasText: 'El inicio: hecho' })).toBeVisible();
 
   await card.getByRole('button', { name: 'Saltar tutorial' }).click();
