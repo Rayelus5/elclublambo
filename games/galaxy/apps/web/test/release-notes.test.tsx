@@ -28,7 +28,7 @@ const view: ReleaseNotesView = {
 const t = copy.notes;
 
 test('el pie del menú lleva a las notas de versión y dice «Nuevo» mientras haya una sin ver', async () => {
-  setPrefs({ notesSeen: '1.1' });
+  setPrefs({ notesRead: '1.1' });
   mockApi({ 'GET /galaxy/api/notes': () => jsonResponse(200, view) });
   renderAt('/', { '/': <MainMenu galaxies={3} /> });
   const link = await screen.findByRole('link', { name: copy.hub.notesFresh });
@@ -37,7 +37,7 @@ test('el pie del menú lleva a las notas de versión y dice «Nuevo» mientras h
 });
 
 test('con todo visto, el botón no lleva aviso', async () => {
-  setPrefs({ notesSeen: '1.2' });
+  setPrefs({ notesRead: '1.2' });
   mockApi({ 'GET /galaxy/api/notes': () => jsonResponse(200, view) });
   renderAt('/', { '/': <MainMenu galaxies={3} /> });
   const link = await screen.findByRole('link', { name: copy.hub.notes });
@@ -48,7 +48,7 @@ test('con todo visto, el botón no lleva aviso', async () => {
 // One version at a time (the owner, 2026-11-14: «se ven demasiadas versiones»), the index by categories: the beta's
 // 1.x under «BETA», open since it holds the one shown; the one before and after, a click away.
 test('la página enseña cada versión con su fecha, su resumen y sus cambios por tipo, y da por vista la última', async () => {
-  setPrefs({ notesSeen: '1.1' });
+  setPrefs({ notesRead: '1.1' });
   mockApi({ 'GET /galaxy/api/notes': () => jsonResponse(200, view) });
   renderAt('/notas-de-version', { '/notas-de-version': <NotesScreen /> });
   expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument();
@@ -66,7 +66,7 @@ test('la página enseña cada versión con su fecha, su resumen y sus cambios po
   expect(within(index).getByRole('button', { name: new RegExp(t.beta) })).toHaveAttribute('aria-expanded', 'true');
   expect(within(index).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/notas-de-version?version=1.2', '/notas-de-version?version=1.1']);
   expect(within(index).getAllByRole('link')[0]).toHaveAttribute('aria-current', 'page');
-  await waitFor(() => expect(getPrefs().notesSeen).toBe('1.2'));
+  await waitFor(() => expect(getPrefs().notesRead).toBe('1.2'));
   // The one before, from the pager.
   await userEvent.setup().click(screen.getByRole('link', { name: new RegExp(t.older) }));
   const first = await screen.findByRole('article', { name: 'Primera' });
@@ -111,6 +111,33 @@ test('un enlace directo a una versión la trae a la vista', async () => {
   }
 });
 
+// The owner, 2026-12-05: the beta's 69 notes became one 1.0. Whoever had opened the last of them (1.68) has read it, and
+// the next one, a 1.1, is still new for them: the old marker counted in the beta's numbers.
+test('quien había visto la última nota de la beta ve como nueva la 1.1, no la 1.0', async () => {
+  const beta: ReleaseNotesView = {
+    notes: [
+      { id: 'v1-1-despues', version: '1.1', date: '2026-12-08', title: 'Después', summary: '', items: [{ kind: 'nuevo', text: 'Algo' }] },
+      { id: 'v1-0-toda-la-beta', version: '1.0', date: '2026-12-05', title: 'La beta', summary: '', items: [{ kind: 'nuevo', text: 'Todo' }] },
+    ],
+  };
+  // From nothing on this device (the screen of the test before marks its 1.2 again while it is taken down).
+  resetPrefs();
+  const stop = startSync({ load: async () => ({ settings: { v: 1, notesSeen: '1.68' }, updatedAt: null }), save: async (s) => ({ settings: s, updatedAt: null }) });
+  try {
+    mockApi({ 'GET /galaxy/api/notes': () => jsonResponse(200, beta) });
+    renderAt('/notas-de-version', { '/notas-de-version': <NotesScreen /> });
+    const links = await waitFor(() => {
+      const all = within(screen.getByRole('navigation', { name: t.index })).getAllByRole('link');
+      expect(within(all[0]!).getByText(t.fresh)).toBeInTheDocument();
+      return all;
+    });
+    expect(within(links[1]!).queryByText(t.fresh)).toBeNull();
+    await waitFor(() => expect(getPrefs().notesRead).toBe('1.1'));
+  } finally {
+    stop();
+  }
+});
+
 test('si no se pueden cargar, lo dice', async () => {
   mockApi({ 'GET /galaxy/api/notes': () => jsonResponse(500, { error: 'internal' }) });
   renderAt('/notas-de-version', { '/notas-de-version': <NotesScreen /> });
@@ -127,15 +154,15 @@ test('en un dispositivo nuevo, espera a la cuenta para saber qué es nuevo y no 
     await new Promise((r) => setTimeout(r, 30));
     // Not yet: the account may already have seen them.
     expect(screen.queryByText(t.fresh)).toBeNull();
-    expect(getPrefs().notesSeen).toBeNull();
-    await act(async () => answer({ settings: { v: 1, notesSeen: '1.1' }, updatedAt: null }));
+    expect(getPrefs().notesRead).toBeNull();
+    await act(async () => answer({ settings: { v: 1, notesRead: '1.1' }, updatedAt: null }));
     const second = screen.getByRole('article', { name: 'Segunda' });
     expect(await within(second).findByText(t.fresh)).toBeInTheDocument();
     // In the index, only the 1.2 is marked new.
     const links = within(screen.getByRole('navigation', { name: t.index })).getAllByRole('link');
     expect(within(links[0]!).getByText(t.fresh)).toBeInTheDocument();
     expect(within(links[1]!).queryByText(t.fresh)).toBeNull();
-    await waitFor(() => expect(getPrefs().notesSeen).toBe('1.2'));
+    await waitFor(() => expect(getPrefs().notesRead).toBe('1.2'));
   } finally {
     stop();
   }

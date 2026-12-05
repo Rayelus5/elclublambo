@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { compareVersions, nextNoteVersion, noteShelf, RELEASE_NOTES, releaseNoteSchema, versionLabel } from '../src';
+import { compareVersions, LAST_BETA_NOTE, nextNoteVersion, noteShelf, readSinceBeta, RELEASE_NOTES, releaseNoteSchema, versionLabel } from '../src';
 
 // «Notas de versión» (plan «notas de versión»): what changed in the game, version by version, from the open beta on.
 // The notes written in the code must be valid, in order (the newest first) and never repeat an id or a version.
@@ -18,9 +18,11 @@ describe('las notas de versión del código', () => {
     expect(new Set(RELEASE_NOTES.map((n) => n.id)).size).toBe(RELEASE_NOTES.length);
   });
 
-  test('empiezan en la beta abierta, la 1.0 del 10 de noviembre', () => {
+  // The owner, 2026-12-05: the beta's 69 notes (1.0 to 1.68) become a single 1.0, the newest changes first.
+  test('empiezan en la 1.0, que resume toda la beta hasta el 5 de diciembre', () => {
     const first = RELEASE_NOTES.at(-1)!;
-    expect(first).toMatchObject({ version: '1.0', date: '2026-11-10' });
+    expect(first).toMatchObject({ version: '1.0', date: '2026-12-05' });
+    expect(RELEASE_NOTES.filter((n) => n.date <= '2026-12-05')).toEqual([first]);
   });
 
   test('los textos siguen el estilo del juego: sin punto final ni símbolos en los títulos', () => {
@@ -52,6 +54,19 @@ describe('las categorías y la numeración', () => {
     // The new ones still come after the beta's, as numbers.
     expect(compareVersions('27.01', '1.40')).toBeGreaterThan(0);
     expect(compareVersions('27.10', '27.09')).toBeGreaterThan(0);
+  });
+});
+
+// The beta's numbers changed under the players' marker: «seen up to 1.68» must not hide the next 1.1.
+describe('lo leído antes de juntar la beta', () => {
+  test('quien había abierto la última nota de la beta ya ha leído la 1.0; quien no, todavía no', () => {
+    expect(LAST_BETA_NOTE).toBe('1.68');
+    expect(readSinceBeta('1.68')).toBe('1.0');
+    expect(readSinceBeta('1.67')).toBeNull();
+    expect(readSinceBeta('1.9')).toBeNull();
+    expect(readSinceBeta(null)).toBeNull();
+    expect(readSinceBeta(undefined)).toBeNull();
+    expect(readSinceBeta('beta')).toBeNull();
   });
 });
 

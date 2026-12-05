@@ -98,6 +98,18 @@ export function nextNoteVersion(versions: readonly string[], date: string): stri
   return `${yy}.${String(next).padStart(2, '0')}`;
 }
 
+/**
+ * The beta's notes, 1.0 to 1.68, became a single 1.0 on 2026-12-05 (the owner). The players' old marker of the last
+ * note opened (`notesSeen`) counted in those numbers, so it would hide the next 1.1: the game now keeps a new one
+ * (`notesRead`), and from the old one only takes that whoever had opened the last of them has read the new 1.0.
+ */
+export const LAST_BETA_NOTE = '1.68';
+
+export function readSinceBeta(seen: string | null | undefined): string | null {
+  if (!seen || !/^\d{1,3}\.\d{1,3}$/.test(seen)) return null;
+  return compareVersions(seen, LAST_BETA_NOTE) >= 0 ? '1.0' : null;
+}
+
 /** A version as the players read it: «v1.22», «v27.01». */
 export const versionLabel = (version: string): string => `v${version}`;
 

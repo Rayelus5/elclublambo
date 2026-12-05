@@ -46,6 +46,8 @@ export const accountSettingsSchema = z.object({
   /** Which chats tell me with a notice while I do not have them open (the owner, 2026-11-14). */
   chatNotify: z.object({ global: z.boolean(), clan: z.boolean(), room: z.boolean(), mentions: z.boolean() }).partial().strict().optional(),
   /** The highest release note («Notas de versión») the player has opened, e.g. `1.4`. */
+  notesRead: z.string().regex(/^\d{1,3}\.\d{1,3}$/).nullable().optional(),
+  /** The same before the beta's notes became one 1.0 (2026-12-05): only read, through `readSinceBeta`. */
   notesSeen: z.string().regex(/^\d{1,3}\.\d{1,3}$/).nullable().optional(),
 });
 

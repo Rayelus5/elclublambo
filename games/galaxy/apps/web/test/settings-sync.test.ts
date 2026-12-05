@@ -46,12 +46,12 @@ test('la cuenta sin ajustes recibe los de este navegador', async () => {
 
 test('la cuenta con ajustes manda: se aplican al momento y no se vuelven a subir', async () => {
   const deps = fake({
-    settings: { v: 1, colorVision: 'tritan', motion: 'reduced', music: 0.2, muted: true, cursor: false, cursorSize: 'large', cursorColor: '#6fe3ff', manualAim: true, notesSeen: '1.2', probeGlow: true, runNotices: false },
+    settings: { v: 1, colorVision: 'tritan', motion: 'reduced', music: 0.2, muted: true, cursor: false, cursorSize: 'large', cursorColor: '#6fe3ff', manualAim: true, notesRead: '1.2', probeGlow: true, runNotices: false },
     updatedAt: '2026-11-12T10:00:00.000Z',
   });
   stop = startSync(deps);
   await settle();
-  expect(getPrefs()).toMatchObject({ colorVision: 'tritan', motion: 'reduced', notesSeen: '1.2', probeGlow: true, runNotices: false });
+  expect(getPrefs()).toMatchObject({ colorVision: 'tritan', motion: 'reduced', notesRead: '1.2', probeGlow: true, runNotices: false });
   expect(getSettings()).toMatchObject({ music: 0.2, muted: true });
   expect(getCursor()).toEqual({ on: false, size: 'large', color: '#6fe3ff' });
   expect(manualAim()).toBe(true);
@@ -144,25 +144,50 @@ test('abrir las notas antes de que llegue la cuenta no pisa sus ajustes', async 
   const deps = fake(new Promise<SettingsView>((r) => (answer = r)));
   stop = startSync(deps);
   expect(getSyncReady()).toBe(false);
-  setPrefs({ notesSeen: '1.5' });
-  answer({ settings: { v: 1, colorVision: 'tritan', music: 0.2, notesSeen: '1.3' }, updatedAt: null });
+  setPrefs({ notesRead: '1.5' });
+  answer({ settings: { v: 1, colorVision: 'tritan', music: 0.2, notesRead: '1.3' }, updatedAt: null });
   await settle();
   expect(getSyncReady()).toBe(true);
-  expect(getPrefs()).toMatchObject({ colorVision: 'tritan', notesSeen: '1.5' });
+  expect(getPrefs()).toMatchObject({ colorVision: 'tritan', notesRead: '1.5' });
   expect(getSettings().music).toBe(0.2);
   await vi.advanceTimersByTimeAsync(800);
   expect(deps.save).toHaveBeenCalledTimes(1);
-  expect(deps.save.mock.calls[0]![0]).toMatchObject({ colorVision: 'tritan', music: 0.2, notesSeen: '1.5' });
+  expect(deps.save.mock.calls[0]![0]).toMatchObject({ colorVision: 'tritan', music: 0.2, notesRead: '1.5' });
 });
 
 test('la última nota vista nunca vuelve atrás', async () => {
-  setPrefs({ notesSeen: '1.10' });
-  const deps = fake({ settings: { v: 1, notesSeen: '1.9' }, updatedAt: null });
+  setPrefs({ notesRead: '1.10' });
+  const deps = fake({ settings: { v: 1, notesRead: '1.9' }, updatedAt: null });
   stop = startSync(deps);
   await settle();
-  expect(getPrefs().notesSeen).toBe('1.10');
+  expect(getPrefs().notesRead).toBe('1.10');
   await vi.advanceTimersByTimeAsync(800);
-  expect(deps.save.mock.calls[0]![0]).toMatchObject({ notesSeen: '1.10' });
+  expect(deps.save.mock.calls[0]![0]).toMatchObject({ notesRead: '1.10' });
+});
+
+// The beta's notes became one 1.0 (2026-12-05): an account that kept the old marker at the beta's last note has read
+// the 1.0, and from then on keeps the new one; the old one, below the last, says nothing.
+test('la marca de antes de juntar la beta pasa a la nueva al cargar la cuenta, y se guarda', async () => {
+  const deps = fake({ settings: { v: 1, notesSeen: '1.68' }, updatedAt: null });
+  stop = startSync(deps);
+  await settle();
+  expect(getPrefs().notesRead).toBe('1.0');
+  await vi.advanceTimersByTimeAsync(800);
+  expect(deps.save.mock.calls[0]![0]).toMatchObject({ notesRead: '1.0' });
+});
+
+test('la marca vieja nunca gana a una nueva, y si no llegaba a la última de la beta no cuenta', async () => {
+  setPrefs({ notesRead: '1.1' });
+  const deps = fake({ settings: { v: 1, notesSeen: '1.68' }, updatedAt: null });
+  stop = startSync(deps);
+  await settle();
+  expect(getPrefs().notesRead).toBe('1.1');
+  stop();
+  resetPrefs();
+  const old = fake({ settings: { v: 1, notesSeen: '1.30' }, updatedAt: null });
+  stop = startSync(old);
+  await settle();
+  expect(getPrefs().notesRead).toBeNull();
 });
 
 test('los guardados van de uno en uno, y el último cambio es el que queda', async () => {

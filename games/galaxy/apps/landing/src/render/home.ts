@@ -1,4 +1,4 @@
-import { RELEASE_NOTES } from '@galaxy/shared';
+import { RELEASE_NOTES, type ReleaseNote } from '@galaxy/shared';
 import GALAXIES from '../assets/galaxies/galaxies.json';
 import { SITE } from '../site';
 import type { Locale } from '../i18n/locales';
@@ -98,11 +98,21 @@ function lore(d: Dict) {
 <div class="lip panel radio"><div class="who" aria-hidden="true">⠏</div><div><b>${esc(d.lore.who)}</b>${d.lore.lines.map((l) => `<p class="line">${esc(l)}</p>`).join('')}</div></div>`;
 }
 
-function news(d: Dict) {
-  const notes = RELEASE_NOTES.slice(0, 3)
-    .map((n) => `<article class="lip panel notecard"><small>${esc(d.news.version(n.version, n.date))}</small><h3>${esc(n.title)}</h3><p>${esc(n.summary ?? '')}</p></article>`)
+/** The newest release notes, three side by side; a lone one (the beta's 1.0, 2026-12-05) takes the row with its first changes. */
+export function noteCards(all: readonly ReleaseNote[], version: (version: string, date: string) => string): string {
+  const notes = all.slice(0, 3);
+  const lone = notes.length === 1;
+  const cards = notes
+    .map((n) => {
+      const changes = lone ? `<ul>${n.items.slice(0, 4).map((i) => `<li>${esc(i.text)}</li>`).join('')}</ul>` : '';
+      return `<article class="lip panel notecard"><small>${esc(version(n.version, n.date))}</small><h3>${esc(n.title)}</h3><p>${esc(n.summary ?? '')}</p>${changes}</article>`;
+    })
     .join('');
-  return `<div class="txt">${heading(d.news, 'solar')}</div><div class="notes">${notes}</div>`;
+  return `<div class="notes${lone ? ' lone' : ''}">${cards}</div>`;
+}
+
+function news(d: Dict) {
+  return `<div class="txt">${heading(d.news, 'solar')}</div>${noteCards(RELEASE_NOTES, d.news.version)}`;
 }
 
 function faq(d: Dict) {

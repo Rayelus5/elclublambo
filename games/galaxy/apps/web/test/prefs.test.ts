@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 test('sin nada guardado: escáner pro, movimiento del sistema y visión normal', () => {
-  expect(getPrefs()).toEqual({ scannerPro: true, motion: 'system', colorVision: 'none', notesSeen: null, musicStyle: 'ambient', probeGlow: false, runNotices: true, chatNotify: { global: false, clan: true, room: true, mentions: true } });
+  expect(getPrefs()).toEqual({ scannerPro: true, motion: 'system', colorVision: 'none', notesRead: null, musicStyle: 'ambient', probeGlow: false, runNotices: true, chatNotify: { global: false, clan: true, room: true, mentions: true } });
   expect(DEFAULT_PREFS.scannerPro).toBe(true);
 });
 
@@ -38,14 +38,21 @@ test('se guardan con versión en galaxy.prefs y se leen al volver', () => {
   expect(getPrefs()).toMatchObject({ scannerPro: false, motion: 'reduced' });
   const stored = JSON.parse(localStorage.getItem('galaxy.prefs')!);
   expect(stored.version).toBe(1);
-  expect(readStoredPrefs()).toEqual({ scannerPro: false, motion: 'reduced', colorVision: 'none', notesSeen: null, musicStyle: 'ambient', probeGlow: false, runNotices: true, chatNotify: { global: false, clan: true, room: true, mentions: true } });
+  expect(readStoredPrefs()).toEqual({ scannerPro: false, motion: 'reduced', colorVision: 'none', notesRead: null, musicStyle: 'ambient', probeGlow: false, runNotices: true, chatNotify: { global: false, clan: true, room: true, mentions: true } });
 });
 
 test('lo guardado que no vale se cambia por el valor de siempre', () => {
-  localStorage.setItem('galaxy.prefs', JSON.stringify({ state: { scannerPro: 'sí', motion: 'rapido', colorVision: 'deutan', notesSeen: 'beta' }, version: 1 }));
-  expect(readStoredPrefs()).toEqual({ scannerPro: true, motion: 'system', colorVision: 'deutan', notesSeen: null, musicStyle: 'ambient', probeGlow: false, runNotices: true, chatNotify: { global: false, clan: true, room: true, mentions: true } });
-  localStorage.setItem('galaxy.prefs', JSON.stringify({ state: { notesSeen: '1.4' }, version: 1 }));
-  expect(readStoredPrefs().notesSeen).toBe('1.4');
+  localStorage.setItem('galaxy.prefs', JSON.stringify({ state: { scannerPro: 'sí', motion: 'rapido', colorVision: 'deutan', notesRead: 'beta' }, version: 1 }));
+  expect(readStoredPrefs()).toEqual({ scannerPro: true, motion: 'system', colorVision: 'deutan', notesRead: null, musicStyle: 'ambient', probeGlow: false, runNotices: true, chatNotify: { global: false, clan: true, room: true, mentions: true } });
+  localStorage.setItem('galaxy.prefs', JSON.stringify({ state: { notesRead: '1.4' }, version: 1 }));
+  expect(readStoredPrefs().notesRead).toBe('1.4');
+  // The marker kept before the beta's notes became one 1.0 (2026-12-05): only the last of them counts, as the 1.0.
+  localStorage.setItem('galaxy.prefs', JSON.stringify({ state: { notesSeen: '1.68' }, version: 1 }));
+  expect(readStoredPrefs().notesRead).toBe('1.0');
+  localStorage.setItem('galaxy.prefs', JSON.stringify({ state: { notesSeen: '1.40' }, version: 1 }));
+  expect(readStoredPrefs().notesRead).toBeNull();
+  localStorage.setItem('galaxy.prefs', JSON.stringify({ state: { notesSeen: '1.68', notesRead: '1.2' }, version: 1 }));
+  expect(readStoredPrefs().notesRead).toBe('1.2');
   localStorage.setItem('galaxy.prefs', '{roto');
   expect(readStoredPrefs()).toEqual(DEFAULT_PREFS);
 });
