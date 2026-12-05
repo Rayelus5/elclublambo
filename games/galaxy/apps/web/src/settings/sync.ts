@@ -1,4 +1,4 @@
-import type { AccountSettings, SettingsView } from '@galaxy/shared';
+import { type AccountSettings, readSinceBeta, type SettingsView } from '@galaxy/shared';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import { manualAim, onManualAim, setManualAim } from '../arena/settings';
@@ -36,6 +36,12 @@ export function laterNote(a: string | null | undefined, b: string | null | undef
   return (am - bm || an - bn) < 0 ? b : a;
 }
 
+/** The last note the account has read: its own marker, else what the one kept before the beta's 1.0 says. */
+function remoteRead(s: AccountSettings): string | null | undefined {
+  if (s.notesRead !== undefined) return s.notesRead;
+  return s.notesSeen !== undefined ? readSinceBeta(s.notesSeen) : undefined;
+}
+
 /** Everything Ajustes holds, as the account keeps it. */
 export function snapshot(): AccountSettings {
   const p = getPrefs();
@@ -55,7 +61,7 @@ export function snapshot(): AccountSettings {
     cursorColor: c.color,
     manualAim: manualAim(),
     keybinds: getKeybinds(),
-    notesSeen: p.notesSeen,
+    notesRead: p.notesRead,
     musicStyle: p.musicStyle,
     probeGlow: p.probeGlow,
     runNotices: p.runNotices,
@@ -74,9 +80,10 @@ export function applyRemote(s: AccountSettings): void {
   if (s.runNotices !== undefined) prefs.runNotices = s.runNotices;
   if (s.chatNotify !== undefined) prefs.chatNotify = { ...getPrefs().chatNotify, ...s.chatNotify };
   // Seen only moves forward: an older value from the account never brings «Nuevo» back.
-  if (s.notesSeen !== undefined) {
-    const later = laterNote(getPrefs().notesSeen, s.notesSeen);
-    if (later !== getPrefs().notesSeen) prefs.notesSeen = later;
+  const read = remoteRead(s);
+  if (read !== undefined) {
+    const later = laterNote(getPrefs().notesRead, read);
+    if (later !== getPrefs().notesRead) prefs.notesRead = later;
   }
   if (Object.keys(prefs).length > 0) setPrefs(prefs);
 
@@ -180,21 +187,22 @@ export function startSync(deps: SyncDeps): () => void {
       const merged: AccountSettings = { ...view.settings };
       let mine = false;
       for (const k of Object.keys(local) as Key[]) {
-        if (k === 'notesSeen') continue;
+        if (k === 'notesRead') continue;
         // By value: the controls are an object, rebuilt on every snapshot.
         if (JSON.stringify(local[k]) !== JSON.stringify(baseline[k])) {
           (merged as Record<Key, unknown>)[k] = local[k];
           mine = true;
         }
       }
-      merged.notesSeen = laterNote(local.notesSeen, view.settings.notesSeen);
+      merged.notesRead = laterNote(local.notesRead, remoteRead(view.settings));
+      delete merged.notesSeen;
       applying = true;
       try {
         applyRemote(merged);
       } finally {
         applying = false;
       }
-      if (mine || merged.notesSeen !== (view.settings.notesSeen ?? null)) schedule();
+      if (mine || merged.notesRead !== (view.settings.notesRead ?? null)) schedule();
       else setStatus('saved');
     } catch {
       if (stopped) return;

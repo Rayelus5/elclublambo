@@ -80,7 +80,7 @@ export function NotesScreen() {
   const [seenBefore, setSeenBefore] = useState<string | null | undefined>(undefined);
   const list = notes.data?.notes ?? [];
   const newest = newestVersion(list);
-  const seen = usePrefs((p) => p.notesSeen);
+  const seen = usePrefs((p) => p.notesRead);
   const refs = useRef(new Map<string, HTMLElement>());
   const ids = useId();
   const fresh = (version: string) => seenBefore !== undefined && isUnseen(version, seenBefore);
@@ -94,9 +94,9 @@ export function NotesScreen() {
   const flip = (key: string, notes: readonly ReleaseNote[]) => setToggled((o) => ({ ...o, [key]: !isOpen(key, notes) }));
 
   // Taken once, the moment the account has answered (during render: it is what this visit starts from).
-  if (ready && seenBefore === undefined) setSeenBefore(getPrefs().notesSeen);
+  if (ready && seenBefore === undefined) setSeenBefore(getPrefs().notesRead);
   useEffect(() => {
-    if (seenBefore !== undefined && newest && isUnseen(newest, seen)) setPrefs({ notesSeen: newest });
+    if (seenBefore !== undefined && newest && isUnseen(newest, seen)) setPrefs({ notesRead: newest });
   }, [seenBefore, newest, seen]);
 
   // A version asked for in the address comes into view (and takes the focus, for keyboards and screen readers).
@@ -264,7 +264,7 @@ export function NoteArticle({ note: n, index = 0, fresh = false, headingId, arti
 /** The home menu's pill, with «Nuevo» while the newest version is unseen. */
 export function NotesLink({ style }: { style?: CSSProperties }) {
   const notes = useReleaseNotes().data?.notes ?? [];
-  const seen = usePrefs((p) => p.notesSeen);
+  const seen = usePrefs((p) => p.notesRead);
   const ready = useSyncReady();
   const newest = newestVersion(notes);
   // Only once the account has answered: it may have seen them on another device.

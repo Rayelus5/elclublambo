@@ -1504,6 +1504,7 @@ Plan «escáner pro», parte E.
   - **BETA**, con las 1.x, al final.
 - **Cada categoría** es un botón con su flecha, su nombre (el año y BETA en la letra de títulos), cuántas versiones tiene y un punto solar si trae alguna nueva. Se abre y se cierra (`aria-expanded`); de entrada solo está abierta la que lleva la versión que se ve.
 - **La versión que se ve** lleva el borde de hielo (`aria-current="page"`). Las versiones se escriben «v1.24».
+- **La beta, en una** (2026-12-05): las 69 notas de la beta se juntaron en una sola 1.0, con lo más reciente primero en cada tipo. Mientras sea la única, la portada de galaxysurvivor.es la pone a lo ancho (hasta 760 px) con sus cuatro primeros cambios; con tres o más, van tres en fila.
 
 ## 8 septquatricies. Tablón de noticias
 

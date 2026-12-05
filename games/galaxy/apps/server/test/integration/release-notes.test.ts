@@ -84,7 +84,7 @@ test('corregir una nota del juego, ocultarla y mostrarla otra vez conserva la co
 test('las notas del juego se ocultan pero no se eliminan; las del panel sí', async () => {
   const admin = await staff('admin');
   const cookie = await player();
-  const code = RELEASE_NOTES.at(-2)!;
+  const code = RELEASE_NOTES[0]!;
   expect((await post(ctx.app, `/galaxy/api/admin/notes/${code.id}/delete`, {}, { cookie: admin })).json()).toEqual({ error: 'note_from_code' });
   expect((await post(ctx.app, `/galaxy/api/admin/notes/${code.id}/revert`, {}, { cookie: admin })).statusCode).toBe(200);
   const id = freeId();

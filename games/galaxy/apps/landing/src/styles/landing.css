@@ -260,6 +260,8 @@ html.js .radio.in .line { opacity: 1; } html.js .radio.in .line:nth-of-type(2) {
 .notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 36px; text-align: left; }
 .notecard { --r: 22px; padding: 22px; display: grid; gap: 6px; justify-content: stretch; align-items: start; }
 .notecard small { color: var(--ink-mute); } .notecard h3 { margin: 0; font-size: 1.2rem; } .notecard p { margin: 0; color: var(--ink-soft); font-size: .98rem; }
+.notes.lone { grid-template-columns: minmax(0, 760px); justify-content: center; }
+.notecard ul { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 6px; color: var(--ink-soft); font-size: .95rem; }
 .faq { display: grid; gap: 12px; margin: 36px auto 0; max-width: 860px; text-align: left; }
 .faq details { --r: 20px; display: block; }
 .faq summary { cursor: pointer; padding: 18px 22px; font-weight: 600; font-size: 1.1rem; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; }

@@ -31,7 +31,7 @@ const mine: AccountSettings = {
   cursorSize: 'large',
   cursorColor: '#6fe3ff',
   manualAim: true,
-  notesSeen: '1.3',
+  notesRead: '1.3',
 };
 
 test('sin guardar no hay ajustes; guardados, se leen igual desde cualquier sesiÃ³n', async () => {
@@ -52,7 +52,7 @@ test('sin guardar no hay ajustes; guardados, se leen igual desde cualquier sesiÃ
 
 test('los valores fuera de rango no se guardan; los campos que no existen se descartan', async () => {
   const p = await player();
-  for (const bad of [{ v: 1, music: 2 }, { v: 1, motion: 'rapido' }, { v: 1, colorVision: 'x' }, { v: 1, cursorColor: 'red' }, { v: 1, cursorSize: 'enorme' }, { v: 2 }, { v: 1, notesSeen: 'beta' }]) {
+  for (const bad of [{ v: 1, music: 2 }, { v: 1, motion: 'rapido' }, { v: 1, colorVision: 'x' }, { v: 1, cursorColor: 'red' }, { v: 1, cursorSize: 'enorme' }, { v: 2 }, { v: 1, notesRead: 'beta' }, { v: 1, notesSeen: 'beta' }]) {
     const res = await put(ctx.app, '/galaxy/api/settings', bad, { cookie: p.cookie });
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({ error: 'invalid_input' });

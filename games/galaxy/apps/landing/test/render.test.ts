@@ -2,6 +2,7 @@ import { RELEASE_NOTES } from '@galaxy/shared';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { LEGAL_TOKENS, PAGES, renderSite } from '../src/render/entry';
+import { noteCards } from '../src/render/home';
 
 // The landing of galaxysurvivor.es (plan «galaxysurvivor.es», PR 4; spec docs/superpowers/specs/2026-11-17-galaxy-
 // portada-design.md): every page carries its full SEO head, nothing the server's CSP would block, and the copy the
@@ -126,13 +127,27 @@ test('la portada: el título, el H1 y la descripción que eligió el propietario
   expect(h).toMatch(/<dialog\b[^>]*id="desktop-only"/);
 });
 
-test('las novedades son las tres últimas notas de versión, con su resumen', () => {
+test('las novedades son las últimas notas de versión, con su resumen', () => {
   const h = byFile('index.html').body;
   for (const n of RELEASE_NOTES.slice(0, 3)) {
     expect(h).toContain(n.title.replace(/&/g, '&amp;'));
     expect(h).toContain(n.summary!.replace(/&/g, '&amp;'));
   }
-  expect(h).not.toContain(RELEASE_NOTES[3]!.title);
+});
+
+// The owner, 2026-12-05: the beta's notes became a single 1.0. Three or more, the newest three side by side; a lone one
+// takes the row and tells its first changes, so the section does not stand half empty.
+test('tres notas van en fila y la cuarta no sale; una sola ocupa la fila con sus primeros cambios', () => {
+  const note = (v: string) => ({ id: `v${v.replace('.', '-')}-x`, version: v, date: '2026-12-05', title: `Título ${v}`, summary: `Resumen ${v}`, items: [1, 2, 3, 4, 5].map((i) => ({ kind: 'nuevo' as const, text: `Cambio ${v} n${i} & más` })) });
+  const many = noteCards([note('1.3'), note('1.2'), note('1.1'), note('1.0')], (v) => `v${v}`);
+  expect(many).toMatch(/^<div class="notes">/);
+  for (const v of ['1.3', '1.2', '1.1']) expect(many).toContain(`Título ${v}`);
+  expect(many).not.toContain('Título 1.0');
+  expect(many).not.toContain('<li>');
+  const lone = noteCards([note('1.0')], (v) => `v${v}`);
+  expect(lone).toMatch(/^<div class="notes lone">/);
+  expect(lone).toContain('<li>Cambio 1.0 n4 &amp; más</li>');
+  expect(lone).not.toContain('n5');
 });
 
 test('el JSON-LD de la portada: juego gratis de 1 a 4, la web, la organización y las preguntas', () => {

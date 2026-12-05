@@ -53,7 +53,7 @@ for (const [w, h] of [
 ] as const) {
   test(`las notas de versión caben y se leen a ${w}×${h}`, async () => {
     await page.viewport(w, h);
-    setPrefs({ notesSeen: '1.3' });
+    setPrefs({ notesRead: '1.3' });
     mount('/notas-de-version', createElement(NotesScreen), withNotes());
     await wait(700);
     // One version at a time, and its category (BETA) open in the index with every 1.x (the owner, 2026-11-14).
