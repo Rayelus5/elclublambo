@@ -14,7 +14,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     id: 'v1-0-toda-la-beta',
     version: '1.0',
     date: '2026-12-05',
-    title: 'Toda la beta en una versión',
+    title: 'Beta cerrada - Todos los cambios',
     summary: 'Las notas de la beta, juntas en una: todo lo que tiene hoy el juego, con lo más reciente primero',
     items: [
       { kind: 'nuevo', text: 'PERKINS estrena tutorial, con cara y voz: te enseña la estación paso a paso, carga contigo la refinería y retoma el paso exacto en el que lo dejaste' },
