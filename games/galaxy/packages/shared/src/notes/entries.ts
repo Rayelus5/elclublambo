@@ -11,6 +11,17 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-1-invierno',
+    version: '1.1',
+    date: '2026-12-07',
+    title: 'La actualización de invierno',
+    summary: 'Núcleos épicos, PERKINS por radio, un Códice nuevo y mucho más',
+    items: [
+      { kind: 'mejora', text: 'La baliza de extracción, rediseñada: un haz de luz cae del cielo y su plataforma se enciende mientras aguantas dentro' },
+      { kind: 'arreglo', text: 'Los Núcleos se ven de su tamaño real y ya no te golpean desde fuera de su dibujo' },
+    ],
+  },
+  {
     id: 'v1-0-toda-la-beta',
     version: '1.0',
     date: '2026-12-05',

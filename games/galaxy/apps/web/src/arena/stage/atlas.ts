@@ -1,15 +1,19 @@
 import { Rectangle, Texture, TextureSource } from 'pixi.js';
 import { pixels, SPRITES, type SpriteDef } from '../sprites';
+import { type OpaqueBox, opaqueBox } from './boss-scale';
 
 // One texture atlas for every sprite frame (DESIGN_SYSTEM §8 quater), plus a white silhouette of each frame for the
 // hit flash and the Static glitch copies (a tint can darken a texture, never whiten it). Nearest sampling: pixels
-// stay square at any zoom.
+// stay square at any zoom. Each drawing's opaque box (all its frames together) is worked out once, the first time it is
+// asked for: a Núcleo is drawn at the size of its body from it (boss-scale.ts).
 
 export interface Atlas {
   frames: Record<string, Texture[]>;
   white: Record<string, Texture[]>;
   pixel: Texture;
   defs: Record<string, SpriteDef>;
+  /** The opaque box of drawing `id` over all its frames (boss-scale.ts), worked out once; null if there is no such drawing. */
+  box(id: string): OpaqueBox | null;
   destroy(): void;
 }
 
@@ -80,11 +84,22 @@ export function buildAtlas(extra: Record<string, SpriteDef> = {}): Atlas {
     (s.white ? white : frames)[s.id] = list;
   }
   const pixel = new Texture({ source, frame: new Rectangle(pixelAt.x, pixelAt.y, 1, 1) });
+  const boxes = new Map<string, OpaqueBox>();
   return {
     frames,
     white,
     pixel,
     defs: all,
+    box(id) {
+      let b = boxes.get(id);
+      if (!b) {
+        const def = all[id];
+        if (!def) return null;
+        b = opaqueBox(def);
+        boxes.set(id, b);
+      }
+      return b;
+    },
     destroy() {
       source.destroy();
     },

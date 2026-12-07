@@ -53,7 +53,7 @@ Después, con AskUserQuestion (o preguntando con opciones, si no eres Claude):
 **Núcleo:**
 1. En `bosses`: fases con `below` que empiecen en 1 y bajen, patrones existentes y `scaling`. Hay 11 tipos de patrón: `radial`, `aimed`, `spiral`, `summon`, `charge`, `wall`, `mines`, `blink` y, desde noviembre, `laser` (un rayo avisado que barre), `closing` (un anillo que se cierra sobre la sonda, con un hueco de al menos 20°) y `barrage` (círculos en fila hacia la sonda que estallan uno tras otro).
    - **Formas por capa (noviembre):** un sector rota sus Núcleos con `bossCycle: [forma1, forma2, forma3]`. `bossCycle[0]` debe ser `boss`. Las capas del Núcleo profundo no cuentan. El Núcleo profundo rota con `deepBoss.cycle`, según las veces que ha salido. Sin estos campos, se usa siempre `boss`, como antes. La elección está en `bossIdAt()` (`systems/boss.ts`). Cada forma nueva lleva su sprite (`apps/web/src/arena/sprites/forms.ts`), su texto en el Códice y su frase de radio.
-2. Sprite de 40×40 y 2 fotogramas en `arena/sprites/bosses.ts` (`core(fn, fps)`).
+2. Sprite de 40×40 y 2 fotogramas en `arena/sprites/bosses.ts` (`core(fn, fps)`). En la arena se escala solo para que su dibujo llene el `radius` del cuerpo (`stage/boss-scale.ts`): no hace falta que ocupe todo el lienzo, pero el contorno exterior debe ser el del cuerpo.
 3. Su texto del Códice y la frase de PERKINS: en el propio contenido (`lore` y `radio` del Núcleo, CONTENIDO A7), o en código como respaldo (`CORE_TEXT` en `codex/texts.ts`, `copy.arena.radio.bosses[id]` en `es.ts`).
 4. **Patrón nuevo:** `BossPattern`, la unión en `schema.ts`, `systems/boss.ts` y los avisos. Sube `SIM_VERSION`.
 

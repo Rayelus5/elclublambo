@@ -11,7 +11,7 @@ import { copy } from '../src/copy/es';
 // key without pausing, and a run that is gone says so. The PixiJS stage is replaced (jsdom has no WebGL).
 
 const stageFollow = vi.hoisted(() => vi.fn());
-const sfx = vi.hoisted(() => ({ playEvents: vi.fn() }));
+const sfx = vi.hoisted(() => ({ playEvents: vi.fn(), createBeaconClock: () => ({ update: vi.fn() }) }));
 vi.mock('../src/arena/arena-sfx', () => sfx);
 vi.mock('../src/arena/stage/stage', () => ({
   TEAM_TINT: [0xffc94a, 0x45e3a6, 0xbfe3ff, 0xff6b7a],
@@ -240,6 +240,33 @@ test('fuera hasta la siguiente capa, la cámara sigue a un compañero en pie (fa
   clock.frames(3);
   await waitFor(() => expect(screen.queryByText(t.watching('vega'))).not.toBeInTheDocument());
   expect(stageFollow).toHaveBeenLastCalledWith(0);
+});
+
+// Plan del lote 1.1, PR4: the lockstep stops with the world, but the stage keeps drawing while the ending fades in, so
+// the beacon's lift-off plays out as in a solo run; then it stops.
+test('al extraer, el escenario sigue dibujando un momento para que se vea el despegue', async () => {
+  const { createStage } = await import('../src/arena/stage/stage');
+  const { clock, ws, sim } = await mount();
+  const drawn = (await vi.mocked(createStage).mock.results.at(-1)!.value) as { render: ReturnType<typeof vi.fn> };
+  ws.push({ t: 'f', to: 20, ev: [] });
+  clock.frames(30);
+  expect(sim().tick).toBe(20);
+  // A beacon round the whole team, one tick from full.
+  act(() => {
+    const p = sim().probes[0]!;
+    sim().phase = 'beacon';
+    sim().beacon = { x: p.x, y: p.y, t: 600, hold: 479, holdNeeded: 480, radius: 2000 };
+  });
+  ws.push({ t: 'f', to: 21, ev: [] });
+  clock.frames(3);
+  expect(sim().status).toBe('extracted');
+  drawn.render.mockClear();
+  clock.frames(30);
+  expect(drawn.render.mock.calls.length).toBeGreaterThanOrEqual(25);
+  clock.frames(90);
+  drawn.render.mockClear();
+  clock.frames(10);
+  expect(drawn.render).not.toHaveBeenCalled();
 });
 
 test('cada 5 s manda la huella de su mundo y, si el árbitro dice que no coincide, se reconstruye desde el registro', async () => {

@@ -32,7 +32,7 @@ import { Briefing } from './hud/Briefing';
 import { copy } from '../copy/es';
 import { useReducedMotion } from '../ui/motion';
 import { announceFor } from './announce';
-import { playEvents } from './arena-sfx';
+import { createBeaconClock, playEvents } from './arena-sfx';
 import { coreRadio, sectorRadio } from '../codex/texts';
 import { BeaconMarker, BossBar, EventMarkers, Radio } from './hud/Overlays';
 import { Hud } from './hud/Hud';
@@ -396,6 +396,8 @@ export function ArenaScreen({
       }
     };
     onEventsRef.current = onEvents;
+    // The beacon's chimes and its countdown's ticks (plan del lote 1.1), from its state after every step.
+    const beaconClock = createBeaconClock();
     const loop = createLoop({
       now: clock.now,
       schedule: clock.schedule,
@@ -417,6 +419,7 @@ export function ArenaScreen({
           pick.current = null;
         }
         step(sim, [i]);
+        beaconClock.update(sim.beacon, speedRef.current <= 2);
         if (sim.events.length) onEvents(sim.events);
         if ((sim.status === 'dead' || sim.status === 'extracted') && !ended.current) {
           ended.current = true;
