@@ -4,6 +4,7 @@ import { angleTo, ANGLE_STEPS, cosA, degToSteps, sinA } from '../math/trig';
 import type { ProbeState, Sim } from '../types';
 import { ticks } from '../version';
 import { hurtProbe, PROBE_RADIUS } from './probes';
+import { markFrost } from './frost';
 
 // Fauna of the Static (GDD §5.5): spawning, behaviours (chase, warned charge, shooter, armour, summoner, orbit, support,
 // warned blink and lance), separation, knockback, the volatile elite's delayed blast, relocation of stragglers and the
@@ -50,6 +51,8 @@ export function spawnEnemy(sim: Sim, def: EnemyDef, x: number, y: number, opts: 
   en.shield[i] = elite ? hp * elite.shield : 0;
   const p = nearestProbe(sim, x, y);
   en.facing[i] = p ? angleTo(p.x - x, p.y - y) : 0;
+  // The Escarcha anomaly (SIM 1.22.0): frosty or not.
+  if (sim.frost) markFrost(sim, i);
   return i;
 }
 

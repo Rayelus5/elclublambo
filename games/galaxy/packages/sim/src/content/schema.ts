@@ -448,6 +448,19 @@ const anomaly = z
     elite: mult,
     xp: mult,
     contagion: z.object({ radius: z.number().min(1).max(400), seconds: z.number().min(0.1).max(30) }).strict().nullable().default(null),
+    // Escarcha (lote 1.1, SIM 1.22.0): anomalies published before it have no ice.
+    frost: z
+      .object({
+        chance: unit,
+        every: z.number().min(0.05).max(10),
+        radius: z.number().min(2).max(100),
+        seconds: z.number().min(0.5).max(60),
+        slow: z.number().min(0.1).max(1),
+        max: z.number().int().min(1).max(1000),
+      })
+      .strict()
+      .nullable()
+      .default(null),
   })
   .strict();
 
@@ -592,6 +605,11 @@ const shape = z
       // At most 24 units a tick: a comet's dash checks 12 units round each step, so it never jumps over an enemy.
       .refine((d) => d.distance / Math.max(1, Math.round(d.seconds * 60)) <= 24, 'dash_too_fast')
       .default(D.dash),
+    // The Núcleo's fall (lote 1.1, SIM 1.22.0): content published before it gets the code's.
+    coreFall: z
+      .object({ seconds: z.number().min(0.5).max(20), deepSeconds: z.number().min(0.5).max(20), wave: z.number().min(20).max(4000) })
+      .strict()
+      .default(D.coreFall),
   })
   .strict();
 

@@ -152,9 +152,9 @@ function idles(p: Profile, tick: number): boolean {
   return tick % window >= 60;
 }
 
-export function botOutcome(content: Content, sector: string, profile: ProfileId, seed: string, maxMinutes = 50): Outcome {
+export function botOutcome(content: Content, sector: string, profile: ProfileId, seed: string, maxMinutes = 50, anomaly?: string): Outcome {
   const p: Profile = PROFILES[profile];
-  const sim = createSim({ seed, content, sector, probes: [{ probe: 'lumen', relics: p.relics(seed), bonuses: p.bonuses }] });
+  const sim = createSim({ seed, content, sector, probes: [{ probe: 'lumen', relics: p.relics(seed), bonuses: p.bonuses }], ...(anomaly ? { anomaly } : {}) });
   let sawBoss = false;
   let beatBoss = false;
   let bossAt = -1;
@@ -275,6 +275,37 @@ describe.skipIf(!LONG)('curva de dificultad (GALAXY_CALIBRATE=1)', () => {
       }
       if (medians[profile]!['signal-rift'] !== undefined && order.length > 0) {
         expect.soft(medians[profile]!['signal-rift']!, `${profile}: la Fisura es la más difícil`).toBeLessThanOrEqual(Math.min(...order.map((s) => medians[profile]![s]!)));
+      }
+    }
+  }, 14_400_000);
+});
+
+// A season anomaly's sanity check (lote 1.1, Escarcha): GALAXY_ANOMALY=<id> plays the same seeds with and without it.
+// An anomaly flavours the season, it is not a wall: with it a run lasts at least 90 % of what it lasts without (the
+// first Núcleo's fight with and without it is logged too). GALAXY_SECTOR / GALAXY_PROFILE narrow it (default: the
+// beginner, the medium and the advanced player in every sector).
+const ANOMALY = process.env['GALAXY_ANOMALY'];
+const ANOMALY_SHARE = 0.9;
+
+describe.skipIf(!ANOMALY)('anomalía de temporada (GALAXY_ANOMALY)', () => {
+  const onlySector = process.env['GALAXY_SECTOR'];
+  const onlyProfile = process.env['GALAXY_PROFILE'];
+  const sectors = DEFAULT_CONTENT.sectors.map((s) => s.id).filter((id) => !onlySector || id === onlySector);
+  const profiles = (onlyProfile ? onlyProfile.split(',') : ['novato', 'medio', 'avanzado']) as ProfileId[];
+
+  test(`con ${ANOMALY} se dura al menos el 90 % de lo que se dura sin ella`, () => {
+    const content = contentToMeasure();
+    for (const profile of profiles) {
+      for (const sector of sectors) {
+        const plain = SEEDS.map((seed) => botOutcome(content, sector, profile, seed));
+        const odd = SEEDS.map((seed) => botOutcome(content, sector, profile, seed, 50, ANOMALY));
+        const m = median(plain.map((r) => r.minutes));
+        const a = median(odd.map((r) => r.minutes));
+        const f = fightsByLayer(plain)[1];
+        const fa = fightsByLayer(odd)[1];
+        if (OUT) appendFileSync(OUT, JSON.stringify({ anomaly: ANOMALY, profile, sector, plain: m, with: a, ratio: a / m, fight: f, fightWith: fa }) + String.fromCharCode(10));
+        console.log(`anomalía ${ANOMALY} ${profile} ${sector}: ${m.toFixed(1)} min sin ella, ${a.toFixed(1)} con ella (${((a / m) * 100).toFixed(0)} %) · primer Núcleo ${f?.toFixed(0)} s / ${fa?.toFixed(0)} s`);
+        expect.soft(a, `${profile} en ${sector} con ${ANOMALY}`).toBeGreaterThanOrEqual(m * ANOMALY_SHARE);
       }
     }
   }, 14_400_000);

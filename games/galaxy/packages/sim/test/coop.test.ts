@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   botInput,
+  dealDamage,
   DEFAULT_COOP_RULES,
   decodeLog,
   encodeLog,
@@ -118,6 +119,65 @@ describe('caer y reanimar', () => {
     hurtProbe(sim, sim.probes[0]!, 1e9);
     hurtProbe(sim, sim.probes[1]!, 1e9);
     expect(sim.status).toBe('dead');
+  });
+});
+
+// Lote 1.1 (SIM 1.22.0): while a Núcleo falls the fight stops; a fallen probe's countdown stands still, a revive still
+// works, an open card keeps its time to pick and new ones wait for the burst.
+describe('mientras cae un Núcleo', () => {
+  const falling = () => {
+    const sim = team(2, (c) => {
+      c.sectors[0]!.layerSeconds = 1;
+    });
+    for (const p of sim.probes) p.hp = 1e9;
+    for (let i = 0; i < 70 && !sim.boss; i++) step(sim, idle(sim));
+    return sim;
+  };
+  const src = { probe: 1, weapon: null, relic: null, element: null };
+
+  test('la cuenta atrás de quien ha caído se para, y un compañero a su lado lo levanta igual', () => {
+    const sim = falling();
+    const [a, b] = sim.probes;
+    a!.hp = 1;
+    hurtProbe(sim, a!, 1e9);
+    expect(a!.life).toBe('down');
+    b!.x = a!.x + 400;
+    run(sim, 30);
+    const left = a!.downT;
+    dealDamage(sim, sim.boss!.index, 1e12, src);
+    expect(sim.phase).toBe('fall');
+    run(sim, 120);
+    expect(a!.downT).toBe(left);
+    b!.x = a!.x + 10;
+    b!.y = a!.y;
+    run(sim, coop.reviveSeconds * 60 + 1);
+    expect(sim.phase).toBe('fall');
+    expect(a!.life).toBe('up');
+    expect(b!.revives).toBe(1);
+  });
+
+  test('una carta abierta conserva su plazo y las nuevas esperan al estallido', () => {
+    const sim = falling();
+    const p = sim.probes[0]!;
+    gainXp(sim, p, p.xpNext);
+    run(sim, 1);
+    expect(p.offer).not.toBeNull();
+    const until = p.offerUntil - sim.tick;
+    dealDamage(sim, sim.boss!.index, 1e12, src);
+    gainXp(sim, p, p.xpNext * 3);
+    run(sim, 60);
+    expect(p.offerUntil - sim.tick).toBe(until);
+    // Picked during the fall: it counts, and the next card waits.
+    const pick = idle(sim);
+    pick[0] = { ...IDLE, pick: 0, offer: p.offerSeq & 255 };
+    step(sim, pick);
+    expect(p.offer).toBeNull();
+    expect(p.pendingLevels).toBeGreaterThan(0);
+    for (let i = 0; i < 1000 && sim.phase === 'fall'; i++) step(sim, idle(sim));
+    expect(sim.phase).toBe('beacon');
+    expect(p.offer).toBeNull();
+    run(sim, 1);
+    expect(p.offer).not.toBeNull();
   });
 });
 

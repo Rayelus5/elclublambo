@@ -265,6 +265,9 @@ describe('Núcleo profundo', () => {
     const pickups = sim.pickups.count;
     killBoss(sim);
     expect(sim.bossKills).toBe(2);
+    // A deep Núcleo falls for longer (lote 1.1), then drops its loot and opens the beacon like any other.
+    expect(sim.fall).toMatchObject({ boss: 'deep', deep: true });
+    for (let i = 0; i < 1000 && sim.phase === 'fall'; i++) step(sim, [IDLE]);
     expect(sim.beacon).not.toBeNull();
     expect(sim.pickups.count).toBeGreaterThan(pickups);
     nextLayer(sim);
