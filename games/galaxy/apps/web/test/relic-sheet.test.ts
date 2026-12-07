@@ -1,4 +1,4 @@
-import type { GalaxySummary, Tier } from '@galaxy/shared';
+import type { GalaxySummary, PublicGalaxy, Tier } from '@galaxy/shared';
 import { DEFAULT_CONTENT, type Content } from '@galaxy/sim';
 import { expect, test } from 'vitest';
 import { copy } from '../src/copy/es';
@@ -76,6 +76,25 @@ test('el eco dice qué pasiva copiaría en ese equipo', () => {
   const m = relicSheet(merger, DEFAULT_CONTENT, { loadout: [ring, null], slot: 1 });
   expect(m.skill.family).toBe('echo');
   expect(m.powers.find((p) => p.kind === 'family')!.detail).toBe(copy.hangar.skillInfo.echoCopies(copy.hangar.families.aura));
+});
+
+// Plan «lote 1.1», PR1: the skills chip opens the sheet of a relic already equipped, with the loadout it is in.
+test('una reliquia ya equipada, contada con su equipo: no sustituye a nadie y sus conjuntos no salen como nuevos', () => {
+  const a = galaxy({ galaxy_type: 'spiral', arms: '4', palette: 'solar_gold', phenomenon: 'pulsar' }, 'legendary');
+  const b = galaxy({ galaxy_type: 'barred_spiral', arms: '2', palette: 'solar_gold', phenomenon: 'satellite_galaxy' });
+  const m = relicSheet(a, DEFAULT_CONTENT, { loadout: [a, b], slot: 0 });
+  expect(m.alone).toBe(false);
+  expect(m.replaces).toBeNull();
+  expect(m.sets.length).toBeGreaterThan(0);
+  expect(m.sets.every((x) => !x.fresh)).toBe(true);
+});
+
+// Plan «lote 1.1», PR1: a galaxy of a trade or of the board is someone else's (PublicGalaxy, no `createdAt`).
+test('una galaxia de otro jugador se describe igual que una tuya', () => {
+  const mine = galaxy({ galaxy_type: 'ring', palette: 'ember' }, 'epic');
+  const { createdAt: _no, equipped: _eq, ...rest } = mine as GalaxySummary;
+  const theirs: PublicGalaxy = { ...rest, featured: false };
+  expect(relicSheet(theirs, DEFAULT_CONTENT).powers).toEqual(relicSheet(mine, DEFAULT_CONTENT).powers);
 });
 
 // Plan «rareza Mítica» M2: a mythic tells its own power, «Singularidad», with the time of the live content; no other
