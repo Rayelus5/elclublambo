@@ -372,6 +372,13 @@ R.ruby = { '#8a0a2a', '#e01848', '#ff6a8a' }
 R.rubyDeep = { '#3a0414', '#7a0a26', '#b8123a' }
 R.rubyGlow = { '#c8143c', '#ff5a7a', '#ffd0dc' }
 R.platinum = { '#7a8098', '#c8ccdc', '#ffffff' }
+-- Escarcha (Season 3 «El Gran Frío»): the ice palette of the approved demo (Aurora's tones mapped to ice).
+R.frost = { '#5a93cf', '#8ec7ef', '#bfe6ff' }
+R.rime = { '#7fa6d6', '#d3e4f8', '#ffffff' }
+R.crystal = { '#6fe3ff', '#e9f8ff', '#ffffff' }
+R.glacier = { '#2a98cc', '#46d9f5', '#f5feff' }
+R.frostV = { '#5a43d6', '#c3b0ff', '#f6f0ff' }
+R.facet = { '#2a98cc', '#6fe3ff', '#bfe6ff' }
 
 local function hullBox(M)
   local x0, y0, x1, y1 = W, H, -1, -1
@@ -942,6 +949,103 @@ local SKINS = {
       local T = grid()
       poly(T, { { b.cx - 4, bottom - 0.5 }, { b.cx - 1, bottom - 0.5 }, { b.cx - 4, bottom + 3.5 } }, 'c')
       for y = 0, H - 1 do for x = 0, W - 1 do if T[y][x] then over(M, x, y, 'crys2') end end end
+    end,
+  },
+  -- Escarcha (Season 3 «El Gran Frío», sold in its season shop): frozen over. A pale ice body with rime plating and two
+  -- blades of ice swept back, pointed and cut in a light face and a cyan one: the top one bristling with frost, the
+  -- bottom one dripping icicles. A glint climbs the top blade to its tip, where it sparkles, and frost dust blows off
+  -- it. Six frames.
+  {
+    line = 'escarcha',
+    look = {
+      hull = R.frost, hull2 = R.frost, trim = R.rime, trim2 = R.rime, glass = R.glacier, core = R.frostV, lights = R.glacier, engine = R.glacier,
+      ice = R.crystal, ice2 = R.facet, icicle = R.crystal, drip = R.facet,
+      frames = 6, fps = 7,
+      animate = function(M, casco, luces, f, n, b)
+        -- The glint: white pixels climbing the top blade's ridge from its root to its tip in four frames.
+        local r = b.ridge
+        if not r or f >= n - 2 then return end
+        local t = (f + 0.5) / (n - 2)
+        local px, py = r[1] + (r[3] - r[1]) * t, r[2] + (r[4] - r[2]) * t
+        for y = 0, H - 1 do
+          for x = 0, W - 1 do
+            local m = M[y][x]
+            if (m == 'ice' or m == 'ice2') and y < b.cy and math.abs(x + 0.5 - px) <= 1 and math.abs(y + 0.5 - py) <= 1 then luces[y][x] = '#ffffff' end
+          end
+        end
+      end,
+      around = function(merged, luces, f, n, b)
+        -- At the top of the climb, the tip sparkles: a white point, with a cross of light the first frame.
+        local tip = b.tip
+        if tip and f >= n - 2 then
+          local x, y = tip[1], tip[2]
+          if inside(x, y) then merged[y][x], luces[y][x] = '#ffffff', '#ffffff' end
+          if f == n - 2 then
+            for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+              local qx, qy = x + d[1], y + d[2]
+              if inside(qx, qy) and not merged[qy][qx] then merged[qy][qx], luces[qy][qx] = '#bfe6ff', '#bfe6ff' end
+            end
+          end
+        end
+        -- Frost dust blowing back off the blades' tips, specks fading from white to cyan as they go.
+        local FADE = { '#ffffff', '#e9f8ff', '#bfe6ff', '#6fe3ff' }
+        for k, from in ipairs(b.dust or {}) do
+          local s = (f + k * 3) % n
+          if s < #FADE then
+            local x, y = from[1] - 1 - s, from[2] + (k == 1 and -1 or 1) * math.floor(s / 2)
+            if inside(x, y) and not merged[y][x] then merged[y][x], luces[y][x] = FADE[s + 1], FADE[s + 1] end
+          end
+        end
+      end,
+    },
+    shape = function(M, look)
+      local b = hullBox(M)
+      -- A blade of ice from its root on the body to a sharp tip, cut along its ridge (the root's middle to the tip):
+      -- the face on top light, the one under it cyan.
+      local function blade(pts, rx, ry, tx, ty)
+        local T = grid()
+        poly(T, pts, 'c')
+        for y = 0, H - 1 do
+          for x = 0, W - 1 do
+            if T[y][x] then
+              local side = (tx - rx) * (y + 0.5 - ry) - (ty - ry) * (x + 0.5 - rx)
+              over(M, x, y, side > 0 and 'ice' or 'ice2')
+            end
+          end
+        end
+      end
+      local wx = b.cx + 1
+      local top, bottom = topAt(M, wx) or b.y0, bottomAt(M, wx) or b.y1
+      -- The top blade, swept back to a point above the engine.
+      local tx, ty = b.x0 - 2.5, math.max(top - 4.5, 0.5)
+      blade({ { wx + 1.5, top + 2.5 }, { wx - 3, top + 2.5 }, { tx, ty }, { b.x0 + 2.5, top - 3 } }, wx - 0.75, top + 2.5, tx, ty)
+      look.box.ridge = { wx - 0.75, top + 2.5, tx, ty }
+      look.box.tip = { math.floor(tx + 0.5), math.floor(ty + 0.5) }
+      -- The bottom one, the same mirrored.
+      local bx, by = b.x0 - 2.5, math.min(bottom + 5.5, H - 1.5)
+      blade({ { wx + 1.5, bottom - 1.5 }, { wx - 3, bottom - 1.5 }, { bx, by }, { b.x0 + 2.5, bottom + 4 } }, wx - 0.75, bottom - 1.5, bx, by)
+      look.box.dust = { { math.floor(tx + 0.5), math.floor(ty + 0.5) }, { math.floor(bx + 0.5), math.floor(by + 0.5) } }
+      -- Frost on the top blade's back: a short spike every third column, leaning back.
+      local function highest(x, m1, m2)
+        for y = 0, H - 1 do if M[y][x] == m1 or M[y][x] == m2 then return y end end
+      end
+      local function lowestOf(x, m1, m2)
+        for y = H - 1, 0, -1 do if M[y][x] == m1 or M[y][x] == m2 then return y end end
+      end
+      for x = math.floor(tx) + 3, wx, 3 do
+        local y = highest(x, 'ice', 'ice2')
+        if y then grow(M, x, y - 1, 'ice'); grow(M, x - 1, y - 2, 'ice') end
+      end
+      -- Icicles hanging from the bottom blade and the body's underside: a root two pixels wide, a cyan point.
+      local function icicle(x, h)
+        local y0 = lowestOf(x, 'ice', 'ice2') or bottomAt(M, x)
+        if not y0 then return end
+        for i = 1, h do
+          if y0 + i > H - 2 then break end
+          grow(M, x, y0 + i, i == h and i > 1 and 'drip' or 'icicle')
+        end
+      end
+      for k, x in ipairs({ math.floor(bx) + 3, math.floor(bx) + 6, wx + 3 }) do icicle(x, ({ 2, 3, 2 })[k]) end
     end,
   },
 }

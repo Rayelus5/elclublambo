@@ -4,19 +4,22 @@ import { useGacha } from '../api/economy';
 import { useChangeTrade, useProposeTrade } from '../api/trades';
 import { usePublicCollection } from '../api/social';
 import { errorText } from '../auth/useMe';
-import { GalaxyCard } from '../cards/GalaxyCard';
 import { GalaxyPicker } from '../cards/GalaxyPicker';
 import { copy } from '../copy/es';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
 import { Wants } from './PostWants';
+import { TradeSeeCard } from './TradeSee';
 
 const t = copy.trades;
 const day = (iso: string) => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long' }).format(new Date(iso));
 /** A galaxy already held somewhere else (equipped, exhibited, for sale or in another trade). */
 const heldElsewhere = (g: GalaxySummary, current: string[]) => !current.includes(g.id) && (g.equipped === true || g.exhibited === true || g.listed === true || g.traded === true);
 
-/** One of the other player's galaxies, from their public collection; the ones already asked for, out. */
+/**
+ * One of the other player's galaxies, from their public collection; the ones already asked for, out. Each card opens
+ * its sheet, where «Pedir» chooses it (plan «lote 1.1», PR1).
+ */
 function TheirPicker({ username, chosen, onPick, onClose }: { username: string; chosen: string[]; onPick: (g: PublicGalaxy) => void; onClose: () => void }) {
   const pages = usePublicCollection(username, undefined);
   const items = (pages.data?.pages.flatMap((p) => p.items) ?? []).filter((g) => !chosen.includes(g.id));
@@ -32,9 +35,7 @@ function TheirPicker({ username, chosen, onPick, onClose }: { username: string; 
         <ul className="relic-grid">
           {items.map((g) => (
             <li key={g.id}>
-              <GalaxyCard galaxy={g} size={150}>
-                <button type="button" className="gcard-hit" aria-label={t.askOne(g.name)} onClick={() => onPick(g)} />
-              </GalaxyCard>
+              <TradeSeeCard galaxy={g} size={150} owner={username} side={t.see.pick(username)} action={{ label: t.askOne(g.name), onClick: () => onPick(g) }} />
             </li>
           ))}
         </ul>
@@ -57,7 +58,8 @@ const sameDeal = (x: TradeDealInput, y: TradeDealInput) => x.coins === y.coins &
 /**
  * Composing a swap (DESIGN_SYSTEM §8 quindecies; trades 2.0, 2026-11-14): «Doy» (mine that are free) and «Quiero»
  * (theirs), up to `tradeGalaxies` galaxies a side, and coins on one side at most. New, it proposes; over an open trade
- * it sends a counter-offer naming the version seen. What I give, coins included, is held until the trade closes.
+ * it sends a counter-offer naming the version seen. What I give, coins included, is held until the trade closes. Every
+ * galaxy chosen opens its sheet (plan «lote 1.1», PR1).
  */
 export function TradeComposer({
   username,
@@ -119,7 +121,12 @@ export function TradeComposer({
         <ul className={`trade-cards n${p.galaxies.length}`}>
           {p.galaxies.map((x) => (
             <li key={x.id}>
-              <GalaxyCard galaxy={x} size={p.galaxies.length > 1 ? 120 : 160} />
+              <TradeSeeCard
+                galaxy={x}
+                size={p.galaxies.length > 1 ? 120 : 160}
+                owner={side === 'give' ? undefined : username}
+                side={side === 'give' ? t.see.give : fixed ? t.see.post(username) : t.see.ask(username)}
+              />
               {locked ? null : (
                 <button type="button" className="lip pill small trade-remove" aria-label={t.remove(x.name)} onClick={() => set({ ...p, galaxies: p.galaxies.filter((y) => y.id !== x.id) })}>
                   <Icon name="close" />
