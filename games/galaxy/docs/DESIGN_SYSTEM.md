@@ -1468,6 +1468,12 @@ Plan «escáner pro», parte E.
   | Carbono | fibra de carbono, alerón, filos de neón | un pulso que recorre el neón |
   | Rubí | cuerpo tallado, cristales de rubí, platino | un destello por las facetas, chispas |
 
+**Colección Escarcha** (Temporada 3 «El Gran Frío», lote 1.1; se vende en la tienda de temporada)
+- **Paleta:** la de hielo de la demo aprobada (el azul pálido `#8ec7ef` del cuerpo, placas de escarcha casi blancas, cristal blanco con su cara cian `#6fe3ff`, cristal y luces cian y el núcleo lila).
+- **Forma propia** (`art/probes/paint-probes.lua`): parte de las hojas barridas del concepto, pero son de hielo: dos cuchillas que acaban en punta, talladas en una cara clara y otra cian. La de arriba lleva púas de escarcha en el lomo y de la de abajo cuelgan carámbanos con la punta cian.
+- **Movimiento:** 6 fotogramas a 7 fps. Un brillo sube por la cuchilla de arriba hasta la punta, que destella con una cruz de luz, y el viento arranca polvo de escarcha de las dos puntas.
+- **Llama** (`FLAMES`): de cristal, blanca y cian, que suelta copos blancos, cian y lilas. El dash deja fantasmas cian.
+
 ## 8 quinquatricies. Perfil: avatar, marco, título, banner y «Personalizar» (plan de noviembre C2–C4)
 
 **Avatar**
