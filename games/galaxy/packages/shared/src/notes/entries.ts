@@ -11,6 +11,14 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-1-invierno',
+    version: '1.1',
+    date: '2026-12-08',
+    title: 'La actualización de invierno',
+    summary: 'Núcleos épicos, PERKINS por radio, un Códice nuevo y mucho más',
+    items: [{ kind: 'nuevo', text: 'Reparar una sala de la Estación se celebra con confeti y sonido, y lo que recoges vuela a tu cartera' }],
+  },
+  {
     id: 'v1-0-toda-la-beta',
     version: '1.0',
     date: '2026-12-05',

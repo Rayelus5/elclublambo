@@ -7,6 +7,7 @@ import { copy } from '../src/copy/es';
 import { parseRich } from '../src/perkins/rich';
 import { richPlain } from '../src/perkins/RichText';
 import { setPrefs } from '../src/settings/prefs';
+import { setStationCelebrating } from '../src/station/celebrating';
 import { emitTour } from '../src/tour/bus';
 import { chapterSteps, resumeAt, type TourCtx } from '../src/tour/steps';
 import { TourProvider } from '../src/tour/TourProvider';
@@ -260,6 +261,18 @@ test('la estación enseña el ciclo, se carga la refinería, PERKINS la acelera,
   expect(within(party).getByText(t.finishedText)).toBeInTheDocument();
   await userEvent.click(within(party).getByRole('button', { name: t.finishedOk }));
   expect(screen.queryByRole('dialog', { name: t.finished })).toBeNull();
+});
+
+// Station effects (lote 1.1, PR8): while the station celebrates a repair, the tour keeps its next card back, and
+// PERKINS speaks once the party is over.
+test('mientras la estación celebra una reparación, la tarjeta del tutorial espera', async () => {
+  api({ status: 'active', chapter: 'station', gift: 30, step: 'station-signals' });
+  renderAt('/estacion', { '/estacion': <FakeStation /> });
+  await said(t.station.signals(8));
+  act(() => setStationCelebrating(true));
+  expect(screen.queryByText(plain(t.station.signals(8)), { selector: '.sr-only' })).toBeNull();
+  act(() => setStationCelebrating(false));
+  expect(await said(t.station.signals(8))).toBeInTheDocument();
 });
 
 test('si cierras la refinería a medias, PERKINS te pide que la abras otra vez', async () => {
