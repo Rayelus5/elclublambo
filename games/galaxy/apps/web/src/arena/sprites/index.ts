@@ -65,7 +65,7 @@ export function probeDrawing(skin: string | null | undefined, sprite: string): s
   return skin && SKIN_ART[skin] ? skin : sprite;
 }
 
-/** A skin's own flame, embers and dash afterimages (plan «skins», part C2): Aurora's polar light, Leyenda's gold, and each shop pack's (2026-11-17). */
+/** A skin's own flame, embers and dash afterimages (plan «skins», part C2): Aurora's polar light, Leyenda's gold, each shop pack's (2026-11-17) and Escarcha's ice. */
 export interface ProbeFlame {
   flame: number[];
   embers: number[];
@@ -81,9 +81,11 @@ const FLAMES: Record<string, ProbeFlame> = {
   galaxia: { flame: [0xffffff, 0xff8ad8, 0xb39dff], embers: [0xffffff, 0xff8ad8, 0xd43aa8, 0xbfd0ff], dash: 0xd43aa8 },
   carbono: { flame: [0xffffff, 0xc8f8ff, 0x22d3ff], embers: [0x22d3ff, 0xc8f8ff, 0x8a94a8, 0x22d3ff], dash: 0x22d3ff },
   rubi: { flame: [0xffffff, 0xffd0dc, 0xff5a7a], embers: [0xff6a8a, 0xffe0ea, 0xe01848, 0xff8fb3], dash: 0xe01848 },
+  // Season 3's Escarcha (lote 1.1): a crystal flame shedding flakes of ice, as in the approved demo.
+  escarcha: { flame: [0xffffff, 0xbff4ff, 0x6fe3ff], embers: [0xffffff, 0xbfe6ff, 0x6fe3ff, 0xc3b0ff], dash: 0x6fe3ff },
 };
 
-/** The flame of what a probe is drawn as: a skin's own (Aurora, Leyenda, the shop's packs), or null for the usual one. */
+/** The flame of what a probe is drawn as: a skin's own (Aurora, Leyenda, the shop's packs, Escarcha), or null for the usual one. */
 export function probeFlame(drawing: string): ProbeFlame | null {
   const line = drawing.startsWith('skin-') ? drawing.slice(drawing.lastIndexOf('-') + 1) : '';
   return FLAMES[line] ?? null;

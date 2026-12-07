@@ -3071,7 +3071,7 @@ export const copy = {
     skinBaseHint: 'Su dibujo de siempre',
     skinShop: 'Ver en la tienda',
     preview: (name: string) => `Vista previa: ${name}`,
-    skinLines: { chatarra: 'Colección Chatarra', coral: 'Colección Coral', navidad: 'Pack Navidad', fuego: 'Pack Fuego', agua: 'Pack Agua', galaxia: 'Pack Galáctico', carbono: 'Pack Carbono', rubi: 'Pack Rubí' } as Record<string, string>,
+    skinLines: { chatarra: 'Colección Chatarra', coral: 'Colección Coral', navidad: 'Pack Navidad', fuego: 'Pack Fuego', agua: 'Pack Agua', galaxia: 'Pack Galáctico', carbono: 'Pack Carbono', rubi: 'Pack Rubí', escarcha: 'Colección Escarcha' } as Record<string, string>,
     scrapProgress: (n: number, total: number, probe: string) => `${Math.min(n, total)} de ${total} incursiones con ${probe}`,
     roster: 'Sondas',
     equipped: 'Equipada',

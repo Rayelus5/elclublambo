@@ -1,6 +1,6 @@
 import { DEFAULT_CONTENT } from '@galaxy/sim';
 import { expect, test } from 'vitest';
-import { ART_SKINS, skinParts } from '@galaxy/shared';
+import { ART_SKINS, SKIN_PROBES, skinParts } from '@galaxy/shared';
 import { drawableId, pixels, probeFlame, probeNozzle, SKIN_ART, skinSprites, SPRITES } from '../src/arena/sprites';
 
 // The arena's pixel art is written in code as palette grids (plan ruling 10). Every grid must be well formed and
@@ -119,9 +119,9 @@ test('cada skin con arte existe, con el tamaño y la tobera de su sonda, y se gi
     const def = SKIN_ART[id];
     expect(def, id).toBeDefined();
     const probe = SPRITES[`probe-${skinParts(id)!.probe}`]!;
-    // Still ones keep their probe's idle frames; Aurora moves in six, Leyenda and the shop's packs in eight.
+    // Still ones keep their probe's idle frames; Aurora and Escarcha move in six, Leyenda and the shop's packs in eight.
     const line = skinParts(id)!.line;
-    const frames = line === 'chatarra' || line === 'coral' ? probe.frames.length : line === 'aurora' ? 6 : 8;
+    const frames = line === 'chatarra' || line === 'coral' ? probe.frames.length : line === 'aurora' || line === 'escarcha' ? 6 : 8;
     expect([def!.w, def!.h, def!.frames.length], id).toEqual([probe.w, probe.h, frames]);
     expect(probeNozzle(id), id).toBe(probeNozzle(`probe-${skinParts(id)!.probe}`));
     // Not in the base atlas: a run with no skins never turns or packs them.
@@ -132,9 +132,9 @@ test('cada skin con arte existe, con el tamaño y la tobera de su sonda, y se gi
   expect(skinSprites([])).toEqual({});
 });
 
-test('Aurora, Leyenda y los packs de la tienda llevan su llama y su estela; las demás, las de siempre', () => {
+test('Aurora, Leyenda, los packs de la tienda y Escarcha llevan su llama y su estela; las demás, las de siempre', () => {
   expect(probeFlame('skin-lumen-aurora')).toMatchObject({ dash: expect.any(Number) });
-  for (const line of ['navidad', 'fuego', 'agua', 'galaxia', 'carbono', 'rubi']) {
+  for (const line of ['navidad', 'fuego', 'agua', 'galaxia', 'carbono', 'rubi', 'escarcha']) {
     const f = probeFlame(`skin-echo-${line}`);
     expect(f, line).not.toBeNull();
     expect(f!.flame.length, line).toBe(3);
@@ -143,6 +143,22 @@ test('Aurora, Leyenda y los packs de la tienda llevan su llama y su estela; las 
   expect(probeFlame('skin-comet-leyenda')!.flame.length).toBeGreaterThan(0);
   expect(probeFlame('skin-lumen-coral')).toBeNull();
   expect(probeFlame('probe-lumen')).toBeNull();
+});
+
+// Season 3 «El Gran Frío» (lote 1.1, PR6): the Escarcha collection is a design of its own. The demo's sketch recoloured
+// Aurora; the skins keep its ice palette but grow their own parts (pointed blades with frost and icicles).
+test('Escarcha: las ocho en hielo, seis fotogramas que se mueven y formas propias, no las de Aurora', () => {
+  const shape = (rows: string[]) => rows.map((r) => r.replace(/[^.]/g, '#')).join('|');
+  for (const probe of SKIN_PROBES) {
+    const id = `skin-${probe}-escarcha`;
+    const def = SKIN_ART[id]!;
+    expect(new Set(def.frames.map((f) => f.join('|'))).size, id).toBe(6);
+    // The ice palette: the body's pale blue, the crystal's white and its cyan face.
+    expect(Object.values(def.palette), id).toEqual(expect.arrayContaining(['#8ec7ef', '#e9f8ff', '#6fe3ff']));
+    for (const ch of def.frames.flat().join('')) if (ch !== '.') expect(def.palette[ch], `${id} usa «${ch}»`).toMatch(/^#[0-9a-f]{6}$/);
+    expect(shape(def.frames[0]!), id).not.toBe(shape(SKIN_ART[`skin-${probe}-aurora`]!.frames[0]!));
+  }
+  expect(probeFlame('skin-comet-escarcha')!.dash).toBe(0x6fe3ff);
 });
 
 test('un dibujo que la arena no tiene se pinta con otro conocido en vez de romper la incursión', () => {
