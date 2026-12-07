@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { copy } from '../../src/copy/es';
 import { MarketScreen } from '../../src/market/MarketScreen';
 import '../../src/styles/app.css';
 
@@ -171,10 +172,17 @@ for (const [w, h] of [
     await userEvent.click(add);
     await expect.poll(() => document.querySelectorAll('.relic-picker .gcard-hit').length, { timeout: 8000 }).toBeGreaterThan(0);
     await userEvent.click(document.querySelector<HTMLButtonElement>('.relic-picker .gcard-hit')!);
+    // Its sheet first (plan «lote 1.1», PR1), where «Pedir» asks for it.
+    await expect.poll(() => document.querySelector('.modal.relic-sheet .trade-see-side') !== null, { timeout: 8000 }).toBe(true);
+    await userEvent.click(document.querySelector<HTMLButtonElement>('.modal.relic-sheet .modal-actions .pill-solar')!);
     await expect.poll(() => document.querySelectorAll('.trade-composer .trade-cards li .gcard, .trade-composer .trade-cards li [class*="gcard"]').length).toBeGreaterThan(2);
     await new Promise((r) => setTimeout(r, 600));
     const modal = document.querySelector('.trade-composer')!.getBoundingClientRect();
     expect(modal.right).toBeLessThanOrEqual(w);
+    // «Quitar» stays on top of the card that opens its sheet (plan «lote 1.1», PR1).
+    const remove = document.querySelector<HTMLElement>('.trade-composer .trade-remove')!;
+    const r = remove.getBoundingClientRect();
+    expect(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.trade-remove')).toBe(remove);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
     if (import.meta.env['VITE_TRADE_SHOTS']) await page.screenshot({ path: `__shots__/trades-composer-${w}.png` });
   });
@@ -202,4 +210,50 @@ for (const [w, h] of [
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
     if (import.meta.env['VITE_TRADE_SHOTS']) await page.screenshot({ path: `__shots__/board-answer-${w}.png` });
   });
+}
+
+/** The sheet open on top: inside the screen, nothing sideways, its side said, and its title. */
+async function sheetFits(w: number, h: number): Promise<string> {
+  await expect.poll(() => document.querySelector('.modal.relic-sheet .trade-see-side') !== null, { timeout: 8000 }).toBe(true);
+  // The 3D card takes a moment to load (three.js by software).
+  await new Promise((r) => setTimeout(r, 2500));
+  const modal = document.querySelector<HTMLElement>('.modal.relic-sheet')!;
+  const box = modal.getBoundingClientRect();
+  expect(box.left).toBeGreaterThanOrEqual(0);
+  expect(box.right).toBeLessThanOrEqual(w);
+  expect(box.bottom).toBeLessThanOrEqual(h);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+  expect(modal.querySelector('.relic-sheet-3d')).not.toBeNull();
+  return modal.querySelector('.modal-title')!.textContent ?? '';
+}
+
+// Plan «lote 1.1», PR1: a galaxy of a trade and one of a post open their sheet, titled by whose they are, at every
+// usual width. Screenshots with VITE_TRADE_SHOTS=1.
+for (const [w, h] of [
+  [1280, 720],
+  [1600, 900],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`la ficha de una galaxia de un trueque a ${w}×${h}`, async () => {
+    await page.viewport(w, h);
+    mount('/mercado?pestana=trueques');
+    await expect.poll(() => document.querySelectorAll('.trade-card .trade-see').length, { timeout: 8000 }).toBeGreaterThan(0);
+    // What lyra gives in the first trade.
+    const get = document.querySelector('.trade-card')!.querySelectorAll('.trade-column')[1]!;
+    await userEvent.click(get.querySelector<HTMLButtonElement>('.trade-see')!);
+    expect(await sheetFits(w, h)).toBe(copy.trades.see.theirs(pub(4).name, 'lyra'));
+    if (import.meta.env['VITE_TRADE_SHOTS']) await page.screenshot({ path: `__shots__/trade-see-${w}.png` });
+  }, 60_000);
+
+  test(`la ficha de una galaxia del tablón a ${w}×${h}`, async () => {
+    await page.viewport(w, h);
+    mount('/mercado?pestana=trueques&vista=tablon');
+    await expect.poll(() => document.querySelectorAll('.post-card').length, { timeout: 8000 }).toBe(5);
+    // The first post of someone else's: orion_7 gives two.
+    const others = document.querySelectorAll('.post-list')[1]!;
+    await userEvent.click(others.querySelector<HTMLButtonElement>('.post-card .trade-see')!);
+    expect(await sheetFits(w, h)).toBe(copy.trades.see.theirs(pub(31).name, 'orion_7'));
+    if (import.meta.env['VITE_TRADE_SHOTS']) await page.screenshot({ path: `__shots__/trade-see-board-${w}.png` });
+  }, 60_000);
 }

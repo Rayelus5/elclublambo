@@ -70,6 +70,54 @@ const openTab = async () => {
 const posted = (fetch: ReturnType<typeof mockApi>, path: string) =>
   fetch.mock.calls.filter(([url, init]) => url === `/galaxy/api/trades${path}` && init?.method === 'POST').map(([, init]) => JSON.parse(String(init?.body ?? '{}')));
 const cardOf = async () => (await screen.findByRole('article', { name: t.with('vega') }));
+/** Asks the other player for one of theirs: its card in the picker opens its sheet, where «Pedir» chooses it. */
+async function askFor(user: ReturnType<typeof userEvent.setup>, owner: string, name: string) {
+  const picker = await screen.findByRole('dialog', { name: t.pickTheirs(owner) });
+  await user.click(within(picker).getByRole('button', { name: t.see.open(name) }));
+  const sheet = await screen.findByRole('dialog', { name: t.see.theirs(name, owner) });
+  await user.click(within(sheet).getByRole('button', { name: t.askOne(name) }));
+}
+
+// Plan «lote 1.1», PR1 (the plan: «Trades can't be previewed»): every galaxy of a trade opens its sheet, the card in 3D
+// with every power, saying whose it is and which side of the deal it is on.
+test('cada galaxia de un trueque abre su ficha en 3D, que dice de quién es y en qué lado está, con el ratón y con el teclado', async () => {
+  marketApi();
+  const user = await openTab();
+  const card = await cardOf();
+  await user.click(within(within(card).getByRole('region', { name: t.youGet })).getByRole('button', { name: t.see.open('Suya') }));
+  const theirs = await screen.findByRole('dialog', { name: t.see.theirs('Suya', 'vega') });
+  expect(theirs).toHaveTextContent(t.see.get('vega'));
+  expect(within(theirs).getByRole('region', { name: copy.hangar.sheet.card })).toBeInTheDocument();
+  expect(within(theirs).getByRole('region', { name: copy.hangar.sheet.powers })).toBeInTheDocument();
+  await user.click(within(theirs).getByRole('button', { name: copy.collection.close }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  // From the keyboard: the card is a button like any other.
+  within(within(card).getByRole('region', { name: t.youGive })).getByRole('button', { name: t.see.open('Mía') }).focus();
+  await user.keyboard('{Enter}');
+  const mine = await screen.findByRole('dialog', { name: t.see.mine('Mía') });
+  expect(mine).toHaveTextContent(t.see.give);
+});
+
+test('al pedir una suya, su carta abre la ficha antes de elegirla, y cerrarla no la pide', async () => {
+  marketApi({ 'GET /galaxy/api/profiles/vega/galaxies?sort=rarity&limit=30': () => jsonResponse(200, { items: [pub('v1', 'Suya'), pub('v2', 'Otra suya')], counts: {} }) }, [trade({ id: TID, version: 2 })]);
+  const user = await openTab();
+  await user.click(within(await cardOf()).getByRole('button', { name: t.change }));
+  const dialog = await screen.findByRole('dialog', { name: t.changeTitle('vega') });
+  await user.click(within(dialog).getByRole('button', { name: t.chooseTheirs }));
+  const picker = await screen.findByRole('dialog', { name: t.pickTheirs('vega') });
+  await user.click(within(picker).getByRole('button', { name: t.see.open('Otra suya') }));
+  const sheet = await screen.findByRole('dialog', { name: t.see.theirs('Otra suya', 'vega') });
+  expect(sheet).toHaveTextContent(t.see.pick('vega'));
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: t.see.theirs('Otra suya', 'vega') })).toBeNull());
+  // Back in the picker, nothing asked yet.
+  expect(screen.getByRole('dialog', { name: t.pickTheirs('vega') })).toBeInTheDocument();
+  expect(within(within(dialog).getByRole('region', { name: t.want })).queryByText('Otra suya')).toBeNull();
+  // In the composer, what I ask for opens its sheet too.
+  await askFor(user, 'vega', 'Otra suya');
+  await user.click(within(within(dialog).getByRole('region', { name: t.want })).getByRole('button', { name: t.see.open('Otra suya') }));
+  expect(await screen.findByRole('dialog', { name: t.see.theirs('Otra suya', 'vega') })).toHaveTextContent(t.see.ask('vega'));
+});
 
 test('la pestaña Trueques enseña lo que das y lo que recibes, y que te toca', async () => {
   marketApi();
@@ -120,8 +168,7 @@ test('contraoferta: otra galaxia pedida además de la que había, con la versió
   await user.click(within(await cardOf()).getByRole('button', { name: t.change }));
   const dialog = await screen.findByRole('dialog', { name: t.changeTitle('vega') });
   await user.click(within(dialog).getByRole('button', { name: t.chooseTheirs }));
-  const picker = await screen.findByRole('dialog', { name: t.pickTheirs('vega') });
-  await user.click(within(picker).getByRole('button', { name: t.askOne('Otra suya') }));
+  await askFor(user, 'vega', 'Otra suya');
   await user.click(within(dialog).getByRole('button', { name: t.save }));
   await waitFor(() => expect(posted(fetch, `/${TID}/offer`)).toEqual([{ give: { galaxies: ['m1'], coins: 0 }, want: { galaxies: ['v1', 'v2'], coins: 0 }, version: 2 }]));
 });
@@ -172,7 +219,7 @@ test('desde el perfil de otro: doy una mía libre, pido una suya y lleva a los t
   expect(within(mine).getByRole('button', { name: t.giveOne('Equipada') })).toBeDisabled();
   await user.click(within(mine).getByRole('button', { name: t.giveOne('Libre') }));
   await user.click(within(dialog).getByRole('button', { name: t.chooseTheirs }));
-  await user.click(within(await screen.findByRole('dialog', { name: t.pickTheirs('vega') })).getByRole('button', { name: t.askOne('Suya') }));
+  await askFor(user, 'vega', 'Suya');
   await user.click(within(dialog).getByRole('button', { name: t.send }));
   await waitFor(() => expect(posted(fetch, '')).toEqual([{ username: 'vega', give: { galaxies: ['m1'], coins: 0 }, want: { galaxies: ['v1'], coins: 0 } }]));
   await waitFor(() => expect(locationOf(screen.getByTestId('location'))).toMatchObject({ pathname: '/mercado', search: '?pestana=trueques' }));
@@ -212,7 +259,7 @@ test('el compositor cambia la versión que viste, no la que llegue mientras tant
   expect(dialog).toHaveTextContent(t.heldUntil('11 de noviembre'));
   await user.click(screen.getByRole('button', { name: 'llega otra versión' }));
   await user.click(within(dialog).getByRole('button', { name: t.chooseTheirs }));
-  await user.click(within(await screen.findByRole('dialog', { name: t.pickTheirs('vega') })).getByRole('button', { name: t.askOne('Otra suya') }));
+  await askFor(user, 'vega', 'Otra suya');
   await user.click(within(dialog).getByRole('button', { name: t.save }));
   await waitFor(() => expect(posted(fetch, `/${TID}/offer`)).toEqual([{ give: { galaxies: ['m1'], coins: 0 }, want: { galaxies: ['v1', 'v2'], coins: 0 }, version: 2 }]));
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(copy.errors.trade_changed);

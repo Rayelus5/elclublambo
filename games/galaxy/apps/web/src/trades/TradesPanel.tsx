@@ -3,12 +3,12 @@ import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useCancelTrade, useConfirmTrade } from '../api/trades';
 import { errorText } from '../auth/useMe';
-import { GalaxyCard } from '../cards/GalaxyCard';
 import { copy } from '../copy/es';
 import { CoinAmount } from '../ui/CoinAmount';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
 import { TradeComposer } from './TradeComposer';
+import { TradeSeeCard } from './TradeSee';
 
 const t = copy.trades;
 const day = (iso: string) => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long' }).format(new Date(iso));
@@ -30,8 +30,23 @@ function stateOf(v: TradeView): string {
   return t.review;
 }
 
-/** One side of an open trade: its cards (smaller when several) and its coins; the coins I get, after the commission. */
-function SideView({ label, s, commission, getting }: { label: string; s: TradeSide; commission: number; getting: boolean }) {
+/**
+ * One side of an open trade: its cards (smaller when several, each opening its sheet) and its coins; the coins I get,
+ * after the commission.
+ */
+function SideView({
+  label,
+  s,
+  commission,
+  them,
+}: {
+  label: string;
+  s: TradeSide;
+  commission: number;
+  /** The other player, on the side I get; none on the side I give. */
+  them?: string;
+}) {
+  const getting = them !== undefined;
   return (
     <section className="trade-slot trade-column" aria-label={label}>
       <h4>{label}</h4>
@@ -41,7 +56,7 @@ function SideView({ label, s, commission, getting }: { label: string; s: TradeSi
             <ul className={`trade-cards n${s.galaxies.length}`}>
               {s.galaxies.map((g) => (
                 <li key={g.id}>
-                  <GalaxyCard galaxy={g} size={s.galaxies.length > 1 ? 112 : 150} />
+                  <TradeSeeCard galaxy={g} size={s.galaxies.length > 1 ? 112 : 150} owner={them} side={them !== undefined ? t.see.get(them) : t.see.give} />
                 </li>
               ))}
             </ul>
@@ -101,9 +116,9 @@ function TradeCard({ v, rules, gateId }: { v: TradeView; rules: MyTrades['rules'
         <span className="panel-note">{t.until(day(v.expiresAt))}</span>
       </header>
       <div className="trade-sides">
-        <SideView label={t.youGive} s={v.me} commission={rules.commission} getting={false} />
+        <SideView label={t.youGive} s={v.me} commission={rules.commission} />
         <span className="trade-arrows" aria-hidden="true" />
-        <SideView label={t.youGet} s={v.them} commission={rules.commission} getting />
+        <SideView label={t.youGet} s={v.them} commission={rules.commission} them={u} />
       </div>
       {v.post ? <p className="trade-post-badge">{t.board.answerBadge}</p> : null}
       <p className={`trade-state${yourTurn ? ' turn' : ''}`}>{stateOf(v)}</p>

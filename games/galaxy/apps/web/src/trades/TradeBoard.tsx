@@ -3,7 +3,6 @@ import { useId, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useCancelPost, useMyPosts, useTradeBoard } from '../api/trades';
 import { errorText } from '../auth/useMe';
-import { GalaxyCard } from '../cards/GalaxyCard';
 import { copy } from '../copy/es';
 import { CoinAmount } from '../ui/CoinAmount';
 import { Dialog } from '../ui/Dialog';
@@ -12,11 +11,12 @@ import { PostComposer } from './PostComposer';
 import { Wants } from './PostWants';
 import { TradeComposer } from './TradeComposer';
 import { TradesPanel } from './TradesPanel';
+import { TradeSeeCard } from './TradeSee';
 
 const t = copy.trades;
 const b = t.board;
 const day = (iso: string) => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long' }).format(new Date(iso));
-/** One post: who, what it gives (cards and coins), what it is after, its note, until when, and answering it. */
+/** One post: who, what it gives (cards that open their sheet, and coins), what it is after, its note, until when, and answering it. */
 function PostCard({ p, canTrade, onAnswer, onWithdraw }: { p: TradePostView; canTrade: boolean; onAnswer: () => void; onWithdraw: () => void }) {
   const titleId = useId();
   return (
@@ -38,7 +38,7 @@ function PostCard({ p, canTrade, onAnswer, onWithdraw }: { p: TradePostView; can
             <ul className={`trade-cards n${p.galaxies.length}`}>
               {p.galaxies.map((g) => (
                 <li key={g.id}>
-                  <GalaxyCard galaxy={g} size={p.galaxies.length > 1 ? 104 : 132} />
+                  <TradeSeeCard galaxy={g} size={p.galaxies.length > 1 ? 104 : 132} owner={p.mine ? undefined : p.author} side={p.mine ? t.see.offer : t.see.post(p.author)} />
                 </li>
               ))}
             </ul>

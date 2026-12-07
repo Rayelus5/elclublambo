@@ -159,6 +159,50 @@ test('mis publicaciones van arriba: retirar pide confirmación; la que ya respon
   await waitFor(() => expect(posted(fetch, `/trades/posts/${MID}/cancel`)).toHaveLength(1));
 });
 
+// Plan «lote 1.1», PR1: what a post gives opens its sheet (the card in 3D and every power), saying whose it is.
+test('en el tablón, cada galaxia abre su ficha: de quién es y que la ofrece en el Tablón; la de mi publicación, que es mía', async () => {
+  mount({}, [post({ id: MID, mine: true, author: 'sonda_rayo', galaxies: [pub('s1', 'Selem')] })]);
+  board();
+  const user = userEvent.setup();
+  const others = (await screen.findAllByRole('article')).find((a) => within(a).queryByRole('link', { name: 'lyra' }))!;
+  // From the keyboard, with the space bar.
+  within(within(others).getByRole('region', { name: b.gives })).getByRole('button', { name: t.see.open('Kathra') }).focus();
+  await user.keyboard(' ');
+  const sheet = await screen.findByRole('dialog', { name: t.see.theirs('Kathra', 'lyra') });
+  expect(sheet).toHaveTextContent(t.see.post('lyra'));
+  expect(within(sheet).getByRole('region', { name: copy.hangar.sheet.powers })).toBeInTheDocument();
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await user.click(within(screen.getByRole('region', { name: b.mine })).getByRole('button', { name: t.see.open('Selem') }));
+  expect(await screen.findByRole('dialog', { name: t.see.mine('Selem') })).toHaveTextContent(t.see.offer);
+});
+
+test('al responder y al publicar, las galaxias del trato también abren su ficha', async () => {
+  mount();
+  board();
+  const user = userEvent.setup();
+  // Answering: what the post gives, fixed, is lyra's.
+  await user.click(await screen.findByRole('button', { name: b.answerOf('lyra') }));
+  const answer = await screen.findByRole('dialog', { name: b.answerTitle('lyra') });
+  await user.click(within(within(answer).getByRole('region', { name: t.want })).getByRole('button', { name: t.see.open('Kathra') }));
+  expect(await screen.findByRole('dialog', { name: t.see.theirs('Kathra', 'lyra') })).toHaveTextContent(t.see.post('lyra'));
+  await user.keyboard('{Escape}');
+  await user.click(within(answer).getByRole('button', { name: t.chooseMine }));
+  await user.click(within(await screen.findByRole('dialog', { name: t.pickMine })).getByRole('button', { name: t.giveOne('Libre') }));
+  await user.click(within(within(answer).getByRole('region', { name: t.give })).getByRole('button', { name: t.see.open('Libre') }));
+  expect(await screen.findByRole('dialog', { name: t.see.mine('Libre') })).toHaveTextContent(t.see.give);
+  await user.keyboard('{Escape}');
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  // Posting: what I give.
+  await user.click(screen.getByRole('button', { name: b.publish }));
+  const publish = await screen.findByRole('dialog', { name: b.publishTitle });
+  await user.click(within(publish).getByRole('button', { name: t.chooseMine }));
+  await user.click(within(await screen.findByRole('dialog', { name: t.pickMine })).getByRole('button', { name: t.giveOne('Libre') }));
+  await user.click(within(within(publish).getByRole('region', { name: b.give })).getByRole('button', { name: t.see.open('Libre') }));
+  expect(await screen.findByRole('dialog', { name: t.see.mine('Libre') })).toHaveTextContent(t.see.offer);
+});
+
 test('sin poder publicar más, el botón se apaga y dice por qué', async () => {
   mount({ 'GET /galaxy/api/trades/posts/mine': () => jsonResponse(200, { posts: [], rules: { ...boardRules, todayLeft: 0 } } satisfies MyTradePosts) });
   board();
