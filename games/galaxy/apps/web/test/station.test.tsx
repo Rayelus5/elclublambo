@@ -389,3 +389,24 @@ test('mejorar la refinería es una celebración pequeña: chispas y su nivel nue
   expect(screen.queryByRole('status')).toBeNull();
   expect(playPowerUp).not.toHaveBeenCalled();
 });
+
+// Leaving the station mid-moment takes its timers with it: nothing sounds, counts or celebrates once it is gone.
+test('si sales de la estación a media reparación, ni suena el acorde ni se queda celebrando', async () => {
+  await repairAntenna();
+  expect(isStationCelebrating()).toBe(true);
+  cleanup();
+  expect(isStationCelebrating()).toBe(false);
+  await new Promise((r) => setTimeout(r, 2300));
+  expect(playLevelUp).not.toHaveBeenCalled();
+});
+
+test('si sales de la estación con los componentes en el aire, no suena su llegada', async () => {
+  open(view(), { 'POST /galaxy/api/station/refinery/collect': () => jsonResponse(200, view({ refinery: { ...view().refinery, ready: 0 }, wallet: { ...view().wallet, components: 32 } })) });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.refinery) }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: t.rooms.refinery })).getByRole('button', { name: t.refinery.collect(20) }));
+  await waitFor(() => expect(playPerkins).toHaveBeenCalledWith('fly'));
+  cleanup();
+  await new Promise((r) => setTimeout(r, 1300));
+  expect(playPerkins).not.toHaveBeenCalledWith('collect');
+  expect(document.querySelector('.claim-chip')).toBeNull();
+});
