@@ -13,7 +13,7 @@ const n = (raw: Raw, key: string, fallback: number) => (typeof raw[key] === 'num
 const s_ = (raw: Raw, key: string) => (typeof raw[key] === 'string' ? (raw[key] as string) : undefined);
 
 /** The still moment (a fraction of its loop) each kind shows with reduced motion. */
-const STILL: Record<string, number> = { laser: 0.62, lancer: 0.55, wall: 0.55, radial: 0.55, summon: 0.6, summoner: 0.6, aimed: 0.5, shooter: 0.5, spiral: 0.6, charge: 0.45, mines: 0.4, blink: 0.5, closing: 0.35, barrage: 0.45, orbit: 0.3, support: 0.4, armored: 0.3, chase: 0.6 };
+const STILL: Record<string, number> = { laser: 0.62, lancer: 0.55, wall: 0.55, radial: 0.55, summon: 0.6, summoner: 0.6, aimed: 0.5, shooter: 0.5, spiral: 0.6, charge: 0.45, mines: 0.4, blink: 0.5, closing: 0.35, barrage: 0.45, gravity: 0.55, shadows: 0.4, cross: 0.6, rain: 0.45, orbit: 0.3, support: 0.4, armored: 0.3, chase: 0.6 };
 const WARN = 'rgba(255,77,109,.85)';
 const PROBE = 'probe-lumen';
 
@@ -300,6 +300,128 @@ export function paintDiagram(x: Ctx, w: number, h: number, t: number, kind: stri
       }
       const fly = (tau % 1) * 1.1;
       if (fly < 0.9) px(x, '#ffc94a', P0.x + (B.x - P0.x) * Math.min(1, fly), P0.y + (B.y - P0.y) * Math.min(1, fly), 3 * s, 2 * s);
+      break;
+    }
+    // Lote 1.1 (SIM 1.23.0): the four attacks of the Núcleos' last phases.
+    case 'gravity': {
+      // Its well gathers, pulls the probe in a little while it walks out, and lets go a ring it slips through.
+      const W = n(raw, 'windup', 0.6);
+      const Dd = n(raw, 'duration', 1.6);
+      const R = Math.min(n(raw, 'radius', 220) * k, w * 0.62);
+      const count = Math.max(1, n(raw, 'count', 18));
+      const sp = n(raw, 'speed', 115) * k;
+      const tau = T(W + Dd + 1.2);
+      if (tau < W + Dd) {
+        const pulling = tau >= W;
+        glow(x, B.x, B.y, R, '#6f7bff', pulling ? 0.16 : 0.08);
+        ring(x, B.x, B.y, R, 'rgba(111,123,255,.85)', 2, 1, s);
+        for (let j = 0; j < 3; j++) {
+          const f = 1 - ((tau * (pulling ? 1.3 : 0.4) + j / 3) % 1);
+          ring(x, B.x, B.y, R * f, `rgba(111,123,255,${(0.2 + 0.55 * (1 - f)).toFixed(2)})`, 3, 1, s);
+        }
+      } else {
+        const r = 16 * s + (tau - W - Dd) * sp;
+        for (let i = 0; i < count; i++) {
+          const a = a0 + (i / count) * Math.PI * 2;
+          bullet(B.x + Math.cos(a) * r, B.y + Math.sin(a) * r);
+        }
+      }
+      const drawn = tau < W ? 0 : Math.min(1, (tau - W) / Dd);
+      const slip = Math.min(1, Math.max(0, (tau - W - Dd * 0.6) / (Dd * 0.4)));
+      const pa = a0 + (Math.PI / count) * slip;
+      const d = dist * (1 - 0.16 * Math.sin(drawn * Math.PI * 0.5));
+      probe = { x: B.x + Math.cos(pa) * d, y: B.y + Math.sin(pa) * d };
+      break;
+    }
+    case 'shadows': {
+      // Replicas fade in round the probe, all take aim at it with the Núcleo, and it slips out between two of them.
+      const count = Math.max(1, n(raw, 'count', 3));
+      const W = n(raw, 'windup', 0.8);
+      const off = Math.min(n(raw, 'offset', 140) * k, h * 0.4);
+      const shots = Math.max(1, n(raw, 'shots', 3));
+      const spread = (n(raw, 'spread', 28) * Math.PI) / 180;
+      const sp = n(raw, 'speed', 160) * k;
+      const tau = T(W + 1.5);
+      const C = P0;
+      const from = Math.atan2(B.y - C.y, B.x - C.x);
+      const spots = [B, ...Array.from({ length: count }, (_, j) => ({ x: C.x + Math.cos(from + ((j + 1) * Math.PI * 2) / (count + 1)) * off, y: C.y + Math.sin(from + ((j + 1) * Math.PI * 2) / (count + 1)) * off }))];
+      spots.forEach((p, j) => {
+        const aim = Math.atan2(C.y - p.y, C.x - p.x);
+        const far = Math.hypot(C.x - p.x, C.y - p.y);
+        const fan = j === 0 ? (spread * off) / Math.max(off, far) : spread;
+        if (j > 0) fit(x, actor, frameAt(actor, loop(t + j * 0.2)), p.x, p.y, h * 0.3, h * 0.3, undefined, { alpha: tau < W ? 0.25 + 0.35 * (tau / W) : 0.6 });
+        for (let i = 0; i < shots; i++) {
+          const a = aim + (shots > 1 ? (i / (shots - 1) - 0.5) * fan : 0);
+          if (tau < W) dashLine(x, p.x, p.y, p.x + Math.cos(a) * Math.min(far, off) * 0.7, p.y + Math.sin(a) * Math.min(far, off) * 0.7, 'rgba(179,157,255,.6)', s, 4);
+          else {
+            const r = 14 * s + (tau - W) * sp;
+            if (r < far + 20 * s) bullet(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r);
+          }
+        }
+      });
+      const out = from + Math.PI / (count + 1);
+      const go = easeInOut(Math.min(1, Math.max(0, (tau - W * 0.4) / (W * 0.8))));
+      probe = { x: C.x + Math.cos(out) * off * 0.75 * go, y: C.y + Math.sin(out) * off * 0.75 * go };
+      break;
+    }
+    case 'cross': {
+      // Its arms, the probe between two, then the beams turning; the probe turns with them.
+      const count = Math.max(1, n(raw, 'count', 4));
+      const W = n(raw, 'windup', 1);
+      const Dd = n(raw, 'duration', 2);
+      const turn = (n(raw, 'turn', 60) * Math.PI) / 180;
+      const L = Math.min(n(raw, 'length', 300) * k, w * 0.95);
+      const wd = Math.max(2 * s, Math.round(n(raw, 'width', 12) * k * 0.8));
+      const tau = T(W + Dd + 0.9);
+      const first = a0 + Math.PI / count;
+      const k2 = tau < W ? 0 : Math.min(1, (tau - W) / Dd);
+      for (let i = 0; i < count; i++) {
+        const a = first + (i * Math.PI * 2) / count;
+        if (tau < W) {
+          x.save();
+          x.globalAlpha = 0.1;
+          x.fillStyle = '#ff4d6d';
+          x.beginPath();
+          x.moveTo(B.x, B.y);
+          x.arc(B.x, B.y, L, a, a + turn);
+          x.closePath();
+          x.fill();
+          x.restore();
+          dashLine(x, B.x, B.y, B.x + Math.cos(a) * L, B.y + Math.sin(a) * L, WARN, s + 1);
+        } else if (tau < W + Dd) beam(x, B.x, B.y, a + turn * k2, L, wd, s);
+      }
+      const pa = a0 + turn * k2;
+      probe = { x: B.x + Math.cos(pa) * dist * 0.8, y: B.y + Math.sin(pa) * dist * 0.8 };
+      break;
+    }
+    case 'rain': {
+      // Marks where the probe is going one after another; it changes course and they fall behind it.
+      const count = Math.max(1, n(raw, 'count', 5));
+      const beat = n(raw, 'step', 0.3);
+      const D = n(raw, 'delay', 0.8);
+      const R = Math.max(4 * s, n(raw, 'radius', 30) * k);
+      const tau = T(count * beat + D + 0.8);
+      const path = (u: number) => ({ x: P0.x - 30 * s * u, y: P0.y - 16 * s * Math.sin(u * 2.6) });
+      const vel = (u: number) => ({ x: -30 * s, y: -16 * s * 2.6 * Math.cos(u * 2.6) });
+      for (let i = 0; i < count; i++) {
+        const at = i * beat;
+        if (tau < at) continue;
+        const p = path(at);
+        const v = vel(at);
+        const X = p.x + v.x * D;
+        const Y = p.y + v.y * D;
+        if (tau < at + D) {
+          ring(x, X, Y, R, WARN, 2, 1, s);
+          for (const [cx, cy] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ] as const)
+            for (let q = 0; q < 3; q++) px(x, '#f3f5ff', X + cx * (R * 0.4 + q * 2 * s), Y + cy * (R * 0.4 + q * 2 * s), s, s);
+        } else if (tau < at + D + 0.28) glow(x, X, Y, R * 1.3, '#ffc94a', 0.9 * (1 - (tau - at - D) / 0.28));
+      }
+      probe = path(Math.min(tau, count * beat + D));
       break;
     }
     default: {

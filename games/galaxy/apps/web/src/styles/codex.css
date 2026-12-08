@@ -273,6 +273,9 @@
   .cx-pinfo { display: flex; flex-wrap: wrap; gap: 8px; }
   .cx-pinfo span { padding: 6px 12px; border-radius: 99px; background: rgb(0 0 0 / .28); color: var(--color-ink-soft); font-size: 14px; }
   .cx-pinfo b { color: var(--tone); font-weight: 700; }
+  /* Lote 1.1: a phase that chains two attacks, its chip in the static's red. */
+  .cx-pinfo .cx-pcombo { background: rgb(255 77 109 / .14); box-shadow: inset 0 0 0 1px rgb(255 77 109 / .4); }
+  .cx-pinfo .cx-pcombo b { color: var(--color-static); }
   .cx-atks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
   .cx-atk { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 12px; border-radius: 16px; background: var(--color-panel-2); box-shadow: inset 0 2px 0 rgb(255 255 255 / .07), 0 4px 0 var(--color-panel-lip); min-inline-size: 0; transition: opacity .2s ease; }
   .cx-atk.cx-off { opacity: .45; }
