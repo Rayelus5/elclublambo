@@ -46,9 +46,12 @@ export function GalaxyCard({
   size = 200,
   interactive = false,
   columns,
+  first = false,
   children,
 }: {
   galaxy: CardGalaxy;
+  /** The card the screen is about: its galaxy is drawn before the other cards waiting for theirs. */
+  first?: boolean;
   /** An action laid over the whole card (a link or a toggle): inside the tilt, so the card still follows the pointer. */
   children?: ReactNode;
   /** Card width in CSS pixels (the height follows at 7:5). */
@@ -59,7 +62,7 @@ export function GalaxyCard({
 }) {
   const nameId = useId();
   const reduced = useReducedMotion();
-  const { ref, canvas, state } = useGalaxyImage(galaxy.seed, columns ?? (size >= BIG_CARD ? 192 : 96), size);
+  const { ref, canvas, state } = useGalaxyImage(galaxy.seed, columns ?? (size >= BIG_CARD ? 192 : 96), size, first);
   const art = useRef<HTMLDivElement>(null);
 
   // In the same commit as data-image="ready", so the card never says ready without its image.

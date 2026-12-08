@@ -170,7 +170,7 @@ test('el reverso muestra exactamente el braille de 48 columnas de su semilla y s
   const { container } = render(<CardBack galaxy={g} />);
   const expected = renderFromSeed(777n, { columns: 48 }).text;
   await waitFor(() => expect(container.querySelector('.relief')?.textContent).toBe(expected));
-  expect(request).toHaveBeenCalledWith(777n, 48, undefined, expect.any(AbortSignal));
+  expect(request).toHaveBeenCalledWith(777n, 48, undefined, expect.any(AbortSignal), false);
   expect(screen.getByText(copy.traitValues.galaxy_type.ring)).toBeInTheDocument();
   expect(screen.getByText(copy.traitValues.palette.solar_gold)).toBeInTheDocument();
 });
