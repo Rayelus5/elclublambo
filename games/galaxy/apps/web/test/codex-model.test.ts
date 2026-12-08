@@ -21,7 +21,7 @@ const fmt = (n: number) => new Intl.NumberFormat('es-ES').format(n);
 
 test('cada sección tiene su dirección y sus registros ids y direcciones únicos', () => {
   const slugs = CODEX_SECTIONS.map((s) => s.slug);
-  expect(slugs).toEqual(['cronica', 'sectores', 'nucleos', 'bestiario', 'fragmentos']);
+  expect(slugs).toEqual(['cronica', 'sectores', 'nucleos', 'bestiario', 'arsenal', 'sondas', 'fragmentos']);
   const all = codexEntries();
   expect(new Set(all.map((e) => e.id)).size).toBe(all.length);
   for (const s of CODEX_SECTIONS) {

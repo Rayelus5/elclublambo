@@ -4,6 +4,7 @@ import { copy } from '../../copy/es';
 import { Icon } from '../../ui/Icon';
 import type { AttackView, CodexBlock, CodexEntry, PhaseView } from '../model';
 import { Art } from './Art';
+import { ArsenalBlockView, isArsenalBlock } from './blocks-arsenal';
 import { sectionOf, useCodex } from './context';
 import { Diagram } from './Diagram';
 import { Block, FightList, Pairs, Related, Tag, WhereList } from './parts';
@@ -224,6 +225,7 @@ export function BlockView({ block, entry }: { block: CodexBlock; entry: CodexEnt
     case 'related':
       return <Related ids={entry.related} />;
     default:
-      return null;
+      // The Arsenal's and the Sondas' (C2) are drawn in blocks-arsenal.tsx.
+      return isArsenalBlock(block) ? <ArsenalBlockView block={block} entry={entry} /> : null;
   }
 }

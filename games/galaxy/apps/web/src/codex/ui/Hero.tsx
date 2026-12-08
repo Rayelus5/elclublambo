@@ -5,6 +5,7 @@ import { useReducedMotion } from '../../ui/motion';
 import type { CodexArt } from '../model';
 import { DOT, brailleCells } from './braille';
 import { type Ctx, fit, fitCanvas, fitScale, frameAt, glow, px } from './draw';
+import { paintArsenalHero, useArsenalScene } from './hero-arsenal';
 import { onTick, useInView } from './ticker';
 
 // The page's hero (1.1, C1; approved demo D0): the record's sector as the lobby paints it (its sky, its breathing light,
@@ -87,8 +88,10 @@ function paintBraille(x: Ctx, w: number, h: number, t: number, glyph: string, to
 }
 
 /** The hero of an open record, with `children` (its tags and title) over its left side. */
-export function Hero({ art, kind, children }: { art: CodexArt; kind: 'core' | 'beast' | 'sector' | 'text' | 'chapter'; children: ReactNode }) {
+export function Hero({ art, kind, children }: { art: CodexArt; kind: 'core' | 'beast' | 'sector' | 'text' | 'chapter' | 'weapon' | 'probe'; children: ReactNode }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // The Arsenal's weapons play their painted scene from the hangar (C2).
+  const scene = useArsenalScene(art);
   const reduced = useReducedMotion();
   const seen = useInView(ref);
   const biome = art.biome;
@@ -124,6 +127,10 @@ export function Hero({ art, kind, children }: { art: CodexArt; kind: 'core' | 'b
         return;
       }
       if (art.kind === 'sector') return;
+      if (art.kind === 'weapon' || art.kind === 'probe') {
+        paintArsenalHero(x, w, h, t, art, scene);
+        return;
+      }
       const bob = reduced ? 0 : Math.round(Math.sin(t * 1.6) * 2);
       const sc = Math.min(fitScale(art.sprite, (w * 0.34) / 1, h * 0.62), kind === 'beast' ? 8 : 5);
       glow(x, subjectX, h * 0.5, Math.min(h, 220), '#bfe3ff', 0.22);
@@ -132,7 +139,7 @@ export function Hero({ art, kind, children }: { art: CodexArt; kind: 'core' | 'b
     paint(0);
     if (reduced || !seen) return;
     return onTick(paint);
-  }, [art, biome, img, kind, reduced, seen]);
+  }, [art, biome, img, kind, reduced, seen, scene]);
   return (
     <section className={`cx-hero cx-hero-${kind}`}>
       <canvas ref={ref} className="cx-herocv" aria-hidden="true" />
