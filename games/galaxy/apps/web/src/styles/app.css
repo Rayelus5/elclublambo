@@ -1623,6 +1623,41 @@
   @media (max-width: 1100px) { .station-decks { gap: 10px 8px; } }
   @media (max-width: 760px) { .station-decks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   :where(:root[data-motion='reduced']) { :is(a, button).room { transition: none; } .room-art { animation: none; } }
+  /* The station's moments (lote 1.1, PR8; station/StationFx.tsx). A repair: the station dims round the room (a
+     spotlight), the room lights up light by light (a canvas over its art), then flashes into its new plate under the
+     banner, confetti and PERKINS pleased. A collection pulses the room; an upgrade zaps it and pops its new level. */
+  .repair-veil { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .45s ease; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent calc(var(--r, 120px) * .9), rgb(2 3 10 / .74) calc(var(--r, 120px) * 1.9)); }
+  .repair-veil.on { opacity: 1; }
+  .room.repair-focus { position: relative; z-index: 4; border-color: rgb(111 227 255 / .7); box-shadow: 0 0 0 4px rgb(111 227 255 / .12), 0 0 40px rgb(111 227 255 / .25); transform: none; }
+  .room.repair-focus .room-art { box-shadow: 0 4px 0 rgb(0 0 0 / .4), 0 0 0 2px rgb(191 227 255 / .25); }
+  .room.repair-lit { border-color: var(--color-terminal); box-shadow: 0 0 0 4px rgb(69 227 166 / .18), 0 0 60px rgb(69 227 166 / .45); }
+  .room.repair-lit .room-plate small { animation: repair-plate-in .5s var(--ease-bounce) both; }
+  @keyframes repair-plate-in { from { transform: scale(1.6); opacity: 0; } }
+  .room.st-fx-pulse .room-art { animation: room-frames .72s steps(4) infinite, st-fx-pulse .6s ease-out; }
+  @keyframes st-fx-pulse { 0% { filter: brightness(1); } 25% { filter: brightness(1.7) drop-shadow(0 0 10px rgb(255 201 74 / .7)); } 100% { filter: brightness(1); } }
+  .room.st-fx-zap .room-art { animation: room-frames .72s steps(4) infinite, st-fx-zap 1s ease-out; }
+  @keyframes st-fx-zap { 0%, 18% { filter: brightness(1); } 24% { filter: brightness(2.4) saturate(.4); } 60% { filter: brightness(1.25) drop-shadow(0 0 12px rgb(69 227 166 / .6)); } 100% { filter: brightness(1); } }
+  /* Over the page (portalled to the body): under the flying chips (.claim-fx) and the tour. */
+  .st-fx-layer { position: fixed; inset: 0; z-index: 64; pointer-events: none; }
+  .repair-lightup { position: absolute; image-rendering: pixelated; border-radius: 6px; }
+  .repair-confetti, .st-fx-sparks { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+  .repair-celebration { position: absolute; inset: 0; }
+  .repair-celebration .celebrate-flash { inline-size: var(--repair-flash, 30%); }
+  .repair-celebration .celebrate-banner { top: var(--repair-top, 13%); gap: 2px; padding: 12px 30px 14px; border-radius: 20px; background: rgb(7 10 28 / .88); box-shadow: 0 0 40px rgb(255 201 74 / .45), 0 8px 0 rgb(0 0 0 / .35); white-space: nowrap; animation-duration: 3.4s; }
+  .repair-celebration .celebrate-banner b { font-size: 46px; line-height: 1.1; letter-spacing: .01em; }
+  .repair-celebration .celebrate-banner small { font-size: 18px; font-weight: 600; }
+  /* PERKINS at the foot of the station, in line with its left edge on wide screens (the station is 1720 px at most). */
+  .repair-pk { position: absolute; left: max(40px, calc((100vw - 1720px) / 2 + 40px)); bottom: 34px; }
+  .repair-pk .pk-card { inline-size: min(430px, calc(100vw - 80px)); pointer-events: none; }
+  .repair-pk.repair-out .pk-card { animation: repair-pk-out .35s ease-in both; }
+  @keyframes repair-pk-out { to { opacity: 0; translate: 0 14px; } }
+  .st-fx-pop { position: absolute; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 8px 10px; border-radius: 12px; background: var(--color-panel-2); color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-terminal), 0 0 22px color-mix(in srgb, var(--color-terminal) 50%, transparent), 0 4px 0 var(--color-panel-lip); white-space: nowrap; translate: -50% -50%; animation: st-fx-pop 1.8s var(--ease-bounce) both; }
+  .st-fx-pop .ico { font-size: 20px; color: var(--color-terminal); }
+  .st-fx-pop b { font: 400 18px var(--font-display); color: var(--color-terminal); }
+  @keyframes st-fx-pop { 0% { transform: translateY(0) scale(.4); opacity: 0; } 14% { transform: translateY(-46px) scale(1.12); opacity: 1; } 24% { transform: translateY(-52px) scale(1); } 78% { transform: translateY(-60px) scale(1); opacity: 1; } 100% { transform: translateY(-74px) scale(.96); opacity: 0; } }
+  /* Reduced motion: the banner fades in its place and the new level stands still over the room. */
+  :where(:root[data-motion='reduced']) { .repair-celebration .celebrate-banner { animation: repair-fade 3.4s linear both; } .st-fx-pop { animation: repair-fade 1.8s linear both; transform: translateY(-50px); } .repair-pk .pk-card, .room.repair-lit .room-plate small { animation: none; } }
+  @keyframes repair-fade { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
   /* The Laboratorio (DESIGN_SYSTEM §8 octies): a lab blueprint, four branches in dark glass over a grid, each node
      indented under the one that opens it with a connector in its branch's colour. */
   .lab-root { overflow-x: hidden; overflow-y: auto; }
@@ -5051,7 +5086,7 @@
 
   .celebrate { position: absolute; inset: 0; pointer-events: none; display: grid; place-items: center; }
   .celebrate-sparks { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .celebrate-flash { position: absolute; left: 50%; top: 58%; inline-size: 30%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, rgb(255 248 224 / .95), rgb(255 201 74 / .45) 40%, transparent 70%); animation: celebrate-flash .9s ease-out both; }
+  .celebrate-flash { position: absolute; left: var(--celebrate-x, 50%); top: var(--celebrate-y, 58%); inline-size: 30%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, rgb(255 248 224 / .95), rgb(255 201 74 / .45) 40%, transparent 70%); animation: celebrate-flash .9s ease-out both; }
   @keyframes celebrate-flash { from { scale: .2; opacity: 1; } to { scale: 3; opacity: 0; } }
   .celebrate-banner { position: absolute; top: 12%; display: grid; justify-items: center; padding: 10px 26px 12px; border-radius: 18px; background: rgb(7 10 28 / .85); border: 3px solid var(--color-solar); box-shadow: 0 0 40px rgb(255 201 74 / .45); animation: celebrate-banner 2.6s var(--ease-bounce) both; }
   .celebrate-banner b { font: 400 clamp(30px, 3vw, 46px) var(--font-display); color: var(--color-solar); text-shadow: 0 3px 0 var(--color-solar-lip); }
@@ -5599,6 +5634,7 @@
   .hub-notes .hub-notes-badge { background: var(--color-terminal); color: var(--color-on-terminal); }
   .hub-shop .hub-shop-badge { background: var(--color-nova); color: var(--color-on-nova); box-shadow: 0 0 14px color-mix(in oklab, var(--color-nova) 60%, transparent); }
   .claim-chip.components { color: var(--color-res-components); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-components) 60%, transparent); }
+  .claim-chip.material { color: var(--color-res-material); box-shadow: 0 0 12px color-mix(in srgb, var(--color-res-material) 60%, transparent); }
   .claim-chip.shop-chip { inline-size: 32px; block-size: 32px; margin: -16px 0 0 -16px; font-size: 20px; }
   @media (max-width: 1400px) {
     .shop-featured { grid-template-columns: 200px minmax(0, 1fr); }

@@ -13,6 +13,7 @@ import { playPerkins } from '../perkins/perkins-sfx';
 import { PerkinsCard } from '../perkins/PerkinsCard';
 import { setRushFx } from '../perkins/rush-fx';
 import { CycleDiagram, MaterialVsComponents } from '../perkins/StationDiagrams';
+import { useStationCelebrating } from '../station/celebrating';
 import { Dialog } from '../ui/Dialog';
 import { anyDialogOpen } from '../ui/dialogs';
 import { Icon } from '../ui/Icon';
@@ -357,9 +358,11 @@ export function TourProvider() {
   }, [active, chapter]);
 
   const hiddenHere = pathname.startsWith('/admin') || pathname === '/sonda' || pathname === '/entrar' || pathname === '/crear-cuenta';
+  // A repair being celebrated (lote 1.1, PR8): PERKINS waits for the party to end before he speaks.
+  const celebrating = useStationCelebrating();
   return (
     <>
-      {active && step && !asking && !hiddenHere && !step.hidden && pathname === step.route && !(chapter === 'station' && update.isPending) ? (
+      {active && step && !asking && !hiddenHere && !step.hidden && !celebrating && pathname === step.route && !(chapter === 'station' && update.isPending) ? (
         <CoachMark key={step.id} step={step} ctx={ctx} onNext={next} onSkip={() => setAsking(true)} onGo={() => step.go && navigate(step.go.to)} />
       ) : null}
       {active && step && !hiddenHere && pathname !== step.route && pathname !== CHAPTER_ROUTE[chapter] ? (
