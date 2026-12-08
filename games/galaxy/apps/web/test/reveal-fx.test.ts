@@ -80,3 +80,25 @@ test('las partículas caen, se apagan y desaparecen', () => {
   for (let i = 0; i < 60; i++) ps = stepParticles(ps, 0.1);
   expect(ps).toHaveLength(0);
 });
+
+// The station's repair (lote 1.1, PR8) bursts the same way, but from the room that lights up and in the station's own
+// colours: the fountain and the rings start where it says, the rain still falls over the whole screen.
+test('el estallido puede salir de un punto y con colores propios', () => {
+  const colors = ['#45e3a6', '#ffc94a', '#9b86ff'];
+  const b = burstFor('epic', 'antenna', 1600, 900, { at: { x: 300, y: 620 }, colors });
+  const sparks = b.particles.filter((p) => p.kind === 'spark');
+  expect(sparks.length).toBeGreaterThan(0);
+  for (const p of sparks) expect([p.x, p.y]).toEqual([300, 620]);
+  // The fountain's confetti leaves from round the point; the rain, from above the screen.
+  const fountain = b.particles.filter((p) => p.kind === 'confetti' && p.y === 620);
+  const rain = b.particles.filter((p) => p.kind === 'confetti' && p.y < 0);
+  expect(fountain.length).toBeGreaterThan(0);
+  expect(rain.length).toBeGreaterThan(0);
+  for (const p of fountain) expect(Math.abs(p.x - 300)).toBeLessThanOrEqual(20);
+  for (const r of b.rings) expect([r.x, r.y]).toEqual([300, 620]);
+  for (const p of b.particles) expect(colors).toContain(p.color);
+  expect(b.rings[0]!.color).toBe(colors[0]);
+  // Without them, where the reveal's card lands and in the tier's colours, as always.
+  const reveal = burstFor('epic', 'antenna', 1600, 900);
+  expect(reveal.rings[0]).toMatchObject({ x: 800, y: 900 * 0.46 });
+});

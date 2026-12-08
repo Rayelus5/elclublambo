@@ -18,7 +18,9 @@ afterEach(() => {
 
 function Burst({ reward }: { reward: Reward }) {
   const { burst, view } = useClaimFx(false);
-  useEffect(() => burst(document.body, reward), [burst, reward]);
+  useEffect(() => {
+    burst(document.body, reward);
+  }, [burst, reward]);
   return view;
 }
 
@@ -46,7 +48,9 @@ const rect = (left: number, top: number, width: number, height: number) => ({ le
 
 function BurstFrom({ reward, reduced = false }: { reward: Reward; reduced?: boolean }) {
   const { burst, view } = useClaimFx(reduced);
-  useEffect(() => burst(document.getElementById('from'), reward), [burst, reward]);
+  useEffect(() => {
+    burst(document.getElementById('from'), reward);
+  }, [burst, reward]);
   return view;
 }
 
@@ -108,6 +112,86 @@ test('en Misiones el monedero está marcado con data-wallet, así que los chips 
   });
   renderAt('/misiones', { '/misiones': <MissionsScreen /> });
   await vi.waitFor(() => expect(document.querySelector('.missions-wallet[data-wallet] .res.coins')).not.toBeNull());
+});
+
+// The station (lote 1.1, PR8): what the refinery makes flies too. Components and raw material fly to their chips in a
+// wallet that shows them (the station's), never to a corner of a wallet that does not; as many chips as the amount
+// (between 4 and 12) when the screen asks for it; `burst` says when the first one lands, and its chip hops then.
+
+function BurstMany({ reward, onLands }: { reward: Reward; onLands?: (ms: number) => void }) {
+  const { burst, view } = useClaimFx(false);
+  useEffect(() => {
+    const lands = burst(document.getElementById('from'), reward, { perAmount: true });
+    onLands?.(lands);
+  }, [burst, reward, onLands]);
+  return view;
+}
+
+test('los componentes y el material vuelan a su chip cuando el monedero los enseña', () => {
+  withWallet('components');
+  document.querySelector('[data-wallet]')!.insertAdjacentHTML('beforeend', '<span class="res material"></span>');
+  act(() => {
+    render(<BurstFrom reward={{ components: 20, material: 5 }} />);
+  });
+  const chips = [...document.querySelectorAll<HTMLElement>('.claim-chip.components')];
+  expect(chips).toHaveLength(4);
+  expect(chips[0]!.style.getPropertyValue('--dy')).toBe(`${39 - 400}px`);
+  expect(document.querySelectorAll('.claim-chip.material')).toHaveLength(4);
+});
+
+test('sin su chip en el monedero, los componentes no vuelan a ninguna esquina', () => {
+  withWallet('coins');
+  act(() => {
+    render(<BurstFrom reward={{ components: 20, coins: 10 }} />);
+  });
+  expect(document.querySelector('.claim-chip.components')).toBeNull();
+  expect(document.querySelectorAll('.claim-chip.coins')).toHaveLength(4);
+});
+
+test('por cantidad vuelan tantos chips como se recogen, entre 4 y 12', () => {
+  withWallet('components');
+  const count = (n: number) => {
+    let view: ReturnType<typeof render> | null = null;
+    act(() => {
+      view = render(<BurstMany reward={{ components: n }} />);
+    });
+    const found = document.querySelectorAll('.claim-chip.components').length;
+    view!.unmount();
+    return found;
+  };
+  expect(count(7)).toBe(7);
+  expect(count(2)).toBe(4);
+  expect(count(300)).toBe(12);
+});
+
+test('dice cuándo aterriza el primer chip y entonces su chip del monedero da un salto', () => {
+  vi.useFakeTimers();
+  try {
+    withWallet('signal');
+    const target = document.querySelector<HTMLElement>('[data-wallet] .res.signal')!;
+    const animate = vi.fn();
+    Object.assign(target, { animate });
+    let lands = -1;
+    act(() => {
+      render(<BurstMany reward={{ signal: 3 }} onLands={(ms) => (lands = ms)} />);
+    });
+    expect(lands).toBeGreaterThan(0);
+    act(() => vi.advanceTimersByTime(lands - 10));
+    expect(animate).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(20));
+    expect(animate).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('si no vuela nada, el primer chip aterriza en 0', () => {
+  withWallet('coins');
+  let lands = -1;
+  act(() => {
+    render(<BurstMany reward={{ title: 'Pionero' }} onLands={(ms) => (lands = ms)} />);
+  });
+  expect(lands).toBe(0);
 });
 
 test('una galaxia, una sonda o un recurso de la temporada salen como tarjeta; la galaxia con el color de su rareza', () => {

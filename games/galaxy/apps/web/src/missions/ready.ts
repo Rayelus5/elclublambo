@@ -11,12 +11,15 @@ export type RewardCard = { kind: 'title' | 'frame' | 'avatar' | 'skin' | 'galaxy
 
 /**
  * What a reward gives; the season's ones add their currency (`shards`), an avatar and a probe skin (season shop plan,
- * PR 4), and the gifts of any kind of a season's prizes their cards (plan «temporadas como fichas», PR 4).
+ * PR 4), and the gifts of any kind of a season's prizes their cards (plan «temporadas como fichas», PR 4). What the
+ * station collects (lote 1.1, PR8) gives components or raw material, which fly only to a wallet that shows them.
  */
 export type Reward = {
   coins?: number;
   dust?: number;
   signal?: number;
+  components?: number;
+  material?: number;
   xp?: number;
   points?: number;
   eventSignals?: number;

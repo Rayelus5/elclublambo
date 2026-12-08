@@ -5,23 +5,33 @@ import { useMyClan } from '../api/clans';
 import { useMailbox } from '../api/mail';
 import { useGacha } from '../api/economy';
 import { useCollectAntenna, useCollectRefinery, useLoadRefinery, useStation, useUpgradeRoom } from '../api/station';
+import { tourActive, useTutorial } from '../api/tutorial';
 import { errorText } from '../auth/useMe';
 import { copy, fmt } from '../copy/es';
 import { MailboxDialog } from '../mail/Mailbox';
 import { useUi } from '../state/ui';
 import { Dialog } from '../ui/Dialog';
 import { Icon, type IconName } from '../ui/Icon';
+import { useReducedMotion } from '../ui/motion';
 import { resourceIcon, resourceLook, type ResourceTone } from '../ui/resources';
 import { roomSheet, roomSheetUrl } from './art';
 import { HomeLink } from '../ui/BackLink';
 import { WalletBar } from '../hub/WalletBar';
 import { emitTour } from '../tour/bus';
 import { useRushFx } from '../perkins/rush-fx';
+import { type StationFx, useStationFx } from './StationFx';
 
 // The station (GDD §10, DESIGN_SYSTEM §8 septies): the base is the menu. Two decks of five rooms in a side cut; a
 // working tool opens its screen, the machines (refinery, antenna) and Comunicaciones open their panels, a broken room
 // shows what repairing it costs. A machine with something to collect says «Listo» on its plate. Every action answers
-// with the new view.
+// with the new view. Repairing, upgrading and collecting close the panel and play their moment over the station
+// (lote 1.1, PR8: StationFx), and the wallet bar is marked `data-wallet` so what is collected flies to it.
+
+/** How much of `res` an answer brought: the wallet's difference, or what the panel said when that cannot tell. */
+function gained(before: StationView, after: StationView, res: 'components' | 'signal', said: number): number {
+  const diff = (after.wallet[res] ?? 0) - (before.wallet[res] ?? 0);
+  return diff > 0 ? diff : said;
+}
 
 const t = copy.station;
 // What the rooms cost and the refinery makes (DESIGN_SYSTEM §2.1 «Recursos»).
@@ -49,11 +59,13 @@ function Plate({ room, ready }: { room: StationRoomView; ready: boolean }) {
   );
 }
 
-function Room({ room, ready, onOpen }: { room: StationRoomView; ready: boolean; onOpen: (id: RoomId) => void }) {
+/** A room on the deck; `fx`, the classes of a moment playing on it (lit up, zapped, pulsing). */
+function Room({ room, ready, fx = '', onOpen }: { room: StationRoomView; ready: boolean; fx?: string; onOpen: (id: RoomId) => void }) {
   const to = SCREEN[room.id];
+  const more = fx ? ` ${fx}` : '';
   if (room.state === 'future') {
     return (
-      <div className="room is-future">
+      <div className={`room is-future${more}`} data-room={room.id}>
         <Art room={room} />
         <Plate room={room} ready={false} />
       </div>
@@ -61,14 +73,14 @@ function Room({ room, ready, onOpen }: { room: StationRoomView; ready: boolean; 
   }
   if (to && room.state === 'working') {
     return (
-      <Link to={to} className="room is-tool" state={room.id === 'collider' ? { fuse: true } : undefined} data-tour={`room-${room.id}`}>
+      <Link to={to} className={`room is-tool${more}`} state={room.id === 'collider' ? { fuse: true } : undefined} data-tour={`room-${room.id}`} data-room={room.id}>
         <Art room={room} />
         <Plate room={room} ready={false} />
       </Link>
     );
   }
   return (
-    <button type="button" className={`room ${room.state === 'broken' ? 'is-broken' : room.maxLevel > 1 ? 'is-machine' : 'is-tool'}${ready ? ' has-ready' : ''}`} onClick={() => onOpen(room.id)} data-tour={`room-${room.id}`}>
+    <button type="button" className={`room ${room.state === 'broken' ? 'is-broken' : room.maxLevel > 1 ? 'is-machine' : 'is-tool'}${ready ? ' has-ready' : ''}${more}`} onClick={() => onOpen(room.id)} data-tour={`room-${room.id}`} data-room={room.id}>
       <Art room={room} />
       <Plate room={room} ready={ready} />
     </button>
@@ -101,9 +113,24 @@ function Stat({ icon, res, label, value }: { icon?: IconName; res?: ResourceTone
   );
 }
 
-/** «Reparar» or «Mejorar a nivel N»: what the next level gives against now, its cost, and what is missing. */
-function Upgrade({ room, view }: { room: StationRoomView; view: StationView }) {
+/** What a panel needs to play its moment: the station's effects, and closing itself so the room can be seen. */
+interface PanelFx {
+  fx: StationFx;
+  onClose: () => void;
+}
+
+/**
+ * «Reparar» or «Mejorar a nivel N»: what the next level gives against now, its cost, and what is missing. Done, the
+ * panel closes and the room is celebrated (a repair) or sparks with its new level (an upgrade).
+ */
+function Upgrade({ room, view, fx, onClose }: { room: StationRoomView; view: StationView } & PanelFx) {
   const upgrade = useUpgradeRoom();
+  const done = (after: StationView) => {
+    if (room.level === 0) fx.repair(room, after);
+    else fx.upgrade(room, after);
+    onClose();
+    if (room.level === 0) emitTour(`station:repaired:${room.id}`);
+  };
   if (!room.next) return <p className="panel-maxed">{t.maxed}</p>;
   const { components, coins } = room.next.cost;
   const short = { components: Math.max(0, components - (view.wallet['components'] ?? 0)), coins: Math.max(0, coins - view.wallet.coins) };
@@ -143,7 +170,7 @@ function Upgrade({ room, view }: { room: StationRoomView; view: StationView }) {
             {fmt(coins)}
           </span>
         ) : null}
-        <button type="button" className="lip pill pill-solar station-upgrade" disabled={!affordable || upgrade.isPending} aria-label={`${label}: ${t.cost(components, coins)}`} data-tour={`upgrade-${room.id}`} onClick={() => upgrade.mutate({ id: room.id, level: room.level + 1 }, { onSuccess: () => (room.level === 0 ? emitTour(`station:repaired:${room.id}`) : undefined) })}>
+        <button type="button" className="lip pill pill-solar station-upgrade" disabled={!affordable || upgrade.isPending} aria-label={`${label}: ${t.cost(components, coins)}`} data-tour={`upgrade-${room.id}`} onClick={() => upgrade.mutate({ id: room.id, level: room.level + 1 }, { onSuccess: done })}>
           <Icon name="wrench" />
           <span>{label}</span>
         </button>
@@ -167,7 +194,7 @@ function duration(hours: number): string {
   return h > 0 ? (m > 0 ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
 }
 
-function RefineryPanel({ view, onClose }: { view: StationView; onClose: () => void }) {
+function RefineryPanel({ view, fx, onClose }: { view: StationView } & PanelFx) {
   const r = view.refinery;
   const room = view.rooms.find((x) => x.id === 'refinery')!;
   const material = view.wallet['material'] ?? 0;
@@ -214,7 +241,22 @@ function RefineryPanel({ view, onClose }: { view: StationView; onClose: () => vo
         <small>{r.queue > 0 ? t.refinery.finishesIn(duration(r.queue / r.rate)) : material === 0 ? t.refinery.empty : t.refinery.idle}</small>
       </div>
       {r.ready > 0 ? (
-        <button type="button" className="lip pill pill-solar panel-primary" data-tour="refinery-collect" disabled={collect.isPending} onClick={() => collect.mutate(undefined, { onSuccess: () => emitTour('station:refinery:collected') })}>
+        <button
+          type="button"
+          className="lip pill pill-solar panel-primary"
+          data-tour="refinery-collect"
+          disabled={collect.isPending}
+          onClick={() =>
+            collect.mutate(undefined, {
+              // What flies is what the answer brought (the refinery may have made more since the panel was drawn).
+              onSuccess: (after) => {
+                fx.collect('refinery', gained(view, after, 'components', r.ready), after.wallet['components'] ?? 0);
+                onClose();
+                emitTour('station:refinery:collected');
+              },
+            })
+          }
+        >
           <Icon name={COMPONENTS.icon} />
           <span>{t.refinery.collect(r.ready)}</span>
         </button>
@@ -239,7 +281,7 @@ function RefineryPanel({ view, onClose }: { view: StationView; onClose: () => vo
           </div>
         </section>
       ) : null}
-      <Upgrade room={room} view={view} />
+      <Upgrade room={room} view={view} fx={fx} onClose={onClose} />
       {error ? (
         <p className="field-error" role="alert">
           {errorText(error, copy.errors)}
@@ -260,18 +302,18 @@ function fillsAt(iso: string): string {
 }
 
 /** A broken room that opens a screen once repaired (the Laboratorio, M4b-2): what it is for, and its repair. */
-function RepairPanel({ id, view, onClose }: { id: RoomId; view: StationView; onClose: () => void }) {
+function RepairPanel({ id, view, fx, onClose }: { id: RoomId; view: StationView } & PanelFx) {
   const room = view.rooms.find((x) => x.id === id);
   if (!room) return null;
   return (
     <Dialog title={t.rooms[id]} onClose={onClose} className="station-panel">
       <PanelHead room={room} lead={id === 'lab' ? t.labLead : t.hints[id]} />
-      <Upgrade room={room} view={view} />
+      <Upgrade room={room} view={view} fx={fx} onClose={onClose} />
     </Dialog>
   );
 }
 
-function AntennaPanel({ view, onClose }: { view: StationView; onClose: () => void }) {
+function AntennaPanel({ view, fx, onClose }: { view: StationView } & PanelFx) {
   const a = view.antenna;
   const room = view.rooms.find((x) => x.id === 'antenna')!;
   const collect = useCollectAntenna();
@@ -298,7 +340,19 @@ function AntennaPanel({ view, onClose }: { view: StationView; onClose: () => voi
             {a.fullAt ? <small>{fillsAt(a.fullAt)}</small> : null}
           </div>
           {a.accrued > 0 ? (
-            <button type="button" className="lip pill pill-solar panel-primary" disabled={collect.isPending} onClick={() => collect.mutate()}>
+            <button
+              type="button"
+              className="lip pill pill-solar panel-primary"
+              disabled={collect.isPending}
+              onClick={() =>
+                collect.mutate(undefined, {
+                  onSuccess: (after) => {
+                    fx.collect('antenna', gained(view, after, 'signal', a.accrued), after.wallet.signal);
+                    onClose();
+                  },
+                })
+              }
+            >
               <Icon name={resourceIcon('signal')} />
               <span>{t.antenna.collectN(a.accrued)}</span>
             </button>
@@ -310,7 +364,7 @@ function AntennaPanel({ view, onClose }: { view: StationView; onClose: () => voi
           ) : null}
         </>
       ) : null}
-      <Upgrade room={room} view={view} />
+      <Upgrade room={room} view={view} fx={fx} onClose={onClose} />
     </Dialog>
   );
 }
@@ -381,8 +435,13 @@ export function StationScreen() {
   // The hub's wallet is the one every action updates (api/wallet.ts); the station's own copy fills in until it loads.
   const hubWallet = useGacha().data?.wallet;
   const [open, setOpen] = useState<RoomId | null>(null);
+  const reduced = useReducedMotion();
+  // During the tutorial its own PERKINS speaks after a repair: the celebration leaves its line out.
+  const tour = tourActive(useTutorial().data);
+  const fx = useStationFx({ reduced, tour });
   const view = station.data;
   const ready = (id: RoomId) => (id === 'refinery' ? (view?.refinery.ready ?? 0) > 0 : id === 'antenna' ? (view?.antenna.accrued ?? 0) > 0 : false);
+  const close = () => setOpen(null);
   return (
     <div className="screen-root station-root">
       <div className="station">
@@ -392,8 +451,8 @@ export function StationScreen() {
             <span>{t.back}</span>
           </HomeLink>
           <h1>{t.title}</h1>
-          <div className="lip panel hud station-wallet">
-            <WalletBar wallet={hubWallet ?? view?.wallet} components material={{ onOpen: () => setOpen('refinery') }} />
+          <div className="lip panel hud station-wallet" data-wallet>
+            <WalletBar wallet={fx.wallet(hubWallet ?? view?.wallet)} components material={{ onOpen: () => setOpen('refinery') }} />
           </div>
         </header>
         {station.error ? (
@@ -407,8 +466,9 @@ export function StationScreen() {
               {view.rooms.map((room) => (
                 <li key={room.id}>
                   <Room
-                    room={room}
+                    room={fx.shown(room)}
                     ready={ready(room.id)}
+                    fx={fx.classOf(room.id)}
                     onOpen={(id) => {
                       setOpen(id);
                       if (id === 'antenna' || id === 'refinery') emitTour(`station:opened:${id}`);
@@ -419,10 +479,12 @@ export function StationScreen() {
             </ul>
           </div>
         ) : null}
-        {view && open === 'refinery' ? <RefineryPanel view={view} onClose={() => setOpen(null)} /> : null}
-        {view && open === 'antenna' ? <AntennaPanel view={view} onClose={() => setOpen(null)} /> : null}
-        {view && open === 'comms' ? <CommsPanel view={view} onClose={() => setOpen(null)} /> : null}
-        {view && open && open !== 'refinery' && open !== 'antenna' && open !== 'comms' ? <RepairPanel id={open} view={view} onClose={() => setOpen(null)} /> : null}
+        {fx.veil}
+        {view && open === 'refinery' ? <RefineryPanel view={view} fx={fx} onClose={close} /> : null}
+        {view && open === 'antenna' ? <AntennaPanel view={view} fx={fx} onClose={close} /> : null}
+        {view && open === 'comms' ? <CommsPanel view={view} onClose={close} /> : null}
+        {view && open && open !== 'refinery' && open !== 'antenna' && open !== 'comms' ? <RepairPanel id={open} view={view} fx={fx} onClose={close} /> : null}
+        {fx.layer}
       </div>
     </div>
   );
