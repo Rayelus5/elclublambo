@@ -48,6 +48,18 @@ test('el detalle de una carta es la misma pantalla que su colección', () => {
   expect(screenOf('/perfil/vega/coleccion')).toBe('/perfil/vega/coleccion');
 });
 
+// The Códice wiki (1.1, C1): its sections and records are the Códice, so moving inside it never becomes a step back,
+// and coming back to a record from elsewhere says «Volver al códice».
+test('las secciones y los registros del Códice son la misma pantalla que el Códice', () => {
+  expect(screenOf('/codice/nucleos')).toBe('/codice');
+  expect(screenOf('/codice/nucleos/hive')).toBe('/codice');
+  expect(screenOf('/codice')).toBe('/codice');
+  let t = nextTrail([], '/estacion', '/estacion');
+  for (const href of ['/codice', '/codice/nucleos', '/codice/nucleos/hive']) t = nextTrail(t, screenOf(href), href);
+  expect(t.map((s) => s.screen)).toEqual(['/estacion', '/codice']);
+  expect(backLabel('/codice/nucleos/hive')).toBe('Volver al códice');
+});
+
 function app(initial: string) {
   return render(
     <MemoryRouter initialEntries={[initial]}>

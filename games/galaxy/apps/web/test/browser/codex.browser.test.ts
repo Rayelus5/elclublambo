@@ -1,0 +1,145 @@
+import type { CodexProgress, SectorCard } from '@galaxy/shared';
+import { DEFAULT_CONTENT } from '@galaxy/sim';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { HANGAR_KEY } from '../../src/api/runs';
+import { CodexScreen } from '../../src/codex/CodexScreen';
+import { codexEntries } from '../../src/codex/entries';
+import { resetPrefs } from '../../src/settings/prefs';
+import '../../src/styles/app.css';
+
+// The Códice wiki in a real browser (1.1, C1; DESIGN_SYSTEM §8 septvicies): the home, a section, a Núcleo's page, a
+// creature's, a sector's, a record of the Crónica, a locked record and the search fit every screen with no sideways
+// scroll; from 1600 px a record shows three panes (sections, the section's list, the page), below it the sections are
+// tabs on top. VITE_CODEX_SHOTS=1 saves screenshots.
+
+let root: Root | null = null;
+afterEach(() => {
+  root?.unmount();
+  root = null;
+  document.body.innerHTML = '';
+  document.body.classList.remove('ready', 'settled');
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  resetPrefs();
+});
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const DAY = 86_400_000;
+const progress: CodexProgress = {
+  level: 9,
+  bossKills: 14,
+  maxDepth: 8,
+  runs: 40,
+  extractions: 12,
+  sectors: {
+    'outer-nebula': { maxSeconds: 1500, bossKills: 8, maxBossKills: 3 },
+    'frost-rings': { maxSeconds: 700, bossKills: 3, maxBossKills: 2 },
+    'hollow-reef': { maxSeconds: 200, bossKills: 0 },
+    'signal-rift': { maxSeconds: 500, bossKills: 1, maxBossKills: 1 },
+  },
+  seasons: [
+    { id: 'season-1', name: 'Temporada 1', startsAt: '2026-11-10T00:00:00.000Z', current: false, played: true },
+    { id: 'season-2', name: 'Temporada 2', startsAt: '2026-11-23T00:00:00.000Z', current: true, played: true },
+  ],
+};
+const cards = DEFAULT_CONTENT.sectors.map((s, i) => ({ id: s.id, pay: 1 + i * 0.25, condition: i === 0 ? null : { sector: DEFAULT_CONTENT.sectors[i - 1]!.id, stat: 'bossKills', value: 3 }, season: !!s.season }) as unknown as SectorCard);
+
+function mount(path: string) {
+  vi.stubGlobal('fetch', () => new Promise(() => {}));
+  // The first visit saw everything but four records, opened since (today, yesterday, three and five days ago).
+  const open = codexEntries().filter((e) => e.open(progress));
+  const fresh = ['core-glacier-egg', 'beast-narwhal', 'chronicle-8', 'sector-signal-rift'];
+  const marks = Object.fromEntries(open.map((e) => [e.id, { at: 0, read: true }]));
+  fresh.forEach((id, i) => {
+    marks[id] = { at: Date.now() - [0, 1, 3, 5][i]! * DAY, read: false };
+  });
+  localStorage.setItem('galaxy.codex.seen', JSON.stringify(marks));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  client.setQueryData(['codex'], progress);
+  client.setQueryData(HANGAR_KEY, { sectors: cards });
+  document.body.classList.add('ready', 'settled');
+  const host = document.createElement('div');
+  host.id = 'root';
+  document.body.append(host);
+  root = createRoot(host);
+  const screen = createElement(CodexScreen);
+  flushSync(() =>
+    root!.render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(MemoryRouter, { initialEntries: [path] }, createElement(Routes, null, createElement(Route, { path: '/codice', element: screen }), createElement(Route, { path: '/codice/:seccion', element: screen }), createElement(Route, { path: '/codice/:seccion/:id', element: screen }))),
+      ),
+    ),
+  );
+}
+
+const VIEWS: [name: string, path: string][] = [
+  ['home', '/codice'],
+  ['nucleos', '/codice/nucleos'],
+  ['huevo', '/codice/nucleos/glacier-egg'],
+  ['narval', '/codice/bestiario/narwhal'],
+  ['sector', '/codice/sectores/frost-rings'],
+  ['registro', '/codice/cronica/registro-9'],
+  ['cerrado', '/codice/nucleos/anvil'],
+  ['buscar', '/codice?q=hielo'],
+];
+
+for (const [w, h] of [
+  [1280, 720],
+  [1600, 900],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`el Códice cabe a ${w}×${h} en cada vista, con tres paneles desde 1600`, async () => {
+    await page.viewport(w, h);
+    for (const [name, path] of VIEWS) {
+      mount(path);
+      await wait(name === 'home' || path.split('/').length > 3 ? 1400 : 700);
+      expect(document.querySelector('.cx-body'), name).not.toBeNull();
+      expect(document.documentElement.scrollWidth, name).toBeLessThanOrEqual(w);
+      for (const el of document.querySelectorAll<HTMLElement>('.cx-scroll, .cx-list ul')) expect(el.scrollWidth, `${name} scroll`).toBeLessThanOrEqual(el.clientWidth + 1);
+      const nav = document.querySelector<HTMLElement>('.cx-nav')!.getBoundingClientRect();
+      const main = document.querySelector<HTMLElement>('.cx-main')!.getBoundingClientRect();
+      expect(main.right, name).toBeLessThanOrEqual(w + 1);
+      if (w >= 1600) expect(nav.right, `${name}: the rail beside the page`).toBeLessThanOrEqual(main.left);
+      else expect(nav.bottom, `${name}: the tabs above the page`).toBeLessThanOrEqual(main.top);
+      const list = document.querySelector<HTMLElement>('.cx-list');
+      if (path.split('/').length > 3) {
+        expect(list, `${name}: the list beside the page`).not.toBeNull();
+        const l = list!.getBoundingClientRect();
+        expect(l.right).toBeLessThanOrEqual(main.left);
+        if (w >= 1600) expect(nav.right).toBeLessThanOrEqual(l.left);
+      }
+      if (import.meta.env['VITE_CODEX_SHOTS']) {
+        await page.screenshot({ path: `__shots__/codex-${name}-${w}.png` });
+        // The Núcleo's phases and attacks, with their diagrams moving.
+        const phases = document.querySelector<HTMLElement>('.cx-phases');
+        if (phases) {
+          phases.scrollIntoView({ block: 'start' });
+          await wait(900);
+          await page.screenshot({ path: `__shots__/codex-${name}-fases-${w}.png` });
+        }
+      }
+      root?.unmount();
+      root = null;
+      document.body.innerHTML = '';
+    }
+  }, 120_000);
+}
+
+test('un registro cerrado no enseña su ficha ni su nombre', async () => {
+  await page.viewport(1600, 900);
+  mount('/codice/nucleos/anvil');
+  await wait(500);
+  const article = document.querySelector<HTMLElement>('.cx-entry')!;
+  expect(article.querySelector('.cx-stats')).toBeNull();
+  expect(article.textContent).not.toContain('El Yunque');
+  expect(article.querySelector('.cx-art.cx-locked img')).not.toBeNull();
+});

@@ -1361,9 +1361,48 @@ Una tarjeta lista para recoger lleva un borde Solar, y una ya recogida se atenú
 
 ## 8 septvicies. Códice
 
-**`/codice`**, desde la sala Archivo.
-- A la izquierda, la lista por secciones: Crónica, Sectores, Núcleos, Bestiario y Fragmentos. Lo no descifrado sale atenuado y con candado.
-- A la derecha, el registro con su texto (62 caracteres por línea como mucho). En el Bestiario, «Cómo combatirlo» va en Terminal.
+Una enciclopedia del juego (1.1, C1; demo D0 aprobada). Estilos en `apps/web/src/styles/codex.css`, todo con el prefijo `cx-`.
+
+**Direcciones**, desde la sala Archivo. Todas se pueden abrir directamente y «Volver» dice adónde va:
+- `/codice`: la portada;
+- `/codice/:seccion`: una sección (`cronica`, `sectores`, `nucleos`, `bestiario`, `fragmentos`);
+- `/codice/:seccion/:id`: un registro (el id del contenido, o `registro-N`, `temporada-N`, `fragmento-N`);
+- `?q=` guarda la búsqueda.
+
+**Paneles.** La página nunca crece de lado: cada panel hace scroll por dentro.
+- Desde 1600 px son tres: el carril de secciones a la izquierda (cada una con su anillo de progreso en su color y su punto de «nuevo»), la lista de la sección, y la página.
+- Por debajo de 1600 px, el carril pasa a pestañas arriba y un registro deja su lista al lado.
+- Desde 2560 px, zoom ×1,25 como la colección.
+
+**Portada:**
+- el capítulo de la temporada en grande, sobre su escena del hangar animada, con «Leer el capítulo»;
+- «Tu Códice»: una tarjeta por sección con su anillo, «n de m» y «1 nuevo»;
+- «Desbloqueado hace poco» (Hoy, Ayer, Hace N días);
+- «Lo próximo»: lo cerrado más cerca de abrirse, con su barra Solar.
+
+**Sección:** su nombre en su color, «n de m descifrados», los filtros en chips (sector, familia, historia) y una rejilla de tarjetas con el arte animado a escala entera.
+- Lo cerrado es una silueta (`spriteSilhouetteUrl`) sobre rayas oscuras, con «Sin descifrar» y cómo se abre.
+- Al pulsarla tiembla y no abre nada.
+
+**Registro:**
+- arriba, la escena de su sector con el sujeto animado, sus etiquetas y su título;
+- debajo, dos columnas: a la izquierda, la cita de PERKINS por radio y los bloques del registro; a la derecha, la «Ficha técnica» con números del contenido publicado (nunca escritos a mano), lo que crece por capa y los datos de lado;
+- **los bloques según el tipo:**
+  - Núcleo: fases y ataques, con la barra de vida cortada por fases y un diagrama animado por ataque;
+  - criatura: cómo se mueve, sus élites y cómo crece;
+  - todos: «Cómo combatirlo» en Terminal, «Dónde aparece» y «Relacionado».
+- Un registro cerrado enseña su silueta, cómo se abre y su progreso, y nunca un número ni su nombre.
+
+**Teclado:**
+- las flechas pasan de tarjeta (Inicio y Fin, a los extremos);
+- en un registro, ← y → pasan al anterior y al siguiente abierto;
+- Esc sube un nivel.
+
+**La búsqueda** solo encuentra lo descifrado, y desde un resultado «Volver» lleva a los resultados.
+
+**Nuevo:** lo que se abre después de la primera visita sale como «Nuevo» hasta que lees su página. Se guarda en el dispositivo, por cuenta.
+
+**Movimiento:** solo se anima lo que está a la vista. Con movimiento reducido, todo queda quieto.
 
 ## 8 octovicies. Primeros pasos y Guía
 

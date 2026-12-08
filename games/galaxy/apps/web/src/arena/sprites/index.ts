@@ -10,9 +10,9 @@ import { ITEMS } from './items';
 import { PROBE_ART, PROBE_NOZZLE, SKIN_ART } from './probe-art';
 import { PROPS } from './props';
 import { turnedProbe } from './rotate';
-import { rasterize, type SpriteDef } from './types';
+import { paint, rasterize, silhouettePixels, type SpriteDef } from './types';
 
-export { pixels, rasterize, type SpriteDef } from './types';
+export { pixels, rasterize, silhouettePixels, type SpriteDef } from './types';
 export { SKIN_ART } from './probe-art';
 
 /** Every sprite of the arena by id (the content's `sprite` and `icon` ids, plus loot, shots and decoration). */
@@ -110,6 +110,22 @@ export function drawableId(id: string, fallback: string, has: (id: string) => bo
 }
 
 const urls = new Map<string, string>();
+
+/**
+ * A sprite's silhouette as an image URL (1.1, C1): what a locked Códice record shows, its shape without its colours, one
+ * `scale` pixel larger on every side for the outline ('' when there is no such drawing).
+ */
+export function spriteSilhouetteUrl(id: string, scale = 3, frame = 0): string {
+  const key = `sil:${id}:${scale}:${frame}`;
+  let url = urls.get(key);
+  if (url === undefined) {
+    const def = SPRITES[id] ?? SKIN_ART[id];
+    const sil = def ? silhouettePixels(def, frame) : null;
+    url = sil ? paint(sil.w, sil.h, sil.data, scale).toDataURL('image/png') : '';
+    urls.set(key, url);
+  }
+  return url;
+}
 
 /** A sprite as an image URL for the HUD and the hangar (`data:` URLs are allowed by the CSP). */
 export function spriteDataUrl(id: string, scale = 3, frame = 0): string {
