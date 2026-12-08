@@ -41,9 +41,10 @@ const inside = (box: Box, x: number, y: number) => x >= Math.floor(box.x) && x <
 test('el relieve no pinta nada fuera de su caja, con el texto real de cualquier semilla', () => {
   const box: Box = { x: 31, y: 27, w: 333, h: 341 };
   for (const seed of SEEDS) {
+    const text = textOf(seed);
     for (const style of [{ colors: ['#ffc94a'] }, { colors: [...IRIS] }, { colors: ['#3a2a40'], inverted: true }]) {
       const [c, ctx] = surface(420, 400);
-      drawBrailleRelief(ctx, textOf(seed), box, style);
+      drawBrailleRelief(ctx, text, box, style);
       const { data } = ctx.getImageData(0, 0, c.width, c.height);
       let outside = 0;
       let painted = 0;

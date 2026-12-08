@@ -35,6 +35,11 @@ const shots = !!import.meta.env['VITE_TOURNAMENT_SHOTS'];
 const DAY = 86_400_000;
 const at = (ms: number) => new Date(Date.now() + ms).toISOString();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/**
+ * The first render after a mount (the mocked API's answer, the screen and its cards): on a whole shard of pages that
+ * draw with software WebGL it took up to 3.4 s (measured), past the default second.
+ */
+const LOADED = { timeout: 8000 };
 
 /** A banner as an admin would upload it (1600×600): a nebula in SVG, so the test needs no file. */
 const banner = (a: string, b: string) =>
@@ -208,7 +213,7 @@ for (const [w, h] of WIDTHS) {
   test(`torneos a ${w}×${h}`, async () => {
     await page.viewport(w, h);
     mount(createElement(Routes, null, createElement(Route, { path: '/torneos', element: createElement(TournamentsScreen) })), '/torneos', { '/tournaments': list, '/gacha': gacha });
-    await expect.poll(() => document.querySelectorAll('.tn-card').length).toBe(3);
+    await expect.poll(() => document.querySelectorAll('.tn-card').length, LOADED).toBe(3);
     await wait(900);
     inside(w);
     // The cards of a row share its height, their foot at the bottom.
@@ -225,7 +230,7 @@ for (const [w, h] of WIDTHS) {
         '/tournaments': list,
         '/gacha': gacha,
       });
-      await expect.poll(() => document.querySelector('.tn-hero')).not.toBeNull();
+      await expect.poll(() => document.querySelector('.tn-hero'), LOADED).not.toBeNull();
       await wait(700);
       inside(w);
       // The hero's text stays on its left, over the veil; the side column beside the main one.
@@ -247,7 +252,7 @@ for (const [w, h] of WIDTHS) {
       '/tournaments': list,
       '/gacha': gacha,
     });
-    await expect.poll(() => document.querySelector('[data-claim="tournament"]')).not.toBeNull();
+    await expect.poll(() => document.querySelector('[data-claim="tournament"]'), LOADED).not.toBeNull();
     await wait(700);
     inside(w);
     await shoot(`torneo-eleccion-${w}`);
@@ -285,7 +290,7 @@ for (const [w, h] of WIDTHS) {
 test('inscribirse explica todo en su diálogo, y recoger el premio vuela a la barra y se celebra', async () => {
   await page.viewport(1600, 900);
   mount(createElement(Routes, null, createElement(Route, { path: '/torneos', element: createElement(TournamentsScreen) })), '/torneos?pestana=proximos', { '/tournaments': list, '/gacha': gacha });
-  await expect.poll(() => document.querySelector('.tn-join')).not.toBeNull();
+  await expect.poll(() => document.querySelector('.tn-join'), LOADED).not.toBeNull();
   await wait(700);
   document.querySelector<HTMLButtonElement>('.tn-join')!.click();
   await expect.poll(() => document.querySelector('.tn-dialog')).not.toBeNull();
@@ -303,7 +308,7 @@ test('inscribirse explica todo en su diálogo, y recoger el premio vuela a la ba
     '/gacha': gacha,
     '/claim': { items: won.me!.rewards!.gifts.map((gift) => ({ gift, outcome: 'granted' })), wallet: { coins: 30_450, dust: 2_810, signal: 7 } },
   });
-  await expect.poll(() => document.querySelector('[data-claim="tournament"]')).not.toBeNull();
+  await expect.poll(() => document.querySelector('[data-claim="tournament"]'), LOADED).not.toBeNull();
   await wait(500);
   document.querySelector<HTMLButtonElement>('[data-claim="tournament"]')!.click();
   await expect.poll(() => document.querySelectorAll('.claim-chip').length).toBeGreaterThan(0);
@@ -317,7 +322,7 @@ test('Torneos en el raíl, con su punto; y la línea al terminar una partida', a
   await page.viewport(1600, 900);
   document.body.classList.add('ready', 'settled');
   mount(createElement(Rail), '/incursion', { '/tournaments': list });
-  await expect.poll(() => document.querySelector('.lobby-zone .tn-dot')).not.toBeNull();
+  await expect.poll(() => document.querySelector('.lobby-zone .tn-dot'), LOADED).not.toBeNull();
   await wait(800);
   if (shots) await page.screenshot({ path: '__shots__/torneos-rail-1600.png', element: document.querySelector<HTMLElement>('.lobby-rail')! });
   root?.unmount();
@@ -339,7 +344,7 @@ test('Torneos en el raíl, con su punto; y la línea al terminar una partida', a
     progress: { xp: 340, level: 24, levelUp: false, points: 320 },
   };
   mount(createElement('div', { className: 'screen-root' }, createElement(ResultsScreen, { result, onAgain: () => {} })), '/incursion', { '/tournaments': list }, client);
-  await expect.poll(() => document.querySelector('.results-tournament')).not.toBeNull();
+  await expect.poll(() => document.querySelector('.results-tournament'), LOADED).not.toBeNull();
   await wait(1200);
   expect(document.querySelector('.results-tournament')!.textContent).toContain('+320 puntos en Copa de hielo, ahora 7.º');
   if (shots) await page.screenshot({ path: '__shots__/torneos-resultado-1600.png' });
@@ -358,7 +363,7 @@ test('Torneos en el raíl, con su punto; y la línea al terminar una partida', a
   for (const w of [1280, 1920]) {
     await page.viewport(w, w === 1280 ? 720 : 1080);
     mount(createElement(Routes, null, createElement(Route, { path: '/clasificacion', element: createElement(LeaderboardScreen) })), '/clasificacion', { 'tab=general': board, '/tournaments': list });
-    await expect.poll(() => document.querySelector('.tn-side-card')).not.toBeNull();
+    await expect.poll(() => document.querySelector('.tn-side-card'), LOADED).not.toBeNull();
     await wait(600);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
     document.querySelector<HTMLElement>('.tn-side-card')!.scrollIntoView({ block: 'center' });
