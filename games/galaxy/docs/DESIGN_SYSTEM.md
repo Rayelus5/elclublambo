@@ -1392,6 +1392,18 @@ Una enciclopedia del juego (1.1, C1; demo D0 aprobada). Estilos en `apps/web/src
 
 **Movimiento:** solo se anima lo que está a la vista. Con movimiento reducido, todo queda quieto.
 
+**Galaxias y reliquias** (`/codice/galaxias`; 1.1, C3; estilos en `styles/codex-galaxias.css`, prefijos `cx-gal-` y `cx-suc-`):
+- rarezas, acabados, fenómenos, familias, núcleos y conjuntos, con un chip por grupo;
+- el arte son cartas de verdad (`GalaxyCard`) de semillas de muestra fijas (`codex/samples.ts`, un test comprueba que cada una sigue teniendo su rasgo); un conjunto abre dos o tres en abanico. Cerrado, dorsos de carta sin color;
+- su cabecera: un cielo estrellado en el color de su rareza y la carta grande a la derecha, que se inclina con el ratón;
+- «Según la rareza»: una barra por rareza en su color, con la de la página marcada; «Cómo se usa» en Terminal; «Todos los …» con los registros de su grupo;
+- rarezas, familias, núcleos y conjuntos están siempre abiertos; un fenómeno o un acabado, al conseguirlo (el álbum del Catálogo). Los «Nuevo» esperan a que conteste el álbum.
+
+**Sucesos de incursión** (`/codice/sucesos`): los sucesos, el satélite, la baliza, la Estática que te alcanza y las anomalías de temporada.
+- El arte es su sprite o una escena propia de 64×44 (`codex/ui/scenes.ts`), animada; su cabecera, el cielo de su sector con la escena en grande.
+- «Botín por capa» con el icono y el color de cada recurso; «Cuándo y dónde» con su parte de los sucesos, los sectores que lo prefieren y sus franjas.
+- Se abren jugando: cada suceso tras las incursiones que suele tardar en salir según sus pesos publicados, la baliza con el primer Núcleo, las anomalías al jugar una temporada. Una anomalía nueva del contenido sale sola, con sus consejos según sus valores.
+
 ## 8 octovicies. Primeros pasos y Guía
 
 **Primeros pasos:** una tarjeta en el inicio, encima del logo.

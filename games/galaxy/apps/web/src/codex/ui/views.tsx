@@ -7,6 +7,7 @@ import type { CodexEntry } from '../model';
 import { searchCodex } from '../search';
 import { isNew, recentlyOpened, whenLabel } from '../seen';
 import { Art } from './Art';
+import { GalaxyHero, SceneHero } from './art-galaxias';
 import { BlockView } from './blocks';
 import { type CodexData, type SectionView, hrefOf, sectionOf, useCodex } from './context';
 import { Hero } from './Hero';
@@ -313,7 +314,23 @@ export function ListPane({ sec, current }: { sec: SectionView; current: CodexEnt
   );
 }
 
-const HERO_KIND = { cores: 'core', bestiary: 'beast', sectors: 'sector' } as const;
+const HERO_KIND = { cores: 'core', bestiary: 'beast', sectors: 'sector', events: 'beast' } as const;
+
+/** The hero of a record by its art: a galaxy's cards and an event's scene have their own (C3), the rest the sprite's. */
+function OwnHero({ art, kind, scale, children }: { art: CodexEntry['art']; kind: Parameters<typeof Hero>[0]['kind']; scale: number; children: ReactNode }) {
+  if (art.kind === 'galaxy')
+    return (
+      <GalaxyHero art={art} scale={scale}>
+        {children}
+      </GalaxyHero>
+    );
+  if (art.kind === 'scene') return <SceneHero art={art}>{children}</SceneHero>;
+  return (
+    <Hero art={art} kind={kind}>
+      {children}
+    </Hero>
+  );
+}
 
 /** An entry page: where it sits, its hero, its sheet and its blocks; locked, how it opens and nothing else. */
 export function EntryPage({ e }: { e: CodexEntry }) {
@@ -361,7 +378,7 @@ export function EntryPage({ e }: { e: CodexEntry }) {
       </div>
       {open ? (
         <>
-          <Hero art={e.art} kind={kind}>
+          <OwnHero art={e.art} kind={kind} scale={d.scale}>
             <div className="cx-tags">
               {e.tags.map((x, k) => (
                 <Tag key={x} kind={k === 0 && (e.season || e.art.biome === 'ice') ? 'ice' : ''}>
@@ -372,7 +389,7 @@ export function EntryPage({ e }: { e: CodexEntry }) {
             </div>
             <h2>{e.title}</h2>
             {e.blocks.some((b) => b.kind === 'reading') ? null : <p>{e.text}</p>}
-          </Hero>
+          </OwnHero>
           <div className="cx-cols">
             <div className="cx-colmain">
               {e.radio ? <PerkinsQuote text={e.radio.text} by={e.radio.by} /> : null}

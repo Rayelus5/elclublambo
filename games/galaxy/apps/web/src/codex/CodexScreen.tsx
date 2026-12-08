@@ -2,6 +2,7 @@ import type { CodexProgress, MeResponse } from '@galaxy/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useCatalogAlbum } from '../api/catalog';
 import { api } from '../api/client';
 import { useLiveContent } from '../api/content';
 import { useHangar } from '../api/runs';
@@ -10,6 +11,7 @@ import { copy } from '../copy/es';
 import { BackLink } from '../ui/BackLink';
 import { Icon } from '../ui/Icon';
 import { codexEntries } from './entries';
+import type { CodexLive } from './model';
 import { CODEX_SECTIONS, sectionBySlug } from './sections';
 import { loadSeen, noteOpen, noteRead, saveSeen, type SeenMarks } from './seen';
 import { useArtScale } from './ui/Art';
@@ -39,19 +41,26 @@ export function CodexScreen() {
   const content = useLiveContent();
   const hangar = useHangar();
   const liveSectors = hangar.data?.sectors;
-  const entries = useMemo(() => codexEntries(content, liveSectors ? { sectors: liveSectors } : {}), [content, liveSectors]);
+  // The Catálogo's album (1.1, C3): the phenomena and finishes found open their records in Galaxias y reliquias.
+  const catalog = useCatalogAlbum();
+  const live = useMemo<CodexLive>(() => ({ ...(liveSectors ? { sectors: liveSectors } : {}), ...(catalog.data ? { catalog: catalog.data } : {}) }), [liveSectors, catalog.data]);
+  const entries = useMemo(() => codexEntries(content, live), [content, live]);
   const scale = useArtScale();
   const p = progress.data;
+  const albumPending = catalog.isPending;
 
-  // The «Nuevo» marks: what opened since the last visit on this device, read again whenever a record is read.
+  // The «Nuevo» marks: what opened since the last visit on this device, read again whenever a record is read. Nothing is
+  // noted until the album answers (or fails): a phenomenon found would otherwise open after this visit's marks were
+  // taken and show as «Nuevo» by mistake.
   const [now] = useState(() => Date.now());
   const [reads, setReads] = useState(0);
   const seen = useMemo(() => {
     if (!p) return null;
     const before = loadSeen(account);
+    if (albumPending) return before ? { marks: before, changed: false, reads } : null;
     const after = noteOpen(before, entries.filter((e) => e.open(p)).map((e) => e.id), now);
     return { marks: after, changed: after !== before, reads };
-  }, [p, entries, account, now, reads]);
+  }, [p, entries, account, now, reads, albumPending]);
   useEffect(() => {
     if (seen?.changed) saveSeen(seen.marks, account);
   }, [seen, account]);
@@ -65,8 +74,8 @@ export function CodexScreen() {
       const own = t.sections[def.id] ?? { name: def.id, blurb: '' };
       return { def, name: own.name, blurb: own.blurb, entries: list, open: list.filter(isOpen).length, fresh: list.filter((e) => marks?.[e.id] && !marks[e.id]!.read).length };
     });
-    return { ctx: { content, live: liveSectors ? { sectors: liveSectors } : {} }, progress: p, entries, byId: new Map(entries.map((e) => [e.id, e])), sections, isOpen, marks, scale };
-  }, [p, entries, marks, scale, content, liveSectors]);
+    return { ctx: { content, live }, progress: p, entries, byId: new Map(entries.map((e) => [e.id, e])), sections, isOpen, marks, scale };
+  }, [p, entries, marks, scale, content, live]);
 
   const sec = seccion ? sectionBySlug(seccion) : undefined;
   const secView = sec ? data?.sections.find((s) => s.def.id === sec.id) : undefined;

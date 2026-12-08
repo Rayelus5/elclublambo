@@ -1,4 +1,4 @@
-import type { CodexProgress, SectorCard } from '@galaxy/shared';
+import type { CatalogView, CodexProgress, Finish, SectorCard, Tier } from '@galaxy/shared';
 import type { BiomeId, Content } from '@galaxy/sim';
 import type { IconName } from '../ui/Icon';
 
@@ -14,6 +14,8 @@ export type CodexSectionId = (typeof CODEX_SECTION_IDS)[number];
 /** What the live game adds to the content: the sectors as the hangar tells them (their pay and what opens them). */
 export interface CodexLive {
   sectors?: readonly SectorCard[];
+  /** The Catálogo's album (1.1, C3): the phenomena and finishes the account has found open their Galaxias records. */
+  catalog?: CatalogView;
 }
 
 /** What a builder reads. */
@@ -36,7 +38,11 @@ export interface CodexStep {
 export type CodexArt =
   | { kind: 'sprite'; sprite: string; biome?: BiomeId; portrait?: string }
   | { kind: 'sector'; biome: BiomeId; sprite: string }
-  | { kind: 'braille'; glyph: string; tone: 'terminal' | 'nova' | 'ice'; seed: number; noise?: boolean; biome?: BiomeId };
+  | { kind: 'braille'; glyph: string; tone: 'terminal' | 'nova' | 'ice'; seed: number; noise?: boolean; biome?: BiomeId }
+  /** Galaxias y reliquias (1.1, C3): real cards of fixed sample seeds drawn by the engine (a set fans two or three). */
+  | { kind: 'galaxy'; seeds: readonly string[]; finish?: Finish; biome?: undefined }
+  /** Sucesos (1.1, C3): a small scene painted in code (ui/scenes.ts), with a sprite of the game as its actor. */
+  | { kind: 'scene'; scene: string; actor?: string; biome?: BiomeId };
 
 /** A row of the technical sheet: its label and its value, already formatted from the live content. */
 export type SheetRow = readonly [label: string, value: string];
@@ -83,7 +89,26 @@ export type CodexBlock = { place: BlockPlace } & (
   | { kind: 'fight' }
   | { kind: 'where' }
   | { kind: 'related' }
+  // Galaxias y reliquias and Sucesos (1.1, C3; their views in ui/blocks-galaxias.tsx).
+  /** A value per rarity as bars in each rarity's colour (the one of the page marked). */
+  | { kind: 'tiers'; title: string; icon: IconName; rows: TierRow[]; note: string }
+  /** What a loot event gives, layer by layer. */
+  | { kind: 'loot'; rows: { layer: number; items: { res: 'coins' | 'dust' | 'components' | 'signal'; n: number }[] }[]; note: string }
+  /** The other records of its kind as tiles. */
+  | { kind: 'siblings'; title: string; ids: string[] }
+  /** The record's tips under «Cómo se usa» (a relic's power, not a foe). */
+  | { kind: 'howto' }
 );
+
+/** A row of a `tiers` block. */
+export interface TierRow {
+  tier: Tier;
+  label: string;
+  value: string;
+  /** Its bar, 0 to 1. */
+  k: number;
+  here?: boolean;
+}
 
 export interface CodexEntry {
   /** Stable id (the seen marks and the old Códice keep it): `core-hive`, `beast-mite`, `chronicle-0`… */

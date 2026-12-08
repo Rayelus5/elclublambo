@@ -4,6 +4,7 @@ import { biomeLayerUrl } from '../../hangar/lobby-scene/art';
 import { Icon } from '../../ui/Icon';
 import { useReducedMotion } from '../../ui/motion';
 import type { CodexArt } from '../model';
+import { GalaxyCards, SceneCanvas } from './art-galaxias';
 import { DOT, brailleCells, noiseCells } from './braille';
 import { fitScale, frameAt } from './draw';
 import { onTick, useInView } from './ticker';
@@ -92,6 +93,8 @@ export function Art({ art, locked, scale, tone, className = '' }: { art: CodexAr
   const box = { '--cx-art-w': `${ART_W * scale}px`, '--cx-art-h': `${ART_H * scale}px`, '--tone': tone } as CSSProperties;
   let inner = null;
   if (art.kind === 'braille') inner = <Braille art={art} locked={locked} />;
+  else if (art.kind === 'galaxy') inner = <GalaxyCards art={art} locked={locked} h={ART_H * scale} />;
+  else if (art.kind === 'scene') inner = <SceneCanvas art={art} locked={locked} scale={scale} />;
   else {
     const big = art.kind === 'sector' ? false : (spriteDef(art.sprite)?.h ?? 0) > 30;
     const sprite = art.sprite;

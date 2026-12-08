@@ -4,6 +4,7 @@ import { copy } from '../../copy/es';
 import { Icon } from '../../ui/Icon';
 import type { AttackView, CodexBlock, CodexEntry, PhaseView } from '../model';
 import { Art } from './Art';
+import { GalaxiesBlock } from './blocks-galaxias';
 import { sectionOf, useCodex } from './context';
 import { Diagram } from './Diagram';
 import { Block, FightList, Pairs, Related, Tag, WhereList } from './parts';
@@ -224,6 +225,7 @@ export function BlockView({ block, entry }: { block: CodexBlock; entry: CodexEnt
     case 'related':
       return <Related ids={entry.related} />;
     default:
-      return null;
+      // The kinds of Galaxias y reliquias and Sucesos (C3) have their views in their own file.
+      return <GalaxiesBlock block={block} entry={entry} />;
   }
 }

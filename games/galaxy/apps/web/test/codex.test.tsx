@@ -156,7 +156,8 @@ test('lo que se abre después de la primera visita sale como nuevo y en «Desblo
   const recent = await screen.findByRole('heading', { name: t.recent });
   const block = recent.closest('section')!;
   expect(within(block).getByRole('link', { name: /El primer silencio/ })).toHaveTextContent(t.today);
-  expect(within(screen.getByRole('navigation', { name: t.nav })).getByRole('img', { name: t.newDot })).toBeInTheDocument();
+  const nav = within(screen.getByRole('navigation', { name: t.nav }));
+  expect(within(nav.getByRole('link', { name: /^Crónica/ })).getByRole('img', { name: t.newDot })).toBeInTheDocument();
   const marks = JSON.parse(localStorage.getItem('galaxy.codex.seen')!) as Record<string, { at: number; read: boolean }>;
   expect(marks['chronicle-3']?.read).toBe(false);
 });
