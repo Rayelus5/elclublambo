@@ -1,10 +1,13 @@
 import { type CoopGate, type CoopRunStart, type CoopServerMessage, coopRulesOf, parseConfig } from '@galaxy/shared';
 import { DEFAULT_CONTENT, encodeLog, gainXp, type Sim, toBase64 } from '@galaxy/sim';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { describeOffer } from '../src/arena/hud/LevelUp';
+import { radioLine } from '../src/arena/notices';
 import { CoopArena } from '../src/coop/CoopArena';
 import { copy } from '../src/copy/es';
+import { parseRich } from '../src/perkins/rich';
+import { richPlain } from '../src/perkins/RichText';
 
 // A co-op run in the browser (multiplayer plan, phase 6): the play socket's hello builds the run, the world advances
 // only up to the tick the server closed, my input goes out only when it changes, the cards are picked with a number
@@ -321,6 +324,38 @@ test('un admin mira en directo: su socket es el de mirar, no manda nada, cambia 
   expect(screen.getByRole('table', { name: copy.coop.results.title })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: t.watchBack }));
   expect(exit).toHaveBeenCalled();
+});
+
+// Lote 1.1: PERKINS's channel in a group, as in solo. His line once per player, only at the live edge; staff watching
+// never get his lines.
+test('en grupo PERKINS habla por su canal al ponerse al día, una sola vez por jugador', async () => {
+  localStorage.clear();
+  const first = await mount();
+  first.ws.push({ t: 'f', to: 40, ev: [] });
+  first.clock.frames(60);
+  const heard = richPlain(parseRich(radioLine(copy.arena.radio.start).text));
+  await waitFor(() => expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard));
+  cleanup();
+  const again = await mount();
+  again.ws.push({ t: 'f', to: 40, ev: [] });
+  again.clock.frames(60);
+  await act(() => new Promise((r) => setTimeout(r, 100)));
+  expect(document.querySelector('.rn-wrap')).toBeInTheDocument();
+  expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
+});
+
+test('quien mira en directo no oye la radio de PERKINS', async () => {
+  localStorage.clear();
+  const clock = manualClock();
+  render(<CoopArena runId={RUN} viewer onExit={() => {}} onAbandon={() => {}} clock={clock} />);
+  await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const ws = FakeSocket.last!;
+  ws.push({ t: 'hello', start, log: toBase64(encodeLog({ probes: 2, events: [] })), to: 0 });
+  await act(async () => {});
+  ws.push({ t: 'f', to: 40, ev: [] });
+  clock.frames(60);
+  await act(() => new Promise((r) => setTimeout(r, 100)));
+  expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
 });
 
 test('una partida que ya no está lo dice y deja volver a la sala', async () => {
