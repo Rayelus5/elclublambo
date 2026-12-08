@@ -98,16 +98,27 @@ function seeded(seed: string): () => number {
   };
 }
 
-/** The burst of a pull of `tier` (seeded by the pull), for a screen of `w`×`h`, centred where the card lands. */
-export function burstFor(tier: Tier, seed: string, w: number, h: number): Burst {
+/** Where a burst starts and what it is painted with, when it is not a reveal's card (the station's repair, PR8). */
+export interface BurstOptions {
+  /** The point it bursts from, in screen px (default: where the reveal's card lands). */
+  at?: { x: number; y: number };
+  /** Its colours, the first one the rings' (default: the tier's). */
+  colors?: readonly string[];
+}
+
+/**
+ * The burst of a pull of `tier` (seeded by the pull), for a screen of `w`×`h`, centred where the card lands; or, with
+ * `opts`, from another point and in other colours, with the tier's amounts (the station's repair, lote 1.1 PR8).
+ */
+export function burstFor(tier: Tier, seed: string, w: number, h: number, opts: BurstOptions = {}): Burst {
   const t = TIERS.indexOf(tier);
   const spec = SPEC[t] ?? SPEC[0]!;
   const r = seeded(`${seed}:${tier}`);
   // Its tier's colour as the player sees it (the colour-blind palettes, plan «escáner pro», part C), then its accents.
-  const colors = [tierHex(tier, getPrefs().colorVision), ...TIER_COLORS[tier].slice(1)];
+  const colors = opts.colors && opts.colors.length > 0 ? [...opts.colors] : [tierHex(tier, getPrefs().colorVision), ...TIER_COLORS[tier].slice(1)];
   const pick = () => colors[Math.floor(r() * colors.length)]!;
-  const cx = w / 2;
-  const cy = h * 0.46;
+  const cx = opts.at?.x ?? w / 2;
+  const cy = opts.at?.y ?? h * 0.46;
   const particles: Particle[] = [];
   for (let i = 0; i < spec.sparks; i++) {
     const a = r() * Math.PI * 2;
