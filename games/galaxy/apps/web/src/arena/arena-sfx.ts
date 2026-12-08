@@ -63,7 +63,9 @@ function hiss(a: AudioContext, t: number, from: number, to: number, dur: number,
 }
 
 /** The Núcleo's fall drone (lote 1.1): a low saw and its sub through a low-pass, trembling, under one level. */
-let drone: { ctx: BaseAudioContext; voices: OscillatorNode[]; lfo: OscillatorNode; filter: BiquadFilterNode; level: GainNode; saw: OscillatorNode } | null = null;
+let drone: { ctx: BaseAudioContext; voices: OscillatorNode[]; lfo: OscillatorNode; filter: BiquadFilterNode; level: GainNode; saw: OscillatorNode; start: number } | null = null;
+/** Without a frame for this long (a hidden tab stops them), the drone goes quiet by itself. */
+const DRONE_WATCH = 0.35;
 
 /**
  * The sound of a Núcleo's fall, set every frame from how far it has gone (0–1), or null when there is none (or the game
@@ -90,7 +92,6 @@ export function fallSound(progress: number | null): void {
   if (!drone) {
     const level = a.createGain();
     level.gain.setValueAtTime(0.0001, t);
-    level.gain.exponentialRampToValueAtTime(0.07, t + 0.4);
     const filter = a.createBiquadFilter();
     filter.type = 'lowpass';
     filter.Q.value = 4;
@@ -114,8 +115,17 @@ export function fallSound(progress: number | null): void {
     sub.connect(filter);
     filter.connect(trem).connect(level).connect(bus.out);
     for (const o of [saw, sub, lfo]) o.start(t);
-    drone = { ctx: a, voices: [saw, sub], lfo, filter, level, saw };
+    drone = { ctx: a, voices: [saw, sub], lfo, filter, level, saw, start: t };
   }
+  // Every frame renews its level for a moment only: it rises over its first 0.4 s, holds while frames come, and fades
+  // out by itself when they stop (a hidden tab), so it never hums on alone.
+  const g = drone.level.gain;
+  const up = Math.max(t + 0.02, drone.start + 0.4);
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(Math.max(0.0001, g.value), t);
+  g.exponentialRampToValueAtTime(0.07, up);
+  g.setValueAtTime(0.07, up + DRONE_WATCH);
+  g.exponentialRampToValueAtTime(0.0001, up + DRONE_WATCH + 0.15);
   drone.filter.frequency.setTargetAtTime(200 + 3800 * k * k, t, 0.08);
   drone.lfo.frequency.setTargetAtTime(2 + 10 * k, t, 0.08);
   drone.saw.frequency.setTargetAtTime(55 + 55 * k, t, 0.08);
