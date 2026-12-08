@@ -28,6 +28,8 @@ export const FALL_STOP = 0.14;
 export const FALL_ACCENT: Record<BiomeId, number> = { nebula: 0xb39dff, ice: 0x6fe3ff, reef: 0x3fe0d0, forge: 0xff9a3c, rift: 0xe05cff };
 /** The share of the way from the probe to the Núcleo the camera leans at most. */
 const PULL = 0.35;
+/** The most of the fall's time (s) one frame throws streaks, blasts and motes for. */
+const MAX_SPAWN_STEP = 0.1;
 /** The most pixels of debris and light alive at once (half with reduced motion). */
 const MAX_BITS = 1600;
 const WHITE = 0xffffff;
@@ -796,7 +798,9 @@ export function createCoreFall(opts: CoreFallOptions): CoreFall {
         const k = clamp01((sim.tick - 1 + alpha - s.start) / s.total);
         const seconds = s.total / 60;
         const f = fallFrame(k, seconds, reduced);
-        const ds = Math.max(0, (k - s.lastK) * seconds);
+        // At most a tenth of a second of throwing per frame: a lag spike, a tab coming back or a replay that jumps would
+        // otherwise throw seconds of streaks and blasts at once.
+        const ds = Math.min(MAX_SPAWN_STEP, Math.max(0, (k - s.lastK) * seconds));
         s.lastK = k;
         if (!f.frozen) spawn(s, f, ds);
         veilTo = f.veil;

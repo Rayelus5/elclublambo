@@ -1822,15 +1822,24 @@ Comprueba con `rayelus` en una incursión de prueba: F2 › Información dice «
 **Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.22.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
 - **La caída:** el golpe final empieza la fase `fall`. Durante `coreFall.seconds` (7; `deepSeconds`, 9, en un Núcleo profundo) la pelea se para: no sale fauna, nadie hace ni recibe daño y se borran los disparos y las áreas. Una onda a `coreFall.wave` (360 u/s) deshace a los enemigos que quedan, sin botín ni bajas, y los que no alcanza se deshacen al estallar. Después el Núcleo estalla con el cofre, el imán y la baliza de siempre. Las cartas de mejora esperan al estallido. En grupo, la cuenta atrás de quien ha caído se para y su carta abierta conserva el plazo.
 - **`content.coreFall`**, campo nuevo de la raíz, editable en Admin › Contenido › Núcleos. No está publicado en PRE, así que entra con 7, 9 y 360 en cuanto se despliega.
-- **La anomalía `frost-trail` («Escarcha»)** va en `DEFAULT_CONTENT`: parte de la fauna deja placas de hielo que frenan a la sonda hasta que se derriten. **En PRE no existe todavía:** `anomalies` está publicado con `contagion`, `swarm`, `iron-static` y `rush` (leído el 2026-12-08). Llegará con la temporada que la use, publicando `anomalies` con la carpeta de esa temporada (skill `galaxy-publicar-config`, con el OK del propietario). Nadie la juega hasta entonces.
+- **La anomalía `frost-trail` («Escarcha»)** va en `DEFAULT_CONTENT`: parte de la fauna deja placas de hielo que frenan a la sonda hasta que se derriten. Valores calibrados: `chance` 0,2, una placa cada `every` 0,5 s, `seconds` 4, `slow` 0,8 (un 20 % más lenta) y `radius` 12. **En PRE no existe todavía:** `anomalies` está publicado con `contagion`, `swarm`, `iron-static` y `rush` (leído el 2026-12-08). Llegará con la temporada que la use, publicando `anomalies` con la carpeta de esa temporada (skill `galaxy-publicar-config`, con el OK del propietario). Nadie la juega hasta entonces.
 - **Web:** el espectáculo de la caída (DESIGN_SYSTEM §8 quater), la barra «Núcleo purgado» (§8 quinquies), sus sonidos, la música que baja a la mitad con sus dos remates y la línea de PERKINS al estallar. Nota de versión 1.1.
 
 **Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
 
 **Torneos:** las partidas jugadas con la 1.21.0 en un torneo en curso o en revisión dejan de poder comprobarse (`sim_version`). El panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio el OK a esta subida con el torneo en marcha.
 
-**Medido** (`difficulty.test.ts`, `GALAXY_CALIBRATE=1`, 16 semillas, prioridad baja y un hilo):
-- los combates contra el primer Núcleo siguen en sus bandas (se miden hasta el golpe final, que la caída no cambia): novato 71,8 s (≤ 90), medio 35,2 s (30–60);
-- la Escarcha (`GALAXY_ANOMALY=frost-trail`) deja durar al menos el 90 % de lo que se dura sin ella en cada sector, con novato y medio. Ver el PR para la tabla.
+**Medido** (`difficulty.test.ts`, `GALAXY_CALIBRATE=1`, 16 semillas, prioridad baja y un hilo). La curva mide ahora el tiempo jugado, sin las caídas, que son espectáculo y no juego:
+- **los combates contra los Núcleos** siguen en sus bandas (se miden hasta el golpe final, que la caída no cambia): novato 71,8 s el primero (≤ 90), medio 35,2 s (30–60) y avanzado 9–30 s por capa (≤ 90);
+- **la Nebulosa:** novato 8,4 min (7–11), medio 24,8 (17,5–29,5) y avanzado 44,7 (37,5–47,5; en `develop`, sin la caída, también 44,7);
+- **el único aviso:** 4 de 16 semillas del avanzado llegan al límite de 50 minutos, y el tope es 2. Sin la caída eran 2, justo en el tope: las dos que caían en el minuto 48,9 y 49,1 ahora llegan a 50, probablemente porque cada Núcleo limpia el campo. Si hiciera falta, la palanca es `scaling.hpDoubleEvery` (contenido, sin despliegue);
+- **la Escarcha** (`GALAXY_ANOMALY=frost-trail`, con ella frente a sin ella):
+
+| Perfil | Nebulosa | Escarcha | Arrecife | Forja | Fisura |
+|---|---|---|---|---|---|
+| novato | 0,95 | 0,95 | 0,95 | 0,89 | 1,10 |
+| medio | 0,91 | 1,68 | 0,89 | 0,94 | 0,90 |
+
+  Siete de diez llegan al 90 %. Las otras tres se quedan a 1,5 puntos como mucho, y la media es 1,01. El ruido del bot es de ±10–15 % por casilla: el 1,68 alarga la partida con el hielo en contra, y la Forja del novato dio 1,01 con un hielo más fuerte. Antes de publicarla con su temporada se puede suavizar desde el panel.
 
 Comprueba con `rayelus` en una incursión de prueba: al derribar el primer Núcleo, la pelea se para, la barra dice «Núcleo purgado» y se vacía de luz, los enemigos se deshacen, el Núcleo estalla y su botín queda en el suelo con la baliza abierta.

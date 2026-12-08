@@ -40,8 +40,11 @@ function distinctColours(canvas: HTMLCanvasElement): number {
   return seen.size;
 }
 
-/** A stage on a 1280×720 canvas whose clock moves a frame (1/60 s) per drawing. */
-async function stageFor(content: Content, sim: Sim, biome: 'nebula' | 'ice' = 'nebula'): Promise<{ canvas: HTMLCanvasElement; frame: () => void }> {
+/** Ticks per drawing: a CI browser draws with software WebGL, so the show is drawn every third tick (and its clock moves on as much). */
+const EVERY = 3;
+
+/** A stage on a 1280×720 canvas whose clock moves `ticks` frames (of 1/60 s) per drawing. */
+async function stageFor(content: Content, sim: Sim, biome: 'nebula' | 'ice' = 'nebula'): Promise<{ canvas: HTMLCanvasElement; frame: (ticks?: number) => void }> {
   await page.viewport(1280, 720);
   document.body.style.margin = '0';
   const canvas = document.createElement('canvas');
@@ -54,8 +57,8 @@ async function stageFor(content: Content, sim: Sim, biome: 'nebula' | 'ice' = 'n
   stage.resize(1280, 720);
   return {
     canvas,
-    frame: () => {
-      now += 1000 / 60;
+    frame: (ticks = 1) => {
+      now += (1000 / 60) * ticks;
       stage!.render(sim, 1);
     },
   };
@@ -71,10 +74,20 @@ test('la caída del Núcleo: golpe, onda, estelas, implosión y estallido', asyn
   p.hp = p.stats.maxHp = 1e9;
   p.weapons = [];
   const { canvas, frame } = await stageFor(content, sim);
+  // Every tick is fed (the events), every third is drawn.
+  let behind = 0;
   const tick = () => {
     step(sim, [IDLE]);
     stage!.feed(sim.events, sim.tick);
-    frame();
+    if (++behind >= EVERY) {
+      frame(behind);
+      behind = 0;
+    }
+  };
+  /** Draws the ticks not drawn yet (before a screenshot). */
+  const catchUp = () => {
+    if (behind > 0) frame(behind);
+    behind = 0;
   };
   for (let t = 0; t < 400 && !sim.boss; t++) tick();
   // The Núcleo close by, on screen, and a crowd around for the wave to undo.
@@ -93,8 +106,10 @@ test('la caída del Núcleo: golpe, onda, estelas, implosión y estallido', asyn
   const total = sim.fall!.total;
   const at = () => (sim.fall ? (sim.tick - sim.fall.start) / total : 1);
   const shoot = async (name: string) => {
+    catchUp();
     if (SHOTS) await page.screenshot({ path: `__shots__/${name}.png`, element: canvas });
   };
+  catchUp();
   frame();
   await shoot('core-fall-golpe');
   const until = async (k: number, name: string) => {
@@ -112,6 +127,7 @@ test('la caída del Núcleo: golpe, onda, estelas, implosión y estallido', asyn
   await until(0.985, 'core-fall-aliento');
   while (sim.fall) tick();
   expect(sim.beacon).not.toBeNull();
+  catchUp();
   for (let f = 0; f < 4; f++) frame();
   await shoot('core-fall-estallido');
   for (let t = 0; t < 100; t++) tick();
@@ -137,7 +153,7 @@ test('la Escarcha deja hielo en el suelo y la sonda patina encima', async () => 
   for (let t = 0; t < 150; t++) {
     step(sim, [t < 90 ? IDLE : { ...IDLE, mx: 1, my: 0 }]);
     stage!.feed(sim.events, sim.tick);
-    frame();
+    if (t % EVERY === EVERY - 1) frame(EVERY);
   }
   expect(sim.frost!.patches.length).toBeGreaterThan(5);
   expect(distinctColours(canvas)).toBeGreaterThan(8);
