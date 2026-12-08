@@ -114,6 +114,21 @@ test('un sector abierto no nombra los Núcleos que aún no has visto: solo el su
   expect(page).toHaveTextContent(t.whereLocked([name('hive')], 2));
 });
 
+test('al cargar en frío, un registro que solo existe en lo publicado no se pierde: espera al contenido', async () => {
+  const live = structuredClone(DEFAULT_CONTENT);
+  live.sectors.push({ ...structuredClone(live.sectors[0]!), id: 'sector-nuevo', name: 'Sector Nuevo', season: false });
+  // The published content answers after the progress, as on a reload with nothing cached.
+  const late = () => new Promise<Response>((r) => setTimeout(() => r(jsonResponse(200, { version: 9, content: live })), 600));
+  mockApi({
+    'GET /galaxy/api/codex': () => jsonResponse(200, { ...fresh, sectors: { 'sector-nuevo': { maxSeconds: 30, bossKills: 0 } } }),
+    'GET /galaxy/api/content': late as unknown as () => Response,
+  });
+  renderAt('/codice/sectores/sector-nuevo', routes);
+  // Its own page (with its way back to the section), not the section it would have been sent to.
+  expect(await screen.findByRole('link', { name: 'Volver a Sectores' }, { timeout: 3000 })).toBeInTheDocument();
+  expect(within(screen.getByRole('article')).getByRole('heading', { name: 'Sector Nuevo' })).toBeInTheDocument();
+});
+
 test('la búsqueda solo encuentra lo que has descifrado', async () => {
   open('/codice');
   const box = await screen.findByRole('searchbox', { name: t.searchLabel });

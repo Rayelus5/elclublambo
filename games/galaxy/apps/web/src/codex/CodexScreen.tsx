@@ -4,7 +4,7 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCatalogAlbum } from '../api/catalog';
 import { api } from '../api/client';
-import { useLiveContent } from '../api/content';
+import { useLiveContentState } from '../api/content';
 import { useHangar } from '../api/runs';
 import { ME_KEY, errorText } from '../auth/useMe';
 import { copy } from '../copy/es';
@@ -38,7 +38,7 @@ export function CodexScreen() {
   const progress = useQuery({ queryKey: ['codex'], queryFn: () => api<CodexProgress>('/codex') });
   // What is published (2026-11-16): a sector or a Core retuned from the admin panel reads as it is now; the hangar adds
   // what the live configuration says of each sector (its pay, what opens it).
-  const content = useLiveContent();
+  const { content, settled } = useLiveContentState();
   const hangar = useHangar();
   // The hangar's probes (C2): which ones the account has, its progress towards the rest, their levels and skins.
   const liveSectors = hangar.data?.sectors;
@@ -60,7 +60,7 @@ export function CodexScreen() {
   const [now] = useState(() => Date.now());
   const [reads, setReads] = useState(0);
   const seen = useMemo(() => {
-    if (!p) return null;
+    if (!p || !settled) return null;
     const before = loadSeen(account);
     const ready = CODEX_SECTIONS.filter((s) => !s.live || live[s.live] !== undefined);
     const after = noteOpenBySection(
@@ -69,14 +69,15 @@ export function CodexScreen() {
       now,
     );
     return { marks: after, changed: after !== before, reads };
-  }, [p, entries, live, account, now, reads]);
+  }, [p, settled, entries, live, account, now, reads]);
   useEffect(() => {
     if (seen?.changed) saveSeen(seen.marks, account);
   }, [seen, account]);
   const marks: SeenMarks | null = seen?.marks ?? null;
 
+  // Until the published content has settled the Códice waits: its records, numbers and addresses are the published ones.
   const data = useMemo<CodexData | null>(() => {
-    if (!p) return null;
+    if (!p || !settled) return null;
     const isOpen = (e: { open: (x: CodexProgress) => boolean }) => e.open(p);
     const sections: SectionView[] = CODEX_SECTIONS.map((def) => {
       const list = entries.filter((e) => e.section === def.id);
@@ -84,7 +85,7 @@ export function CodexScreen() {
       return { def, name: own.name, blurb: own.blurb, entries: list, open: list.filter(isOpen).length, fresh: list.filter((e) => marks?.[e.id] && !marks[e.id]!.read).length };
     });
     return { ctx: { content, live }, progress: p, entries, byId: new Map(entries.map((e) => [e.id, e])), sections, isOpen, marks, scale };
-  }, [p, entries, marks, scale, content, live]);
+  }, [p, settled, entries, marks, scale, content, live]);
 
   const sec = seccion ? sectionBySlug(seccion) : undefined;
   const secView = sec ? data?.sections.find((s) => s.def.id === sec.id) : undefined;
