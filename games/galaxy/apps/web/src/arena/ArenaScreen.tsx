@@ -33,8 +33,9 @@ import { copy } from '../copy/es';
 import { useReducedMotion } from '../ui/motion';
 import { announceFor } from './announce';
 import { createBeaconClock, playEvents } from './arena-sfx';
-import { coreRadio, sectorRadio } from '../codex/texts';
-import { BeaconMarker, BossBar, EventMarkers, Radio } from './hud/Overlays';
+import { sectorRadio } from '../codex/texts';
+import { BeaconMarker, BossBar, EventMarkers } from './hud/Overlays';
+import { Comms } from './hud/Comms';
 import { Hud } from './hud/Hud';
 import { LevelUp } from './hud/LevelUp';
 import { PauseMenu } from './hud/PauseMenu';
@@ -54,8 +55,7 @@ import { Dialog } from '../ui/Dialog';
 import { DebugInfo } from './debug/DebugInfo';
 import { DebugPanel } from './debug/DebugPanel';
 import { createRates } from './debug/rates';
-import { createNoticeQueue, noticesFor, type RunNotice as Notice } from './notices';
-import { RunNotice } from './hud/RunNotice';
+import { createComms, noticesFor, radioFor, radioLine } from './notices';
 
 // A run in the browser (GDD §5.1–5.2): the simulation stepped at 60 Hz by a fixed-step loop, drawn by the PixiJS
 // stage, with the React HUD on top. Pause with Escape, P or Start, and automatically when the tab hides or the
@@ -90,7 +90,6 @@ interface Clock {
 
 const HUD_EVERY_MS = 100;
 const END_DELAY_MS = 1500;
-const RADIO_MS = 7000;
 
 const browserClock: Clock = { now: () => performance.now(), schedule: (cb) => requestAnimationFrame(cb) };
 
@@ -130,10 +129,9 @@ export function ArenaScreen({
   const reduced = useReducedMotion();
   const colorVision = usePrefs((p) => p.colorVision);
   const probeGlow = usePrefs((p) => p.probeGlow);
-  // Centre-screen notices (2026-11-16): the run's moments, one at a time; the run's settings turn them off.
+  // PERKINS's channel (lote 1.1, arena/notices.ts): the run's moments and his radio, one card at a time; the run's
+  // settings turn the alerts off (his radio still talks).
   const runNotices = usePrefs((p) => p.runNotices);
-  const [notices] = useState(createNoticeQueue);
-  const [centre, setCentre] = useState<Notice | null>(null);
   const [hud, setHud] = useState<HudSnapshot>(() => hudSnapshot(sim, 0));
   const [camera, setCamera] = useState<Camera | null>(null);
   const [size, setSize] = useState({ w: 1280, h: 720 });
@@ -145,15 +143,23 @@ export function ArenaScreen({
   }, [paused]);
   const [manualAim, setAim] = useState(storedAim);
   const aimRef = useRef(manualAim);
-  // PERKINS's first line, unless this player has heard it (marked as heard once shown, below).
+  // PERKINS's first line, unless this player has heard it (marked as heard below).
   // The first run ever explains the controls; after that, a new sector introduces itself once. The tutorial's first run
   // starts silent: its briefing says the controls, and the coaching talks once the player takes off (tutorial v2).
-  const [radio, setRadio] = useState<string | null>(() => {
+  const [opening] = useState<{ id: string; text: string } | null>(() => {
     if (coached) return null;
-    if (!radioSeen('start')) return copy.arena.radio.start;
+    if (!radioSeen('start')) return { id: 'start', text: copy.arena.radio.start };
     const intro = sectorRadio(run.content, run.sector);
-    return intro && !radioSeen(`sector:${run.sector}`) ? intro : null;
+    return intro && !radioSeen(`sector:${run.sector}`) ? { id: `sector:${run.sector}`, text: intro } : null;
   });
+  const [comms] = useState(() => {
+    const c = createComms();
+    if (opening) c.push([radioLine(opening.text, opening.id)]);
+    return c;
+  });
+  useEffect(() => {
+    if (opening) markRadioSeen(opening.id);
+  }, [opening]);
   const [over, setOver] = useState(false);
   const [announce, setAnnounce] = useState('');
   const [ending, setEnding] = useState<'extracted' | 'died' | null>(null);
@@ -162,10 +168,6 @@ export function ArenaScreen({
   const coachRef = useRef(coached);
   const [coaching, setCoaching] = useState(coached);
   const briefingRef = useRef(coached);
-  const radioRef = useRef<string | null>(null);
-  useEffect(() => {
-    radioRef.current = radio;
-  }, [radio]);
   // The tour's first run starts here (polish phase 3).
   useEffect(() => emitTour('run:started'), []);
   // Friends see «in a run, layer N» while it lasts (plan phase 3).
@@ -251,11 +253,15 @@ export function ArenaScreen({
     if (sim.status === 'running' && !loopRef.current?.paused && !briefingRef.current) dashAsked.current = true;
   }, [sim]);
 
-  const say = useCallback((id: string, text: string) => {
-    if (radioSeen(id)) return;
-    markRadioSeen(id);
-    setRadio(text);
-  }, []);
+  /** PERKINS says a line once per player: it waits its turn on his channel. */
+  const say = useCallback(
+    (id: string, text: string) => {
+      if (radioSeen(id)) return;
+      markRadioSeen(id);
+      comms.push([radioLine(text, id)]);
+    },
+    [comms],
+  );
 
   const pause = useCallback(() => {
     // While the debug mode asks about the test run, the question is the pause (2026-11-16).
@@ -380,19 +386,12 @@ export function ArenaScreen({
       if (debugRef.current) rates.onEvents(events, sim.tick);
       const said = announceFor(events, run.content, seenReactions.current);
       if (said) setAnnounce(said);
-      notices.push(noticesFor(events, 0, run.content, sim.sector.id), Date.now());
+      // The moment's alert first, then his line about it (the radio waits for the alert).
+      comms.push(noticesFor(events, 0, run.content, sim.sector.id));
+      for (const line of radioFor(events, run.content)) say(line.id, line.text);
       for (const e of events) {
         if (e.t === 'layer') musicStinger('layer');
         if (e.t === 'extracted') musicStinger('extract');
-        if (e.t === 'bossSpawn') {
-          const line = coreRadio(run.content, e.boss);
-          if (line) say(`boss:${e.boss}`, line);
-          else say('boss', copy.arena.radio.boss);
-        }
-        else if (e.t === 'beaconOpen') say('beacon', copy.arena.radio.beacon);
-        else if (e.t === 'satellite' && e.what === 'appear') say('satellite', copy.arena.radio.satellite);
-        else if (e.t === 'worldEvent' && e.what === 'appear') say(`event:${e.kind}`, copy.arena.radio.events[e.kind]);
-        else if (e.t === 'layer') say('layer', copy.arena.radio.layer(e.layer));
       }
     };
     onEventsRef.current = onEvents;
@@ -480,7 +479,6 @@ export function ArenaScreen({
     const id = setInterval(() => {
       const h = hudSnapshot(sim, 0);
       setHud(h);
-      setCentre(notices.current(Date.now()));
       setCamera(stageRef.current?.camera() ?? null);
       const s = seen.current;
       if (h.level > s.level) setAnnounce(copy.arena.announce.level(h.level));
@@ -493,7 +491,7 @@ export function ArenaScreen({
       if (h.offer) say('levelup', copy.arena.radio.levelup);
       // The tutorial's coaching (polish phase 3): one line at a time, never over another, each once, and only after the
       // briefing (a line behind it would time out unseen).
-      if (coachRef.current && !briefingRef.current && !radioRef.current) {
+      if (coachRef.current && !briefingRef.current && !comms.radioBusy()) {
         const c = copy.tour.coach;
         const line: [string, string] | null =
           h.hp <= h.maxHp * 0.3 && !radioSeen('coach:lowhp') ? ['coach:lowhp', c.lowHp]
@@ -514,18 +512,7 @@ export function ArenaScreen({
       clearInterval(id);
       setMusicScene({ kind: 'menu' });
     };
-  }, [sim, say, notices]);
-
-  useEffect(() => {
-    if (radio === copy.arena.radio.start) markRadioSeen('start');
-    else if (radio && radio === sectorRadio(run.content, run.sector)) markRadioSeen(`sector:${run.sector}`);
-  }, [radio, run.sector, run.content]);
-
-  useEffect(() => {
-    if (!radio) return;
-    const id = setTimeout(() => setRadio(null), RADIO_MS);
-    return () => clearTimeout(id);
-  }, [radio]);
+  }, [sim, say, comms]);
 
   // The chat sheet does not come into a run: it would take the keyboard and cover the playfield.
   useEffect(() => useUi.getState().closeChat(), []);
@@ -688,10 +675,9 @@ export function ArenaScreen({
         </Dialog>
       ) : null}
       {hud.boss && <BossBar boss={hud.boss} />}
-      {runNotices && hud.status !== 'choosing' ? <RunNotice notice={centre} /> : null}
+      <Comms comms={comms} hidden={hud.status === 'choosing' || paused || briefing || !!asking || !!ending} alertsOff={!runNotices} />
       {hud.beacon && <BeaconMarker beacon={hud.beacon} camera={camera} width={size.w} height={size.h} />}
       <EventMarkers hud={hud} sector={sim.sector.id} content={run.content} camera={camera} width={size.w} height={size.h} />
-      {radio && <Radio text={radio} onClose={() => setRadio(null)} />}
       {briefing ? (
         <Briefing
           onLaunch={() => {

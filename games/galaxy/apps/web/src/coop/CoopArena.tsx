@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddFriendButton } from '../social/AddFriendButton';
 import { hudInsets } from './hud-insets';
 import { announceFor } from '../arena/announce';
-import { createNoticeQueue, noticesFor, type RunNotice as Notice } from '../arena/notices';
-import { RunNotice } from '../arena/hud/RunNotice';
+import { createComms, noticesFor, radioFor, radioLine } from '../arena/notices';
+import { Comms } from '../arena/hud/Comms';
 import { createBeaconClock, playEvents } from '../arena/arena-sfx';
 import { musicStinger, setMusicScene, startMusic } from '../audio/music';
 import { deepLayer, runScene } from '../audio/music/state';
@@ -15,7 +15,8 @@ import { PauseMenu } from '../arena/hud/PauseMenu';
 import { DASH_BUTTONS, dashWaits, emptyInput, mouseCode, pointerAngle, readInput } from '../arena/input';
 import { actionOf, isAction } from '../settings/keybinds';
 import { createLockstep, type Lockstep } from '../arena/lockstep';
-import { arenaZoom, manualAim as storedAim, setManualAim } from '../arena/settings';
+import { arenaZoom, manualAim as storedAim, markRadioSeen, radioSeen, setManualAim } from '../arena/settings';
+import { sectorRadio } from '../codex/texts';
 import { useWheelZoom } from '../arena/zoom';
 import type { Camera } from '../arena/stage/camera';
 import { createStage, type Stage } from '../arena/stage/stage';
@@ -342,10 +343,18 @@ function CoopWorld({
   const colorVision = usePrefs((p) => p.colorVision);
   const probeGlow = usePrefs((p) => p.probeGlow);
   const [hud, setHud] = useState<HudSnapshot>(() => hudSnapshot(sim, slot));
-  // Centre-screen notices (2026-11-16): mine (my pickups, my Static) and the run's.
+  // PERKINS's channel (lote 1.1, arena/notices.ts): the run's alerts (mine: my pickups, my Static) and his radio, as in
+  // solo. Each radio line once per player; staff watching get the alerts, never his lines.
   const runNotices = usePrefs((p) => p.runNotices);
-  const [notices] = useState(createNoticeQueue);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [comms] = useState(createComms);
+  const say = useCallback(
+    (id: string, text: string) => {
+      if (viewer || radioSeen(id)) return;
+      markRadioSeen(id);
+      comms.push([radioLine(text, id)]);
+    },
+    [comms, viewer],
+  );
   const [camera, setCamera] = useState<Camera | null>(null);
   const [size, setSize] = useState({ w: 1280, h: 720 });
   const [menu, setMenu] = useState(false);
@@ -406,7 +415,7 @@ function CoopWorld({
   // The world: stage and the lockstep loop.
   useEffect(() => {
     let disposed = false;
-    const onEvents = (events: readonly SimEvent[]) => {
+    const onEvents = (events: readonly SimEvent[], live: boolean) => {
       stageRef.current?.feed(events, sim.tick);
       playEvents(events, slot);
       // The music's stingers (plan «banda sonora»): a new layer, the extraction (never for staff watching).
@@ -418,7 +427,11 @@ function CoopWorld({
       }
       const said = announceFor(events, start.content, seenReactions.current, slot);
       if (said) setAnnounce(said);
-      notices.push(noticesFor(events, slot, start.content, sim.sector.id), Date.now());
+      // Only at the live edge: what a reconnect replays already happened (the alert first, then his line about it).
+      if (live) {
+        comms.push(noticesFor(events, slot, start.content, sim.sector.id));
+        for (const line of radioFor(events, start.content)) say(line.id, line.text);
+      }
     };
     let wentLive = false;
     // The beacon's chimes and its countdown's ticks (plan del lote 1.1): silent while catching up, so none are owed.
@@ -436,10 +449,16 @@ function CoopWorld({
         if (!wentLive && ((sim.tick >= 1 && closed.current - sim.tick <= LIVE_EDGE) || over)) {
           wentLive = true;
           onLive?.();
+          // PERKINS's opening, as in solo: the controls the first time ever, else a new sector's line once.
+          if (!over) {
+            const intro = sectorRadio(start.content, start.sector);
+            if (!radioSeen('start')) say('start', copy.arena.radio.start);
+            else if (intro) say(`sector:${start.sector}`, intro);
+          }
         }
         // My world's hash for the referee (phase 6c), only near the live edge (not while catching up).
         if (sim.tick % COOP_SUM_EVERY === 0 && closed.current - sim.tick < COOP_SUM_EVERY) send({ t: 'sum', tick: sim.tick, h: stateHash(sim) });
-        if (sim.events.length) onEvents(sim.events);
+        if (sim.events.length) onEvents(sim.events, closed.current - sim.tick <= LIVE_EDGE + 8);
         if (sim.status === 'dead' || sim.status === 'extracted') {
           loop.stop();
           setEnding(sim.status === 'extracted' ? 'extracted' : 'died');
@@ -514,7 +533,6 @@ function CoopWorld({
   // The HUD a few times per second; friends see the layer.
   useEffect(() => {
     const id = setInterval(() => {
-      setNotice(notices.current(Date.now()));
       const h = hudSnapshot(sim, slot);
       hudRef.current = h;
       setHud(h);
@@ -524,6 +542,8 @@ function CoopWorld({
         const scene = runScene({ hp: h.hp, maxHp: h.maxHp, phase: h.phase, layer: h.layer, status: h.status, boss: h.boss ? { phase: h.boss.phase } : null }, sim.sector.biome, deepLayer(sim), false);
         if (scene) setMusicScene(scene);
       }
+      // My first cards ever (M7c): PERKINS says what they are, once.
+      if (h.offer) say('levelup', copy.arena.radio.levelup);
       watch(spectateTarget(h, slot, watchingRef.current));
       setCamera(stageRef.current?.camera() ?? null);
       setBehind(loopRef.current?.behind() ?? 0);
@@ -540,7 +560,7 @@ function CoopWorld({
       clearInterval(id);
       if (!viewer) setMusicScene({ kind: 'menu' });
     };
-  }, [sim, slot, watch, viewer, notices]);
+  }, [sim, slot, watch, viewer, say]);
   useEffect(() => {
     useLive.getState().setRun({ layer: hud.layer });
   }, [hud.layer]);
@@ -778,7 +798,7 @@ function CoopWorld({
       ) : null}
       <TeamPanel hud={hud} players={start.players} slot={slot} />
       {hud.boss && <BossBar boss={hud.boss} />}
-      {runNotices ? <RunNotice notice={notice} /> : null}
+      <Comms comms={comms} hidden={!!ending} alertsOff={!runNotices} />
       {hud.beacon && <BeaconMarker beacon={hud.beacon} camera={camera} width={size.w} height={size.h} />}
       <EventMarkers hud={hud} sector={sim.sector.id} camera={camera} width={size.w} height={size.h} />
       <CoopMarks marks={marks} camera={camera} width={size.w} height={size.h} players={start.players} me={slot} />
