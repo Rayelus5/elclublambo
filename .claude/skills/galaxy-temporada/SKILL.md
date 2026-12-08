@@ -66,7 +66,7 @@ pnpm -C games/galaxy exec vitest run --project unit packages/shared/test/launch-
 ```
 Comprueba que todo vale sobre lo anterior, que la ficha vale (fechas a medianoche de Madrid, anomalía existente, árbol de laboratorio dentro del presupuesto con el árbol permanente, regalos de temporada bien puestos y rangos de puestos en orden), los eventos dentro de alguna temporada y los ids de misión únicos. Que cada pieza, sonda o galaxia regalada exista y se pueda hacer lo comprueba `check-config` contra lo vivo. El test reconstruye lo vivo desde las carpetas; la comprobación contra lo vivo de verdad es `check-config` (acepta la ficha bajo `temporada`, la que pone `scripts/ops-bundle.mjs`).
 
-Si la temporada cambia de tema, revisa también los textos fijos: «Temporada 1 · La Señal» en `apps/web/src/codex/entries.ts`, PERKINS en `es.ts` y el sector de temporada (`sectors.season`). Eso es un PR de código aparte, con sus tests.
+Si la temporada cambia de tema, revisa también los textos fijos: su capítulo de la Crónica en `apps/web/src/codex/chapters.ts` (título propio y la etiqueta «Temporada N», ligado al id de la temporada; su texto también en `docs/LORE.md`), PERKINS en `es.ts` y el sector de temporada (`sectors.season`). Pueden ir en el PR de la carpeta, con sus tests, igual que su nota de versión: con la fecha del primer día, sale sola ese día a las 00:00 (CONTENIDO B7, «Notas programadas»).
 
 ## 5. Entrega
 

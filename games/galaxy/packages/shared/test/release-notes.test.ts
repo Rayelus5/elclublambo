@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { compareVersions, LAST_BETA_NOTE, nextNoteVersion, noteShelf, readSinceBeta, RELEASE_NOTES, releaseNoteSchema, versionLabel } from '../src';
+import { compareVersions, LAST_BETA_NOTE, nextNoteVersion, noteOut, notesOut, noteShelf, readSinceBeta, RELEASE_NOTES, releaseNoteSchema, versionLabel } from '../src';
 
 // «Notas de versión» (plan «notas de versión»): what changed in the game, version by version, from the open beta on.
 // The notes written in the code must be valid, in order (the newest first) and never repeat an id or a version.
@@ -54,6 +54,44 @@ describe('las categorías y la numeración', () => {
     // The new ones still come after the beta's, as numbers.
     expect(compareVersions('27.01', '1.40')).toBeGreaterThan(0);
     expect(compareVersions('27.10', '27.09')).toBeGreaterThan(0);
+  });
+});
+
+// Scheduled notes (lote 1.1, PR7): a note dated ahead ships in a deploy and stays hidden until its day starts in Madrid,
+// so the 27.01 announcing Season 3 appears on 1 January by itself.
+describe('las notas con fecha futura', () => {
+  const note = (id: string, version: string, date: string) => ({ id, version, date, title: `Nota ${version}`, summary: '', items: [{ kind: 'nuevo' as const, text: 'Algo' }] });
+  const list = [note('v27-01-x', '27.01', '2027-01-01'), note('v1-1-x', '1.1', '2026-12-08'), note('v1-0-x', '1.0', '2026-12-05')];
+
+  test('salen el día de su fecha a las 00:00 de Madrid, ni un minuto antes', () => {
+    // 31/12 at 23:59:59 in Madrid (22:59:59Z): still hidden; at 00:00 (23:00Z), out.
+    expect(noteOut(list[0]!, new Date('2026-12-31T22:59:59.999Z'))).toBe(false);
+    expect(noteOut(list[0]!, new Date('2026-12-31T23:00:00.000Z'))).toBe(true);
+    expect(noteOut(list[0]!, new Date('2027-03-01T10:00:00.000Z'))).toBe(true);
+    // Summer time: the day starts at 22:00Z the day before.
+    expect(noteOut(note('v27-30-x', '27.30', '2027-07-01'), new Date('2027-06-30T21:59:59.000Z'))).toBe(false);
+    expect(noteOut(note('v27-30-x', '27.30', '2027-07-01'), new Date('2027-06-30T22:00:00.000Z'))).toBe(true);
+  });
+
+  test('los jugadores solo leen las que ya han salido, en su orden', () => {
+    expect(notesOut(list, new Date('2026-12-20T12:00:00.000Z')).map((n) => n.id)).toEqual(['v1-1-x', 'v1-0-x']);
+    expect(notesOut(list, new Date('2027-01-01T00:30:00.000+01:00')).map((n) => n.id)).toEqual(['v27-01-x', 'v1-1-x', 'v1-0-x']);
+    expect(notesOut(list, new Date('2026-12-06T12:00:00.000Z')).map((n) => n.id)).toEqual(['v1-0-x']);
+  });
+
+  test('las del código con fecha futura nunca son de la beta', () => {
+    const ahead = RELEASE_NOTES.filter((n) => !noteOut(n, new Date('2026-12-08T12:00:00.000Z')));
+    for (const n of ahead) expect(noteShelf(n).kind, n.id).toBe('month');
+  });
+
+  // Season 3 «El Gran Frío» starts on 1 January 2027 at 00:00 in Madrid: its note is the year's first, 27.01.
+  test('la 27.01 anuncia la Temporada 3 y sale sola el 1 de enero', () => {
+    const n = RELEASE_NOTES.find((x) => x.version === '27.01')!;
+    expect(n).toMatchObject({ id: 'v27-01-gran-frio', date: '2027-01-01' });
+    expect(nextNoteVersion(RELEASE_NOTES.filter((x) => x !== n).map((x) => x.version), n.date)).toBe('27.01');
+    expect(noteOut(n, new Date('2026-12-31T22:59:59.999Z'))).toBe(false);
+    expect(noteOut(n, new Date('2026-12-31T23:00:00.000Z'))).toBe(true);
+    expect(n.items.map((i) => i.text).join(' ')).toMatch(/El Gran Frío/);
   });
 });
 

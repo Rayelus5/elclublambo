@@ -1,0 +1,796 @@
+{
+  "skins": [
+    {
+      "id": "skin-lumen-chatarra",
+      "name": "Lumen de chatarra",
+      "rarity": "common",
+      "source": "reward",
+      "hint": "25 incursiones con Lumen",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-bastion-chatarra",
+      "name": "Bastión de chatarra",
+      "rarity": "common",
+      "source": "reward",
+      "hint": "25 incursiones con Bastión",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-spark-chatarra",
+      "name": "Chispa de chatarra",
+      "rarity": "common",
+      "source": "reward",
+      "hint": "25 incursiones con Chispa",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-sentinel-chatarra",
+      "name": "Vigía de chatarra",
+      "rarity": "common",
+      "source": "reward",
+      "hint": "25 incursiones con Vigía",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-anchor-chatarra",
+      "name": "Áncora de chatarra",
+      "rarity": "common",
+      "source": "reward",
+      "hint": "25 incursiones con Áncora",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-prism-chatarra",
+      "name": "Prisma de chatarra",
+      "rarity": "common",
+      "source": "reward",
+      "hint": "25 incursiones con Prisma",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-comet-chatarra",
+      "name": "Cometa de chatarra",
+      "rarity": "common",
+      "source": "reward",
+      "hint": "25 incursiones con Cometa",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-echo-chatarra",
+      "name": "Eco de chatarra",
+      "rarity": "common",
+      "source": "reward",
+      "hint": "25 incursiones con Eco",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-lumen-coral",
+      "name": "Lumen de coral",
+      "rarity": "rare",
+      "source": "reward",
+      "hint": "Se gana en eventos y en el Catálogo",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-bastion-coral",
+      "name": "Bastión de coral",
+      "rarity": "rare",
+      "source": "reward",
+      "hint": "Se gana en eventos y en el Catálogo",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-spark-coral",
+      "name": "Chispa de coral",
+      "rarity": "rare",
+      "source": "reward",
+      "hint": "Se gana en eventos y en el Catálogo",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-sentinel-coral",
+      "name": "Vigía de coral",
+      "rarity": "rare",
+      "source": "reward",
+      "hint": "Se gana en eventos y en el Catálogo",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-anchor-coral",
+      "name": "Áncora de coral",
+      "rarity": "rare",
+      "source": "reward",
+      "hint": "Se gana en eventos y en el Catálogo",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-prism-coral",
+      "name": "Prisma de coral",
+      "rarity": "rare",
+      "source": "reward",
+      "hint": "Se gana en eventos y en el Catálogo",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-comet-coral",
+      "name": "Cometa de coral",
+      "rarity": "rare",
+      "source": "reward",
+      "hint": "Se gana en eventos y en el Catálogo",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-echo-coral",
+      "name": "Eco de coral",
+      "rarity": "rare",
+      "source": "reward",
+      "hint": "Se gana en eventos y en el Catálogo",
+      "enabled": true,
+      "animated": false
+    },
+    {
+      "id": "skin-lumen-aurora",
+      "name": "Lumen aurora",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Ruta de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-bastion-aurora",
+      "name": "Bastión aurora",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Ruta de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-spark-aurora",
+      "name": "Chispa aurora",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Ruta de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-sentinel-aurora",
+      "name": "Vigía aurora",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Ruta de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-anchor-aurora",
+      "name": "Áncora aurora",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Ruta de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-prism-aurora",
+      "name": "Prisma aurora",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Ruta de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-comet-aurora",
+      "name": "Cometa aurora",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Ruta de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-echo-aurora",
+      "name": "Eco aurora",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Ruta de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-lumen-leyenda",
+      "name": "Lumen leyenda",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusivo de la tienda, en la pestaña Estilo",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-bastion-leyenda",
+      "name": "Bastión leyenda",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusivo de la tienda, en la pestaña Estilo",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-spark-leyenda",
+      "name": "Chispa leyenda",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusivo de la tienda, en la pestaña Estilo",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-sentinel-leyenda",
+      "name": "Vigía leyenda",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusivo de la tienda, en la pestaña Estilo",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-anchor-leyenda",
+      "name": "Áncora leyenda",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusivo de la tienda, en la pestaña Estilo",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-prism-leyenda",
+      "name": "Prisma leyenda",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusivo de la tienda, en la pestaña Estilo",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-comet-leyenda",
+      "name": "Cometa leyenda",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusivo de la tienda, en la pestaña Estilo",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-echo-leyenda",
+      "name": "Eco leyenda",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusivo de la tienda, en la pestaña Estilo",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-lumen-navidad",
+      "name": "Lumen de Navidad",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Navidad",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-bastion-navidad",
+      "name": "Bastión de Navidad",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Navidad",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-spark-navidad",
+      "name": "Chispa de Navidad",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Navidad",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-sentinel-navidad",
+      "name": "Vigía de Navidad",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Navidad",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-anchor-navidad",
+      "name": "Áncora de Navidad",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Navidad",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-prism-navidad",
+      "name": "Prisma de Navidad",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Navidad",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-comet-navidad",
+      "name": "Cometa de Navidad",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Navidad",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-echo-navidad",
+      "name": "Eco de Navidad",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Navidad",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-lumen-fuego",
+      "name": "Lumen de fuego",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Fuego",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-bastion-fuego",
+      "name": "Bastión de fuego",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Fuego",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-spark-fuego",
+      "name": "Chispa de fuego",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Fuego",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-sentinel-fuego",
+      "name": "Vigía de fuego",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Fuego",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-anchor-fuego",
+      "name": "Áncora de fuego",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Fuego",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-prism-fuego",
+      "name": "Prisma de fuego",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Fuego",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-comet-fuego",
+      "name": "Cometa de fuego",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Fuego",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-echo-fuego",
+      "name": "Eco de fuego",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Fuego",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-lumen-agua",
+      "name": "Lumen de agua",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Agua",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-bastion-agua",
+      "name": "Bastión de agua",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Agua",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-spark-agua",
+      "name": "Chispa de agua",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Agua",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-sentinel-agua",
+      "name": "Vigía de agua",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Agua",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-anchor-agua",
+      "name": "Áncora de agua",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Agua",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-prism-agua",
+      "name": "Prisma de agua",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Agua",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-comet-agua",
+      "name": "Cometa de agua",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Agua",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-echo-agua",
+      "name": "Eco de agua",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Agua",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-lumen-galaxia",
+      "name": "Lumen de galaxia",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Galáctico",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-bastion-galaxia",
+      "name": "Bastión de galaxia",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Galáctico",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-spark-galaxia",
+      "name": "Chispa de galaxia",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Galáctico",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-sentinel-galaxia",
+      "name": "Vigía de galaxia",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Galáctico",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-anchor-galaxia",
+      "name": "Áncora de galaxia",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Galáctico",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-prism-galaxia",
+      "name": "Prisma de galaxia",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Galáctico",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-comet-galaxia",
+      "name": "Cometa de galaxia",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Galáctico",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-echo-galaxia",
+      "name": "Eco de galaxia",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Galáctico",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-lumen-carbono",
+      "name": "Lumen de carbono",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Carbono",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-bastion-carbono",
+      "name": "Bastión de carbono",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Carbono",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-spark-carbono",
+      "name": "Chispa de carbono",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Carbono",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-sentinel-carbono",
+      "name": "Vigía de carbono",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Carbono",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-anchor-carbono",
+      "name": "Áncora de carbono",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Carbono",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-prism-carbono",
+      "name": "Prisma de carbono",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Carbono",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-comet-carbono",
+      "name": "Cometa de carbono",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Carbono",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-echo-carbono",
+      "name": "Eco de carbono",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Carbono",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-lumen-rubi",
+      "name": "Lumen de rubí",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Rubí",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-bastion-rubi",
+      "name": "Bastión de rubí",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Rubí",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-spark-rubi",
+      "name": "Chispa de rubí",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Rubí",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-sentinel-rubi",
+      "name": "Vigía de rubí",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Rubí",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-anchor-rubi",
+      "name": "Áncora de rubí",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Rubí",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-prism-rubi",
+      "name": "Prisma de rubí",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Rubí",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-comet-rubi",
+      "name": "Cometa de rubí",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Rubí",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-echo-rubi",
+      "name": "Eco de rubí",
+      "rarity": "legendary",
+      "source": "shop",
+      "hint": "Exclusiva del Pack Rubí",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-lumen-escarcha",
+      "name": "Lumen escarcha",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Tienda de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-bastion-escarcha",
+      "name": "Bastión escarcha",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Tienda de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-spark-escarcha",
+      "name": "Chispa escarcha",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Tienda de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-sentinel-escarcha",
+      "name": "Vigía escarcha",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Tienda de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-anchor-escarcha",
+      "name": "Áncora escarcha",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Tienda de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-prism-escarcha",
+      "name": "Prisma escarcha",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Tienda de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-comet-escarcha",
+      "name": "Cometa escarcha",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Tienda de temporada",
+      "enabled": true,
+      "animated": true
+    },
+    {
+      "id": "skin-echo-escarcha",
+      "name": "Eco escarcha",
+      "rarity": "epic",
+      "source": "reward",
+      "hint": "Tienda de temporada",
+      "enabled": true,
+      "animated": true
+    }
+  ]
+}

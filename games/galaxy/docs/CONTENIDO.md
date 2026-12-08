@@ -351,6 +351,7 @@ Un id nunca se reutiliza ni cambia de significado:
 - `deep-scan` tiene que seguir en `gacha.banners`: el esquema no lo exige, pero `check-config` y el test sí.
 - Los avisos, la anomalía y los potenciadores van en el popup de Noticias, nunca sueltos por la pantalla.
 - **Notas de versión:** lo que se publica por configuración no pasa por un despliegue. Si el jugador lo nota (un evento, una temporada, armas o sectores nuevos), añade su cambio a la nota de versión en `packages/shared/src/notes/entries.ts` en el PR que prepara la carpeta, o pide al propietario que lo anuncie desde Administración, en Notas de versión, al publicar.
+- **Notas programadas** (lote 1.1, 2026-12-08): una nota con fecha futura (del código o del panel) llega con el despliegue pero los jugadores no la ven hasta las 00:00 de Madrid de ese día (`noteOut` en `notes/schema.ts`); el panel la marca «Programada». Así la nota de una temporada que empieza el día 1 va en el PR de su carpeta con esa fecha (la `27.01` de la Temporada 3). La portada (`apps/landing`) es HTML compilado: la enseña desde el primer despliegue a partir de ese día.
 
 ### B8. Temporada
 
@@ -414,7 +415,7 @@ Un id nunca se reutiliza ni cambia de significado:
 - El factor se guarda al empezar la incursión (`runs.sector_factor`): cambiarlo no toca las que están en marcha.
 - En la simulación, el botín en bruto por minuto sigue siendo el mismo en todos los sectores (±15 %, `calibration.test.ts`); la diferencia la pone el servidor al pagar.
 
-**Textos fijos:** «Temporada 1 · La Señal» en `codex/entries.ts` y «Beta Abierta» en `es.ts`.
+**Textos fijos:** el capítulo de cada temporada en la Crónica del Códice (`codex/chapters.ts`, ligado por el id de la temporada: título propio, como «El Gran Frío», y la etiqueta «Temporada 3»; se abre al empezar, `seasonStarted`), su capítulo en `docs/LORE.md` y «Beta Abierta» en `es.ts`.
 
 **El núcleo de temporada del laboratorio** (el `lab` de la ficha; antes `lab.season`) es un segundo árbol, aparte del permanente (`lab.nodes`). El árbol permanente nuevo tiene que caber con el de cada temporada que aún corre:
 - Sus niveles se guardan por `season.id` (`galaxy.lab_season_nodes`). Con un id nuevo empieza vacío, y entre temporadas ni se ve ni da nada.

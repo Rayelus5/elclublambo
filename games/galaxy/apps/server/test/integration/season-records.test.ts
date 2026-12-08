@@ -185,6 +185,19 @@ describe('la CLI de temporadas', () => {
     expect(bad.code).toBe(1);
     expect(bad.out).toContain('season_anomaly_unknown');
   });
+
+  // Lote 1.1 (PR7): a season with a new anomaly travels with the content that brings it (Season 3 and Escarcha). The
+  // record is imported after the batch's keys are published, so it is checked over what they would leave live.
+  test('check-config comprueba la temporada sobre lo que deja el lote: la anomalía nueva de su content vale', async () => {
+    const anomalies = parseConfig('content', {}).anomalies;
+    const content = { anomalies: [...anomalies, { ...anomalies[0]!, id: 't-frio', name: 'Frío de prueba' }] };
+    const season = { ...record('t-frio', '2094-01-31T23:00:00.000Z', '2094-02-28T23:00:00.000Z'), rules: { anomaly: 't-frio' } };
+    const alone = await cli(['check-config', file('solo.json', { temporada: season })]);
+    expect(alone.out).toContain('season_anomaly_unknown');
+    const batch = await cli(['check-config', file('lote.json', { content, temporada: season })]);
+    expect(batch.out).not.toContain('season_anomaly_unknown');
+    expect(batch.out).toContain('Temporada t-frio');
+  });
 });
 
 describe('corregir una temporada programada (season-patch)', () => {

@@ -110,6 +110,22 @@ export function readSinceBeta(seen: string | null | undefined): string | null {
   return compareVersions(seen, LAST_BETA_NOTE) >= 0 ? '1.0' : null;
 }
 
+const madridDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/**
+ * Whether a note is out at `now` (lote 1.1, PR7): one dated ahead ships with a deploy and stays hidden from the players
+ * until its day starts in Madrid, so a season's note (the 27.01 of Season 3, 1 January) appears with it by itself. The
+ * admin panel still lists it.
+ */
+export function noteOut(note: { date: string }, now: Date): boolean {
+  return note.date <= madridDay.format(now);
+}
+
+/** The notes the players read at `now`: those already out, in the order given. */
+export function notesOut<T extends { date: string }>(notes: readonly T[], now: Date): T[] {
+  return notes.filter((n) => noteOut(n, now));
+}
+
 /** A version as the players read it: «v1.22», «v27.01». */
 export const versionLabel = (version: string): string => `v${version}`;
 
