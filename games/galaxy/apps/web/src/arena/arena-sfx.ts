@@ -179,6 +179,43 @@ export function playEvents(events: readonly SimEvent[], me = 0): void {
           const d = e.ticks / 60;
           tone('fuse', 0.3, (a, t) => [0, 0.4, 0.65, 0.82, 0.93].forEach((f) => blip(a, t + f * d, 1250, 1150, 0.05, 0.028)));
         }
+        // Lote 1.1 (SIM 1.23.0): each new attack of a Núcleo has its own warning sound. A pulse: a deep hum that sinks
+        // while it gathers, then a whoosh that rushes in.
+        if (e.kind === 'gravity') {
+          const gather = (e.arc ?? 0) / 60;
+          tone('well', 0.5, (a, t) => {
+            blip(a, t, 140, 55, Math.max(0.3, gather + 0.2), 0.07, 'sine');
+            hiss(a, t + gather, 300, 2600, 0.45, 0.06, 1.4, 0.3);
+          });
+        }
+        // Replicas: a shimmer, one ghostly note for each of them, rising.
+        if (e.kind === 'shadows')
+          tone('shadows', 0.4, (a, t) => {
+            hiss(a, t, 5200, 2600, 0.22, 0.04, 6);
+            for (let k = 0; k <= (e.count ?? 2); k++) blip(a, t + k * 0.07, 520 + k * 130, 500 + k * 130, 0.18, 0.025, 'triangle');
+          });
+        // A cross: an electric charge that climbs until it fires.
+        if (e.kind === 'cross') {
+          const d = e.ticks / 60;
+          tone('cross', 0.5, (a, t) => {
+            blip(a, t, 180, 720, Math.max(0.2, d), 0.03, 'sawtooth');
+            hiss(a, t + d * 0.6, 1200, 5200, d * 0.4 + 0.05, 0.04, 3, d * 0.35);
+          });
+        }
+        // A rain: a target's quick double ping (one for a burst of them).
+        if (e.kind === 'rain')
+          tone('rain', 0.18, (a, t) => {
+            blip(a, t, 1650, 1600, 0.04, 0.025, 'sine');
+            blip(a, t + 0.06, 1950, 1900, 0.04, 0.02, 'sine');
+          });
+        break;
+      case 'bossCombo':
+        // Lote 1.1: a Núcleo chains two attacks: two hard stabs, the second higher.
+        tone('combo', 0.4, (a, t) => {
+          blip(a, t, 330, 300, 0.09, 0.06, 'square');
+          blip(a, t + 0.09, 495, 470, 0.14, 0.06, 'square');
+          hiss(a, t + 0.09, 2400, 900, 0.16, 0.04, 2);
+        });
         break;
       case 'blast':
         // It goes off: a deep thump, a crack and a rumble of debris.

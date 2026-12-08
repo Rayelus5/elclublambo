@@ -1781,6 +1781,12 @@
   .hud-boss-name { display: block; font: 400 20px var(--font-display); color: var(--color-ink); text-shadow: 0 3px 0 rgb(0 0 0 / .6); margin: 2px 0 6px; }
   .hud-boss-bar { height: 14px; border-radius: 7px; background: var(--color-panel-lip); border: 2px solid rgb(255 77 109 / .4); overflow: hidden; }
   .hud-boss-bar i { display: block; height: 100%; width: var(--p); background: linear-gradient(90deg, var(--color-nova-lip), var(--color-static)); transition: width .2s ease; }
+  /* Lote 1.1 (SIM 1.23.0): «¡Combo!» while a Núcleo chains two attacks, a hot chip on the right of its bar's top line
+     that pops in and glows; with reduced motion it just shows. */
+  .atk-combo { position: absolute; right: 0; top: -2px; padding: 1px 10px; border-radius: 999px; background: var(--color-static); color: #fff; font: 400 14px var(--font-display); letter-spacing: .04em; box-shadow: 0 3px 0 var(--color-nova-lip), 0 0 14px rgb(255 77 109 / .65); text-shadow: 0 2px 0 rgb(0 0 0 / .35); animation: atk-combo-in .22s cubic-bezier(.3, 1.6, .5, 1) both, atk-combo-glow .5s ease-in-out .22s infinite alternate; }
+  @keyframes atk-combo-in { from { transform: scale(.4); opacity: 0; } }
+  @keyframes atk-combo-glow { to { box-shadow: 0 3px 0 var(--color-nova-lip), 0 0 22px rgb(255 77 109 / .95); } }
+  :where(:root[data-motion='reduced']) { .atk-combo { animation: none; } }
   /* Lote 1.1: a Núcleo's fall. Its bar turns to light and drains as the Núcleo fills with white, under «Núcleo purgado»;
      once it bursts the bar fades out. */
   .cine-fall .cine-fall-title { color: #fff; text-shadow: 0 0 10px rgb(255 255 255 / .9), 0 2px 0 rgb(0 0 0 / .6); }

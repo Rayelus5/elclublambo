@@ -11,6 +11,12 @@ export function BossBar({ boss }: { boss: NonNullable<HudSnapshot['boss']> }) {
     <div className="hud-boss" role="group" aria-label={`${boss.title}: ${boss.name}`}>
       <span className="hud-boss-title">{boss.title}</span>
       <b className="hud-boss-name">{boss.name}</b>
+      {/* Lote 1.1: while it chains two attacks, a chip on its bar says so. */}
+      {boss.combo ? (
+        <span className="atk-combo" role="status">
+          {copy.arena.combo}
+        </span>
+      ) : null}
       <div className="hud-boss-bar" role="progressbar" aria-label={boss.name} aria-valuemin={0} aria-valuemax={Math.round(boss.maxHp)} aria-valuenow={Math.round(boss.hp)} style={{ '--p': `${p}%` } as CSSProperties}>
         <i />
       </div>

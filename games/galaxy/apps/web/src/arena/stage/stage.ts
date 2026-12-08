@@ -18,7 +18,7 @@ import { CHUNK, terrainAt } from './terrain';
 import { mateMarkers } from './mates';
 import { createInsetsGlide, type Insets } from './edge';
 import { type Warning, warningFrom, warningProgress } from './warnings';
-import { drawCoreBeam, drawCoreWarning, isCoreWarning } from './core-attacks';
+import { drawCoreBeam, drawCoreWarning, isCoreWarning, replicaAt } from './core-attacks';
 import { type HitTone, hitboxShapes } from './hitboxes';
 import { type AnomalyMark, drawAnomaly, GLITCH_CYAN, GLITCH_LILAC, GLITCH_MAGENTA, GLITCH_RED, landingAlpha, splitOffset, SPLIT_S, TEAR_GAP } from './anomaly';
 import { coneEdge, createRayTextures, rayEnvelope, rayReach } from './beams';
@@ -463,6 +463,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   const bountyPool = new SpritePool(eventMarks);
   // The hazards' meteors falling onto their circles (over the enemies), in their sector's look.
   const meteorPool = new SpritePool(eventMarks);
+  /** Lote 1.1: the ghosts of a Núcleo's replicas while they take aim (its own sprite, faint and violet). */
+  const replicaPool = new SpritePool(ghostLayer);
   let sectorId = 'outer-nebula';
   const ghostSprites: Sprite[] = [];
   /** Dashes being drawn: a quirk's jump glides from where it took off; every dash leaves afterimages. */
@@ -748,9 +750,10 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   }
 
   /** `now`: simulation time in ticks, with the frame's fraction (warnings wait while the simulation stops). */
-  function drawWarnings(now: number): void {
+  function drawWarnings(now: number, sim: Sim): void {
     warnings.clear();
     let meteors = 0;
+    let replicas = 0;
     for (let i = warns.length - 1; i >= 0; i--) {
       const wv = warns[i]!;
       const k = warningProgress(wv, now);
@@ -762,7 +765,26 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       // A charge and a lance warn with their line; a blink, like a blast, with the circle where it lands. A Core's laser
       // and closing ring (Nov plan B4) draw their own.
       if (isCoreWarning(wv)) {
-        drawCoreWarning(warnings, wv, k, pulse);
+        drawCoreWarning(warnings, wv, k, pulse, opts.reduced ? 0 : clock);
+        // Lote 1.1: a replica is the Núcleo's own sprite, faint and violet, fading in where it stands.
+        if (wv.kind === 'shadows' && sim.boss) {
+          const id = enemySprite(sim, sim.boss.index);
+          const box = atlas.box(id);
+          const zoom = box ? bossScale(box, sim.enemies.radius[sim.boss.index]!, cam?.zoom ?? 1) : 1;
+          for (let j = 0; j < wv.count; j++) {
+            const at = replicaAt(wv, j);
+            const r = replicaPool.at(replicas++);
+            r.texture = atlas.frames[id]![frameOf(id, j * 0.5)]!;
+            if (box) {
+              const an = bossAnchor(atlas.defs[id]!, box);
+              r.anchor.set(an.x, an.y);
+            } else r.anchor.set(0.5);
+            r.scale.set(zoom);
+            r.position.set(Math.round(at.x), Math.round(at.y));
+            r.tint = 0xb39dff;
+            r.alpha = opts.reduced ? 0.55 : 0.3 + 0.35 * k + 0.1 * Math.sin(clock * 20 + j);
+          }
+        }
       } else if (wv.kind === 'charge' || wv.kind === 'lance') {
         const a = wv.angle * STEP_RAD;
         const ex = wv.x + Math.cos(a) * wv.radius;
@@ -796,6 +818,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       }
     }
     meteorPool.hideFrom(new Uint8Array(Math.max(1, meteors)).fill(1), meteors);
+    replicaPool.hideFrom(new Uint8Array(Math.max(1, replicas)).fill(1), replicas);
   }
 
   function drawEnemies(sim: Sim, alpha: number): void {
@@ -1901,7 +1924,9 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
             fx.shake(5);
             break;
           case 'bossDown':
-            // Lote 1.1: the killing blow starts the Núcleo's fall (core-fall.ts); it bursts at `coreBurst`.
+            // Lote 1.1: the killing blow starts the Núcleo's fall (core-fall.ts); it bursts at `coreBurst`. What was
+            // warned is gone with it (sim systems/fall.ts): its replicas, its well, its marks.
+            warns.length = 0;
             fall.feed(e);
             fx.shake(7);
             break;
@@ -2032,7 +2057,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       drawProps(sim, alpha);
       drawAreas(sim);
       lastTick = sim.tick;
-      drawWarnings(sim.tick + alpha);
+      drawWarnings(sim.tick + alpha, sim);
       drawCoreBeam(beams, sim, opts.reduced, clock);
       drawEnemies(sim, alpha);
       drawPickups(sim, alpha, c);

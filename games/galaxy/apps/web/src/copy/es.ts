@@ -4736,6 +4736,10 @@ export const copy = {
     warnsTail: 'antes',
     moves: 'Se mueve',
     attacks: (n: number) => (n === 1 ? 'ataque' : 'ataques'),
+    /** Lote 1.1: «Cada 3 ataques encadena el siguiente a 0,7 s», a phase that chains two attacks. */
+    comboEvery: 'Cada',
+    comboAttacks: (n: number) => `${fmt(n)} ataques`,
+    comboChain: 'encadena el siguiente a',
     newInPhase: 'Nuevo en esta fase',
     fromPhase: (n: number) => `Desde la fase ${fmt(n)}`,
     patterns: {
@@ -4750,6 +4754,11 @@ export const copy = {
       laser: { name: 'Láser', explain: 'Marca una línea hacia la sonda y luego un rayo que quema mientras barre hacia el lado que enseña el aviso' },
       closing: { name: 'Anillo que se cierra', explain: 'Marca un anillo alrededor de la sonda que, tras el aviso, se cierra sobre ella; siempre deja una salida marcada' },
       barrage: { name: 'Bombardeo', explain: 'Marca una fila de círculos desde el Núcleo hacia la sonda que estallan uno tras otro' },
+      // Lote 1.1 (SIM 1.23.0).
+      gravity: { name: 'Pulso gravitatorio', explain: 'Se para y abre un pozo a su alrededor que atrae a las sondas, más fuerte cuanto más cerca; siempre se puede salir andando. Al terminar suelta un anillo de balas' },
+      shadows: { name: 'Réplicas', explain: 'Hace aparecer copias suyas alrededor de la sonda que no reciben daño; al acabar el aviso, ellas y el Núcleo disparan a la vez un abanico hacia donde estaba' },
+      cross: { name: 'Cruz de rayos', explain: 'Marca varios brazos de rayo desde el Núcleo, con la sonda entre dos de ellos, y luego queman mientras giran hacia el lado que enseña el aviso' },
+      rain: { name: 'Lluvia dirigida', explain: 'Marca una explosión tras otra donde va a estar la sonda si sigue en la misma dirección; cada una estalla cuando acaba su aviso' },
     } as Record<string, { name: string; explain: string }>,
     /** An attack the Códice does not know yet (a newer content): its id as its name. */
     patternOther: 'Un ataque que el Archivo aún estudia',
@@ -4796,6 +4805,13 @@ export const copy = {
       orbit: 'Órbita',
       diveEvery: 'Se lanza cada',
       reach: 'Alcance de su ayuda',
+      // Lote 1.1: the new attacks of the Núcleos.
+      pull: 'Atrae',
+      ringBullets: 'Balas del anillo',
+      replicas: 'Réplicas',
+      replicaOffset: 'A distancia',
+      shots: 'Balas por réplica',
+      arms: 'Brazos',
     } as Record<string, string>,
     supportEffect: { heal: 'Cura', shield: 'Escudo' } as Record<string, string>,
     // The Arsenal (1.1, C2): every number of its pages comes from the live content; these are only their words.
@@ -4969,6 +4985,11 @@ export const copy = {
       charge: 'Se para antes de embestir: apártate de la línea en cuanto se detiene',
       mines: 'Los círculos marcan dónde estallará: sal de ellos antes de que acabe el aviso',
       blink: 'Reaparece donde marcó el aviso: aléjate de la marca y no te quedes quieto',
+      // Lote 1.1 (SIM 1.23.0).
+      gravity: 'Te arrastra hacia el Núcleo, pero siempre puedes salir andando: camina hacia fuera y aléjate antes de que suelte el anillo',
+      shadows: 'Las réplicas no se pueden romper y todas apuntan adonde estabas: sal por un hueco entre ellas en cuanto aparezcan',
+      cross: 'Quédate entre dos brazos y gira con ellos hacia donde marcan las puntas, o aléjate más allá de su alcance',
+      rain: 'Apunta adonde vas a estar: cambia de dirección en cuanto veas la marca y estallará donde ya no estás',
     } as Record<string, string>,
     // The fauna: its family, how it moves and how to face it.
     families: { swarm: 'Enjambre', charger: 'Embestidor', shooter: 'Tirador', splitter: 'Divisible', armored: 'Acorazado', healer: 'Sanador', summoner: 'Invocador' } as Record<string, string>,
@@ -6140,6 +6161,14 @@ export const copy = {
         ambush: 'PERKINS: Te están rodeando. [[Rompe el anillo]] por un lado antes de que se cierre',
         well: 'PERKINS: Un [[pozo de gravedad|uv]]. Tira de ti y del botín. Si te acercas al centro, sal rápido',
       },
+      // Lote 1.1 (SIM 1.23.0): the first time a Núcleo uses each new attack, and the first time it chains two.
+      attacks: {
+        gravity: 'PERKINS: Un [[pulso gravitatorio|uv]]. Te arrastra hacia el Núcleo, pero andas más rápido de lo que tira. Camina hacia fuera antes de que suelte el anillo',
+        shadows: 'PERKINS: [[Réplicas|uv]]. No son reales y no se rompen, pero sus balas sí duelen. Todas apuntan a donde estás. Sal por un hueco',
+        cross: 'PERKINS: Una [[cruz de rayos|nova]]. Las puntas dicen hacia dónde gira. Quédate entre dos brazos y gira con ellos',
+        rain: 'PERKINS: Apunta a donde vas a estar, no a donde estás. [[Cambia de dirección|nova]] y fallará',
+      } as Record<string, string>,
+      combo: 'PERKINS: Ahora [[encadena dos ataques|nova]] seguidos. Cuando acabe uno, prepárate para el siguiente',
       // Said when the first cards open and heard once they close (the channel waits while you choose).
       levelup: 'PERKINS: Cada vez que subes de nivel eliges una [[mejora|solar]]. Te acompaña hasta el final de la incursión',
       layer: (n: number) => `PERKINS: [[Capa ${n}|uv]]. Aquí la [[Estática|nova]] muerde más fuerte, y el [[botín|solar]] también`,
@@ -6184,6 +6213,8 @@ export const copy = {
     ending: { extracted: 'Extracción completada', died: 'Sonda perdida' },
     /** Lote 1.1: a Núcleo's bar while it falls, before it bursts. */
     fall: { title: 'Núcleo purgado' },
+    /** Lote 1.1: the chip on a Núcleo's bar while it chains two attacks. */
+    combo: '¡Combo!',
     weapons: 'Armas',
     passives: 'Pasivas',
   },

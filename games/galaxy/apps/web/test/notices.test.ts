@@ -121,6 +121,28 @@ test('PERKINS tiene una línea de radio para el Núcleo, la baliza, el satélite
   ]);
 });
 
+// Lote 1.1 (SIM 1.23.0): PERKINS warns about each new attack of the Núcleos the first time it comes (the channel says a
+// line once per id), and about the first combo; the old attacks and the fauna's warnings say nothing.
+test('PERKINS avisa de cada ataque nuevo de los Núcleos y del primer combo', () => {
+  const at = { x: 0, y: 0, angle: 0, ticks: 60, radius: 30 };
+  const events: SimEvent[] = [
+    { t: 'telegraph', kind: 'gravity', ...at, arc: 36, count: 18 },
+    { t: 'telegraph', kind: 'shadows', ...at, count: 3 },
+    { t: 'telegraph', kind: 'cross', ...at, count: 4, arc: 683 },
+    { t: 'telegraph', kind: 'rain', ...at },
+    { t: 'telegraph', kind: 'laser', ...at },
+    { t: 'telegraph', kind: 'explode', ...at },
+    { t: 'bossCombo', phase: 2 },
+  ];
+  expect(radioFor(events, DEFAULT_CONTENT)).toEqual([
+    { id: 'attack:gravity', text: copy.arena.radio.attacks['gravity'] },
+    { id: 'attack:shadows', text: copy.arena.radio.attacks['shadows'] },
+    { id: 'attack:cross', text: copy.arena.radio.attacks['cross'] },
+    { id: 'attack:rain', text: copy.arena.radio.attacks['rain'] },
+    { id: 'combo', text: copy.arena.radio.combo },
+  ]);
+});
+
 // Lote 1.1: the Núcleo's fall. Its burst opens the beacon in the same tick; PERKINS celebrates first, and the channel's
 // queue says the beacon's line after.
 test('PERKINS celebra el estallido del Núcleo antes de hablar de la baliza', () => {
