@@ -323,3 +323,54 @@ for (const [w, h] of SHOTS ? SIZES : SIZES.slice(0, 1)) {
     if (SHOTS) await page.screenshot({ path: `__shots__/pins-hud-${w}.png` });
   }, 120_000);
 }
+
+// PR3 del lote 1.1: PERKINS's card at the top centre joins the HUD's top band while it shows, so a target straight
+// above keeps its card and arrow in sight, below his card (they glide there, never jump).
+for (const [w, h] of SHOTS ? SIZES : SIZES.slice(0, 1)) {
+  test(`con PERKINS hablando, la tarjeta del borde de arriba queda debajo de la suya (${w})`, async () => {
+    await page.viewport(w, h);
+    document.body.style.margin = '0';
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    let sim: Sim | null = null;
+    root = createRoot(host);
+    root.render(
+      createElement(ArenaScreen, {
+        run,
+        onEnd: () => {},
+        onSim: (s: Sim) => {
+          if (sim) return;
+          sim = s;
+          s.debug = { god: true };
+          for (let k = 0; k < 3; k++) step(s, [IDLE]);
+          addSatellite(s, 0, -900);
+        },
+      }),
+    );
+    // His opening line (the first run ever) is on and the satellite's card is at the top edge: once the HUD's next
+    // readings are in and the glide is done, the card and its arrow sit below his card and what hangs under it (the
+    // Static's warning: the probe stands still). Checked as it happens, whatever a busy browser's pace.
+    await vi.waitFor(
+      () => {
+        unpause();
+        // His card's whole box (its wrapper: the card itself grows in as it comes).
+        const said = document.querySelector('.rn-wrap.rn-on')?.getBoundingClientRect();
+        const pin = document.querySelector('.pin[data-edge="1"]');
+        expect(said).toBeDefined();
+        expect(pin).not.toBeNull();
+        const card = pin!.querySelector('.edge-card')!.getBoundingClientRect();
+        const arrow = pin!.querySelector('.edge-arrow')!.getBoundingClientRect();
+        expect(card.top).toBeGreaterThanOrEqual(said!.bottom);
+        expect(arrow.top).toBeGreaterThanOrEqual(said!.bottom);
+        const still = document.querySelector('.hud-static')?.getBoundingClientRect();
+        if (still) {
+          expect(card.top).toBeGreaterThanOrEqual(still.bottom);
+          expect(arrow.top).toBeGreaterThanOrEqual(still.bottom);
+        }
+      },
+      { timeout: 60_000, interval: 100 },
+    );
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    if (SHOTS) await page.screenshot({ path: `__shots__/pins-perkins-${w}.png` });
+  }, 120_000);
+}

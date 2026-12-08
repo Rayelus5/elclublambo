@@ -6,11 +6,12 @@ import { getSettings, sfxOut } from '../audio/mixer';
 // Ajustes; the chapter's chord, the tutorial's end and the station's moments (a resource flying to the bar, collecting,
 // the rushed refinery) play whenever effects do.
 
-export type PerkinsSound = 'appear' | 'tick' | 'pop' | 'next' | 'chapter' | 'finish' | 'radio' | 'fly' | 'collect' | 'rush';
+export type PerkinsSound = 'appear' | 'tick' | 'pop' | 'next' | 'chapter' | 'finish' | 'radio' | 'alert' | 'cut' | 'fly' | 'collect' | 'rush';
 
-const VOICE: ReadonlySet<PerkinsSound> = new Set(['appear', 'tick', 'pop', 'next', 'radio']);
+// Lote 1.1: his channel in a run (arena/hud/Comms.tsx) blips for each alert and crackles when an alert cuts his radio.
+const VOICE: ReadonlySet<PerkinsSound> = new Set(['appear', 'tick', 'pop', 'next', 'radio', 'alert', 'cut']);
 /** The shortest gap between two of a kind, in seconds (the typing tick above all). */
-const GAP: Partial<Record<PerkinsSound, number>> = { tick: 0.05, pop: 0.06, appear: 0.15, next: 0.08 };
+const GAP: Partial<Record<PerkinsSound, number>> = { tick: 0.05, pop: 0.06, appear: 0.15, next: 0.08, alert: 0.25, cut: 0.15 };
 const last: Partial<Record<PerkinsSound, number>> = {};
 
 /** An echo shared by every sound of a context: a short delay, fed back through a low-pass. */
@@ -116,6 +117,13 @@ const SOUNDS: Record<PerkinsSound, (b: Bus, t: number) => void> = {
     tone(b, 880, t + 0.12, 0.12, { gain: 0.03 });
     tone(b, 1320, t + 0.19, 0.16, { gain: 0.025 });
   },
+  // A short bright click with a falling chirp: something to look at, under the run's own sounds.
+  alert: (b, t) => {
+    air(b, t, 0.035, { gain: 0.03, from: 3200, to: 3000, q: 2.5 });
+    tone(b, 1240, t, 0.07, { type: 'triangle', gain: 0.035, to: 980, send: 0.2 });
+  },
+  // The radio dropping out: a burst of static sweeping down.
+  cut: (b, t) => air(b, t, 0.14, { gain: 0.025, from: 900, to: 300, q: 0.7 }),
   fly: (b, t) => air(b, t, 0.35, { gain: 0.018, from: 600, to: 3200 }),
   collect: (b, t) => {
     [1318.5, 1568, 1760, 2093, 2637].forEach((f, i) => tone(b, f, t + i * 0.055, 0.22, { gain: 0.028, type: 'triangle' }));

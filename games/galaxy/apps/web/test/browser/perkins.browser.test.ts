@@ -3,7 +3,8 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { Radio } from '../../src/arena/hud/Overlays';
+import { Comms } from '../../src/arena/hud/Comms';
+import { createComms, radioLine } from '../../src/arena/notices';
 import { copy } from '../../src/copy/es';
 import { PerkinsCelebration } from '../../src/perkins/Celebration';
 import { PerkinsCard } from '../../src/perkins/PerkinsCard';
@@ -128,14 +129,14 @@ for (const [w, h] of [
 
   test(`la radio de la incursión y la celebración final a ${w}×${h}`, async () => {
     await page.viewport(w, h);
+    const comms = createComms();
+    comms.push([radioLine(copy.tour.coach.lowHp, 'coach:lowHp')]);
     const host = mount(Fragment, {
-      children: [
-        createElement('div', { key: 'r', className: 'arena', style: { position: 'absolute', inset: 0 } }, createElement(Radio, { text: copy.tour.coach.lowHp, onClose: () => {} })),
-      ],
+      children: [createElement('div', { key: 'r', className: 'arena', style: { position: 'absolute', inset: 0 } }, createElement(Comms, { comms, hidden: false, alertsOff: false }))],
     });
     await wait(2500);
-    const radio = host.querySelector<HTMLElement>('.hud-radio')!;
-    expect(radio.querySelector('.hud-radio-who')!.textContent).toContain('PERKINS');
+    const radio = host.querySelector<HTMLElement>('.rn-card.t-radio')!;
+    expect(radio.querySelector('.rn-who')!.textContent).toContain('PERKINS');
     expect(radio.getBoundingClientRect().bottom).toBeLessThanOrEqual(h);
     if (import.meta.env['VITE_TOUR_SHOTS']) await page.screenshot({ path: `__shots__/perkins-radio-${w}.png` });
     root!.unmount();

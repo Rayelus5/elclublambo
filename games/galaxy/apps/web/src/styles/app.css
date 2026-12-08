@@ -1445,13 +1445,6 @@
   /* «La Estática te alcanza» (2026-11-16): the life bar striped while the healing is blocked, and the warning under the
      HUD's top row, in the middle (the Núcleo's bar sits lower, at 86 px). */
   .hud-hp.blocked i { background: repeating-linear-gradient(135deg, var(--color-nova) 0 8px, #6b1d33 8px 14px); }
-  /* Centre-screen notices (2026-11-16): one at a time, at 30 % of the height (between the HUD's top row and the
-     cards), never catching the pointer. */
-  .run-notice { position: absolute; top: 30%; left: 50%; translate: -50% 0; z-index: 20; max-inline-size: min(720px, calc(100vw - 40px)); box-sizing: border-box; padding: 10px 22px; border-radius: 16px; background: rgb(11 12 36 / .82); border: 2px solid rgb(255 255 255 / .1); color: var(--color-ink); font: 700 clamp(16px, 1.4vw, 22px) var(--font-sans); text-align: center; text-wrap: balance; pointer-events: none; box-shadow: 0 4px 0 rgb(0 0 0 / .4); animation: run-notice-in .35s var(--ease-bounce) both; }
-  .run-notice.reward { border-color: var(--color-solar); color: var(--color-solar); }
-  .run-notice.danger { border-color: var(--color-static); color: #ffd1db; }
-  @keyframes run-notice-in { from { opacity: 0; translate: -50% -10px; scale: .96; } }
-  @media (prefers-reduced-motion: reduce) { .run-notice { animation: none; } }
   .hud-static { position: absolute; top: 152px; left: 50%; translate: -50% 0; padding: 6px 14px; border-radius: 999px; font: 700 14px var(--font-sans); white-space: nowrap; pointer-events: none; box-shadow: 0 3px 0 rgb(0 0 0 / .45); }
   .hud-static.level-1 { background: rgb(255 201 74 / .92); color: var(--color-on-solar); }
   .hud-static.level-2 { background: var(--color-static); color: #2b0712; animation: hud-static-pulse 1s ease-in-out infinite; }
@@ -1827,16 +1820,81 @@
   .pin-bar { width: 100%; height: 6px; border-radius: 3px; background: rgb(0 0 0 / .45); overflow: hidden; }
   .pin-bar i { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in oklab, var(--tone) 55%, #000), var(--tone)); transform-origin: left center; scale: var(--p, 0) 1; transition: scale .1s linear; }
   .pin[data-edge='0'] :is(.pin-here, .pin-mark) { opacity: 1; }
-  .hud-radio { --r: 16px; --lip-h: 4px; position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(560px, 60vw); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; pointer-events: auto; animation: radio-in .35s var(--ease-bounce) both; }
-  .hud-radio-who { display: block; font: 400 13px var(--font-display); color: var(--color-terminal); }
-  .hud-radio p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--color-ink); }
-  /* PERKINS's face on the radio, one screen pixel per pixel; the line keeps its full size while it types. */
-  .hud-radio .pk-por { inline-size: 44px; block-size: 44px; border-radius: 12px; }
-  .hud-radio .pk-face { inline-size: 32px; block-size: 32px; }
-  .hud-radio .pk-text { display: block; font-size: inherit; }
-  .hud-radio-close { width: 36px; height: 36px; border-radius: 10px; background: var(--color-panel-2); color: var(--color-ink-soft); font-size: 20px; cursor: pointer; border: 0; }
-  .hud-radio-close:focus-visible, .levelup-card:focus-visible { outline: 3px solid var(--color-ice); outline-offset: 3px; }
+  .levelup-card:focus-visible { outline: 3px solid var(--color-ice); outline-offset: 3px; }
   @keyframes radio-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+
+  /* PERKINS's channel in a run (lote 1.1, the owner's demo «perkins»; arena/hud/Comms.tsx, prefix rn-): one card at the
+     top centre under the HUD's top row, lower when the Núcleo's bar or a downed player's notice is there, never catching
+     the pointer. The tutorial's card language (deep blue, his face in a lit box, keywords in their tone) with each
+     channel's tone: ALERTA Static red, BOTÍN Solar, AVISO ice, RADIO Terminal. In: a CRT sweep (a glitch for danger);
+     out: it folds to a line. What sits under it (the Static's warning, the teammate being watched) goes below the card
+     (`--rn-bottom`, set by the channel on the arena). */
+  .rn-wrap { position: absolute; top: 92px; left: 50%; translate: -50% 0; z-index: 20; inline-size: min(560px, calc(100% - 40px)); pointer-events: none; transition: opacity .16s ease, translate .16s ease; }
+  .arena:has(> .coop-life) > .rn-wrap { top: 150px; }
+  .arena:has(> .hud-boss) > .rn-wrap { top: 162px; }
+  .rn-wrap.rn-hide { opacity: 0; translate: -50% -8px; }
+  .arena .hud-static, .arena .coop-spectate { top: max(var(--rn-under, 152px), calc(var(--rn-bottom, 0px) + 12px)); transition: top .2s ease; }
+  .arena .coop-spectate { --rn-under: 154px; }
+  .rn-card { --c: var(--color-ice); --c-deep: #143a5c; position: relative; display: flex; align-items: flex-start; gap: 14px; padding: 12px 18px 16px 12px; border-radius: 20px; background: linear-gradient(165deg, #262c74, #171b4a 70%); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--c) 34%, transparent), inset 0 2px 0 rgb(255 255 255 / .12), 0 5px 0 var(--color-panel-lip), 0 18px 40px rgb(0 0 0 / .55), 0 0 28px color-mix(in oklab, var(--c) 22%, transparent); color: var(--color-ink); transform-origin: 50% 50%; overflow: hidden; }
+  .rn-card.t-danger { --c: var(--color-static); --c-deep: #4a1230; background: linear-gradient(165deg, #3a1d5e, #1d1443 70%); }
+  .rn-card.t-loot { --c: var(--color-solar); --c-deep: #4a3410; }
+  .rn-card.t-radio { --c: var(--color-terminal); --c-deep: #123d4a; }
+  /* His face: the 32 px strip at 2×, in a lit box with faint scanlines (a screen talking to you). */
+  .rn-por { position: relative; flex: none; display: grid; place-items: center; inline-size: 72px; block-size: 72px; border-radius: 18px; background: radial-gradient(circle at 50% 40%, var(--c-deep), #0a1230 72%); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--c) 30%, transparent), 0 0 22px color-mix(in oklab, var(--c) 18%, transparent); overflow: hidden; }
+  .rn-scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgb(0 0 0 / .2) 0 1px, transparent 1px 3px); pointer-events: none; }
+  .rn-body { flex: 1; display: grid; align-content: start; gap: 6px; min-inline-size: 0; padding-block-start: 1px; }
+  .rn-head { display: flex; align-items: center; gap: 10px; min-block-size: 22px; }
+  .rn-who { color: var(--color-terminal); font-size: 13px; font-weight: 800; letter-spacing: .06em; }
+  .rn-tag { display: inline-flex; align-items: center; gap: 6px; block-size: 22px; padding: 0 9px 0 8px; border-radius: 999px; background: color-mix(in oklab, var(--c) 20%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--c) 55%, transparent); color: color-mix(in oklab, var(--c) 75%, #fff); font: 400 11.5px/1 var(--font-display); letter-spacing: .04em; }
+  .rn-tag i { inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); animation: rn-live 1s steps(2) infinite; }
+  @keyframes rn-live { 50% { opacity: .35; } }
+  .rn-again { block-size: 20px; padding: 0 8px; border-radius: 999px; background: rgb(255 255 255 / .07); color: var(--color-ink-soft); font-size: 12px; font-weight: 700; line-height: 20px; }
+  .rn-q { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 5px; }
+  .rn-q small { margin-inline-end: 2px; color: var(--color-ink-mute); font-size: 12px; font-weight: 600; }
+  .rn-q i { --q: var(--color-ice); inline-size: 9px; block-size: 9px; border-radius: 50%; background: var(--q); box-shadow: 0 0 6px var(--q); }
+  .rn-q i.t-danger { --q: var(--color-static); }
+  .rn-q i.t-loot { --q: var(--color-solar); }
+  .rn-q i.t-radio { --q: var(--color-terminal); }
+  .rn-q i.rn-held { background: none; box-shadow: inset 0 0 0 2px var(--q); }
+  /* The text keeps the size of its whole line while it types (the hidden copy holds it); a caret blinks at its end. */
+  .rn-text { position: relative; margin: 0; font-size: 18px; font-weight: 600; line-height: 1.42; overflow-wrap: anywhere; text-wrap: pretty; }
+  .rn-ghost { visibility: hidden; }
+  .rn-typed { position: absolute; inset: 0; }
+  .rn-typed .pk-res { animation: rn-pop .32s var(--ease-bounce) both; }
+  .rn-caret { display: inline-block; inline-size: .5em; block-size: 1em; margin-inline-start: 1px; vertical-align: -.15em; border-radius: 2px; background: var(--color-terminal); animation: rn-caret .8s steps(1) infinite; }
+  @keyframes rn-caret { 50% { opacity: 0; } }
+  /* The loot's chips: big, in their resource's colour, counting up when more joins (a bump). */
+  .rn-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 2px; }
+  .rn-chip { --k: var(--color-ink); display: inline-flex; align-items: center; gap: 6px; block-size: 32px; padding: 0 12px 0 8px; border-radius: 999px; background: color-mix(in oklab, var(--k) 18%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--k) 45%, transparent); color: color-mix(in oklab, var(--k) 80%, #fff); font-size: 16px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; animation: rn-pop .36s var(--ease-bounce) both; }
+  .rn-chip .ico { inline-size: 20px; block-size: 20px; color: var(--k); }
+  .rn-chip.k-coins { --k: var(--color-res-coins); }
+  .rn-chip.k-dust { --k: var(--color-res-dust); }
+  .rn-chip.k-components { --k: var(--color-res-components); }
+  .rn-chip.k-signal { --k: var(--color-res-signal); }
+  .rn-chips.rn-more .rn-chip b { display: inline-block; animation: rn-bump .42s var(--ease-bounce) both; }
+  @keyframes rn-pop { from { opacity: 0; scale: .4; } }
+  @keyframes rn-bump { 30% { scale: 1.16; } }
+  /* The time it has left: a hairline at the bottom, in its tone. */
+  .rn-time { position: absolute; inset-inline: 100px 18px; inset-block-end: 7px; block-size: 3px; border-radius: 2px; background: rgb(255 255 255 / .08); overflow: hidden; }
+  .rn-time i { display: block; block-size: 100%; background: var(--c); box-shadow: 0 0 6px var(--c); transform-origin: left center; }
+  /* In: a line that opens and a bright band running down; danger glitches on the way. */
+  .rn-card.rn-in { animation: rn-crt-in .46s cubic-bezier(.2, .8, .2, 1) both; }
+  .rn-card.rn-in::before { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: repeating-linear-gradient(0deg, rgb(255 255 255 / .07) 0 1px, transparent 1px 3px), linear-gradient(180deg, transparent 0 42%, color-mix(in oklab, var(--c) 55%, #fff) 49%, #fff 50%, transparent 58%); background-size: 100% 100%, 100% 260%; background-repeat: no-repeat; animation: rn-sweep .7s .1s linear both; mix-blend-mode: screen; }
+  @keyframes rn-crt-in { 0% { transform: scale(.3, .03); filter: brightness(3); opacity: .6; } 30% { transform: scale(1, .03); filter: brightness(2.6); opacity: 1; } 62% { transform: scale(1, 1.05); filter: brightness(1.35); } 100% { transform: none; filter: none; } }
+  @keyframes rn-sweep { from { background-position: 0 0, 0 100%; opacity: 1; } 85% { opacity: 1; } to { background-position: 0 0, 0 0; opacity: 0; } }
+  .rn-card.rn-glitch { animation: rn-crt-in .46s cubic-bezier(.2, .8, .2, 1) both, rn-glitch .5s .34s steps(1) both; }
+  .rn-card.rn-glitch .rn-text, .rn-card.rn-glitch .rn-tag { animation: rn-split .5s .34s steps(1) both; }
+  @keyframes rn-glitch { 0% { translate: 6px 0; clip-path: inset(0 0 58% 0); } 14% { translate: -5px 0; clip-path: inset(36% 0 22% 0); } 28% { translate: 3px 0; clip-path: inset(70% 0 0 0); } 42% { translate: -2px 0; clip-path: none; } 56% { translate: 4px 0; clip-path: inset(12% 0 64% 0); } 70%, 100% { translate: 0 0; clip-path: none; } }
+  @keyframes rn-split { 0%, 56% { text-shadow: -3px 0 rgb(255 77 109 / .9), 3px 0 rgb(111 227 255 / .85); } 28% { text-shadow: 2px 0 rgb(255 77 109 / .9), -2px 0 rgb(111 227 255 / .85); } 70%, 100% { text-shadow: none; } }
+  /* Out: it folds to a line, then the line closes (an old screen switching off); a cut is quicker. */
+  .rn-card.rn-out { animation: rn-crt-out .34s ease-in both; }
+  .rn-card.rn-cut { animation: rn-crt-out .2s ease-in both; }
+  @keyframes rn-crt-out { 0% { transform: none; filter: none; } 50% { transform: scale(1, .03); filter: brightness(2.6); opacity: 1; } 100% { transform: scale(0, .03); filter: brightness(3); opacity: 0; } }
+  /* Reduced motion: a fade in and out, and nothing that blinks or bounces. */
+  .rn-card.rn-fade { animation: rn-fade .22s ease both; }
+  .rn-card.rn-fadeout { animation: rn-fade .22s ease reverse both; }
+  @keyframes rn-fade { from { opacity: 0; } }
+  :where(:root[data-motion='reduced']) { .rn-tag i, .rn-caret, .rn-chip, .rn-typed .pk-res, .rn-chips.rn-more .rn-chip b { animation: none; } .rn-wrap { transition: opacity .16s ease; } .rn-wrap.rn-hide { translate: -50% 0; } .arena .hud-static, .arena .coop-spectate { transition: none; } }
   .arena-ending { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(2 3 10 / .55); animation: ending-in .6s ease both; }
   .arena-ending b { font: 400 clamp(32px, 5vw, 64px) var(--font-display); text-shadow: 0 5px 0 rgb(0 0 0 / .6); }
   .arena-ending.extracted b { color: var(--color-terminal); }
@@ -1925,7 +1983,7 @@
   .admin-try .hint { margin: 0; }
   .results-test { margin: 0; padding: 14px 18px; text-align: center; color: var(--color-solar); font-weight: 700; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 18px; }
-  .arena.reduced .hud-hp.low, .arena.reduced .hud-radio, .arena.reduced .arena-ending { animation: none; }
+  .arena.reduced .hud-hp.low, .arena.reduced .arena-ending { animation: none; }
 
   /* §8 ter: the hangar and the results. */
   .hangar-root { overflow-x: hidden; overflow-y: auto; }
@@ -3430,7 +3488,8 @@
   .pk-kw.nova { color: var(--color-nova); }
   .pk-kw.terminal { color: var(--color-terminal); }
   .pk-kw.uv { color: var(--color-uv-soft); }
-  .pk-kw.sky { color: #8ea4ff; }
+  /* «sky» is also the station's backdrop (`.sky`, absolute over its box): a keyword in that tone stays in the line. */
+  .pk-kw.sky { position: static; overflow: visible; color: #8ea4ff; }
   .pk-res { --c: var(--color-ink); display: inline-flex; align-items: center; gap: 4px; block-size: 1.55em; padding: 0 8px 0 5px; border-radius: 999px; background: color-mix(in oklab, var(--c) 18%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--c) 45%, transparent); color: color-mix(in oklab, var(--c) 80%, #fff); font-weight: 800; white-space: nowrap; vertical-align: -.1em; }
   .pk-res .ico { inline-size: 1.05em; block-size: 1.05em; color: var(--c); }
   .pk-typed .pk-res { animation: pk-pop .32s var(--ease-bounce) both; }

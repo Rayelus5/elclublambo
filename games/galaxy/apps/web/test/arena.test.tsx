@@ -3,8 +3,12 @@ import { DEFAULT_CONTENT, offerFor, type Sim } from '@galaxy/sim';
 import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ArenaScreen, type RunEnd } from '../src/arena/ArenaScreen';
+import { OUT_MS, RADIO_MS, radioLine } from '../src/arena/notices';
 import { arenaZoom, markRadioSeen, radioSeen, setArenaZoom } from '../src/arena/settings';
+import { createStage } from '../src/arena/stage/stage';
 import { copy } from '../src/copy/es';
+import { parseRich } from '../src/perkins/rich';
+import { richPlain } from '../src/perkins/RichText';
 import { keyLabels } from '../src/settings/keybinds';
 import { useUi } from '../src/state/ui';
 
@@ -85,6 +89,8 @@ async function mount(r: RunStart = run) {
   return view;
 }
 const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+/** A radio line as PERKINS's channel reads it out: without «PERKINS: » and without its markup. */
+const heard = (line: string) => richPlain(parseRich(radioLine(line).text));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -218,35 +224,88 @@ test('Abandonar incursión pide confirmación y termina como abandonada, con la 
   expect(ended!.inputs).toMatch(/^[A-Za-z0-9+/]+=*$/);
 });
 
-test('PERKINS habla por radio una sola vez por mensaje y se puede cerrar', async () => {
+test('PERKINS habla por radio una sola vez por mensaje y la línea se va sola', async () => {
   const first = await mount();
-  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(copy.arena.radio.start);
-  fireEvent.click(screen.getByRole('button', { name: copy.arena.closeRadio }));
+  // His channel waits for the arena to be drawn, then speaks.
+  tick(50);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.start));
+  tick(RADIO_MS + OUT_MS + 200);
   expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
   first.unmount();
   await mount();
   expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
 });
 
+// A slow first load does not eat his opening line: the channel waits, hidden and with its clock stopped, until the
+// arena is drawn.
+test('mientras la arena carga, el canal de PERKINS espera', async () => {
+  vi.mocked(createStage).mockImplementationOnce(() => new Promise(() => {}));
+  await mount();
+  tick(RADIO_MS * 2);
+  expect(document.querySelector('.rn-wrap')).toHaveClass('rn-hide');
+  expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
+});
+
 test('en un sector nuevo PERKINS lo presenta la primera vez, y no la segunda', async () => {
   markRadioSeen('start');
   const first = await mount({ ...run, sector: 'frost-rings' });
-  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(copy.arena.radio.sectors['frost-rings']!);
+  tick(50);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.sectors['frost-rings']!));
   first.unmount();
   await mount({ ...run, sector: 'frost-rings' });
+  tick(50);
   expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
 });
 
 test('la primera vez de cada Núcleo nuevo, PERKINS dice su línea', async () => {
   markRadioSeen('start');
   markRadioSeen('sector:frost-rings');
+  // The satellite this seed brings early has its own line: not what this test looks at.
+  markRadioSeen('satellite');
   await mount({ ...run, sector: 'frost-rings' });
   clock.frames(2);
   // The layer is over: the next tick brings its Core.
   sim.clocks['layerStart'] = sim.tick - 300 * 60;
   clock.frames(3);
   expect(sim.boss?.def).toBe('glacier');
-  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(copy.arena.radio.bosses['glacier']!);
+  // The Núcleo's alert first (and the satellite's that came with it); his line waits for them.
+  tick(50);
+  expect(document.querySelector('.rn-card.t-danger')).not.toBeNull();
+  tick(8000);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.bosses['glacier']!));
+});
+
+// Lote 1.1: while the cards or the pause are open, PERKINS's channel hides and its clock stops; then it goes on, and the
+// line about the first cards waits its turn.
+test('con la elección de mejora o la pausa abiertas el canal de PERKINS se oculta y su reloj se para', async () => {
+  await mount();
+  clock.frames(2);
+  tick(1000);
+  const wrap = document.querySelector('.rn-wrap')!;
+  expect(wrap).not.toHaveClass('rn-hide');
+  const p = sim.probes[0]!;
+  p.pendingLevels = 1;
+  p.offer = offerFor(sim, p);
+  sim.status = 'choosing';
+  tick(150);
+  expect(wrap).toHaveClass('rn-hide');
+  // A long while choosing: his line is still there, where it was.
+  tick(RADIO_MS * 2);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.start));
+  fireEvent.keyDown(window, { key: '1', code: 'Digit1' });
+  clock.frames(2);
+  tick(150);
+  expect(sim.status).toBe('running');
+  expect(wrap).not.toHaveClass('rn-hide');
+  // The pause hides it too.
+  fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
+  tick(RADIO_MS * 2);
+  expect(wrap).toHaveClass('rn-hide');
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.start));
+  fireEvent.click(screen.getByRole('button', { name: copy.arena.resume }));
+  // Its time runs out where it stopped, and the line about the cards comes after.
+  tick(RADIO_MS - 1000 + OUT_MS);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.levelup));
 });
 
 test('el HUD muestra la vida y el nivel, y anuncia las subidas sin inundar la región viva', async () => {

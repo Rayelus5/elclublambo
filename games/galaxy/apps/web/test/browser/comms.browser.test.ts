@@ -1,0 +1,153 @@
+import { createElement, Fragment } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { Comms } from '../../src/arena/hud/Comms';
+import { BossBar } from '../../src/arena/hud/Overlays';
+import { ALERT_MS, createComms, CUT_MS, OUT_MS, radioLine } from '../../src/arena/notices';
+import { copy } from '../../src/copy/es';
+import '../../src/styles/app.css';
+
+// PERKINS's channel in a real browser (lote 1.1, the owner's demo «perkins»): one card at the top centre, under the
+// Núcleo's bar when there is one, with what sat there (the Static's warning, the teammate being watched) moved below
+// it; inside the screen from a laptop to a large screen. The channel runs on a clock the test moves (a busy browser's
+// pace changes nothing). VITE_ARENA_SHOTS=1 saves the shots for review, every kind of card included.
+
+let root: Root | null = null;
+afterEach(() => {
+  root?.unmount();
+  root = null;
+  document.body.innerHTML = '';
+});
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const n = copy.arena.notices;
+const boss = { name: 'La Madre Glaciar', title: copy.arena.core, hp: 7200, maxHp: 9000, phase: 1 };
+
+/** An arena with the given pieces under the channel (direct children, as in the run); `at` moves the channel's clock. */
+function arena(children: ReturnType<typeof createElement>[]) {
+  const comms = createComms();
+  let now = 0;
+  document.body.style.margin = '0';
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() =>
+    root!.render(
+      createElement(
+        'div',
+        { className: 'arena', style: { background: 'radial-gradient(circle at 30% 20%, #1b1f55, #070a1c 70%)' } },
+        createElement(Fragment, null, ...children, createElement(Comms, { key: 'c', comms, hidden: false, alertsOff: false, clock: () => now })),
+      ),
+    ),
+  );
+  return {
+    comms,
+    /**
+     * The channel's clock forward by `ms`, in small steps (one tick of the channel never moves it more than a second),
+     * then a moment of real time for it to draw (and its CSS to settle).
+     */
+    async at(ms: number, settle = 120) {
+      for (let left = ms; left > 0; left -= 250) {
+        now += Math.min(250, left);
+        await wait(50);
+      }
+      await wait(settle);
+    },
+  };
+}
+
+const rect = (sel: string) => document.querySelector<HTMLElement>(sel)!.getBoundingClientRect();
+
+for (const [w, h] of [
+  [1280, 720],
+  [1600, 900],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`con el Núcleo a ${w}×${h}: la tarjeta bajo su barra y el aviso de la Estática debajo de la tarjeta`, async () => {
+    await page.viewport(w, h);
+    const a = arena([
+      createElement(BossBar, { key: 'b', boss }),
+      createElement('div', { key: 'h', className: 'arena-hud' }, createElement('div', { className: 'hud-static level-1' }, copy.arena.still.warn(3))),
+    ]);
+    a.comms.push([
+      { kind: 'loot', text: n.loot.wreck.title, tail: n.loot.wreck.tail, loot: { coins: 120, dust: 18 } },
+      { kind: 'loot', text: n.loot.capsule.title, tail: n.loot.capsule.tail, loot: { coins: 40, components: 3 } },
+      { kind: 'loot', text: n.loot.signal.title, tail: n.loot.signal.tail, loot: { signal: 1 } },
+    ]);
+    // Its chips counted up, the card in and what sits under it moved down (its CSS transition done).
+    await a.at(1200, 900);
+    await vi.waitFor(() => expect(rect('.hud-static').top).toBeGreaterThanOrEqual(rect('.rn-card').bottom));
+    const card = rect('.rn-card');
+    expect(card.top).toBeGreaterThanOrEqual(rect('.hud-boss').bottom);
+    expect(card.left).toBeGreaterThanOrEqual(0);
+    expect(card.right).toBeLessThanOrEqual(w);
+    expect(card.width).toBeLessThanOrEqual(560);
+    expect(Math.abs(card.left + card.width / 2 - w / 2)).toBeLessThan(2);
+    // Each keyword in its place in the line, none drawn over another (the «sky» tone is also the station's backdrop).
+    const kws = [...document.querySelectorAll<HTMLElement>('.rn-typed .pk-kw')].map((k) => k.getBoundingClientRect());
+    expect(kws).toHaveLength(3);
+    for (let i = 1; i < kws.length; i++) expect(kws[i]!.left >= kws[i - 1]!.right - 1 || kws[i]!.top > kws[i - 1]!.top).toBe(true);
+    // The four chips inside the card (they wrap to a second line when they do not fit).
+    const chips = [...document.querySelectorAll<HTMLElement>('.rn-chip')];
+    expect(chips).toHaveLength(4);
+    for (const c of chips) {
+      const r = c.getBoundingClientRect();
+      expect(r.right).toBeLessThanOrEqual(card.right);
+      expect(r.bottom).toBeLessThanOrEqual(card.bottom);
+    }
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/rn-boss-${w}.png` });
+  });
+
+  test(`en grupo a ${w}×${h}: bajo el aviso de caído y por encima de quien miras`, async () => {
+    await page.viewport(w, h);
+    const a = arena([
+      createElement('div', { key: 'l', className: 'coop-life out', role: 'status' }, copy.coop.arena.out),
+      createElement('div', { key: 's', className: 'coop-spectate' }, createElement('span', null, copy.coop.arena.watching('vega'))),
+    ]);
+    a.comms.push([radioLine(copy.arena.radio.levelup, 'levelup')]);
+    // His line typed out whole.
+    await a.at(4000, 900);
+    await vi.waitFor(() => expect(rect('.coop-spectate').top).toBeGreaterThanOrEqual(rect('.rn-card').bottom));
+    const card = rect('.rn-card');
+    expect(card.top).toBeGreaterThanOrEqual(rect('.coop-life').bottom);
+    expect(card.right).toBeLessThanOrEqual(w);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/rn-coop-${w}.png` });
+  });
+}
+
+// Every kind of card, for the owner's review next to the demo: the alert (after its glitch), the notice and the radio
+// picked up again after an alert, with what waits.
+test('cada tipo de tarjeta a 1920×1080', async () => {
+  await page.viewport(1920, 1080);
+  const a = arena([]);
+  const shot = async (name: string) => {
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/rn-${name}-1920.png` });
+  };
+  a.comms.push([{ kind: 'danger', text: n.boss('La Madre Glaciar') }]);
+  await a.at(1000, 900);
+  expect(document.querySelector('.rn-card.t-danger')).not.toBeNull();
+  await shot('danger');
+  await a.at(ALERT_MS + OUT_MS);
+  a.comms.push([{ kind: 'info', text: n.beacon }]);
+  await a.at(1000, 900);
+  expect(document.querySelector('.rn-card.t-info')).not.toBeNull();
+  await shot('info');
+  await a.at(ALERT_MS + OUT_MS);
+  // His line about a wreck, cut by the Static's alert with a notice behind it; then the line picks up again.
+  a.comms.push([radioLine(copy.arena.radio.events.wreck, 'event:wreck')]);
+  await a.at(900);
+  a.comms.push([{ kind: 'danger', text: n.staticWarn }, { kind: 'info', text: n.satellite }]);
+  await a.at(CUT_MS + 40);
+  expect(document.querySelector('.rn-card.t-danger')).not.toBeNull();
+  await a.at(ALERT_MS + OUT_MS + 40);
+  await a.at(ALERT_MS + OUT_MS + 40);
+  await a.at(2500, 900);
+  const card = document.querySelector<HTMLElement>('.rn-card.t-radio');
+  expect(card?.querySelector('.rn-again')?.textContent).toBe(copy.arena.comms.again);
+  await shot('radio');
+});
