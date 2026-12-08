@@ -11,6 +11,17 @@ import type { ReleaseNote } from './schema';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 'v1-1-invierno',
+    version: '1.1',
+    date: '2026-12-08',
+    title: 'La actualización de invierno',
+    summary: 'Núcleos épicos, PERKINS por radio, un Códice nuevo y mucho más',
+    items: [
+      { kind: 'nuevo', text: 'Pulsa una galaxia de un trueque o del Tablón para ver su ficha en 3D con todos sus poderes, también antes de pedírsela a otro jugador' },
+      { kind: 'mejora', text: 'El botón de habilidades de una reliquia abre su ficha completa, con la carta en 3D y los conjuntos que forma con tu equipo' },
+    ],
+  },
+  {
     id: 'v1-0-toda-la-beta',
     version: '1.0',
     date: '2026-12-05',

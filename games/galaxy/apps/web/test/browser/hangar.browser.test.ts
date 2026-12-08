@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { HangarScreen } from '../../src/hangar/HangarScreen';
 import { setPrefs } from '../../src/settings/prefs';
 import { WorkshopScreen } from '../../src/workshop/WorkshopScreen';
@@ -185,6 +185,34 @@ for (const [w, h] of [
     const screenRoot = document.querySelector('.screen-root')!;
     expect(screenRoot.scrollWidth).toBeLessThanOrEqual(screenRoot.clientWidth + 1);
     if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/hangar-${w}.png` });
+  }, 60_000);
+}
+
+// Plan «lote 1.1», PR1: a relic's skills chip opens its whole sheet (the card in 3D and every power), told with the
+// loadout it is in — Kathra and Orvel make sets — and inside the screen at every usual width.
+for (const [w, h] of [
+  [1280, 720],
+  [1600, 900],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`el chip de poderes abre la ficha de la reliquia a ${w}×${h}`, async () => {
+    await page.viewport(w, h);
+    mount(createElement(HangarScreen));
+    await expect.poll(() => document.querySelector('.skills-chip') !== null, { timeout: 8000 }).toBe(true);
+    await userEvent.click(document.querySelector<HTMLButtonElement>('.skills-chip')!);
+    await expect.poll(() => document.querySelector('.modal.relic-sheet') !== null, { timeout: 8000 }).toBe(true);
+    await new Promise((r) => setTimeout(r, 2500));
+    const modal = document.querySelector<HTMLElement>('.modal.relic-sheet')!;
+    const box = modal.getBoundingClientRect();
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(w);
+    expect(box.bottom).toBeLessThanOrEqual(h);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    expect(modal.querySelector('.relic-sheet-3d')).not.toBeNull();
+    expect(modal.querySelectorAll('.set-list .set-item').length).toBeGreaterThan(0);
+    expect(modal.querySelector('.relic-sheet-alone')).toBeNull();
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/hangar-chip-sheet-${w}.png` });
   }, 60_000);
 }
 

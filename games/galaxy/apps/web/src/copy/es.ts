@@ -2635,6 +2635,18 @@ export const copy = {
     },
     inTrade: 'En trueque',
     inTradeReason: 'Está en un trueque. Cancélalo para usarla',
+    // Plan «lote 1.1», PR1: every galaxy of a trade or of the board opens its sheet, titled by whose it is.
+    see: {
+      open: (name: string) => `Ver la ficha de ${name}`,
+      mine: (name: string) => `${name}, tuya`,
+      theirs: (name: string, u: string) => `${name}, de ${u}`,
+      give: 'La das tú en este trueque',
+      get: (u: string) => `Te la da ${u} en este trueque`,
+      ask: (u: string) => `Se la pides a ${u} en este trueque`,
+      offer: 'La ofreces tú en el Tablón',
+      post: (u: string) => `La ofrece ${u} en el Tablón`,
+      pick: (u: string) => `De la colección de ${u}. Si la pides, entra en el trueque`,
+    },
   },
   // The market (GDD §14.6, §14.7; M5c-1).
   market: {
@@ -4486,8 +4498,6 @@ export const copy = {
         mythic: 'Por ser mítica',
         power: 'Por su tamaño, su núcleo, su nivel y sus conjuntos',
       },
-      tags: (name: string) => `Habilidades de ${name}`,
-      title: (name: string) => `Poderes de ${name}`,
       open: (name: string) => `Ver los poderes de ${name}`,
       more: (skill: string) => `Qué hace ${skill}`,
       family: {

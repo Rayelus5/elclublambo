@@ -61,12 +61,20 @@ test('proponer un trueque desde el perfil y confirmarlo en Trueques', async ({ p
   const gaveName = ((await give.getAttribute('aria-label')) ?? '').replace(/^Dar /, '');
   await give.click();
   await composer.getByRole('button', { name: 'Elegir lo que pido' }).click();
-  const ask = page.getByRole('dialog', { name: `Elige qué pides a ${bName}` }).getByRole('button', { name: /^Pedir / }).first();
-  const askedName = ((await ask.getAttribute('aria-label')) ?? '').replace(/^Pedir /, '');
-  await ask.click();
+  // Each of B's galaxies opens its sheet, titled by whose it is, and «Pedir» asks for it from there (plan «lote 1.1», PR1).
+  const see = page.getByRole('dialog', { name: `Elige qué pides a ${bName}` }).getByRole('button', { name: /^Ver la ficha de / }).first();
+  const askedName = ((await see.getAttribute('aria-label')) ?? '').replace(/^Ver la ficha de /, '');
+  await see.click();
+  await page.getByRole('dialog', { name: `${askedName}, de ${bName}` }).getByRole('button', { name: `Pedir ${askedName}` }).click();
   await composer.getByRole('button', { name: 'Proponer' }).click();
   await expect(page).toHaveURL(/\/galaxy\/mercado\?pestana=trueques$/);
   await expect(page.getByText(`Has confirmado. Esperando a ${bName}`)).toBeVisible();
+  // What I asked for opens its sheet from the trade too, saying whose it is and which side it is on.
+  await page.getByRole('button', { name: `Ver la ficha de ${askedName}`, exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: `${askedName}, de ${bName}`, exact: true });
+  await expect(sheet).toContainText(`Te la da ${bName} en este trueque`);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
 
   // B sees its turn and confirms.
   await bPage.goto('/galaxy/mercado?pestana=trueques');

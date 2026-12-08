@@ -1,17 +1,17 @@
-import type { GalaxySummary } from '@galaxy/shared';
 import { type ReactNode, useMemo } from 'react';
 import { useLiveContent } from '../api/content';
 import { copy } from '../copy/es';
 import { InspectorView } from '../inspector/Inspector';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
-import { relicSheet } from './relic-sheet';
+import { relicSheet, type SheetGalaxy } from './relic-sheet';
 
 // The relic sheet (plan «escáner pro», part D; the owner: «al pulsar en una, no se nos debe de equipar directamente,
 // sino que se abrirá otra ventana donde se nos explique todas las pasivas/habilidades/potenciadores que tiene dicha
 // galaxia, a parte de su previsualización en 3d y un boton de "Equipar"»). The card in 3D on one side; on the other,
 // what it does — every power with its number from the live content, its sets, the stacking — and, to equip it, which
-// slot it goes to and what it replaces. From the collection it only shows (no «Equipar»).
+// slot it goes to and what it replaces. From the collection, the market, a trade or a relic's skills chip it only
+// shows (no «Equipar»); the chip's, with the loadout it is in (plan «lote 1.1», PR1).
 
 const h = copy.hangar;
 const s = h.sheet;
@@ -30,17 +30,18 @@ export function RelicSheet({
   actions,
   heading,
 }: {
-  galaxy: GalaxySummary;
+  /** One's own or someone else's (a trade's, the board's). */
+  galaxy: SheetGalaxy;
   mode: 'equip' | 'view';
-  /** Above its powers (the market's preview: price, seller and until when). */
+  /** Above its powers (the market's preview: price, seller and until when; a trade's: whose side it is on). */
   extra?: ReactNode;
   /** In place of «Cerrar» (the market's preview: «Comprar»), with «Cerrar» before them. */
   actions?: ReactNode;
-  /** Its title, when it is not a relic of one's own (the market's preview: the galaxy's name). */
+  /** Its title, when it is not a relic of one's own (the market's preview: the galaxy's name; a trade's: whose it is). */
   heading?: string;
-  /** The relics equipped now, by slot (to tell what it does among them). */
-  loadout?: readonly (GalaxySummary | null)[];
-  /** The slot it would go to. */
+  /** The relics equipped now, by slot (to tell what it does among them), in both modes. */
+  loadout?: readonly (SheetGalaxy | null)[];
+  /** The slot it would go to, or the one it is in (viewed from its skills chip). */
   slot?: number;
   busy?: boolean;
   onEquip?: () => void;
@@ -49,7 +50,7 @@ export function RelicSheet({
   onClose: () => void;
 }) {
   const content = useLiveContent();
-  const model = useMemo(() => relicSheet(galaxy, content, mode === 'equip' ? { loadout, slot } : {}), [galaxy, content, mode, loadout, slot]);
+  const model = useMemo(() => relicSheet(galaxy, content, { loadout, slot }), [galaxy, content, loadout, slot]);
   return (
     <Dialog title={heading ?? s.title(galaxy.name)} onClose={onClose} className="relic-sheet">
       <div className="relic-sheet-body">

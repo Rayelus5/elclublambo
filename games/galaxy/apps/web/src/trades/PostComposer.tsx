@@ -3,12 +3,12 @@ import { useId, useState } from 'react';
 import { useGacha } from '../api/economy';
 import { useCreatePost } from '../api/trades';
 import { errorText } from '../auth/useMe';
-import { GalaxyCard } from '../cards/GalaxyCard';
 import { GalaxyPicker } from '../cards/GalaxyPicker';
 import { FilterSelect, phenomenonOptions, traitOptions } from '../collection/Filters';
 import { copy } from '../copy/es';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
+import { TradeSeeCard } from './TradeSee';
 
 const t = copy.trades;
 const b = t.board;
@@ -17,7 +17,7 @@ const heldElsewhere = (g: GalaxySummary) => g.equipped === true || g.exhibited =
 /**
  * Posting on the trade board (2026-11-14): «Doy» (up to `tradeGalaxies` of mine and/or coins) and «Busco» (rarities, a
  * type, a palette, a phenomenon, coins; nothing marked listens to any proposal), a short note, how long it lasts and
- * that nothing is held until an answer is accepted.
+ * that nothing is held until an answer is accepted. Each galaxy chosen opens its sheet (plan «lote 1.1», PR1).
  */
 export function PostComposer({ rules, max, onClose }: { rules: TradeBoardRules; max: number; onClose: () => void }) {
   const ids = useId();
@@ -64,7 +64,7 @@ export function PostComposer({ rules, max, onClose }: { rules: TradeBoardRules; 
               <ul className={`trade-cards n${galaxies.length}`}>
                 {galaxies.map((g) => (
                   <li key={g.id}>
-                    <GalaxyCard galaxy={g} size={galaxies.length > 1 ? 120 : 160} />
+                    <TradeSeeCard galaxy={g} size={galaxies.length > 1 ? 120 : 160} side={t.see.offer} />
                     <button type="button" className="lip pill small trade-remove" aria-label={t.remove(g.name)} onClick={() => setGalaxies((x) => x.filter((y) => y.id !== g.id))}>
                       <Icon name="close" />
                     </button>
