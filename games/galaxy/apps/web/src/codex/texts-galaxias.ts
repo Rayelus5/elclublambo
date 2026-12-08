@@ -224,7 +224,7 @@ export const eventsText = {
     when: 'Cuándo',
     slots: (slots: readonly { from: number; to: number; chance: number }[]) => {
       // Each window stays whole on its line (no «%» or «s» alone at the start of the next one).
-      const parts = slots.map((s) => `entre el ${fmt(s.from)} y el ${fmt(s.to)} s (${pct(s.chance).replace(' ', ' ')})`);
+      const parts = slots.map((s) => `entre el ${fmt(s.from)} y el ${fmt(s.to)}\u00a0s (${pct(s.chance).replace(' ', '\u00a0')})`);
       const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}` : (parts[0] ?? '');
       return `Hasta ${fmt(slots.length)} por capa: ${list}`;
     },

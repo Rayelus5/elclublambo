@@ -156,7 +156,8 @@ export function GalaxyHero({ art, scale, children }: { art: GalaxyArt; scale: nu
     paint(0);
     if (reduced || !seen) return;
     return onTick(paint);
-  }, [reduced, seen]);
+    // The tier changes the sky's light: a record of another rarity paints it again.
+  }, [reduced, seen, first.tier]);
   return (
     <section className="cx-hero cx-hero-galaxy" data-tier={first.tier}>
       <canvas ref={ref} className="cx-herocv" aria-hidden="true" />

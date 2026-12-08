@@ -2,6 +2,8 @@ import type { CodexProgress } from '@galaxy/shared';
 import { type AnomalyDef, type Content, EVENT_KINDS, type EventKind, LOOT_KINDS, type SectorDef, eventReward } from '@galaxy/sim';
 import { spriteDef } from '../../arena/sprites';
 import { copy } from '../../copy/es';
+import { parseRich } from '../../perkins/rich';
+import { richPlain } from '../../perkins/RichText';
 import type { CodexArt, CodexBlock, CodexEntry, CodexSectionDef, CodexStep, SheetRow, WhereRow } from '../model';
 import { eventsText as e } from '../texts-galaxias';
 import { slugify } from './galaxias';
@@ -18,6 +20,8 @@ const t = copy.codex;
 const LAYERS = [1, 2, 3, 4];
 
 const isLoot = (k: EventKind) => (LOOT_KINDS as readonly string[]).includes(k);
+/** A PERKINS radio line as the Códice quotes it: plain words (its keyword marks are for the run's channel), no name. */
+const quote = (line: string) => stripPerkins(richPlain(parseRich(line)));
 const weightsIn = (content: Content, sector?: string) => ({ ...content.events.weights, ...(sector ? content.events.sectors[sector] : {}) }) as Record<string, number>;
 /** The share of a layer's events that are `kind` (in `sector`, with its own weights on top). */
 export function eventShare(content: Content, kind: EventKind, sector?: string): number {
@@ -182,7 +186,7 @@ function eventEntry(kind: EventKind, content: Content): CodexEntry {
     sheet: eventSheet(kind, content),
     blocks,
     fight: e.tips[kind] ?? [],
-    ...(line ? { radio: { text: stripPerkins(line), by: 'radio' as const } } : {}),
+    ...(line ? { radio: { text: quote(line), by: 'radio' as const } } : {}),
     related: where.flatMap((r) => (r.to ? [r.to] : [])),
     search: `${tag} ${Object.values((copy.arena.events.bySector ?? {}) as Record<string, Partial<Record<string, string>>>)
       .map((x) => x[kind] ?? '')
@@ -215,7 +219,7 @@ function satelliteEntry(content: Content): CodexEntry {
     ],
     blocks: [{ kind: 'list', title: e.blocks.when, icon: 'compass', rows: [{ place: e.where.everywhere, detail: e.values.window(S.earliest, S.latest) }, ...chances], place: 'main' }, { kind: 'fight', place: 'main' }, { kind: 'related', place: 'side' }],
     fight: e.tips['satellite'] ?? [],
-    radio: { text: stripPerkins(copy.arena.radio.satellite), by: 'radio' },
+    radio: { text: quote(copy.arena.radio.satellite), by: 'radio' },
     related: ['event-bounty', 'event-wreck'],
     search: e.tags.loot,
   };
@@ -251,6 +255,7 @@ function beaconEntry(content: Content): CodexEntry | null {
       { kind: 'related', place: 'side' },
     ],
     fight: e.tips['beacon'] ?? [],
+    radio: { text: quote(copy.arena.radio.beacon), by: 'radio' },
     related: ['event-still', ...content.sectors.slice(0, 2).map((s) => `sector-${s.id}`)],
     search: e.tags.run,
   };

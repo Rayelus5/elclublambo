@@ -1,6 +1,6 @@
 import { TRAITS } from '@galaxy/engine';
 import { DRAWN_FINISHES, TIERS, type Tier } from '@galaxy/shared';
-import { type Content, FAMILY_IDS, type FamilyId, PHENOMENON_IDS, type PhenomenonId, type RelicSetDef, type SetBonus, relicSkill } from '@galaxy/sim';
+import { type Content, FAMILY_IDS, type FamilyId, PHENOMENON_IDS, type RelicSetDef, type SetBonus, relicSkill } from '@galaxy/sim';
 import { copy } from '../../copy/es';
 import type { CodexCtx, CodexEntry, CodexSectionDef, SheetRow, TierRow } from '../model';
 import { CORE_SEEDS, FINISH_SEED, PHENOMENON_SEEDS, SAME_SEEDS, TIER_SEEDS, TYPE_SEEDS } from '../samples';

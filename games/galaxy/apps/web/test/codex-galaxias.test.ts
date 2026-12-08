@@ -225,7 +225,7 @@ test('dónde y cuándo sale un suceso: su parte de los sucesos, los sectores que
   // The frost rings rain more of it, and call it their own way.
   const frost = where.find((r) => r.to === 'sector-frost-rings');
   expect(frost?.detail).toBe('Granizo de hielo, el 19,4 % de los sucesos');
-  expect(where.at(-1)?.detail).toBe('Hasta 2 por capa: entre el 35 y el 120 s (85 %) y entre el 150 y el 240 s (65 %)');
+  expect(where.at(-1)?.detail).toBe('Hasta 2 por capa: entre el 35 y el 120\u00a0s (85\u00a0%) y entre el 150 y el 240\u00a0s (65\u00a0%)');
   expect(byId(e, 'event-meteors').related).toContain('sector-frost-rings');
   // Its art: the meteor of the sector where it comes most.
   expect(byId(e, 'event-meteors').art).toMatchObject({ kind: 'sprite', sprite: 'event-meteor-frost-rings' });
@@ -248,6 +248,14 @@ test('una anomalía enseña lo que cambia y cómo afrontarla por sus valores, ta
   const contagion = byId(e, 'event-anomaly-contagion');
   expect(rows(contagion)[E.stats['contagion']!]).toBe('Radio 70 durante 3 s');
   expect(contagion.fight).toContain(E.anomalyTips.contagion);
+});
+
+test('PERKINS se cita por radio en palabras llanas, sin las marcas de su canal ni su nombre delante', () => {
+  const e = codexEntries();
+  const quoted = e.filter((x) => x.section === 'events' && x.radio);
+  expect(quoted.map((x) => x.id)).toEqual(expect.arrayContaining(['event-wreck', 'event-storm', 'event-satellite', 'event-beacon']));
+  for (const x of quoted) expect(x.radio!.text, x.id).not.toMatch(/\[\[|\]\]|\{res:|^PERKINS/);
+  expect(byId(e, 'event-wreck').radio?.text).toMatch(/^Una nave abandonada\. Quédate dentro/);
 });
 
 test('la búsqueda encuentra lo abierto de Galaxias y Sucesos y nunca lo cerrado', () => {
