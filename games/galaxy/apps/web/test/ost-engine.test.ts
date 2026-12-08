@@ -256,6 +256,18 @@ test('con una caché pequeña lo que no suena se suelta y se vuelve a cargar al 
   expect(load.mock.calls.filter(([u]) => u === '/sectores/hielo-capa0.ogg').length).toBeGreaterThan(1);
 });
 
+test('los remates no se sueltan de la caché: con el sector lleno, la caída del Núcleo sigue sonando', async () => {
+  // A 16 s layer is 1 MB and a 3 s stinger some 0.2 MB: the sector's 4 layers and the 5 stingers fill it.
+  const { engine, run: tick, ctx } = setup({ scene: run({ biome: 'ice' }), cacheBytes: 5 * 2 ** 20 });
+  await tick(1);
+  engine.setScene(run({ biome: 'ice', intensity: 2, boss: { deep: false, form: 1, sector: 'ice' } }));
+  await tick(3);
+  engine.setScene(run({ biome: 'ice', intensity: 2, boss: { deep: false, form: 1, sector: 'ice' }, fall: true }));
+  engine.stinger('coreFall');
+  await tick(0.2);
+  expect(ctx.sources.filter((s) => s.buffer && s.buffer.length === 8_000 * 3 && s.started !== null)).toHaveLength(1);
+});
+
 test('el Ensayo: toca cualquier pieza con las capas que diga y salta a 5 s del punto de bucle', async () => {
   const { engine, run: tick, loops, ctx } = setup({ scene: { kind: 'menu' } });
   engine.direct({ piece: 'sectores/forja', on: [0, 3] });

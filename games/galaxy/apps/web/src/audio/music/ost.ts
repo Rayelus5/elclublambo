@@ -11,7 +11,7 @@ import type { Layer } from './styles';
 // The original soundtrack's engine (lote 1.1, PR13; the composer's guide the owner approved, docs/ost/): the «OST»
 // style. Loops (the shop, the station, the scanner, the lobby, the sectors, the Núcleos, the results) are decoded and
 // looped sample-exact, all the layers of a piece started at the same instant so they stay locked; the decoded ones live
-// in a cache of about 160 MB, and the likely next ones (a sector's Núcleo, the stingers, the lobby's sector) are
+// in a cache of about 240 MB (the stingers kept for good), and the likely next ones (a sector's Núcleo, the stingers, the lobby's sector) are
 // decoded before they are needed. The menu's long pieces are streamed (an <audio> into the graph) and take turns. A
 // change of intensity moves the layers on the next bar line, at the same place in the loop, with equal-power fades; a
 // change of piece settles for 400 ms (no bouncing) and crossfades on the bar line of the piece that plays, waiting 1.5 s
@@ -90,7 +90,7 @@ const DUCK_FALL = 0.5;
 /** A cut stinger fades this fast; the music goes this slowly when a run ends. */
 const CUT = 0.12;
 const HUSH = 0.8;
-const CACHE = 160 * 2 ** 20;
+const CACHE = 240 * 2 ** 20;
 const OPEN = 20_000;
 
 const STINGER_FILE: Record<StingerKind, string> = {
@@ -230,6 +230,9 @@ export function createOstEngine(ctx: BaseAudioContext, out: AudioNode, opts: Ost
     if (!file || file.entry.kind === 'stream') return;
     const p = load(file.url).then(
       (b) => {
+        // The stingers are short (some 19 MB the five) and come when nothing warns: they stay for good, or the
+        // sector's pinned layers and the Núcleo's preload would push them out and a fall would sound silent.
+        if (file.entry.kind === 'stinger' && !cache.has(id)) cache.pin(id);
         cache.set(id, b);
       },
       () => {

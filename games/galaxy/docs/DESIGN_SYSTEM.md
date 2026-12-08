@@ -1810,7 +1810,7 @@ Lote 1.1, PR13: el juego queda listo para la OST que compone un compositor, con 
   - un cambio de contexto espera también a la línea de compás (1,5 s como mucho) y funde una pieza en la otra; se asienta 400 ms antes, así que pasar por una pantalla de paso no cambia nada;
   - los remates bajan la base 8 dB mientras suenan, y con la OST no suena ningún remate sintetizado; la caída de un Núcleo toca «Núcleo cayendo», que se corta con «Núcleo derrotado» cuando estalla;
   - lo que falta se cubre así: una pantalla sin su pieza toca el menú; un Núcleo sin su tema, otro tema o el sector a máxima intensidad; un sector sin las suyas, otro sector. Solo si no hay nada de la OST suena la música generada;
-  - lo decodificado se guarda hasta unos 160 MB (lo más viejo sale primero) y lo que probablemente viene después se prepara antes: en la sala, las capas del sector; en la incursión, el tema del Núcleo y los remates.
+  - lo decodificado se guarda hasta unos 240 MB (lo más viejo sale primero; los remates no salen nunca) y lo que probablemente viene después se prepara antes: en la sala, las capas del sector; en la incursión, el tema del Núcleo y los remates.
 - **El revelado del escáner** usa sus capas de la OST (base, rara, épica, legendaria y la mítica, opcional) cuando es el estilo; si no, sus archivos o los sintetizados de siempre.
 - **El Ensayo** (`/admin/musica`) tiene dos pestañas, «Música generada» y «OST» (`?pestana=ost`), siempre visible:
   - arriba, cuántos de los 51 archivos están listos (los dos formatos y su entrada en `pistas.json`), si Ajustes ya ofrece el estilo o qué le falta, los problemas de `pistas.json` y los archivos con un nombre que no es de la guía (en Solar, con su icono);
