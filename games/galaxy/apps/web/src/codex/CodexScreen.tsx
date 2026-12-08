@@ -60,7 +60,7 @@ export function CodexScreen() {
   const [now] = useState(() => Date.now());
   const [reads, setReads] = useState(0);
   const seen = useMemo(() => {
-    if (!p || !settled) return null;
+    if (!p) return null;
     const before = loadSeen(account);
     const ready = CODEX_SECTIONS.filter((s) => !s.live || live[s.live] !== undefined);
     const after = noteOpenBySection(
@@ -69,15 +69,14 @@ export function CodexScreen() {
       now,
     );
     return { marks: after, changed: after !== before, reads };
-  }, [p, settled, entries, live, account, now, reads]);
+  }, [p, entries, live, account, now, reads]);
   useEffect(() => {
     if (seen?.changed) saveSeen(seen.marks, account);
   }, [seen, account]);
   const marks: SeenMarks | null = seen?.marks ?? null;
 
-  // Until the published content has settled the Códice waits: its records, numbers and addresses are the published ones.
-  const data = useMemo<CodexData | null>(() => {
-    if (!p || !settled) return null;
+  const built = useMemo<CodexData | null>(() => {
+    if (!p) return null;
     const isOpen = (e: { open: (x: CodexProgress) => boolean }) => e.open(p);
     const sections: SectionView[] = CODEX_SECTIONS.map((def) => {
       const list = entries.filter((e) => e.section === def.id);
@@ -85,12 +84,16 @@ export function CodexScreen() {
       return { def, name: own.name, blurb: own.blurb, entries: list, open: list.filter(isOpen).length, fresh: list.filter((e) => marks?.[e.id] && !marks[e.id]!.read).length };
     });
     return { ctx: { content, live }, progress: p, entries, byId: new Map(entries.map((e) => [e.id, e])), sections, isOpen, marks, scale };
-  }, [p, settled, entries, marks, scale, content, live]);
+  }, [p, entries, marks, scale, content, live]);
 
   const sec = seccion ? sectionBySlug(seccion) : undefined;
-  const secView = sec ? data?.sections.find((s) => s.def.id === sec.id) : undefined;
+  const secView = sec ? built?.sections.find((s) => s.def.id === sec.id) : undefined;
   const entry = secView && id ? secView.entries.find((e) => e.slug === id) : undefined;
   const entryOpen = !!(entry && p && entry.open(p));
+  // An address the built-in content does not know waits for the published content before it is given up (a record the
+  // owner added from the panel, opened by a link or a reload): until then the Códice says it is loading.
+  const waiting = !!(built && sec && id && !entry && !settled);
+  const data = waiting ? null : built;
 
   // A record read is no longer «Nuevo» once you leave its page (it keeps the badge while you read it).
   useEffect(() => {
@@ -111,7 +114,7 @@ export function CodexScreen() {
   }, [location.pathname, q]);
 
   if (seccion && !sec) return <Navigate to="/codice" replace />;
-  if (data && sec && id && !entry) return <Navigate to={`/codice/${sec.slug}`} replace />;
+  if (built && sec && id && !entry && settled) return <Navigate to={`/codice/${sec.slug}`} replace />;
 
   const view = q ? 'search' : entry ? 'entry' : sec ? 'section' : 'home';
   const total = data ? data.sections.reduce((a, s) => a + s.open, 0) : 0;
