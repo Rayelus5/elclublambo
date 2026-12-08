@@ -40,6 +40,14 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * draw with software WebGL it took up to 3.4 s (measured), past the default second.
  */
 const LOADED = { timeout: 8000 };
+/** Once the entrances are over (the cards slide up one after another): a busy machine can measure them halfway. */
+const settled = () =>
+  Promise.all(
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+      .map((a) => a.finished.catch(() => undefined)),
+  );
 
 /** A banner as an admin would upload it (1600×600): a nebula in SVG, so the test needs no file. */
 const banner = (a: string, b: string) =>
@@ -215,6 +223,7 @@ for (const [w, h] of WIDTHS) {
     mount(createElement(Routes, null, createElement(Route, { path: '/torneos', element: createElement(TournamentsScreen) })), '/torneos', { '/tournaments': list, '/gacha': gacha });
     await expect.poll(() => document.querySelectorAll('.tn-card').length, LOADED).toBe(3);
     await wait(900);
+    await settled();
     inside(w);
     // The cards of a row share its height, their foot at the bottom.
     const feet = [...document.querySelectorAll<HTMLElement>('.tn-card-foot')].map((f) => Math.round(f.getBoundingClientRect().bottom));
