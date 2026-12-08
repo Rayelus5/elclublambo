@@ -11,7 +11,8 @@ import { BackLink } from '../ui/BackLink';
 import { Icon } from '../ui/Icon';
 import { codexEntries } from './entries';
 import { CODEX_SECTIONS, sectionBySlug } from './sections';
-import { loadSeen, noteOpen, noteRead, saveSeen, type SeenMarks } from './seen';
+import type { CodexLive } from './model';
+import { loadSeen, noteOpenBySection, noteRead, saveSeen, type SeenMarks } from './seen';
 import { useArtScale } from './ui/Art';
 import { CodexContext, type CodexData, type SectionView } from './ui/context';
 import { Ring } from './ui/parts';
@@ -38,20 +39,29 @@ export function CodexScreen() {
   // what the live configuration says of each sector (its pay, what opens it).
   const content = useLiveContent();
   const hangar = useHangar();
+  // The hangar's probes (C2): which ones the account has, its progress towards the rest, their levels and skins.
   const liveSectors = hangar.data?.sectors;
-  const entries = useMemo(() => codexEntries(content, liveSectors ? { sectors: liveSectors } : {}), [content, liveSectors]);
+  const liveProbes = hangar.data?.probes;
+  const live = useMemo<CodexLive>(() => ({ ...(liveSectors ? { sectors: liveSectors } : {}), ...(liveProbes ? { probes: liveProbes } : {}) }), [liveSectors, liveProbes]);
+  const entries = useMemo(() => codexEntries(content, live), [content, live]);
   const scale = useArtScale();
   const p = progress.data;
 
-  // The «Nuevo» marks: what opened since the last visit on this device, read again whenever a record is read.
+  // The «Nuevo» marks: what opened since the last visit on this device, read again whenever a record is read. A section
+  // that opens with live data (the Sondas) is only noted once that data arrived, or every probe you have would be «Nuevo».
   const [now] = useState(() => Date.now());
   const [reads, setReads] = useState(0);
   const seen = useMemo(() => {
     if (!p) return null;
     const before = loadSeen(account);
-    const after = noteOpen(before, entries.filter((e) => e.open(p)).map((e) => e.id), now);
+    const ready = CODEX_SECTIONS.filter((s) => !s.live || live[s.live] !== undefined);
+    const after = noteOpenBySection(
+      before,
+      ready.map((s) => ({ id: s.id, open: entries.filter((e) => e.section === s.id && e.open(p)).map((e) => e.id) })),
+      now,
+    );
     return { marks: after, changed: after !== before, reads };
-  }, [p, entries, account, now, reads]);
+  }, [p, entries, live, account, now, reads]);
   useEffect(() => {
     if (seen?.changed) saveSeen(seen.marks, account);
   }, [seen, account]);
@@ -65,8 +75,8 @@ export function CodexScreen() {
       const own = t.sections[def.id] ?? { name: def.id, blurb: '' };
       return { def, name: own.name, blurb: own.blurb, entries: list, open: list.filter(isOpen).length, fresh: list.filter((e) => marks?.[e.id] && !marks[e.id]!.read).length };
     });
-    return { ctx: { content, live: liveSectors ? { sectors: liveSectors } : {} }, progress: p, entries, byId: new Map(entries.map((e) => [e.id, e])), sections, isOpen, marks, scale };
-  }, [p, entries, marks, scale, content, liveSectors]);
+    return { ctx: { content, live }, progress: p, entries, byId: new Map(entries.map((e) => [e.id, e])), sections, isOpen, marks, scale };
+  }, [p, entries, marks, scale, content, live]);
 
   const sec = seccion ? sectionBySlug(seccion) : undefined;
   const secView = sec ? data?.sections.find((s) => s.def.id === sec.id) : undefined;

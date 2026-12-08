@@ -48,6 +48,30 @@ export function noteOpen(marks: SeenMarks | null, openIds: readonly string[], no
   return { ...marks, ...Object.fromEntries(fresh.map((id) => [id, { at: now, read: false }])) };
 }
 
+/** The mark that says the device has seen a section (C2): never «Nuevo», never in «Desbloqueado hace poco». */
+const sectionKey = (id: string) => `section:${id}`;
+
+/**
+ * Like noteOpen, section by section (1.1, C2): a section this device never saw (a new one, like the Arsenal, whose
+ * records are open from the start) takes what is open as known and read, so a release never floods «Nuevo». A section is
+ * seen once it has its mark or one of its open records is marked (the marks of before C2). Returns the same object when
+ * nothing changed.
+ */
+export function noteOpenBySection(marks: SeenMarks | null, sections: readonly { id: string; open: readonly string[] }[], now: number): SeenMarks {
+  const base: SeenMarks = marks ?? {};
+  let out: SeenMarks | null = marks ? null : {};
+  const set = (id: string, m: SeenMark) => {
+    out ??= { ...base };
+    out[id] = m;
+  };
+  for (const s of sections) {
+    const seen = !!marks && (!!base[sectionKey(s.id)] || s.open.some((id) => base[id]));
+    if (!base[sectionKey(s.id)]) set(sectionKey(s.id), { at: 0, read: true });
+    for (const id of s.open) if (!base[id]) set(id, seen ? { at: now, read: false } : { at: 0, read: true });
+  }
+  return out ?? base;
+}
+
 /** The marks after reading `id` (the same object when it was read already or is not open). */
 export function noteRead(marks: SeenMarks, id: string): SeenMarks {
   const m = marks[id];

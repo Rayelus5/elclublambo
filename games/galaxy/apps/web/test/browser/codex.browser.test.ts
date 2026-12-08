@@ -1,4 +1,4 @@
-import type { CodexProgress, SectorCard } from '@galaxy/shared';
+import type { CodexProgress, ProbeCard, SectorCard } from '@galaxy/shared';
 import { DEFAULT_CONTENT } from '@galaxy/sim';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
@@ -49,6 +49,13 @@ const progress: CodexProgress = {
   ],
 };
 const cards = DEFAULT_CONTENT.sectors.map((s, i) => ({ id: s.id, pay: 1 + i * 0.25, condition: i === 0 ? null : { sector: DEFAULT_CONTENT.sectors[i - 1]!.id, stat: 'bossKills', value: 3 }, season: !!s.season }) as unknown as SectorCard);
+// The hangar's probes (C2): Lumen, Chispa and Cometa are yours (Cometa at level 5, with two skins); the rest on their way.
+const OWNED: Record<string, { level: number; skins: string[] }> = { lumen: { level: 9, skins: ['skin-lumen-aurora'] }, spark: { level: 2, skins: [] }, comet: { level: 5, skins: ['skin-comet-chatarra', 'skin-comet-navidad'] } };
+const probeCards = DEFAULT_CONTENT.probes.map((p, i) => {
+  const own = OWNED[p.id];
+  const variants = DEFAULT_CONTENT.weapons.filter((w) => w.variant?.of === p.weapon).map((w) => ({ id: w.id, name: w.name, description: w.description, icon: w.icon, unlockAt: w.variant!.unlockAt, unlocked: !!own && own.level >= w.variant!.unlockAt, element: w.element ?? null }));
+  return { id: p.id, name: p.name, sprite: p.sprite, unlocked: !!own, level: own?.level ?? 1, maxLevel: 10, skins: own?.skins ?? [], skin: null, variants, condition: own ? null : { stat: (['runs', 'maxDepth', 'kills', 'bossKills', 'extractions'] as const)[i % 5], value: 10 * (i + 1) }, progress: 0.2 + (i % 4) * 0.2 } as unknown as ProbeCard;
+});
 
 function mount(path: string) {
   vi.stubGlobal('fetch', () => new Promise(() => {}));
@@ -62,7 +69,7 @@ function mount(path: string) {
   localStorage.setItem('galaxy.codex.seen', JSON.stringify(marks));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(['codex'], progress);
-  client.setQueryData(HANGAR_KEY, { sectors: cards });
+  client.setQueryData(HANGAR_KEY, { sectors: cards, probes: probeCards });
   document.body.classList.add('ready', 'settled');
   const host = document.createElement('div');
   host.id = 'root';
@@ -89,6 +96,14 @@ const VIEWS: [name: string, path: string][] = [
   ['registro', '/codice/cronica/registro-9'],
   ['cerrado', '/codice/nucleos/anvil'],
   ['buscar', '/codice?q=hielo'],
+  // The Arsenal and the Sondas (C2).
+  ['arsenal', '/codice/arsenal'],
+  ['arma', '/codice/arsenal/pulse'],
+  ['evolucion', '/codice/arsenal/neutron-lance'],
+  ['pasiva', '/codice/arsenal/capacitor'],
+  ['sondas', '/codice/sondas'],
+  ['sonda', '/codice/sondas/comet'],
+  ['sonda-cerrada', '/codice/sondas/anchor'],
 ];
 
 for (const [w, h] of [
@@ -126,12 +141,19 @@ for (const [w, h] of [
           await wait(900);
           await page.screenshot({ path: `__shots__/codex-${name}-fases-${w}.png` });
         }
+        // A weapon's recipe and variants, a probe's skins.
+        const lower = document.querySelector<HTMLElement>('.cx-ars-recipes, .cx-son-skins');
+        if (lower) {
+          lower.scrollIntoView({ block: 'center' });
+          await wait(400);
+          await page.screenshot({ path: `__shots__/codex-${name}-abajo-${w}.png` });
+        }
       }
       root?.unmount();
       root = null;
       document.body.innerHTML = '';
     }
-  }, 120_000);
+  }, 180_000);
 }
 
 test('un registro cerrado no enseña su ficha ni su nombre', async () => {
@@ -142,4 +164,22 @@ test('un registro cerrado no enseña su ficha ni su nombre', async () => {
   expect(article.querySelector('.cx-stats')).toBeNull();
   expect(article.textContent).not.toContain('El Yunque');
   expect(article.querySelector('.cx-art.cx-locked img')).not.toBeNull();
+});
+
+test('una sonda cerrada no enseña su nombre ni sus números, y una tuya sí', async () => {
+  await page.viewport(1600, 900);
+  mount('/codice/sondas/anchor');
+  await wait(500);
+  let article = document.querySelector<HTMLElement>('.cx-entry')!;
+  expect(article.querySelector('.cx-stats')).toBeNull();
+  expect(article.textContent).not.toContain('Áncora');
+  expect(article.querySelector('.cx-art.cx-locked img')).not.toBeNull();
+  root?.unmount();
+  document.body.innerHTML = '';
+  mount('/codice/sondas/comet');
+  await wait(500);
+  article = document.querySelector<HTMLElement>('.cx-entry')!;
+  expect(article.querySelector('h2')?.textContent).toBe('Cometa');
+  expect(article.querySelectorAll('.cx-son-skin').length).toBeGreaterThan(2);
+  expect(article.querySelectorAll('.cx-son-skin.cx-son-have')).toHaveLength(3);
 });
