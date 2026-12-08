@@ -3,10 +3,12 @@ import { createReplayer, decodeLog, fromBase64, hudSnapshot, type HudSnapshot, t
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useAdminRun } from '../api/admin-runs';
-import { BeaconMarker, BossBar } from '../arena/hud/Overlays';
+import { BossBar } from '../arena/hud/Overlays';
+import { createWorldPins, type PinCard, pinCards } from '../arena/hud/pins';
+import { WorldPins } from '../arena/hud/WorldPins';
+import { measureHud } from '../coop/hud-insets';
 import { clockText, Hud } from '../arena/hud/Hud';
 import { createLoop } from '../arena/loop';
-import type { Camera } from '../arena/stage/camera';
 import { createStage, type Stage } from '../arena/stage/stage';
 import { errorText } from '../auth/useMe';
 import { copy, fmt } from '../copy/es';
@@ -196,15 +198,21 @@ function Player({ replayable, data, clock }: { replayable: Replayable; data: Adm
   const [follow, setFollow] = useState(data.coop?.slot ?? 0);
   const followRef = useRef(follow);
   const [hud, setHud] = useState<HudSnapshot>(() => hudSnapshot(playback.sim, follow));
-  const [camera, setCamera] = useState<Camera | null>(null);
-  const [size, setSize] = useState({ w: 1280, h: 720 });
+  // The world cards as the player saw them (plan del lote 1.1, PR2): their words here, their place every frame.
+  const [pins] = useState(createWorldPins);
+  const [cards, setCards] = useState<PinCard[]>([]);
+  useEffect(() => () => pins.destroy(), [pins]);
 
   const sync = useCallback(() => {
     setTick(playback.tick);
     setEnded(playback.ended);
     setHud(hudSnapshot(playback.sim, followRef.current));
-    setCamera(stageRef.current?.camera() ?? null);
-  }, [playback]);
+    const view = stageRef.current?.view();
+    const sim = playback.sim;
+    setCards(pinCards({ sim, focus: view ? { x: view.camX, y: view.camY } : sim.probes[followRef.current]! }));
+    const canvas = canvasRef.current;
+    if (canvas?.parentElement) pins.setInsets(measureHud(canvas.parentElement, canvas));
+  }, [playback, pins]);
 
   const stop = useCallback(() => {
     playing.current = false;
@@ -271,7 +279,11 @@ function Player({ replayable, data, clock }: { replayable: Replayable; data: Adm
           setPlaying(false);
         }
       },
-      render: (alpha) => stageRef.current?.render(playback.sim, playing.current ? alpha : 1),
+      render: (alpha) => {
+        const a = playing.current ? alpha : 1;
+        stageRef.current?.render(playback.sim, a);
+        pins.frame(playback.sim, a, stageRef.current?.view() ?? null);
+      },
     });
     const canvas = canvasRef.current!;
     const fit = () => {
@@ -281,7 +293,6 @@ function Player({ replayable, data, clock }: { replayable: Replayable; data: Adm
       canvas.width = w;
       canvas.height = h;
       stageRef.current?.resize(w, h);
-      setSize({ w, h });
     };
     const biome = data.start.content.sectors.find((s) => s.id === data.start.sector)?.biome ?? 'nebula';
     const first = followRef.current;
@@ -360,9 +371,9 @@ function Player({ replayable, data, clock }: { replayable: Replayable; data: Adm
       ) : null}
       <div className={`replay-stage${reduced ? ' reduced' : ''}`}>
         <canvas ref={canvasRef} className="arena-canvas" role="img" aria-label={t.stage} />
+        <WorldPins pins={pins} cards={cards} />
         <Hud hud={hud} content={data.start.content} announce="" />
         {hud.boss ? <BossBar boss={hud.boss} /> : null}
-        {hud.beacon ? <BeaconMarker beacon={hud.beacon} camera={camera} width={size.w} height={size.h} /> : null}
         {ended && !isPlaying ? (
           <p className="replay-ended" role="status">
             {t.ended}
