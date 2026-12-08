@@ -25,3 +25,15 @@ Un combo une dos ataques de la lista: el que toca y el siguiente salen con 0,7 s
 **Calibración:** en `docs/DEPLOY_PRE.md`, en «Cuatro ataques nuevos de los Núcleos y combos (SIM 1.23.0)». Se midió con la vida del código, no con la de PRE: en PRE los combates duran más porque los Núcleos tienen más vida.
 
 Se publica con la skill galaxy-publicar-config, solo con el OK del propietario y con el código ya desplegado. Antes, `check-config` contra lo vivo. Afecta a las partidas que empiecen después; las que están en marcha siguen con su versión del contenido.
+
+## Publicado
+
+El 8/12/2026, hacia las 18:30 de Madrid, con el OK del propietario («Publicar ahora») y el código de SIM 1.23.0 ya desplegado.
+
+| Paso | Resultado |
+|---|---|
+| `check-config` | «Se sostiene: content». Cambian las fases de 17 Núcleos; `hive` queda igual |
+| Lo vivo antes | Igual que `antes/content.json` (v18), comprobado justo antes de publicar |
+| `content` | v18 → **v19**. De las 24 claves de `content` solo cambia `bosses`, y `bosses` es exactamente el de esta carpeta |
+
+Después: salud `{"ok":true,"db":"up"}` y ningún error en el log del contenedor. Los tipos de ataque vivos incluyen ya `gravity`, `shadows`, `cross` y `rain`.
