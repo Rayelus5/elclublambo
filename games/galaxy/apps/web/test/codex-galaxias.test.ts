@@ -233,7 +233,7 @@ test('dónde y cuándo sale un suceso: su parte de los sucesos, los sectores que
 
 test('una anomalía enseña lo que cambia y cómo afrontarla por sus valores, también una nueva del contenido', () => {
   const live = structuredClone(DEFAULT_CONTENT);
-  const fresh2: AnomalyDef = { id: 'deep-cold', name: 'Frío profundo', description: 'Todo va más lento y aguanta más', enemyHp: 1.4, enemyDamage: 1, enemySpeed: 0.8, spawn: 1, elite: 1, xp: 1, contagion: null };
+  const fresh2: AnomalyDef = { id: 'deep-cold', name: 'Frío profundo', description: 'Todo va más lento y aguanta más', enemyHp: 1.4, enemyDamage: 1, enemySpeed: 0.8, spawn: 1, elite: 1, xp: 1, contagion: null, frost: null };
   live.anomalies.push(fresh2);
   const e = codexEntries(live);
   const a = byId(e, 'event-anomaly-deep-cold');
