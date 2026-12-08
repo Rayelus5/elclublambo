@@ -5644,6 +5644,23 @@ export const copy = {
     anomaly: '¡Anomalía!',
     beaconLeft: (s: number) => `Cierra en ${s} s`,
     beaconDistance: (u: number) => `${u} u`,
+    // The world cards (plan del lote 1.1, PR2): a compact card at the screen edge with its name and, under it, what to
+    // do, how far it is and how long it has left; over the beacon, what to do and how far along the extraction is.
+    pins: {
+      beacon: 'Baliza',
+      stayInside: 'Quédate dentro',
+      act: {
+        beacon: 'Llega a ella',
+        satellite: 'Rómpelo',
+        wreck: 'Saquéala',
+        capsule: 'Tócala',
+        bounty: 'Derríbalo',
+        meteors: 'Sal de los círculos',
+        storm: 'Aléjate',
+        ambush: 'Abre hueco',
+        well: 'No te acerques',
+      },
+    },
     closeRadio: 'Cerrar mensaje',
     radio: {
       start: 'PERKINS: Sector a la vista. La Estática ya se ha comido medio cielo. Muévete, la sonda dispara sola',

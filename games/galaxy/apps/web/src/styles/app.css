@@ -1750,22 +1750,39 @@
   .hud-boss-name { display: block; font: 400 20px var(--font-display); color: var(--color-ink); text-shadow: 0 3px 0 rgb(0 0 0 / .6); margin: 2px 0 6px; }
   .hud-boss-bar { height: 14px; border-radius: 7px; background: var(--color-panel-lip); border: 2px solid rgb(255 77 109 / .4); overflow: hidden; }
   .hud-boss-bar i { display: block; height: 100%; width: var(--p); background: linear-gradient(90deg, var(--color-nova-lip), var(--color-static)); transition: width .2s ease; }
-  .hud-beacon { position: absolute; transform: translate(-50%, -50%); pointer-events: none; display: grid; justify-items: center; gap: 4px; }
-  /* Plan «skins, perfil y entorno», part E: an abandoned satellite off screen, in the deep scanner's cyan. */
-  /* Something to go for (a satellite, the in-run events): each kind its colour. */
-  .hud-event { --ev: #6fe3ff; --ev-bg: rgb(6 30 48 / .9); --ev-line: #1f7aa8; position: absolute; transform: translate(-50%, -50%); pointer-events: none; display: grid; justify-items: center; gap: 4px; }
-  .hud-event.wreck { --ev: var(--color-solar, #ffc94a); --ev-bg: rgb(40 26 4 / .9); --ev-line: #a0661a; }
-  .hud-event.capsule { --ev: var(--color-terminal, #45e3a6); --ev-bg: rgb(4 40 28 / .9); --ev-line: #17b07e; }
-  .hud-event.bounty { --ev: #ff4d6d; --ev-bg: rgb(44 6 16 / .9); --ev-line: #9c2238; }
-  .hud-event.storm, .hud-event.well { --ev: #e05cff; --ev-bg: rgb(30 8 44 / .9); --ev-line: #8e2bb3; }
-  .hud-event.meteors, .hud-event.ambush { --ev: #ff4d6d; --ev-bg: rgb(44 6 16 / .9); --ev-line: #9c2238; }
-  .hud-event-arrow { width: 0; height: 0; border-left: 14px solid var(--ev); border-top: 9px solid transparent; border-bottom: 9px solid transparent; filter: drop-shadow(0 0 6px var(--ev)); }
-  .hud-event-label { display: grid; justify-items: center; padding: 4px 9px; border-radius: 10px; background: var(--ev-bg); border: 2px solid var(--ev-line); color: var(--color-ink); font-size: 12px; white-space: nowrap; }
-  .hud-event-label b { color: var(--ev); font-size: 13px; }
   .result-paid-note { align-self: center; font-size: 13px; color: var(--color-ink-soft); }
-  .hud-beacon-arrow { width: 0; height: 0; border-left: 16px solid var(--color-terminal); border-top: 10px solid transparent; border-bottom: 10px solid transparent; filter: drop-shadow(0 0 6px rgb(69 227 166 / .7)); }
-  .hud-beacon-label { display: grid; justify-items: center; padding: 6px 10px; border-radius: 12px; background: rgb(4 40 28 / .9); border: 2px solid var(--color-terminal-2); color: var(--color-ink); font-size: 13px; white-space: nowrap; }
-  .hud-beacon-label b { color: var(--color-terminal); font-size: 14px; }
+  /* The world cards (plan del lote 1.1, PR2; DESIGN_SYSTEM §8 quinquies): the beacon, the satellite, the in-run events
+     and the group's marks. pins.ts places them every frame (`translate`, `--pin-a`, `--pin-s`, `data-edge`) and React
+     only writes what they say. At the edge: a compact card in its target's tone and the game's arrow outside it, the
+     tip on the edge and aimed at the target. On screen: a card with a bar over it, or a mark's pin. */
+  .pin-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .pin { --tone: #6fe3ff; position: absolute; left: 0; top: 0; }
+  .pin.k-beacon, .pin.k-capsule { --tone: var(--color-terminal); }
+  .pin.k-wreck { --tone: var(--color-solar); }
+  .pin.k-bounty, .pin.k-meteors, .pin.k-ambush { --tone: var(--color-static); }
+  .pin.k-storm, .pin.k-well { --tone: #e05cff; }
+  .edge-card, .edge-arrow, .pin-here, .pin-mark { position: absolute; left: 0; top: 0; will-change: translate; }
+  .pin-here, .pin-mark { width: max-content; }
+  .edge-card { display: flex; align-items: center; gap: 9px; width: max-content; max-width: 300px; padding: 6px 12px 6px 6px; border-radius: 14px; background: linear-gradient(180deg, rgb(24 26 61 / .94), rgb(11 12 36 / .94)); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--tone) 50%, transparent), 0 3px 0 rgb(0 0 0 / .45), 0 0 18px color-mix(in oklab, var(--tone) 22%, transparent); color: var(--color-ink); white-space: nowrap; opacity: 0; scale: .85; transition: opacity .14s ease, scale .18s var(--ease-bounce); }
+  .edge-glyph { flex: none; display: grid; place-items: center; width: 36px; height: 32px; border-radius: 10px; background: radial-gradient(circle at 50% 45%, color-mix(in oklab, var(--tone) 28%, #0b0c24), #0b0c24 75%); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--tone) 40%, transparent); color: var(--tone); }
+  .edge-glyph img { display: block; max-width: 34px; max-height: 30px; image-rendering: pixelated; }
+  .edge-glyph .ico { width: 22px; height: 22px; stroke-width: 2.4; }
+  .edge-txt { display: grid; min-width: 0; line-height: 1.15; }
+  .edge-txt b { overflow: hidden; text-overflow: ellipsis; color: color-mix(in oklab, var(--tone) 80%, #fff); font-size: 15px; font-weight: 700; }
+  .edge-txt small { color: var(--color-ink-soft); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .edge-arrow { width: 28px; height: 28px; rotate: var(--pin-a, 0rad); scale: var(--pin-s, 1); opacity: 0; transition: opacity .14s ease; }
+  .edge-arrow .ico.ico-ol { display: block; width: 28px; height: 28px; color: var(--tone); stroke-width: 3.4; filter: drop-shadow(0 0 5px color-mix(in oklab, var(--tone) 80%, transparent)); animation: edge-bob .36s ease-in-out infinite alternate; }
+  .edge-arrow .ico-ol .ico-back { color: #070a1c; opacity: 1; transform: none; }
+  .edge-arrow .ico-ol .ico-back > * { stroke-width: 7; }
+  @keyframes edge-bob { to { translate: -4px 0; } }
+  .pin[data-edge='1'] .edge-card { opacity: 1; scale: 1; }
+  .pin[data-edge='1'] .edge-arrow { opacity: 1; }
+  .pin-here { display: grid; justify-items: center; gap: 4px; min-width: 160px; padding: 6px 12px 8px; border-radius: 14px; background: color-mix(in oklab, var(--tone) 14%, rgb(4 6 20 / .92)); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--tone) 62%, #000), 0 3px 0 rgb(0 0 0 / .45), 0 0 18px color-mix(in oklab, var(--tone) 25%, transparent); color: var(--color-ink); white-space: nowrap; opacity: 0; transition: opacity .14s ease; }
+  .pin-here b { color: var(--tone); font-size: 15px; font-weight: 700; }
+  .pin-here small { color: var(--color-ink-soft); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pin-bar { width: 100%; height: 6px; border-radius: 3px; background: rgb(0 0 0 / .45); overflow: hidden; }
+  .pin-bar i { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in oklab, var(--tone) 55%, #000), var(--tone)); transform-origin: left center; scale: var(--p, 0) 1; transition: scale .1s linear; }
+  .pin[data-edge='0'] :is(.pin-here, .pin-mark) { opacity: 1; }
   .hud-radio { --r: 16px; --lip-h: 4px; position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(560px, 60vw); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; pointer-events: auto; animation: radio-in .35s var(--ease-bounce) both; }
   .hud-radio-who { display: block; font: 400 13px var(--font-display); color: var(--color-terminal); }
   .hud-radio p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--color-ink); }
@@ -4804,20 +4821,21 @@
   .coop-result-dialog { width: min(100%, 980px); }
   .coop-result-dialog .results { padding: 0; }
   .coop-team-hint { margin: 8px 0 0; font-size: 12px; font-weight: 700; color: var(--color-ink-mute); }
-  /* Quick marks (phase 6c): a pin in its player's colour with the call and the name; at the edge, an arrow. The wheel
-     opens where Q went down: four calls around the pointer, the one it points at lit. */
-  .coop-marks { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
-  .coop-mark { position: absolute; translate: -50% -100%; display: grid; justify-items: center; gap: 1px; animation: mark-in .35s var(--ease-bounce) both, mark-out .6s ease-in 3.9s both; }
-  .coop-mark b { padding: 3px 10px; border-radius: 99px; background: rgb(7 10 28 / .85); border: 2px solid var(--tint); color: var(--tint); font: 400 14px var(--font-display); white-space: nowrap; box-shadow: 0 0 14px color-mix(in oklab, var(--tint) 45%, transparent); }
-  .coop-mark small { padding: 1px 8px; border-radius: 99px; background: rgb(7 10 28 / .7); color: var(--color-ink); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
-  .coop-mark.k-danger b { color: var(--color-nova); border-color: var(--color-nova); }
-  .coop-mark.k-help b { animation: mark-blink .6s steps(2) 4; }
-  .coop-mark-pin { order: 3; inline-size: 14px; block-size: 14px; margin-top: 2px; border-radius: 50% 50% 50% 0; rotate: -45deg; background: var(--tint); box-shadow: 0 0 10px var(--tint); }
-  .coop-mark-arrow { order: -1; inline-size: 0; block-size: 0; border-block: 8px solid transparent; border-inline-start: 14px solid var(--tint); margin-bottom: 2px; }
-  .coop-mark.edge { translate: -50% -50%; }
+  /* Quick marks (phase 6c), world cards since the 1.1 (pin-, edge-): on screen, a pin in its player's colour with the
+     call and the name; off it, the card at the edge with its arrow. They come in with a bounce and fade after 3.9 s.
+     The wheel opens where Q went down: four calls around the pointer, the one it points at lit. */
+  .pin-mark { display: grid; justify-items: center; gap: 1px; padding-bottom: 3px; opacity: 0; transition: opacity .14s ease; }
+  .pin-mark b { padding: 3px 10px; border-radius: 99px; background: rgb(7 10 28 / .85); border: 2px solid var(--tone); color: var(--tone); font: 400 14px var(--font-display); white-space: nowrap; box-shadow: 0 0 14px color-mix(in oklab, var(--tone) 45%, transparent); }
+  .pin-mark small { padding: 1px 8px; border-radius: 99px; background: rgb(7 10 28 / .7); color: var(--color-ink); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .pin-mark-drop { inline-size: 14px; block-size: 14px; margin-top: 2px; border-radius: 50% 50% 50% 0; rotate: -45deg; background: var(--tone); box-shadow: 0 0 10px var(--tone); }
+  .pin.k-mark { animation: mark-out .6s ease-in 3.9s forwards; }
+  .pin.k-mark :is(.edge-card, .pin-mark) { animation: mark-in .35s var(--ease-bounce) backwards; }
+  .pin.m-danger .pin-mark b { color: var(--color-nova); border-color: var(--color-nova); }
+  .pin.m-danger .edge-glyph { color: var(--color-nova); }
+  .pin.m-help .pin-mark b { animation: mark-blink .6s steps(2) 4; }
   @keyframes mark-in { from { opacity: 0; scale: .4; } }
   @keyframes mark-out { to { opacity: 0; } }
-  @keyframes mark-blink { 50% { background: color-mix(in oklab, var(--tint) 35%, rgb(7 10 28)); } }
+  @keyframes mark-blink { 50% { background: color-mix(in oklab, var(--tone) 35%, rgb(7 10 28)); } }
   .mark-wheel { position: fixed; z-index: 30; inline-size: 0; block-size: 0; pointer-events: none; }
   .mark-wheel::before { content: ''; position: absolute; left: -10px; top: -10px; inline-size: 20px; block-size: 20px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .5); }
   .mark-option { position: absolute; translate: -50% -50%; padding: 6px 14px; border-radius: 14px; background: rgb(7 10 28 / .88); border: 2px solid rgb(255 255 255 / .14); color: var(--color-ink-soft); font: 400 15px var(--font-display); white-space: nowrap; transition: scale .12s var(--ease-bounce), border-color .12s ease; }
@@ -4827,7 +4845,10 @@
   .mark-option.down { left: 0; top: 54px; }
   .mark-option.on { scale: 1.12; color: var(--color-ink); border-color: var(--color-solar); box-shadow: 0 0 16px rgb(255 201 74 / .45); }
   .mark-option.k-danger.on { border-color: var(--color-nova); box-shadow: 0 0 16px rgb(255 92 122 / .45); }
-  :where(:root[data-motion='reduced']) { .coop-mark, .coop-mark.k-help b { animation: none; } }
+  :where(:root[data-motion='reduced']) {
+    .pin.k-mark, .pin.k-mark :is(.edge-card, .pin-mark), .pin.m-help .pin-mark b, .edge-arrow .ico.ico-ol { animation: none; }
+    .edge-card { scale: 1; transition: opacity .14s ease; }
+  }
   .coop-team ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .coop-mate { --mate: var(--color-solar); display: grid; gap: 4px; inline-size: 190px; padding: 7px 10px 8px; border-radius: 12px; background: rgb(11 12 36 / .82); border-inline-start: 4px solid var(--mate); }
   .coop-mate-name { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
