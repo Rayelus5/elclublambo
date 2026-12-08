@@ -73,7 +73,63 @@ describe('contenido por defecto', () => {
     for (const k of ['orbit', 'support', 'blink', 'lancer']) expect(kinds.has(k as never), k).toBe(true);
     expect(DEFAULT_CONTENT.enemies.some((e) => e.behavior.kind === 'armored' && e.behavior.weakTo)).toBe(true);
     const patterns = new Set(DEFAULT_CONTENT.bosses.flatMap((b) => b.phases.flatMap((p) => p.patterns.map((x) => x.kind))));
-    for (const k of ['wall', 'mines', 'blink', 'laser', 'closing', 'barrage']) expect(patterns.has(k as never), k).toBe(true);
+    for (const k of ['wall', 'mines', 'blink', 'laser', 'closing', 'barrage', 'gravity', 'shadows', 'cross', 'rain']) expect(patterns.has(k as never), k).toBe(true);
+  });
+
+  describe('lote 1.1: los ataques nuevos y los combos de los Núcleos', () => {
+    const NEW = new Set(['gravity', 'shadows', 'cross', 'rain']);
+    const byId = new Map(DEFAULT_CONTENT.bosses.map((b) => [b.id, b]));
+    const cycleOf = (sector: string) => DEFAULT_CONTENT.sectors.find((s) => s.id === sector)!.bossCycle!;
+    const kindsIn = (ids: string[]) => new Set(ids.flatMap((id) => byId.get(id)!.phases.flatMap((p) => p.patterns.map((x) => x.kind))));
+
+    test('el primero de la Nebulosa no cambia: sin ataques nuevos ni combos', () => {
+      const hive = byId.get('hive')!;
+      expect(hive.phases.flatMap((p) => p.patterns).some((p) => NEW.has(p.kind))).toBe(false);
+      expect(hive.phases.every((p) => !p.combo)).toBe(true);
+    });
+
+    test('los ataques nuevos solo llegan en las fases 2 y 3', () => {
+      for (const b of DEFAULT_CONTENT.bosses) expect(b.phases[0]!.patterns.some((p) => NEW.has(p.kind)), b.id).toBe(false);
+    });
+
+    test('cada sector tiene los suyos: el Glaciar cruz y réplicas, la Anémona y el Yunque el pulso, el Eco y la Señal de todo', () => {
+      const glacier = kindsIn(cycleOf('frost-rings'));
+      expect(glacier.has('cross') && glacier.has('shadows')).toBe(true);
+      for (const boss of ['anemone', 'anvil']) {
+        const sector = DEFAULT_CONTENT.sectors.find((s) => s.boss === boss)!;
+        expect(kindsIn(cycleOf(sector.id)).has('gravity'), boss).toBe(true);
+      }
+      const echo = kindsIn(DEFAULT_CONTENT.sectors[0]!.deepBoss!.cycle!);
+      const signal = kindsIn(cycleOf(DEFAULT_CONTENT.sectors.find((s) => s.boss === 'signal')!.id));
+      for (const kinds of [echo, signal]) expect([...NEW].filter((k) => kinds.has(k as never)).length).toBeGreaterThanOrEqual(3);
+    });
+
+    test('combos: en la Nebulosa solo la fase 3, cada 3; en el resto la fase 2 cada 3 y la fase 3 cada 2', () => {
+      const nebula = cycleOf('outer-nebula');
+      for (const b of DEFAULT_CONTENT.bosses) {
+        if (b.id === 'hive') continue;
+        const every = b.phases.map((p) => p.combo?.every ?? null);
+        expect(every, b.id).toEqual(nebula.includes(b.id) ? [null, null, 3] : [null, 3, 2]);
+        for (const p of b.phases) if (p.combo) expect(p.combo.gap, b.id).toBeLessThan(p.interval);
+      }
+    });
+
+    test('el Yunque encadena su pulso con su embestida', () => {
+      for (const id of cycleOf(DEFAULT_CONTENT.sectors.find((s) => s.boss === 'anvil')!.id)) {
+        for (const phase of byId.get(id)!.phases) {
+          const list = phase.patterns;
+          const at = list.flatMap((p, i) => (p.kind === 'gravity' ? [i] : []));
+          if (at.length === 0) continue;
+          // Attack i is fired as the (i+1)-th of its round: it chains when every round lines up with the combo.
+          const every = phase.combo!.every;
+          expect(list.length % every, id).toBe(0);
+          for (const i of at) {
+            expect((i + 1) % every, id).toBe(0);
+            expect(list[(i + 1) % list.length]!.kind, id).toBe('charge');
+          }
+        }
+      }
+    });
   });
 
   test('Nov plan B4: cada forma nueva tiene nombre y sprite propios, la vida de su forma 1 y un ataque que su forma anterior no tiene', () => {

@@ -250,11 +250,14 @@ export interface BossState {
   phase: number;
   /**
    * Ticks until the next pattern, the pattern cursor and the running pattern (spiral, charge…). Nov plan B4: a laser
-   * keeps the signed turn of its beam in `arc`; a closing ring, its centre in `x`, `y`.
+   * keeps the signed turn of its beam in `arc`; a closing ring, its centre in `x`, `y`. Lote 1.1: a cross keeps its turn
+   * in `arc` too, and replicas their centre in `x`, `y`.
    */
   t: number;
   cursor: number;
   active: { kind: string; t: number; a: number; arc?: number; x?: number; y?: number } | null;
+  /** Lote 1.1 (SIM 1.23.0): true from a combo's first attack until the one it chains into is fired (the HUD's chip). */
+  chain: boolean;
 }
 
 /** A warned blast waiting to go off (systems/blasts.ts). */

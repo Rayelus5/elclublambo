@@ -239,7 +239,29 @@ export type BossPattern =
    * Nov plan B4. A walking barrage: `count` warned blasts in a line towards the probe, `spacing` u apart from the Core;
    * the first goes off after `delay` s and each next one `step` s later.
    */
-  | { kind: 'barrage'; count: number; spacing: number; radius: number; delay: number; step: number; damage: number };
+  | { kind: 'barrage'; count: number; spacing: number; radius: number; delay: number; step: number; damage: number }
+  /**
+   * Lote 1.1 (SIM 1.23.0), «Pulso gravitatorio». Its well is marked `radius` u round the Core for `windup` s; then for
+   * `duration` s it pulls the probes inside towards it, `pull` u/s at its heart and nothing at its edge, never as fast as
+   * 0.8× the slowest probe's walk (one can always walk out); it ends in a ring of `count` bullets.
+   */
+  | { kind: 'gravity'; windup: number; duration: number; radius: number; pull: number; count: number; speed: number; damage: number }
+  /**
+   * Lote 1.1, «Réplicas». `count` (2–4) replicas of the Core `offset` u round the probe, marked with their aim lines for
+   * `windup` s; then they and the Core fire fans of `shots` bullets `spread` ° wide at where the probe was. The replicas
+   * cannot be hurt, and their bullets die just past that point, so the gaps between the lines are the way out.
+   */
+  | { kind: 'shadows'; count: number; offset: number; windup: number; shots: number; spread: number; speed: number; damage: number }
+  /**
+   * Lote 1.1, «Cruz de rayos». `count` (2–8) beams from the Core, evenly spaced with the probe between two of them,
+   * marked for `windup` s; then they burn for `duration` s while they turn `turn` ° to the side the warning shows.
+   */
+  | { kind: 'cross'; count: number; windup: number; duration: number; turn: number; length: number; width: number; damage: number }
+  /**
+   * Lote 1.1, «Lluvia dirigida». `count` warned blasts, one every `step` s, each where the nearest probe will be `delay`
+   * s later if it keeps its velocity; each goes off `delay` s after it is marked.
+   */
+  | { kind: 'rain'; count: number; step: number; delay: number; radius: number; damage: number };
 
 export interface BossPhase {
   /** The phase starts when life falls to this fraction (the first phase: 1). */
@@ -248,6 +270,11 @@ export interface BossPhase {
   telegraph: number;
   speed: number;
   patterns: BossPattern[];
+  /**
+   * Lote 1.1 (SIM 1.23.0): every `every`-th attack of the phase chains into the next one after only `gap` s (never less
+   * than its warning), not the whole `interval`. Absent or null (content published before): no chains.
+   */
+  combo?: { every: number; gap: number } | null;
 }
 
 export interface BossDef {

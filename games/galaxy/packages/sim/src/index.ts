@@ -70,7 +70,7 @@ export {
   tickStatuses,
 } from './systems/elements';
 export { describeRelic, relicBonuses, relicSkill, relicVision, updateRelics, type RelicSkill } from './systems/relics';
-export { activeLaser, bossAway, bossDef, bossIdAt, coreLevelFactor, spawnBoss, updateBoss } from './systems/boss';
+export { activeBeams, bossAway, bossDef, bossIdAt, type CoreBeam, coreLevelFactor, GRAVITY_CAP, spawnBoss, updateBoss } from './systems/boss';
 export { updateBlasts } from './systems/blasts';
 export { nextLayer, updateLayer } from './systems/layers';
 export { burstCore, fallProgress, startFall, updateFall } from './systems/fall';

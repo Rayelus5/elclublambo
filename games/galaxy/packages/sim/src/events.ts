@@ -38,16 +38,22 @@ export type SimEvent =
   /**
    * A warning before a strike. Nov plan B4: `laser` is a beam `radius` long from (x, y) along `angle` that will turn `arc`
    * steps (signed); `closing` is a ring of `radius` around (x, y) closing in, its way out `arc` steps wide around `angle`.
+   * Lote 1.1 (SIM 1.23.0): `gravity` is the Core's well of `radius` round (x, y), pulling once its first `arc` ticks are
+   * over and firing its ring of `count` when the warning ends; `shadows` are `count` replicas `radius` from (x, y), the
+   * first at `angle` and the rest evenly round, each aiming a fan `arc` steps wide at (x, y); `cross` is `count` beams
+   * `radius` long from (x, y), the first along `angle` and the rest evenly round, that will turn `arc` steps (signed);
+   * `rain` is a blast of `radius` at (x, y), where the probe was heading.
    */
   | {
       t: 'telegraph';
-      kind: 'charge' | 'burst' | 'explode' | 'lance' | 'blink' | 'laser' | 'closing' | 'meteor';
+      kind: 'charge' | 'burst' | 'explode' | 'lance' | 'blink' | 'laser' | 'closing' | 'meteor' | 'gravity' | 'shadows' | 'cross' | 'rain';
       x: number;
       y: number;
       angle: number;
       ticks: number;
       radius: number;
       arc?: number;
+      count?: number;
     }
   /** A healer's or corruptor's pulse (GDD §5.5). */
   | { t: 'support'; x: number; y: number; range: number; effect: 'heal' | 'shield' }
@@ -57,6 +63,8 @@ export type SimEvent =
   | { t: 'blast'; x: number; y: number; radius: number }
   | { t: 'bossSpawn'; boss: string; layer: number }
   | { t: 'bossPhase'; phase: number }
+  /** Lote 1.1 (SIM 1.23.0): the Núcleo chains its next attack after this one (its phase's `combo`). */
+  | { t: 'bossCombo'; phase: number }
   /** The killing blow (lote 1.1, SIM 1.22.0): the Núcleo `boss` falls at (x, y) and bursts `ticks` later. */
   | { t: 'bossDown'; x: number; y: number; boss: string; ticks: number }
   /** The fall's wave dissolved these enemies this tick: x, y and type (index in content.enemies) of each, in a row. */

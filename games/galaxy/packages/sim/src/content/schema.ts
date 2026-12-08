@@ -184,7 +184,51 @@ const bossPattern = z.discriminatedUnion('kind', [
   z
     .object({ kind: z.literal('barrage'), count: z.number().int().min(1).max(16), spacing: pos, radius: pos, delay: pos, step: n, damage: n })
     .strict(),
+  // Lote 1.1 (SIM 1.23.0): a gravity pulse, replicas that fire with the Core, a turning cross of beams and a rain of blasts
+  // where the probe is going. Every one is warned first; a pull can never outrun a probe (systems/boss.ts).
+  z
+    .object({
+      kind: z.literal('gravity'),
+      windup: pos,
+      duration: pos,
+      radius: z.number().gt(0).max(600),
+      pull: n,
+      count: z.number().int().min(0).max(128),
+      speed: n,
+      damage: n,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('shadows'),
+      count: z.number().int().min(2).max(4),
+      offset: z.number().min(40).max(400),
+      windup: pos,
+      shots: z.number().int().min(1).max(16),
+      spread: z.number().min(0).max(180),
+      speed: pos,
+      damage: n,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('cross'),
+      count: z.number().int().min(2).max(8),
+      windup: pos,
+      duration: pos,
+      turn: z.number().min(0).max(360),
+      length: pos,
+      width: z.number().gt(0).max(200),
+      damage: n,
+    })
+    .strict(),
+  z
+    .object({ kind: z.literal('rain'), count: z.number().int().min(1).max(16), step: pos, delay: pos, radius: z.number().gt(0).max(200), damage: n })
+    .strict(),
 ]);
+
+/** Lote 1.1 (SIM 1.23.0): a phase's chains. Optional, so a content published before plays as it did (none). */
+const combo = z.object({ every: z.number().int().min(2).max(16), gap: z.number().min(0).max(10) }).strict().nullable().optional();
 
 const boss = z
   .object({
@@ -200,7 +244,7 @@ const boss = z
     damage: n,
     xp: n,
     phases: z
-      .array(z.object({ below: unit, interval: pos, telegraph: n, speed: pos, patterns: z.array(bossPattern).min(1).max(16) }).strict())
+      .array(z.object({ below: unit, interval: pos, telegraph: n, speed: pos, patterns: z.array(bossPattern).min(1).max(16), combo }).strict())
       .min(1)
       .max(8),
     scaling: z.object({ hpPerLayer: n, damagePerLayer: n }).strict(),
