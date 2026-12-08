@@ -6,7 +6,7 @@ import { hudInsets } from './hud-insets';
 import { announceFor } from '../arena/announce';
 import { createNoticeQueue, noticesFor, type RunNotice as Notice } from '../arena/notices';
 import { RunNotice } from '../arena/hud/RunNotice';
-import { fallSound, playEvents } from '../arena/arena-sfx';
+import { createBeaconClock, fallSound, playEvents } from '../arena/arena-sfx';
 import { musicStinger, setMusicScene, startMusic } from '../audio/music';
 import { deepLayer, runScene } from '../audio/music/state';
 import { BeaconMarker, BossBar, EventMarkers, FallBar } from '../arena/hud/Overlays';
@@ -436,6 +436,8 @@ function CoopWorld({
       notices.push(noticesFor(events, slot, start.content, sim.sector.id), Date.now());
     };
     let wentLive = false;
+    // The beacon's chimes and its countdown's ticks (plan del lote 1.1): silent while catching up, so none are owed.
+    const beaconClock = createBeaconClock();
     const loop = createLockstep({
       now: clock.now,
       schedule: clock.schedule,
@@ -443,6 +445,7 @@ function CoopWorld({
       closed: () => closed.current,
       step: () => {
         step(sim, feed.inputsFor(sim.tick + 1));
+        beaconClock.update(sim.beacon, closed.current - sim.tick <= LIVE_EDGE + 8);
         // At the live edge, or the world already over (it ended while catching up): the start's screen goes.
         const over = sim.status === 'dead' || sim.status === 'extracted';
         if (!wentLive && ((sim.tick >= 1 && closed.current - sim.tick <= LIVE_EDGE) || over)) {
@@ -457,6 +460,15 @@ function CoopWorld({
           // The team down for good has its stinger too, as in solo.
           if (sim.status === 'dead' && !viewer) musicStinger('death');
           setEnding(sim.status === 'extracted' ? 'extracted' : 'died');
+          // The world stops, but the stage keeps drawing while the ending fades in: the beacon's lift-off (plan del
+          // lote 1.1, stage/beacon.ts) and the last sparks play out, as in a solo run.
+          const until = clock.now() + END_DELAY_MS;
+          const tail = (now: number) => {
+            if (disposed || now > until) return;
+            stageRef.current?.render(sim, 1);
+            clock.schedule(tail);
+          };
+          clock.schedule(tail);
         }
       },
       render: (alpha) => {

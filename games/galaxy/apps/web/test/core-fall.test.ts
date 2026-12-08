@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
-import { afterFrame, FALL_ACCENT, FALL_STOP, fallFrame, iceTexel, keepShare, pullFocus } from '../src/arena/stage/core-fall';
+import { opaqueBox } from '../src/arena/stage/boss-scale';
+import { afterFrame, bodyPixels, FALL_ACCENT, FALL_STOP, fallFrame, iceTexel, keepShare, pullFocus } from '../src/arena/stage/core-fall';
+import type { SpriteDef } from '../src/arena/sprites';
 
 // The Núcleo's fall on screen (lote 1.1; the owner's approved demo «caída»): the timeline as pure numbers. The blow
 // freezes it white for an instant; the light fills it (rings, streaks, small blasts) while the camera leans towards it;
@@ -91,4 +93,23 @@ test('el hielo es un disco tramado con su borde brillante y nada fuera', () => {
 
 test('cada bioma tiene su color de caída', () => {
   for (const biome of ['nebula', 'ice', 'reef', 'forge', 'rift'] as const) expect(FALL_ACCENT[biome]).toBeGreaterThan(0);
+});
+
+// PR4 draws a Núcleo at the size of its body (boss-scale.ts): the fall's white Núcleo and the pixels it breaks into keep
+// that size and that centre, so nothing jumps at the blow.
+test('los píxeles del Núcleo que cae salen a la medida de su cuerpo y centrados en su dibujo', () => {
+  // An 8×8 drawing whose opaque part is a 4×4 block off its centre, with a contour pixel left out.
+  const rows = ['........', '........', '........', '........', '..aaaa..', '..aaaa..', '..aaaa..', '..aaao..'];
+  const def: SpriteDef = { w: 8, h: 8, frames: [rows], palette: { a: '#ff00ff', o: '#0b0c24' }, fps: 0, anchor: [0.5, 0.5] };
+  const r = 10;
+  const px = bodyPixels(def, opaqueBox(def), r);
+  expect(px).toHaveLength(15);
+  const xs = px.map(([x]) => x);
+  const ys = px.map(([, y]) => y);
+  // Each texel is 2r / 4 = 5 units: the block spans the body's diameter less one texel, centred on 0.
+  expect(Math.min(...xs)).toBeCloseTo(-7.5);
+  expect(Math.max(...xs)).toBeCloseTo(7.5);
+  expect(Math.min(...ys)).toBeCloseTo(-7.5);
+  expect(Math.max(...ys)).toBeCloseTo(7.5);
+  expect(px[0]![2]).toBe(0xff00ff);
 });

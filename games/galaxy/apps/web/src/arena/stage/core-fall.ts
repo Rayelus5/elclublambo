@@ -3,6 +3,7 @@ import { Container, Graphics, Sprite, Texture, TextureSource } from 'pixi.js';
 import type { SpriteDef } from '../sprites';
 import { type Atlas, BAYER } from './atlas';
 import { createRayTextures } from './beams';
+import { bossAnchor, bossScale, type OpaqueBox } from './boss-scale';
 
 // The Núcleo's fall on screen (lote 1.1, SIM 1.22.0; the owner's approved demo «caída», DESIGN_SYSTEM §8 quater). The
 // sim stops the fight for a few seconds where the Núcleo fell (systems/fall.ts); this draws the show over it, in the
@@ -16,6 +17,7 @@ import { createRayTextures } from './beams';
 // - the implosion: streaks and motes are drawn back into it, it shrinks to one white point and holds its breath;
 // - the burst (estallido): a white-out, three rings, a hundred sparks, its pixels flying apart and big blasts; then the
 //   camera comes home to the probe and the loot (the sim's) lies on the ground.
+// The Núcleo keeps the size of its body the stage draws it at (boss-scale.ts), so nothing jumps at the blow.
 // The Escarcha's ice (SIM 1.22.0) lives here too: dithered discs on the ground that shrink and fade as they melt, and
 // the shards a probe kicks up skidding on them. Reduced motion keeps the light but drops the camera move, the shake (the
 // stage's), the jitter and the flicker, and halves the particles.
@@ -128,6 +130,28 @@ export function pullFocus(focus: { x: number; y: number }, at: { x: number; y: n
 /** The share of `want` new particles there is `room` for (all of them, some or none). */
 export function keepShare(want: number, room: number): number {
   return want <= 0 ? 1 : clamp01(room / want);
+}
+
+/**
+ * A Núcleo's opaque pixels (its contour left out) as the stage draws it, at the size of its body (boss-scale.ts): from
+ * the centre of its opaque box, each texel 2r / its widest side. As [dx, dy, colour], in world units.
+ */
+export function bodyPixels(def: SpriteDef, box: OpaqueBox, radius: number): [number, number, number][] {
+  const k = (2 * radius) / Math.max(1, box.w, box.h);
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  const out: [number, number, number][] = [];
+  const rows = def.frames[0]!;
+  for (let y = 0; y < def.h; y++) {
+    for (let x = 0; x < def.w; x++) {
+      const ch = rows[y]![x]!;
+      if (ch === '.') continue;
+      const hex = def.palette[ch];
+      if (!hex || hex === CONTOUR) continue;
+      out.push([(x + 0.5 - cx) * k, (y + 0.5 - cy) * k, Number.parseInt(hex.slice(1), 16)]);
+    }
+  }
+  return out;
 }
 
 /** The Bayer threshold of a texel, in (0, 1). */
@@ -261,6 +285,8 @@ export interface CoreFallOptions {
   bossLook(id: string): { sprite: string; radius: number } | null;
   /** An enemy's drawing, by its type. */
   enemySprite(type: number): string;
+  /** The camera's zoom now (screen pixels per world unit): a Núcleo is drawn at its body's size in whole pixels. */
+  zoom(): number;
 }
 
 export interface CoreFall {
@@ -343,6 +369,18 @@ export function createCoreFall(opts: CoreFallOptions): CoreFall {
     bits.push({ age: 0, pull: null, c0: null, gy: 0, size: 1, drag: 0, ...b });
   }
 
+  /** A Núcleo's pixels at the size of its body (bodyPixels), or its plain ones if the atlas has no box for it. */
+  function corePixels(id: string, radius: number): [number, number, number][] {
+    const key = `${id}@${radius}`;
+    let out = pixelCache.get(key);
+    if (out) return out;
+    const def = atlas.defs[id];
+    const box = atlas.box(id);
+    out = def && box ? bodyPixels(def, box, radius) : pixelsOf(id);
+    pixelCache.set(key, out);
+    return out;
+  }
+
   /** A drawing's opaque pixels from its anchor, as [dx, dy, colour], its contour left out. */
   function pixelsOf(id: string): [number, number, number][] {
     let out = pixelCache.get(id);
@@ -365,9 +403,8 @@ export function createCoreFall(opts: CoreFallOptions): CoreFall {
     return out;
   }
 
-  /** Turns a drawing's pixels at (x, y) into debris flying away from `from`. */
-  function shatter(id: string, x: number, y: number, from: { x: number; y: number }, o: { speed: number; up: number; jit: number; drag: number; life: number; keep: number; gy: number }): void {
-    const list = pixelsOf(id);
+  /** Turns a drawing's pixels (`list`, from its centre) at (x, y) into debris flying away from `from`. */
+  function shatter(list: readonly [number, number, number][], x: number, y: number, from: { x: number; y: number }, o: { speed: number; up: number; jit: number; drag: number; life: number; keep: number; gy: number }): void {
     const keep = o.keep * keepShare(list.length, room());
     for (const [ax, ay, color] of list) {
       if (rnd() > keep) continue;
@@ -385,7 +422,7 @@ export function createCoreFall(opts: CoreFallOptions): CoreFall {
     const look = opts.bossLook(boss);
     const sprite = look?.sprite ?? 'hive';
     const R = look?.radius ?? 30;
-    const cracks = pixelsOf(sprite).map(([dx, dy]) => [dx, dy] as [number, number]);
+    const cracks = corePixels(sprite, R).map(([dx, dy]) => [dx, dy] as [number, number]);
     for (let i = cracks.length - 1; i > 0; i--) {
       const j = Math.floor(rnd() * (i + 1));
       [cracks[i], cracks[j]] = [cracks[j]!, cracks[i]!];
@@ -421,7 +458,7 @@ export function createCoreFall(opts: CoreFallOptions): CoreFall {
       const v = 80 + rnd() * 230;
       addBit({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.6, color: pick(sparks), life: 0.5 + rnd() * 0.9, lit: true, size: rnd() < 0.3 ? 2 : 1 });
     }
-    shatter(sprite, x, y, { x, y }, { speed: 150, up: 0, jit: 60, drag: 2.4, life: 1.3, keep: reduced ? 0.25 : 0.55, gy: 0 });
+    shatter(corePixels(sprite, R), x, y, { x, y }, { speed: 150, up: 0, jit: 60, drag: 2.4, life: 1.3, keep: reduced ? 0.25 : 0.55, gy: 0 });
     for (let i = 0; i < (reduced ? 3 : 6); i++) {
       const a = rnd() * Math.PI * 2;
       const d = rnd() * 18;
@@ -439,7 +476,7 @@ export function createCoreFall(opts: CoreFallOptions): CoreFall {
     for (let i = 0; i + 2 < e.enemies.length; i += 3) {
       const x = e.enemies[i]!;
       const y = e.enemies[i + 1]!;
-      shatter(opts.enemySprite(e.enemies[i + 2]!), x, y, from, { speed: 22, up: 14, jit: 16, drag: 1.6, life: 1.1, keep: reduced ? 0.5 : 1, gy: -6 });
+      shatter(pixelsOf(opts.enemySprite(e.enemies[i + 2]!)), x, y, from, { speed: 22, up: 14, jit: 16, drag: 1.6, life: 1.1, keep: reduced ? 0.5 : 1, gy: -6 });
       for (let k = 0; k < (reduced ? 2 : 5); k++) addBit({ x: x + (rnd() - 0.5) * 12, y: y + (rnd() - 0.5) * 12, vx: (rnd() - 0.5) * 10, vy: -20 - rnd() * 25, drag: 1, color: accent, life: 0.8 + rnd() * 0.6, lit: true });
     }
   }
@@ -784,13 +821,18 @@ export function createCoreFall(opts: CoreFallOptions): CoreFall {
           coreWhite.texture = whites[fr]!;
           halo.texture = whites[fr]!;
         }
+        // At the size of its body, as the stage drew it a moment ago (boss-scale.ts).
+        const box = atlas.box(s.sprite);
+        const body = box ? bossScale(box, s.R, opts.zoom()) : 1;
+        const pivot = box && def ? bossAnchor(def, box) : { x: 0.5, y: 0.5 };
+        for (const sp of [core, coreWhite, halo]) sp.anchor.set(pivot.x, pivot.y);
         for (const sp of [core, coreWhite]) {
           sp.position.set(x, y);
-          sp.scale.set(f.shrink);
+          sp.scale.set(f.shrink * body);
         }
         coreWhite.alpha = f.white;
         halo.position.set(x, y);
-        halo.scale.set(f.shrink * 1.12);
+        halo.scale.set(f.shrink * body * 1.12);
         halo.alpha = f.frozen ? 0.8 : Math.min(1, 0.25 + 0.75 * f.white) * 0.45;
         // Its glows: the accent's, wide, and the white one, closer.
         glowOuter.visible = glowInner.visible = !f.held && !f.frozen;

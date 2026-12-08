@@ -2,12 +2,14 @@ import type { Content, RelicSkill } from '@galaxy/sim';
 import { useState } from 'react';
 import { singularityOf } from '../api/content-read';
 import { copy } from '../copy/es';
-import { Dialog } from '../ui/Dialog';
+import { RelicSheet } from './RelicSheet';
+import type { SheetGalaxy } from './relic-sheet';
 
 // A relic's skills (the owner: «no se muestran las habilidades… permitir pulsar en cada tag», then «en una sola»): its
 // passive (from the galaxy's type), its element (palette), its phenomenon, a mythic's own power (plan «rareza Mítica»
-// M2, with its time from the live content) and its power, behind one chip that opens what each does, where it comes
-// from, and for an echo which passive it copies now.
+// M2, with its time from the live content) and its power, behind one chip. The chip opens the relic's whole sheet
+// (plan «lote 1.1», PR1: «the skills chip is thin, it opens a text-only dialog»): the card in 3D and every power, told
+// with the loadout it is in — its sets, its stacking, which passive an echo copies now.
 
 const h = copy.hangar;
 const i = h.skillInfo;
@@ -40,37 +42,33 @@ export function skillTags(skill: RelicSkill, content: Content): SkillTag[] {
 
 /**
  * A relic's powers in one chip (the owner: «todas las etiquetas… en una sola»): its passive's name and how many more
- * it has. Pressing it opens every power with what it does and where it comes from.
+ * it has. Pressing it opens the relic's sheet, told among the relics of `loadout` from its `slot`.
  */
-export function SkillsChip({ skill, galaxy, content }: { skill: RelicSkill; galaxy: string; content: Content }) {
+export function SkillsChip({
+  skill,
+  galaxy,
+  loadout,
+  slot,
+  content,
+}: {
+  skill: RelicSkill;
+  galaxy: SheetGalaxy;
+  /** The relics equipped now, by slot. */
+  loadout: readonly (SheetGalaxy | null)[];
+  /** The slot it is in. */
+  slot: number;
+  content: Content;
+}) {
   const [open, setOpen] = useState(false);
-  const all = skillTags(skill, content);
-  const tags = all.filter((x) => x.kind !== 'power');
+  const tags = skillTags(skill, content).filter((x) => x.kind !== 'power');
   const first = tags[0]!;
   return (
     <>
-      <button type="button" className="skills-chip" aria-haspopup="dialog" aria-label={i.open(galaxy)} title={i.open(galaxy)} onClick={() => setOpen(true)}>
+      <button type="button" className="skills-chip" aria-haspopup="dialog" aria-label={i.open(galaxy.name)} title={i.open(galaxy.name)} onClick={() => setOpen(true)}>
         <span className="skills-chip-name">{first.name}</span>
         {tags.length > 1 ? <span className="skills-chip-more">+{tags.length - 1}</span> : null}
       </button>
-      {open ? (
-        <Dialog title={i.title(galaxy)} onClose={() => setOpen(false)} className="skill-info">
-          <ul className="skill-list" aria-label={i.tags(galaxy)}>
-            {all.map((x) => (
-              <li key={x.kind} className={`skill-row k-${x.kind}${x.kind === 'element' || x.kind === 'phenomenon' ? ` is-${x.id}` : ''}`}>
-                <span className={`skill-kind k-${x.kind}`}>{i.kinds[x.kind]}</span>
-                <b className="skill-name">{x.name}</b>
-                <p className="skill-text">{x.text}</p>
-                {x.extra ? <p className="skill-extra">{x.extra}</p> : null}
-                <p className="skill-from">{i.from[x.kind]}</p>
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="lip pill" data-autofocus onClick={() => setOpen(false)}>
-            {copy.collection.close}
-          </button>
-        </Dialog>
-      ) : null}
+      {open ? <RelicSheet mode="view" galaxy={galaxy} loadout={loadout} slot={slot} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }

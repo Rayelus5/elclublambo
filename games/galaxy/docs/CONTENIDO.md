@@ -457,6 +457,7 @@ La clave `shop` (GDD §11.5) es el catálogo de la tienda con dinero real:
 - **Fechas de venta:** fuera de ellas, el producto no se ve y su compra da `shop_unavailable`. Un final anterior al inicio no vale (`shop_window`). La tarjeta dice «A la venta hasta el …» con el último día en Madrid.
 - **Una skin de la tienda** solo se puede llevar si está en el catálogo vivo `cosmetics`. Las líneas nuevas se publican primero en `cosmetics` y después sus productos en `shop`.
 - **Los packs de skins** (2026-11-17) son las líneas `navidad`, `fuego`, `agua`, `galaxia`, `carbono` y `rubi`: legendarias, animadas y solo de la tienda (`SKIN_PACKS` en `cosmetics/catalog.ts`). Sus productos son `skins-<línea>`, apagados y sin precio en el valor por defecto. Navidad se vende desde su publicación (17/11/2026) hasta el 10 de enero incluido (`availableUntil` el 11 de enero a las 00:00 de Madrid).
+- **La colección Escarcha** (Temporada 3 «El Gran Frío», lote 1.1) es la línea `escarcha`: `skin-<sonda>-escarcha`, épicas y animadas. No es de esta tienda: se compran una a una con la moneda de la temporada en su tienda (`route.shop[]` de la ficha, con la skin en `reward.skin` o en `gifts`). Por eso su `source` es `reward` (se ganan jugando, no son regalos grandes) y su pista dice «Tienda de temporada». Como cualquier pieza nueva, se publican antes en `cosmetics` que la temporada que las vende (los regalos se comprueban contra lo vivo).
 
 ### B9. Qué es configuración y qué es código
 
