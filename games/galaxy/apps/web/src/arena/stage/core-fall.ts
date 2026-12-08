@@ -28,6 +28,8 @@ export const FALL_STOP = 0.14;
 export const FALL_ACCENT: Record<BiomeId, number> = { nebula: 0xb39dff, ice: 0x6fe3ff, reef: 0x3fe0d0, forge: 0xff9a3c, rift: 0xe05cff };
 /** The share of the way from the probe to the Núcleo the camera leans at most. */
 const PULL = 0.35;
+/** The most the camera leans (world units): half a 1280 screen at zoom 2 is 320. */
+const PULL_MAX = 120;
 /** The most of the fall's time (s) one frame throws streaks, blasts and motes for. */
 const MAX_SPAWN_STEP = 0.1;
 /** The most pixels of debris and light alive at once (half with reduced motion). */
@@ -123,10 +125,16 @@ export function afterFrame(pt: number, reduced: boolean): { camK: number; flash:
   };
 }
 
-/** Where the camera looks: from `focus` (the probe) a share of the way to the Núcleo at `at`, as far as `camK` says. */
+/**
+ * Where the camera looks: from `focus` (the probe) a share of the way to the Núcleo at `at`, as far as `camK` says, and
+ * never more than PULL_MAX away (a teammate far from the fall keeps their probe on screen).
+ */
 export function pullFocus(focus: { x: number; y: number }, at: { x: number; y: number }, camK: number): { x: number; y: number } {
-  const k = PULL * camK;
-  return { x: focus.x + (at.x - focus.x) * k, y: focus.y + (at.y - focus.y) * k };
+  const dx = at.x - focus.x;
+  const dy = at.y - focus.y;
+  const d = Math.hypot(dx, dy);
+  const k = d > 0 ? (Math.min(PULL * d, PULL_MAX) / d) * camK : 0;
+  return { x: focus.x + dx * k, y: focus.y + dy * k };
 }
 
 /** The share of `want` new particles there is `room` for (all of them, some or none). */

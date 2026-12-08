@@ -225,6 +225,12 @@ test('la barra del Núcleo se vuelve «Núcleo purgado» y se vacía de luz a 12
   expect(document.querySelector('.cine-fall-title')!.textContent).toBe(copy.arena.fall.title);
   const fall = sim!.fall!;
   const at = () => (sim!.tick - fall.start) / fall.total;
+  // PERKINS's card, when it shows, sits under the bar (the arena moves it down while a Núcleo's bar is up).
+  const clearOfBar = () => {
+    const card = document.querySelector('.rn-wrap.rn-on .rn-card')?.getBoundingClientRect();
+    const bar = document.querySelector('.cine-fall')?.getBoundingClientRect();
+    if (card && bar) expect(card.top).toBeGreaterThanOrEqual(bar.bottom);
+  };
   const light = () => Number.parseFloat(document.querySelector<HTMLElement>('.cine-fall-bar')?.style.getPropertyValue('--p') ?? '100');
   for (const [w, h] of SCREENS) {
     await page.viewport(w, h);
@@ -246,6 +252,7 @@ test('la barra del Núcleo se vuelve «Núcleo purgado» y se vacía de luz a 12
     const bar = document.querySelector('.cine-fall')!.getBoundingClientRect();
     expect(bar.left).toBeGreaterThanOrEqual(0);
     expect(bar.right).toBeLessThanOrEqual(w);
+    clearOfBar();
     if (SHOTS) await page.screenshot({ path: `__shots__/core-fall-hud-${w}.png` });
   }
   // It bursts: the bar fades out and goes, the beacon opens. The screen plays the last ticks itself, so it sees the burst;
@@ -266,4 +273,13 @@ test('la barra del Núcleo se vuelve «Núcleo purgado» y se vacía de luz a 12
     },
     { timeout: 20_000 },
   );
+  // PERKINS celebrates the burst on his channel (after the beacon's alert), under where the bar was.
+  await vi.waitFor(
+    () => {
+      unpause();
+      expect(document.querySelector('.rn-wrap.rn-on .sr-only')?.textContent).toContain(copy.arena.radio.coreDown.split('. ')[1]);
+    },
+    { timeout: 30_000 },
+  );
+  if (SHOTS) await page.screenshot({ path: '__shots__/core-fall-perkins.png' });
 }, 120_000);

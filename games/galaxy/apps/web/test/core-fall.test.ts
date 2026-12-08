@@ -72,6 +72,19 @@ test('la cámara se inclina un tercio hacia el Núcleo, nunca más', () => {
   expect(pullFocus({ x: 10, y: 20 }, { x: 300, y: -90 }, 0)).toEqual({ x: 10, y: 20 });
 });
 
+// In a group a teammate may be far from the Núcleo that falls: the lean stops at a few probe lengths, so their own
+// probe never leaves their screen (half a 1280 screen at zoom 2 is 320 units).
+test('lejos del Núcleo la cámara se inclina como mucho 120 unidades y tu sonda sigue en pantalla', () => {
+  const far = pullFocus({ x: 0, y: 0 }, { x: 1500, y: 0 }, 1);
+  expect(far.x).toBeCloseTo(120);
+  expect(far.y).toBeCloseTo(0);
+  const diagonal = pullFocus({ x: 100, y: 100 }, { x: 100 + 3000, y: 100 + 4000 }, 1);
+  expect(Math.hypot(diagonal.x - 100, diagonal.y - 100)).toBeCloseTo(120);
+  expect(diagonal.x - 100).toBeCloseTo(72);
+  // Halfway through the move, half of it.
+  expect(pullFocus({ x: 0, y: 0 }, { x: 1500, y: 0 }, 0.5).x).toBeCloseTo(60);
+});
+
 test('las partículas tienen un presupuesto: con poco sitio se guarda solo una parte', () => {
   expect(keepShare(100, 500)).toBe(1);
   expect(keepShare(1000, 250)).toBe(0.25);
