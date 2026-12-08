@@ -60,6 +60,12 @@ function arena(children: ReturnType<typeof createElement>[]) {
 
 const rect = (sel: string) => document.querySelector<HTMLElement>(sel)!.getBoundingClientRect();
 
+/**
+ * Time for what sits under the card to slide down (its 0.2 s transition): the files of a shard run side by side on one
+ * main thread, and one drawing a WebGL arena slows everyone's frames, so a second was not always enough (PR5's CI).
+ */
+const SETTLE = { timeout: 10_000 };
+
 for (const [w, h] of [
   [1280, 720],
   [1600, 900],
@@ -79,7 +85,7 @@ for (const [w, h] of [
     ]);
     // Its chips counted up, the card in and what sits under it moved down (its CSS transition done).
     await a.at(1200, 900);
-    await vi.waitFor(() => expect(rect('.hud-static').top).toBeGreaterThanOrEqual(rect('.rn-card').bottom));
+    await vi.waitFor(() => expect(rect('.hud-static').top).toBeGreaterThanOrEqual(rect('.rn-card').bottom), SETTLE);
     const card = rect('.rn-card');
     expect(card.top).toBeGreaterThanOrEqual(rect('.hud-boss').bottom);
     expect(card.left).toBeGreaterThanOrEqual(0);
@@ -111,7 +117,7 @@ for (const [w, h] of [
     a.comms.push([radioLine(copy.arena.radio.levelup, 'levelup')]);
     // His line typed out whole.
     await a.at(4000, 900);
-    await vi.waitFor(() => expect(rect('.coop-spectate').top).toBeGreaterThanOrEqual(rect('.rn-card').bottom));
+    await vi.waitFor(() => expect(rect('.coop-spectate').top).toBeGreaterThanOrEqual(rect('.rn-card').bottom), SETTLE);
     const card = rect('.rn-card');
     expect(card.top).toBeGreaterThanOrEqual(rect('.coop-life').bottom);
     expect(card.right).toBeLessThanOrEqual(w);

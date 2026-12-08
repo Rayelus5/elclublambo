@@ -43,6 +43,12 @@ function distinctColours(canvas: HTMLCanvasElement): number {
 /** Ticks per drawing: a CI browser draws with software WebGL, so the show is drawn every third tick (and its clock moves on as much). */
 const EVERY = 3;
 
+/**
+ * A moment for the browser after each drawing: the test files of a shard share one main thread (same-origin iframes),
+ * and a loop drawing hundreds of frames without one froze the others' frames and CSS transitions (comms.browser).
+ */
+const breathe = () => new Promise<void>((r) => setTimeout(r, 4));
+
 /** A stage on a 1280×720 canvas whose clock moves `ticks` frames (of 1/60 s) per drawing. */
 async function stageFor(content: Content, sim: Sim, biome: 'nebula' | 'ice' = 'nebula'): Promise<{ canvas: HTMLCanvasElement; frame: (ticks?: number) => void }> {
   await page.viewport(1280, 720);
@@ -76,12 +82,13 @@ test('la caída del Núcleo: golpe, onda, estelas, implosión y estallido', asyn
   const { canvas, frame } = await stageFor(content, sim);
   // Every tick is fed (the events), every third is drawn.
   let behind = 0;
-  const tick = () => {
+  const tick = async () => {
     step(sim, [IDLE]);
     stage!.feed(sim.events, sim.tick);
     if (++behind >= EVERY) {
       frame(behind);
       behind = 0;
+      await breathe();
     }
   };
   /** Draws the ticks not drawn yet (before a screenshot). */
@@ -89,7 +96,7 @@ test('la caída del Núcleo: golpe, onda, estelas, implosión y estallido', asyn
     if (behind > 0) frame(behind);
     behind = 0;
   };
-  for (let t = 0; t < 400 && !sim.boss; t++) tick();
+  for (let t = 0; t < 400 && !sim.boss; t++) await tick();
   // The Núcleo close by, on screen, and a crowd around for the wave to undo.
   const b = sim.boss!.index;
   sim.enemies.x[b] = sim.enemies.px[b] = p.x + 120;
@@ -99,7 +106,7 @@ test('la caída del Núcleo: golpe, onda, estelas, implosión y estallido', asyn
     const a = (k / 28) * Math.PI * 2;
     spawnEnemy(sim, mite, p.x + Math.cos(a) * (90 + (k % 4) * 40), p.y + Math.sin(a) * (70 + (k % 3) * 35));
   }
-  tick();
+  await tick();
   dealDamage(sim, b, 1e9, src);
   expect(sim.fall).not.toBeNull();
   stage!.feed(sim.events, sim.tick);
@@ -113,7 +120,7 @@ test('la caída del Núcleo: golpe, onda, estelas, implosión y estallido', asyn
   frame();
   await shoot('core-fall-golpe');
   const until = async (k: number, name: string) => {
-    while (sim.fall && at() < k) tick();
+    while (sim.fall && at() < k) await tick();
     await shoot(name);
   };
   await until(0.08, 'core-fall-onda');
@@ -125,12 +132,12 @@ test('la caída del Núcleo: golpe, onda, estelas, implosión y estallido', asyn
   expect(alive).toBe(0);
   await until(0.9, 'core-fall-implosion');
   await until(0.985, 'core-fall-aliento');
-  while (sim.fall) tick();
+  while (sim.fall) await tick();
   expect(sim.beacon).not.toBeNull();
   catchUp();
   for (let f = 0; f < 4; f++) frame();
   await shoot('core-fall-estallido');
-  for (let t = 0; t < 100; t++) tick();
+  for (let t = 0; t < 100; t++) await tick();
   await shoot('core-fall-botin');
   expect(distinctColours(canvas)).toBeGreaterThan(12);
 }, 120_000);
@@ -153,7 +160,10 @@ test('la Escarcha deja hielo en el suelo y la sonda patina encima', async () => 
   for (let t = 0; t < 150; t++) {
     step(sim, [t < 90 ? IDLE : { ...IDLE, mx: 1, my: 0 }]);
     stage!.feed(sim.events, sim.tick);
-    if (t % EVERY === EVERY - 1) frame(EVERY);
+    if (t % EVERY === EVERY - 1) {
+      frame(EVERY);
+      await breathe();
+    }
   }
   expect(sim.frost!.patches.length).toBeGreaterThan(5);
   expect(distinctColours(canvas)).toBeGreaterThan(8);
