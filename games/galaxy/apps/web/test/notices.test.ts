@@ -368,6 +368,17 @@ test('la cola no crece sin fin: si se acumulan muchos avisos, quedan los último
   expect(q.at(ALERT_MS + OUT_MS + 60).card?.text).toBe('4');
 });
 
+test('si la cola se llena, se pierden los avisos menos importantes y más viejos, nunca un peligro ni un botín', () => {
+  const q = channel();
+  q.c.push([alert('1')]);
+  q.at(10);
+  q.c.push(['2', '3', '4', '5'].map((s) => alert(s)));
+  q.c.push([loot('Botín', { coins: 3 })]);
+  q.c.push([alert('¡Peligro!', 'danger')]);
+  expect(q.at(20).queue.map((w) => w.kind)).toEqual(['danger', 'loot', 'info', 'info']);
+  expect(q.at(ALERT_MS + OUT_MS + 60).card?.text).toBe('¡Peligro!');
+});
+
 test('un aviso que espera demasiado ya no se da: habla de lo que pasa ahora', () => {
   const q = channel();
   q.c.push([radio('una línea larga')]);

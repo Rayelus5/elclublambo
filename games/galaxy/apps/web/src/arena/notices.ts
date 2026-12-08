@@ -313,7 +313,9 @@ export function createComms(): Comms {
         sort();
         const alerts = waiting.filter((w) => w.kind !== 'radio');
         if (alerts.length > KEEP) {
-          const drop = new Set(alerts.slice(0, alerts.length - KEEP));
+          // The least important go first (info before loot before danger), and within a kind the oldest.
+          const byLoss = [...alerts].sort((a, b) => PRIORITY[b.kind] - PRIORITY[a.kind] || a.id - b.id);
+          const drop = new Set(byLoss.slice(0, alerts.length - KEEP));
           waiting = waiting.filter((w) => !drop.has(w));
         }
       }
