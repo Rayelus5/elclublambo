@@ -292,6 +292,9 @@ const colours = (canvas: HTMLCanvasElement) => {
   for (let i = 0; i < data.length; i += 16) seen.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
   return seen.size;
 };
+/** Its art drawn: on a whole shard the first frame came up to 9 s after the mount (measured), once even later. */
+const drawn = (canvas: HTMLCanvasElement, least: number) =>
+  expect.poll(() => colours(canvas), { timeout: 15_000, interval: 100 }).toBeGreaterThan(least);
 for (const [w, h] of [
   [1280, 720],
   [1920, 1080],
@@ -310,7 +313,7 @@ for (const [w, h] of [
     const k = Math.round(h / 360);
     expect(canvas.height).toBe(Math.ceil(h / k));
     expect(parseFloat(canvas.style.width)).toBe(canvas.width * k);
-    expect(colours(canvas)).toBeGreaterThan(60);
+    await drawn(canvas, 60);
     if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/lobby-nebula-${w}.png` });
   }, 60_000);
 }
@@ -333,7 +336,7 @@ for (const [id, shot] of [
       return el;
     }, { timeout: 10_000 });
     await new Promise((r) => setTimeout(r, 7000));
-    expect(colours(canvas)).toBeGreaterThan(60);
+    await drawn(canvas, 60);
     if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/lobby-${shot}-1920.png` });
   }, 60_000);
 }
@@ -345,7 +348,7 @@ test('con movimiento reducido, el fondo es una imagen quieta y no está en blanc
     mount(createElement(HangarScreen), { '/hangar': { ...view, sector: 'outer-nebula' } });
     await new Promise((r) => setTimeout(r, 4000));
     const canvas = document.querySelector<HTMLCanvasElement>('.lobby-scene')!;
-    expect(colours(canvas)).toBeGreaterThan(40);
+    await drawn(canvas, 40);
     if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/lobby-nebula-quieto.png' });
   } finally {
     setPrefs({ motion: 'system' });
