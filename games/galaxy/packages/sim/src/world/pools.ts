@@ -62,6 +62,8 @@ export const ENEMY_FIELDS = {
    */
   held: 'u16',
   heldGen: 'u16',
+  /** Frosty (the Escarcha anomaly, SIM 1.22.0): 1 when it leaves a trail of ice (systems/frost.ts). */
+  frost: 'u8',
 } as const;
 
 export const SHOT_FIELDS = {

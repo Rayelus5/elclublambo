@@ -6129,6 +6129,8 @@ export const copy = {
       start: 'PERKINS: Sector a la vista. La [[Estática|nova]] ya se ha comido medio cielo. [[Muévete]]: la sonda dispara sola',
       boss: 'PERKINS: [[Núcleo de la Estática|nova]] en el radar. Es grande. Tú también, más o menos',
       beacon: 'PERKINS: [[Baliza|terminal]] abierta. Llega antes de que cierre o bajamos una capa',
+      // Lote 1.1: the first time a Núcleo bursts after its fall.
+      coreDown: 'PERKINS: [[Núcleo purgado|nova]]. Menudo estallido. Recoge su [[botín|solar]] antes de ir a la [[baliza|terminal]]',
       satellite: 'PERKINS: [[Satélite abandonado|sky]] a la deriva. Rómpelo antes de que se aleje y nos quedamos su señal',
       // In-run events (2026-11-16): the first time each one comes.
       events: {
@@ -6175,12 +6177,15 @@ export const copy = {
       level: (n: number) => `Nivel ${n}`,
       boss: (name: string) => `${name} en el radar`,
       beacon: 'Baliza de extracción abierta',
+      purged: 'Núcleo purgado',
       layer: (n: number) => `Capa ${n}`,
       lowHp: 'Vida baja',
       evolved: (name: string) => `Evolución: ${name}`,
       reaction: (name: string) => `Reacción: ${name}`,
     },
     ending: { extracted: 'Extracción completada', died: 'Sonda perdida' },
+    /** Lote 1.1: a Núcleo's bar while it falls, before it bursts. */
+    fall: { title: 'Núcleo purgado' },
     weapons: 'Armas',
     passives: 'Pasivas',
   },

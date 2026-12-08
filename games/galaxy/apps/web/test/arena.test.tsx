@@ -32,6 +32,7 @@ vi.mock('../src/arena/stage/stage', () => ({
         zoomed.level = Math.min(2, Math.max(0, zoomed.level + steps));
       },
       zoomLevel: () => zoomed.level,
+      aimShift: () => ({ x: 0, y: 0 }),
       destroy: vi.fn(),
     };
   }),

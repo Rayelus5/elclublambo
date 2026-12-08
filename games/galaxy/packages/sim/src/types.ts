@@ -240,7 +240,8 @@ export interface HitSource {
 }
 
 export type SimStatus = 'running' | 'choosing' | 'extracted' | 'dead';
-export type Phase = 'waves' | 'boss' | 'beacon';
+/** A layer's phases: its waves, its Núcleo, the Núcleo's fall (lote 1.1, SIM 1.22.0) and the extraction beacon. */
+export type Phase = 'waves' | 'boss' | 'fall' | 'beacon';
 
 export interface BossState {
   /** Slot in the enemy pool. */
@@ -264,6 +265,34 @@ export interface Blast {
   damage: number;
   /** The tick it goes off. */
   at: number;
+}
+
+/**
+ * The Núcleo's fall (lote 1.1, SIM 1.22.0): from the killing blow at `start` (a tick) for `total` ticks the fight is
+ * stopped where it fell (x, y), its wave dissolves the fauna, and then it bursts (systems/fall.ts). `deep` for a deep
+ * Núcleo, which falls for longer.
+ */
+export interface FallState {
+  x: number;
+  y: number;
+  boss: string;
+  deep: boolean;
+  start: number;
+  total: number;
+}
+
+/** A patch of ice of the Escarcha anomaly (SIM 1.22.0): where, how big when laid, and the tick it was laid. */
+export interface IcePatch {
+  x: number;
+  y: number;
+  radius: number;
+  born: number;
+}
+
+/** The anomaly's ice (systems/frost.ts): a ring of at most `frost.max` patches, `next` the one the next replaces. */
+export interface FrostState {
+  patches: IcePatch[];
+  next: number;
 }
 
 export interface BeaconState {
@@ -293,7 +322,8 @@ export interface Sim {
   layer: number;
   phase: Phase;
   phaseTick: number;
-  rng: { spawn: Rng; combat: Rng; loot: Rng; offer: Rng; ai: Rng; relic: Rng };
+  /** `frost` (SIM 1.22.0) is only drawn from with the Escarcha anomaly: runs without it play as before. */
+  rng: { spawn: Rng; combat: Rng; loot: Rng; offer: Rng; ai: Rng; relic: Rng; frost: Rng };
   probes: ProbeState[];
   enemies: EnemyPool;
   shots: ShotPool;
@@ -306,6 +336,10 @@ export interface Sim {
   propGrid: SpatialGrid;
   terrain: TerrainState;
   boss: BossState | null;
+  /** The Núcleo's fall while it lasts (phase `fall`), else null. */
+  fall: FallState | null;
+  /** The Escarcha anomaly's ice, or null without it. */
+  frost: FrostState | null;
   beacon: BeaconState | null;
   /** Warned blasts in the order they were laid. */
   blasts: Blast[];

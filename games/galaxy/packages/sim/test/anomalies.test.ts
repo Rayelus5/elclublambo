@@ -7,8 +7,8 @@ import { options, quietSim, tinyContent } from './fixtures';
 
 const src = { probe: 0, weapon: null, relic: null, element: null } as const;
 
-test('el contenido trae las cuatro anomalías y un id desconocido no arranca', () => {
-  expect(contentSchema.parse({}).anomalies.map((a) => a.id)).toEqual(['contagion', 'swarm', 'iron-static', 'rush']);
+test('el contenido trae las cinco anomalías y un id desconocido no arranca', () => {
+  expect(contentSchema.parse({}).anomalies.map((a) => a.id)).toEqual(['contagion', 'swarm', 'iron-static', 'rush', 'frost-trail']);
   expect(() => createSim(options(tinyContent(), { anomaly: 'no-existe' }))).toThrow('unknown_anomaly:no-existe');
 });
 

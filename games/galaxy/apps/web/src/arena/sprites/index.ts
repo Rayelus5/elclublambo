@@ -121,7 +121,7 @@ export function spriteSilhouetteUrl(id: string, scale = 3, frame = 0): string {
   if (url === undefined) {
     const def = SPRITES[id] ?? SKIN_ART[id];
     const sil = def ? silhouettePixels(def, frame) : null;
-    url = sil ? paint(sil.w, sil.h, sil.data, scale).toDataURL('image/png') : '';
+    url = sil ? paint(sil.w, sil.h, sil.data, scale, true).toDataURL('image/png') : '';
     urls.set(key, url);
   }
   return url;
@@ -133,7 +133,7 @@ export function spriteDataUrl(id: string, scale = 3, frame = 0): string {
   let url = urls.get(key);
   if (!url) {
     const def = SPRITES[id] ?? SKIN_ART[id];
-    url = def ? rasterize(def, frame, scale).toDataURL('image/png') : '';
+    url = def ? rasterize(def, frame, scale, true).toDataURL('image/png') : '';
     urls.set(key, url);
   }
   return url;

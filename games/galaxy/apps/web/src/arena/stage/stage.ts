@@ -24,6 +24,7 @@ import { type AnomalyMark, drawAnomaly, GLITCH_CYAN, GLITCH_LILAC, GLITCH_MAGENT
 import { coneEdge, createRayTextures, rayEnvelope, rayReach } from './beams';
 import { createBeacon } from './beacon';
 import { createZaps, crowdDim, drawElectrified, drawTether, drawZap, drawZapRing, mixColor, sparkFrame, zapColor, zapTint } from './zaps';
+import { createCoreFall } from './core-fall';
 
 // The arena renderer (GDD §18.4, DESIGN_SYSTEM §8 quater): PixiJS only draws the simulation. It interpolates between
 // ticks, follows the probe with a pixel-snapped camera capped at 21:9, and adds the juice: hit flashes, numbers,
@@ -31,7 +32,8 @@ import { createZaps, crowdDim, drawElectrified, drawTether, drawZap, drawZapRing
 // world, the environment (environment.ts) turns the sky stormy while a Núcleo is up. Lasers fade at their tip
 // (beams.ts) and every jump between enemies is a bolt with a spark on the enemy it strikes (zaps.ts). The extraction
 // beacon falls from the sky and lights up its pad and its column (beacon.ts), and a Núcleo is drawn at the size of its
-// body (boss-scale.ts).
+// body (boss-scale.ts). A Núcleo's fall (lote 1.1) is its own show over the world, and the Escarcha's ice lies on the
+// ground (core-fall.ts).
 
 export interface StageOptions {
   reduced: boolean;
@@ -87,6 +89,11 @@ export interface Stage {
   setProbeGlow(on: boolean): void;
   /** The admin debug mode (2026-11-15): outlines every body with the radius the sim tests it with. */
   setDebug(flags: { hitboxes: boolean }): void;
+  /**
+   * How far (screen pixels) the followed probe is from the field's centre this frame: the camera leans towards a
+   * falling Núcleo (lote 1.1), and the mouse aims from the probe, not the centre.
+   */
+  aimShift(): { x: number; y: number };
   destroy(): void;
 }
 
@@ -153,6 +160,8 @@ const PICKUP_MARGIN = 24;
 const GLIDE_S = 0.12;
 const GHOST_LIFE = 0.28;
 const DASH_TINT = 0x6fe3ff;
+/** A frosty enemy's rime (the Escarcha, lote 1.1). */
+const FROST_TINT = 0xbfe3ff;
 /** Half a probe drawing (24 × 24 since part B of the plan «banda sonora, skins, perfil y entorno»): where its marks go. */
 const PROBE_HALF = 12;
 // The glow behind my own probe (Accesibilidad): about two and a half probes wide, at most 0.35 of white (the storm's
@@ -416,17 +425,31 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   // The admin debug mode's collisions (2026-11-15), over everything in the world.
   const hitboxes = new Graphics({ label: 'hitboxes' });
   let showHitboxes = false;
+  // A Núcleo's fall (lote 1.1): its show over the fauna and under the probes, its white-outs over the world; the
+  // Escarcha's ice on the ground.
+  const fall = createCoreFall({
+    atlas,
+    biome: opts.biome ?? 'nebula',
+    reduced: opts.reduced,
+    bossLook: (id) => {
+      const b = content.bosses.find((x) => x.id === id);
+      return b ? { sprite: drawableId(b.sprite, 'hive', inAtlas), radius: b.radius } : null;
+    },
+    enemySprite: (t) => drawableId(content.enemies[t]?.sprite ?? 'mite', 'mite', inAtlas),
+    zoom: () => cam?.zoom ?? 1,
+  });
+  let aimShift = { x: 0, y: 0 };
   // The extraction beacon (plan del lote 1.1): its pad on the ground, under the fauna; its column and motes over the
   // fauna and the shots, under the probes (they stay readable inside its light).
   const beacon = createBeacon(atlas.pixel, { reduced: opts.reduced, shake: (amount) => fx.shake(amount) });
-  world.addChild(decor, eventFloor, beacon.floor, propLayer, propMarks, pickups, areas, warnings, marks, stillRing, enemies, eventMarks, ghostLayer, beams, rays, zapLayer, shots, sparkLayer, particles, glitchFx, beacon.light, glowLayer, probes, foeShots, hitboxes);
+  world.addChild(decor, fall.ice, eventFloor, beacon.floor, propLayer, propMarks, pickups, areas, warnings, marks, stillRing, enemies, eventMarks, ghostLayer, beams, rays, zapLayer, shots, sparkLayer, particles, glitchFx, fall.layer, beacon.light, glowLayer, probes, foeShots, hitboxes);
   const numbers = new Container();
   // Co-op: arrows at the field's edge towards teammates off screen (Nov plan A2), under the labels.
   const mateArrows = new Graphics();
   numbers.addChild(mateArrows);
   const bars = new Graphics();
   const hurtFlash = new Graphics();
-  app.stage.addChild(backdrop, veil, sky, world, numbers, bars, hurtFlash);
+  app.stage.addChild(backdrop, veil, sky, world, fall.flash, numbers, bars, hurtFlash);
 
   const enemyPool = new SpritePool(enemies);
   const glitchA = new SpritePool(enemies);
@@ -815,6 +838,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         const k = zapTint(clock - zapped.at, opts.reduced);
         if (k > 0) s.tint = mixColor(s.tint, towardWhite(zapped.color, flash ? 0.35 : 0.5), k);
       }
+      // A frosty enemy of the Escarcha (lote 1.1): pale, as if rimed.
+      if (en.frost[i]) s.tint = mixColor(s.tint, FROST_TINT, 0.45);
       const special = en.elite[i]! > 0 || en.boss[i] === 1;
       // Its danger ring hugs what is drawn: a Núcleo's half-size is its scaled box's, an elite's its body's.
       const half = box ? (Math.max(box.w, box.h) * k) / 2 : en.radius[i]!;
@@ -1777,7 +1802,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     const boss = bossAt(sim, alpha);
     if (boss) lastBoss = boss;
     else if (sim.phase === 'waves') lastBoss = null;
-    const anchor = boss ?? (sim.phase === 'beacon' ? lastBoss : null);
+    const anchor = boss ?? (sim.phase === 'beacon' || sim.phase === 'fall' ? lastBoss : null);
     // Art pixels: screen pixels ÷ zoom (the shake stays with the world; the sky holds still).
     const ox = (originX - Math.round(c.x * c.zoom)) / c.zoom;
     const oy = (originY - Math.round(c.y * c.zoom)) / c.zoom;
@@ -1876,10 +1901,26 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
             fx.shake(5);
             break;
           case 'bossDown':
-            fx.burst(e.x, e.y, 0xffc94a, 40, 140);
-            fx.burst(e.x, e.y, 0xff4d6d, 30, 100);
-            fx.shake(6);
+            // Lote 1.1: the killing blow starts the Núcleo's fall (core-fall.ts); it bursts at `coreBurst`.
+            fall.feed(e);
+            fx.shake(7);
             break;
+          case 'dissolve':
+            fall.feed(e);
+            break;
+          case 'coreBurst':
+            fall.feed(e);
+            fx.shake(10);
+            break;
+          case 'frost': {
+            // Stepping onto the Escarcha's ice: a puff of shards under my probe.
+            const at = lastSim?.probes[e.probe];
+            if (e.on && at && e.probe === (opts.me ?? opts.probe)) {
+              fx.burst(at.x, at.y + 4, 0xbfe3ff, 8, 40);
+              fx.burst(at.x, at.y + 4, 0xffffff, 3, 30);
+            }
+            break;
+          }
           case 'element':
             fx.burst(e.x, e.y, pal.element[e.element] ?? 0xffffff, 2, 30);
             break;
@@ -1952,11 +1993,13 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         tickAt = clock;
       }
       const p = sim.probes[opts.probe] ?? sim.probes[0]!;
-      const focus = glided(opts.probe, lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
+      const probeAt = glided(opts.probe, lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
+      const focus = fall.focus(probeAt);
       clampCloser();
       shownCloser = opts.reduced || Math.abs(closer - shownCloser) < 0.02 ? closer : shownCloser + (closer - shownCloser) * (1 - Math.exp(-dt * 16));
       const c = cameraFor(w, h, focus, opts.vision, shownCloser);
       cam = c;
+      aimShift = { x: (probeAt.x - focus.x) * c.zoom, y: (probeAt.y - focus.y) * c.zoom };
       const shake = fx.update(dt);
       hurtAlpha *= 0.88;
       const originX = Math.round(c.bars + (c.worldW * c.zoom) / 2);
@@ -2001,6 +2044,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       drawGhosts();
       drawProbes(sim, alpha);
       drawParticles();
+      fall.draw(sim, alpha, dt, { x: c.x - c.worldW / 2, y: c.y - c.worldH / 2, w: c.worldW, h: c.worldH }, { w, h });
       drawAnomalies();
       drawStill(sim);
       drawHitboxes(sim, alpha);
@@ -2031,6 +2075,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     setReduced(on) {
       opts.reduced = on;
       fx.setReduced(on);
+      fall.setReduced(on);
       beacon.setReduced(on);
     },
     setColorVision(mode) {
@@ -2044,11 +2089,13 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       showHitboxes = flags.hitboxes;
       if (!showHitboxes) hitboxes.clear();
     },
+    aimShift: () => aimShift,
     destroy() {
       for (const box of chunks.values()) box.destroy({ children: true });
       chunks.clear();
       atlas.destroy();
       rayTex.destroy();
+      fall.destroy();
       beacon.destroy();
       // Fonts are global to PixiJS: a second run would otherwise warn and keep the old pages (M3a minor 4).
       BitmapFont.uninstall(FONT);

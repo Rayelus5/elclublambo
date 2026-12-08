@@ -72,11 +72,14 @@ export const VIGNETTE_PERIOD = 2.6;
 
 export const CALM: BackdropTouch = { cloud: 0, color: 0xffffff, light: 1, veil: 0, pull: null };
 
-/** The storm's level from the run's phase alone (seeking a replay shows it right). */
-export function stormLevel(sim: Pick<Sim, 'phase' | 'phaseTick'>): number {
+/**
+ * The storm's level from the run's phase alone (seeking a replay shows it right). Since the Núcleo's fall (lote 1.1,
+ * SIM 1.22.0) the fight ends at the killing blow: the storm breaks in its first 2 s (all of a shorter fall) and is gone
+ * by the time it bursts and the beacon opens.
+ */
+export function stormLevel(sim: Pick<Sim, 'phase' | 'phaseTick'> & { fall?: Sim['fall'] }): number {
   if (sim.phase === 'boss') return Math.min(1, sim.phaseTick / STORM_RAMP_TICKS);
-  // The beacon opens the tick the Core falls (systems/layers.ts onBossDown), with its phaseTick from 0.
-  if (sim.phase === 'beacon') return Math.max(0, 1 - sim.phaseTick / STORM_RAMP_TICKS);
+  if (sim.phase === 'fall') return Math.max(0, 1 - sim.phaseTick / Math.min(STORM_RAMP_TICKS, sim.fall?.total ?? STORM_RAMP_TICKS));
   return 0;
 }
 

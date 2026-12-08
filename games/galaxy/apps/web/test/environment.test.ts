@@ -69,16 +69,23 @@ function* frames(seconds = 10): Generator<number> {
   }
 }
 
-test('la tormenta no está en las oleadas, sube en 2 s de Núcleo y se apaga en 2 s tras caer', () => {
+test('la tormenta no está en las oleadas, sube en 2 s de Núcleo y se apaga en 2 s mientras cae', () => {
   expect(stormLevel({ phase: 'waves', phaseTick: 0 })).toBe(0);
   expect(stormLevel({ phase: 'waves', phaseTick: 9000 })).toBe(0);
   expect(stormLevel({ phase: 'boss', phaseTick: 0 })).toBe(0);
   expect(stormLevel({ phase: 'boss', phaseTick: 60 })).toBeCloseTo(0.5);
   expect(stormLevel({ phase: 'boss', phaseTick: 120 })).toBe(1);
   expect(stormLevel({ phase: 'boss', phaseTick: 9000 })).toBe(1);
-  expect(stormLevel({ phase: 'beacon', phaseTick: 0 })).toBe(1);
-  expect(stormLevel({ phase: 'beacon', phaseTick: 60 })).toBeCloseTo(0.5);
-  expect(stormLevel({ phase: 'beacon', phaseTick: 120 })).toBe(0);
+  // Lote 1.1: the fight ends at the blow, so the storm breaks while the Núcleo falls; it is gone at the beacon.
+  const fall = (phaseTick: number, total = 420) => stormLevel({ phase: 'fall', phaseTick, fall: { x: 0, y: 0, boss: 'hive', deep: false, start: 0, total } });
+  expect(fall(0)).toBe(1);
+  expect(fall(60)).toBeCloseTo(0.5);
+  expect(fall(120)).toBe(0);
+  expect(fall(400)).toBe(0);
+  // A fall shorter than the 2 s (the panel allows half a second) takes the storm with it all the same.
+  expect(fall(15, 30)).toBeCloseTo(0.5);
+  expect(fall(30, 30)).toBe(0);
+  expect(stormLevel({ phase: 'beacon', phaseTick: 0 })).toBe(0);
   expect(stormLevel({ phase: 'beacon', phaseTick: 9000 })).toBe(0);
 });
 
@@ -104,11 +111,14 @@ test('en una partida de verdad, la tormenta sigue la fase: nada en las oleadas, 
   expect(storm.level(sim)).toBe(1);
   const boss = sim.boss!.index;
   killEnemy(sim, boss, { probe: 0, weapon: null, relic: null, element: null });
-  expect(sim.phase).toBe('beacon');
+  expect(sim.phase).toBe('fall');
   expect(storm.level(sim)).toBe(1);
   advance(60);
   expect(storm.level(sim)).toBeCloseTo(0.5, 1);
   advance(60);
+  expect(storm.level(sim)).toBe(0);
+  while (sim.phase === 'fall') advance(1);
+  expect(sim.phase).toBe('beacon');
   expect(storm.level(sim)).toBe(0);
 });
 

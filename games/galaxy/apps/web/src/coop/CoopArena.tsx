@@ -1,15 +1,15 @@
 import { COOP_SUM_EVERY, type CoopGate, type CoopRunStart, type CoopServerMessage, coopSimOptions, type RunResult } from '@galaxy/shared';
-import { CoopFeed, createSim, decodeLog, fromBase64, hudSnapshot, type HudSnapshot, relicVision, type Sim, type SimEvent, stateHash, step } from '@galaxy/sim';
+import { CoopFeed, createSim, decodeLog, fallProgress, fromBase64, hudSnapshot, type HudSnapshot, relicVision, type Sim, type SimEvent, stateHash, step } from '@galaxy/sim';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddFriendButton } from '../social/AddFriendButton';
 import { measureHud } from './hud-insets';
 import { announceFor } from '../arena/announce';
 import { createComms, noticesFor, radioFor, radioLine } from '../arena/notices';
 import { Comms } from '../arena/hud/Comms';
-import { createBeaconClock, playEvents } from '../arena/arena-sfx';
+import { createBeaconClock, fallSound, playEvents } from '../arena/arena-sfx';
 import { musicStinger, setMusicScene, startMusic } from '../audio/music';
 import { deepLayer, runScene } from '../audio/music/state';
-import { BossBar } from '../arena/hud/Overlays';
+import { BossBar, FallBar } from '../arena/hud/Overlays';
 import { createWorldPins, type PinCard, pinCards } from '../arena/hud/pins';
 import { WorldPins } from '../arena/hud/WorldPins';
 import { Hud } from '../arena/hud/Hud';
@@ -44,6 +44,8 @@ import { usePrefs } from '../settings/prefs';
 // from the start. At the end the server says what I was paid, and the room waits again.
 
 const HUD_EVERY_MS = 100;
+/** How long a burst Núcleo's bar stays fading out (its CSS fade ends before). */
+const PURGED_MS = 900;
 /** Ticks behind the last closed one that still count as playing live (the start's loading screen goes there). */
 const LIVE_EDGE = 4;
 const END_DELAY_MS = 1500;
@@ -344,6 +346,13 @@ function CoopWorld({
   const colorVision = usePrefs((p) => p.colorVision);
   const probeGlow = usePrefs((p) => p.probeGlow);
   const [hud, setHud] = useState<HudSnapshot>(() => hudSnapshot(sim, slot));
+  /** Lote 1.1: the Núcleo just burst, its bar fading out (its name), for a moment. */
+  const [purged, setPurged] = useState<string | null>(null);
+  useEffect(() => {
+    if (purged === null) return;
+    const id = setTimeout(() => setPurged(null), PURGED_MS);
+    return () => clearTimeout(id);
+  }, [purged]);
   // PERKINS's channel (lote 1.1, arena/notices.ts): the run's alerts (mine: my pickups, my Static) and his radio, as in
   // solo. Each radio line once per player; staff watching get the alerts, never his lines.
   const runNotices = usePrefs((p) => p.runNotices);
@@ -406,7 +415,9 @@ function CoopWorld({
     if (now - sentAt.current < 15) return;
     const cam = stageRef.current?.camera();
     const rect = canvasRef.current?.getBoundingClientRect();
-    const aimFrom = cam && rect ? { x: rect.left + cam.bars + (cam.worldW * cam.zoom) / 2, y: rect.top + rect.height / 2 } : undefined;
+    // The mouse aims from the probe: off the centre while the camera leans towards a falling Núcleo (lote 1.1).
+    const shift = stageRef.current?.aimShift() ?? { x: 0, y: 0 };
+    const aimFrom = cam && rect ? { x: rect.left + cam.bars + (cam.worldW * cam.zoom) / 2 + shift.x, y: rect.top + rect.height / 2 + shift.y } : undefined;
     const i = readInput(input.current, { manualAim: aimRef.current }, aimFrom);
     const key = `${i.mx},${i.my},${i.aim}`;
     if (key === lastSent.current) return;
@@ -426,8 +437,12 @@ function CoopWorld({
         for (const e of events) {
           if (e.t === 'layer') musicStinger('layer');
           else if (e.t === 'extracted') musicStinger('extract');
+          // Lote 1.1: a Núcleo's fall, its blow and its burst.
+          else if (e.t === 'bossDown') musicStinger('coreFall');
+          else if (e.t === 'coreBurst') musicStinger('coreDown');
         }
       }
+      for (const e of events) if (e.t === 'coreBurst') setPurged(start.content.bosses.find((b) => b.id === e.boss)?.name ?? '');
       const said = announceFor(events, start.content, seenReactions.current, slot);
       if (said) setAnnounce(said);
       // Only at the live edge: what a reconnect replays already happened (the alert first, then his line about it).
@@ -464,6 +479,8 @@ function CoopWorld({
         if (sim.events.length) onEvents(sim.events, closed.current - sim.tick <= LIVE_EDGE + 8);
         if (sim.status === 'dead' || sim.status === 'extracted') {
           loop.stop();
+          // The team down for good has its stinger too, as in solo.
+          if (sim.status === 'dead' && !viewer) musicStinger('death');
           setEnding(sim.status === 'extracted' ? 'extracted' : 'died');
           // The world stops, but the stage keeps drawing while the ending fades in: the beacon's lift-off (plan del
           // lote 1.1, stage/beacon.ts) and the last sparks play out, as in a solo run.
@@ -483,6 +500,8 @@ function CoopWorld({
         const stage = stageRef.current;
         stage?.render(sim, a);
         pins.frame(sim, a, stage?.view() ?? null);
+        // A Núcleo's fall hums as it fills with light (lote 1.1).
+        fallSound(sim.fall && sim.status === 'running' ? fallProgress(sim) : null);
       },
     });
     loopRef.current = loop;
@@ -523,6 +542,7 @@ function CoopWorld({
     return () => {
       disposed = true;
       loop.stop();
+      fallSound(null);
       ro?.disconnect();
       stageRef.current?.destroy();
       stageRef.current = null;
@@ -832,6 +852,7 @@ function CoopWorld({
       ) : null}
       <TeamPanel hud={hud} players={start.players} slot={slot} />
       {hud.boss && <BossBar boss={hud.boss} />}
+      {hud.fall ? <FallBar fall={hud.fall} /> : purged !== null ? <FallBar fall={{ name: purged, title: '', progress: 1 }} gone /> : null}
       <Comms comms={comms} hidden={!!ending} alertsOff={!runNotices} />
       {wheel ? <MarkWheel at={wheel} choice={wheel.choice} /> : null}
       <LifeNotice hud={hud} downSeconds={start.rules.downSeconds} />

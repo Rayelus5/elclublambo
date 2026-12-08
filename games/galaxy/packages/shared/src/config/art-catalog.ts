@@ -47,6 +47,8 @@ export const ART: Record<string, ArtInfo> = {
   'event-wreck-signal-rift': { group: 'otros', w: 34, h: 22, frames: 4 },
   'floe': { group: 'fauna', w: 16, h: 16, frames: 2 },
   'foe-bullet': { group: 'otros', w: 7, h: 7, frames: 2 },
+  'fx-boom': { group: 'otros', w: 16, h: 16, frames: 6 },
+  'fx-boom-core': { group: 'otros', w: 16, h: 16, frames: 6 },
   'fx-flare': { group: 'otros', w: 9, h: 9, frames: 4 },
   'fx-flare-core': { group: 'otros', w: 9, h: 9, frames: 4 },
   'fx-muzzle': { group: 'otros', w: 9, h: 9, frames: 4 },

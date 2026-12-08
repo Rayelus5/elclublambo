@@ -27,6 +27,7 @@ vi.mock('../src/arena/stage/stage', () => ({
     setReduced: vi.fn(),
     setColorVision: vi.fn(),
     setProbeGlow: vi.fn(),
+    aimShift: () => ({ x: 0, y: 0 }),
     setDebug,
     destroy: vi.fn(),
   })),

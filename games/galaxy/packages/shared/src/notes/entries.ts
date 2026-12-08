@@ -33,6 +33,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     title: 'La actualización de invierno',
     summary: 'Núcleos épicos, PERKINS por radio, un Códice nuevo y mucho más',
     items: [
+      { kind: 'nuevo', text: 'Los Núcleos caen a lo grande: el combate se detiene, sus enemigos se desintegran y el Núcleo estalla en luz antes de soltar su botín' },
       { kind: 'nuevo', text: 'El Códice, renovado: una enciclopedia con imágenes, enemigos animados, sus ataques, consejos y fichas con números reales' },
       { kind: 'nuevo', text: 'Secciones nuevas en el Códice: Arsenal, Sondas, Galaxias y reliquias, y Sucesos de incursión' },
       { kind: 'nuevo', text: 'Reparar una sala de la Estación se celebra con confeti y sonido, y lo que recoges vuela a tu cartera' },

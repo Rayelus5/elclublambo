@@ -69,12 +69,16 @@ export function silhouettePixels(def: SpriteDef, frame: number): { w: number; h:
   return { w, h, data };
 }
 
-/** RGBA bytes on a canvas, each pixel as a `scale`×`scale` square. */
-export function paint(w: number, h: number, data: Uint8ClampedArray, scale = 1): HTMLCanvasElement {
+/**
+ * RGBA bytes on a canvas, each pixel as a `scale`×`scale` square. `readBack`: a canvas only read back (`toDataURL`) is
+ * kept in memory, off the GPU: reading a GPU canvas waits for every frame the GPU still has queued, and with the arena
+ * drawing that froze the page for seconds on a software GPU when the beacon's card first drew its glyph (lote 1.1).
+ */
+export function paint(w: number, h: number, data: Uint8ClampedArray, scale = 1, readBack = false): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = w * scale;
   canvas.height = h * scale;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: readBack });
   if (!ctx) return canvas;
   const img = new ImageData(w, h);
   img.data.set(data);
@@ -85,15 +89,15 @@ export function paint(w: number, h: number, data: Uint8ClampedArray, scale = 1):
   const one = document.createElement('canvas');
   one.width = w;
   one.height = h;
-  one.getContext('2d')?.putImageData(img, 0, 0);
+  one.getContext('2d', { willReadFrequently: readBack })?.putImageData(img, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(one, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
 
-/** One frame drawn on a canvas, each sprite pixel as a `scale`×`scale` square. */
-export function rasterize(def: SpriteDef, frame: number, scale = 1): HTMLCanvasElement {
-  return paint(def.w, def.h, pixels(def, frame), scale);
+/** One frame drawn on a canvas, each sprite pixel as a `scale`×`scale` square (`readBack`: see `paint`). */
+export function rasterize(def: SpriteDef, frame: number, scale = 1, readBack = false): HTMLCanvasElement {
+  return paint(def.w, def.h, pixels(def, frame), scale, readBack);
 }
 
 /** A grid from rows, checked to be rectangular at build time of the sprite tables (tests check them too). */

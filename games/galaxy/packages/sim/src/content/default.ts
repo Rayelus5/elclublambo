@@ -2176,12 +2176,28 @@ export const DEFAULT_CONTENT: Content = {
   },
   // The player's dash (owner's plan 2026-11-13; SIM 1.12.0): SHIFT, Space or the pad's A, for every probe.
   dash: { charges: 1, recharge: 6, pause: 0.4, distance: 90, seconds: 0.15, invuln: 0.1, cometCharges: 1, cometMax: 2 },
+  // The Núcleo's fall (lote 1.1, SIM 1.22.0): the fight stops 7 s (9 for a deep one) while its wave dissolves the fauna.
+  coreFall: { seconds: 7, deepSeconds: 9, wave: 360 },
   // Season anomalies (GDD §13.1; M7d-3): the season chooses one (or none) in the live config `season`.
   anomalies: [
-    { id: 'contagion', name: 'Corrosión contagiosa', description: 'Un enemigo corroído que cae corroe a los que tiene cerca', enemyHp: 1, enemyDamage: 1, enemySpeed: 1, spawn: 1, elite: 1, xp: 1, contagion: { radius: 70, seconds: 3 } },
-    { id: 'swarm', name: 'Enjambre', description: 'Llegan más enemigos, pero aguantan menos', enemyHp: 0.8, enemyDamage: 1, enemySpeed: 1, spawn: 1.35, elite: 1, xp: 1, contagion: null },
-    { id: 'iron-static', name: 'Estática férrea', description: 'Los enemigos aguantan más y sueltan más datos', enemyHp: 1.25, enemyDamage: 1, enemySpeed: 1, spawn: 1, elite: 1, xp: 1.2, contagion: null },
-    { id: 'rush', name: 'Marea veloz', description: 'Los enemigos corren más y salen más élites, pero pegan menos', enemyHp: 1, enemyDamage: 0.85, enemySpeed: 1.2, spawn: 1, elite: 1.5, xp: 1, contagion: null },
+    { id: 'contagion', name: 'Corrosión contagiosa', description: 'Un enemigo corroído que cae corroe a los que tiene cerca', enemyHp: 1, enemyDamage: 1, enemySpeed: 1, spawn: 1, elite: 1, xp: 1, contagion: { radius: 70, seconds: 3 }, frost: null },
+    { id: 'swarm', name: 'Enjambre', description: 'Llegan más enemigos, pero aguantan menos', enemyHp: 0.8, enemyDamage: 1, enemySpeed: 1, spawn: 1.35, elite: 1, xp: 1, contagion: null, frost: null },
+    { id: 'iron-static', name: 'Estática férrea', description: 'Los enemigos aguantan más y sueltan más datos', enemyHp: 1.25, enemyDamage: 1, enemySpeed: 1, spawn: 1, elite: 1, xp: 1.2, contagion: null, frost: null },
+    { id: 'rush', name: 'Marea veloz', description: 'Los enemigos corren más y salen más élites, pero pegan menos', enemyHp: 1, enemyDamage: 0.85, enemySpeed: 1.2, spawn: 1, elite: 1.5, xp: 1, contagion: null, frost: null },
+    // Escarcha (lote 1.1, SIM 1.22.0; Season 3): some enemies leave a trail of ice that slows the probes until it melts.
+    {
+      id: 'frost-trail',
+      name: 'Escarcha',
+      description: 'Algunos enemigos dejan un rastro de hielo que te frena hasta que se derrite',
+      enemyHp: 1,
+      enemyDamage: 1,
+      enemySpeed: 1,
+      spawn: 1,
+      elite: 1,
+      xp: 1,
+      contagion: null,
+      frost: { chance: 0.2, every: 0.5, radius: 12, seconds: 4, slow: 0.8, max: 800 },
+    },
   ],
 };
 

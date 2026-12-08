@@ -121,6 +121,20 @@ test('PERKINS tiene una línea de radio para el Núcleo, la baliza, el satélite
   ]);
 });
 
+// Lote 1.1: the Núcleo's fall. Its burst opens the beacon in the same tick; PERKINS celebrates first, and the channel's
+// queue says the beacon's line after.
+test('PERKINS celebra el estallido del Núcleo antes de hablar de la baliza', () => {
+  const events: SimEvent[] = [
+    { t: 'bossDown', x: 0, y: 0, boss: 'glacier', ticks: 420 },
+    { t: 'coreBurst', x: 0, y: 0, boss: 'glacier' },
+    { t: 'beaconOpen', x: 0, y: 0 } as SimEvent,
+  ];
+  expect(radioFor(events, DEFAULT_CONTENT)).toEqual([
+    { id: 'coreDown', text: copy.arena.radio.coreDown },
+    { id: 'beacon', text: copy.arena.radio.beacon },
+  ]);
+});
+
 test('una línea de radio dice quién habla: PERKINS si no lleva nombre', () => {
   expect(radioLine('PERKINS: Hola, [[piloto|solar]]', 'x')).toEqual({ kind: 'radio', id: 'x', who: 'PERKINS', text: 'Hola, [[piloto|solar]]' });
   expect(radioLine('Te queda poca vida', 'y')).toEqual({ kind: 'radio', id: 'y', who: 'PERKINS', text: 'Te queda poca vida' });

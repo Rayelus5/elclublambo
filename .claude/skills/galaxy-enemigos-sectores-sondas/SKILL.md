@@ -56,6 +56,7 @@ Después, con AskUserQuestion (o preguntando con opciones, si no eres Claude):
 2. Sprite de 40×40 y 2 fotogramas en `arena/sprites/bosses.ts` (`core(fn, fps)`). En la arena se escala solo para que su dibujo llene el `radius` del cuerpo (`stage/boss-scale.ts`): no hace falta que ocupe todo el lienzo, pero el contorno exterior debe ser el del cuerpo.
 3. Su texto del Códice y la frase de PERKINS: en el propio contenido (`lore` y `radio` del Núcleo, CONTENIDO A7), o en código como respaldo (`CORE_TEXT` en `codex/texts.ts`, `copy.arena.radio.bosses[id]` en `es.ts`).
 4. **Patrón nuevo:** `BossPattern`, la unión en `schema.ts`, `systems/boss.ts` y los avisos. Sube `SIM_VERSION`.
+5. **Su caída** (lote 1.1, SIM 1.22.0) vale para todos: al derribarlo, la pelea se para `coreFall.seconds` (`deepSeconds` el profundo), una onda a `coreFall.wave` deshace la fauna sin botín y después estalla con su botín (`systems/fall.ts`). Son tres números de la raíz de `content`, en Admin › Contenido › Núcleos; la luz toma el color del bioma (`FALL_ACCENT` en `arena/stage/core-fall.ts`). Un bioma nuevo necesita su color ahí.
 
 **Sector:**
 1. En `sectors`: `{ ...SECTOR_BASE, id, name, description, biome, boss, deepBoss, season, enemyHp, enemyDamage, coreDamage, spawns, waves, drops }`.
@@ -80,6 +81,7 @@ Después, con AskUserQuestion (o preguntando con opciones, si no eres Claude):
 **Anomalía:**
 - Con los multiplicadores existentes, entrada en `anomalies` (≤20, multiplicadores 0,25–4, descripción ≤160). Se activa con `season.anomaly`: ver la skill `galaxy-temporada`.
 - Una mecánica nueva es un campo con `.default()` y código en `systems/director.ts` o `combat.ts`. Sube `SIM_VERSION`.
+- **Ejemplo de mecánica propia, la Escarcha** (`frost-trail`, lote 1.1): el campo `frost` de la anomalía (`chance`, `every`, `radius`, `seconds`, `slow`, `max`), su sistema (`systems/frost.ts`) con su propio azar (`rng.frost`, para que las partidas sin ella no cambien), su dibujo (`core-fall.ts`), su sonido y su partida de referencia. Calíbrala con `GALAXY_ANOMALY=<id>` en `difficulty.test.ts`: con ella se dura al menos el 90 % de lo que se dura sin ella, en cada sector y perfil. Va en `DEFAULT_CONTENT`, pero en PRE no existe hasta publicar `anomalies` (con la temporada que la use).
 
 **Sonda:**
 1. En `probes`: `{ id, name, sprite: 'probe-<id>', description, hp, speed, pickup, armor, regen, weapon, bonus, quirk }`.

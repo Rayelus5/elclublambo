@@ -35,7 +35,7 @@ El contenido de las incursiones es la clave de configuración `content`. Su valo
 
 ### A3. `SIM_VERSION` y las partidas de referencia
 
-**Cuándo subir `SIM_VERSION`** (`packages/sim/src/version.ts`, hoy `1.21.0`): cuando el **código** hace que el mismo contenido, con la misma semilla y las mismas entradas, juegue distinto. Si no se sube, se rompen las repeticiones y el modo en grupo, que va en paralelo entre navegadores.
+**Cuándo subir `SIM_VERSION`** (`packages/sim/src/version.ts`, hoy `1.22.0`): cuando el **código** hace que el mismo contenido, con la misma semilla y las mismas entradas, juegue distinto. Si no se sube, se rompen las repeticiones y el modo en grupo, que va en paralelo entre navegadores.
 
 | Cambio | `SIM_VERSION` | Partidas de referencia |
 |---|---|---|
@@ -51,7 +51,8 @@ El contenido de las incursiones es la clave de configuración `content`. Su valo
 - añadir un arma o una pasiva, porque cambian las ofertas de `offerFor`;
 - cambiar las apariciones de los sectores 0 o 2;
 - tocar las sondas 0 a 3;
-- tocar el orden del bot (`WEAPON_ORDER`, `PASSIVE_ORDER` en `bot.ts`).
+- tocar el orden del bot (`WEAPON_ORDER`, `PASSIVE_ORDER` en `bot.ts`);
+- tocar `coreFall` o la anomalía `frost-trail` (la Escarcha tiene su partida de referencia, y las hondas (`DEEP_RUNS`) caen en un segundo).
 
 **Otros tests que dependen de semillas** también pueden moverse con los mismos cambios (por ejemplo `recording.test.ts` y la calibración corta): ejecuta siempre `packages/sim/test` entero.
 
@@ -137,10 +138,10 @@ Al añadir una entrada, actualiza estos números en el mismo commit:
 | `packages/sim/test/upgrades.test.ts` | 21 armas, cada una con su evolución (y las cinco de noviembre con su pasiva) |
 | `packages/sim/test/content.test.ts` | 25 pasivas, 25 enemigos, listas de sondas, los 18 Núcleos (3 formas por cada uno de los 6), sectores y biomas |
 | `packages/sim/test/passives-nov.test.ts` | las 5 pasivas de noviembre y que el contenido publicado antes sigue validando |
-| `packages/sim/test/difficulty.test.ts` | la curva de dificultad (`GALAXY_CALIBRATE=1`, ver A8 bis): cuánto dura cada perfil en la Nebulosa, que quedarse quieto no compense, cuánto dura cada combate contra un Núcleo, que ninguno se atasque y que cada sector sea más corto que el anterior |
+| `packages/sim/test/difficulty.test.ts` | la curva de dificultad (`GALAXY_CALIBRATE=1`, ver A8 bis): cuánto dura cada perfil en la Nebulosa, que quedarse quieto no compense, cuánto dura cada combate contra un Núcleo, que ninguno se atasque y que cada sector sea más corto que el anterior. Con `GALAXY_ANOMALY=<id>` compara cada perfil y sector con y sin esa anomalía: con ella se dura al menos el 90 % (una anomalía da sabor a la temporada, no es un muro) |
 | `packages/sim/test/variants.test.ts` | 16 variantes, en los niveles 4 y 8 de cada arma inicial |
 | `apps/web/test/weapon-art.test.ts` | 24 tiras de arte del Hangar |
-| `packages/sim/test/anomalies.test.ts`, `quirks.test.ts` | listas exactas de ids |
+| `packages/sim/test/anomalies.test.ts`, `quirks.test.ts` | listas exactas de ids (cinco anomalías desde la Escarcha, lote 1.1) |
 | `apps/web/test/sprites.test.ts` | listas de sprites: `engine`, `M3B3_CORES`, `M3B3_ROCKS` |
 | `apps/server/test/integration/hangar.test.ts`, `probes.test.ts`, `sectors.test.ts` | 8 sondas, 5 sectores, fauna de la Nebulosa Exterior |
 | `packages/sim/test/sector-difficulty.test.ts` | `enemyHp` crece por orden de sector; el de temporada es el más duro; como mucho ×1,35; en una incursión cada Núcleo tiene más vida que el anterior |

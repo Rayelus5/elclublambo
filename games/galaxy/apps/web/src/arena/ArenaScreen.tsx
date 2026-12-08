@@ -13,6 +13,7 @@ import {
   debugSkipLayer,
   debugSummonCore,
   encodeLog,
+  fallProgress,
   hudSnapshot,
   type HudSnapshot,
   relicVision,
@@ -32,9 +33,9 @@ import { Briefing } from './hud/Briefing';
 import { copy } from '../copy/es';
 import { useReducedMotion } from '../ui/motion';
 import { announceFor } from './announce';
-import { createBeaconClock, playEvents } from './arena-sfx';
+import { createBeaconClock, fallSound, playEvents } from './arena-sfx';
 import { sectorRadio } from '../codex/texts';
-import { BossBar } from './hud/Overlays';
+import { BossBar, FallBar } from './hud/Overlays';
 import { Comms } from './hud/Comms';
 import { createWorldPins, type PinCard, pinCards } from './hud/pins';
 import { WorldPins } from './hud/WorldPins';
@@ -92,6 +93,8 @@ interface Clock {
 
 const HUD_EVERY_MS = 100;
 const END_DELAY_MS = 1500;
+/** How long a burst Núcleo's bar stays fading out (its CSS fade ends before). */
+const PURGED_MS = 900;
 
 const browserClock: Clock = { now: () => performance.now(), schedule: (cb) => requestAnimationFrame(cb) };
 
@@ -170,7 +173,9 @@ export function ArenaScreen({
   const [drawn, setDrawn] = useState(false);
   const [announce, setAnnounce] = useState('');
   const [ending, setEnding] = useState<'extracted' | 'died' | null>(null);
-  const seen = useRef({ level: 1, boss: false, beacon: false, layer: 1, low: false });
+  const seen = useRef({ level: 1, boss: false, fall: false, beacon: false, layer: 1, low: false });
+  /** The Núcleo just burst: its bar fades out (its name), for a moment. */
+  const [purged, setPurged] = useState<string | null>(null);
   const [briefing, setBriefing] = useState(coached);
   const coachRef = useRef(coached);
   const [coaching, setCoaching] = useState(coached);
@@ -399,6 +404,12 @@ export function ArenaScreen({
       for (const e of events) {
         if (e.t === 'layer') musicStinger('layer');
         if (e.t === 'extracted') musicStinger('extract');
+        // Lote 1.1: the Núcleo's fall has its two stingers, the blow and the burst.
+        if (e.t === 'bossDown') musicStinger('coreFall');
+        if (e.t === 'coreBurst') {
+          musicStinger('coreDown');
+          setPurged(run.content.bosses.find((b) => b.id === e.boss)?.name ?? '');
+        }
       }
     };
     onEventsRef.current = onEvents;
@@ -410,7 +421,9 @@ export function ArenaScreen({
       step: () => {
         const cam = stageRef.current?.camera();
         const rect = canvasRef.current?.getBoundingClientRect();
-        const aimFrom = cam && rect ? { x: rect.left + cam.bars + (cam.worldW * cam.zoom) / 2, y: rect.top + rect.height / 2 } : undefined;
+        // The mouse aims from the probe: off the centre while the camera leans towards a falling Núcleo (lote 1.1).
+        const shift = stageRef.current?.aimShift() ?? { x: 0, y: 0 };
+        const aimFrom = cam && rect ? { x: rect.left + cam.bars + (cam.worldW * cam.zoom) / 2 + shift.x, y: rect.top + rect.height / 2 + shift.y } : undefined;
         const i = readInput(input.current, { manualAim: aimRef.current }, aimFrom);
         // A press a moment early (the pause between two dashes) waits for it; otherwise it goes now. One left from
         // before the cards opened is dropped (the pause menu drops it too).
@@ -441,6 +454,8 @@ export function ArenaScreen({
         const stage = stageRef.current;
         stage?.render(sim, a);
         pins.frame(sim, a, stage?.view() ?? null);
+        // A Núcleo's fall hums as it fills with light; quiet in pause (lote 1.1).
+        fallSound(sim.fall && sim.status === 'running' && !loopRef.current?.paused && speedRef.current <= 2 ? fallProgress(sim) : null);
       },
     });
     loopRef.current = loop;
@@ -471,6 +486,7 @@ export function ArenaScreen({
     return () => {
       disposed = true;
       loop.stop();
+      fallSound(null);
       ro?.disconnect();
       stageRef.current?.destroy();
       stageRef.current = null;
@@ -496,11 +512,12 @@ export function ArenaScreen({
       if (canvas?.parentElement) pins.setInsets(measureHud(canvas.parentElement, canvas));
       const s = seen.current;
       if (h.level > s.level) setAnnounce(copy.arena.announce.level(h.level));
+      else if (h.fall && !s.fall) setAnnounce(copy.arena.announce.purged);
       else if (h.boss && !s.boss) setAnnounce(copy.arena.announce.boss(h.boss.name));
       else if (h.beacon && !s.beacon) setAnnounce(copy.arena.announce.beacon);
       else if (h.layer > s.layer) setAnnounce(copy.arena.announce.layer(h.layer));
       else if (h.hp <= h.maxHp * 0.3 && !s.low) setAnnounce(copy.arena.announce.lowHp);
-      seen.current = { level: h.level, boss: !!h.boss, beacon: !!h.beacon, layer: h.layer, low: h.hp <= h.maxHp * 0.3 };
+      seen.current = { level: h.level, boss: !!h.boss, fall: !!h.fall, beacon: !!h.beacon, layer: h.layer, low: h.hp <= h.maxHp * 0.3 };
       // The first level-up ever (M7c): PERKINS says what it is, once.
       if (h.offer) say('levelup', copy.arena.radio.levelup);
       // The tutorial's coaching (polish phase 3): one line at a time, never over another, each once, and only after the
@@ -527,6 +544,13 @@ export function ArenaScreen({
       setMusicScene({ kind: 'menu' });
     };
   }, [sim, say, comms, pins]);
+
+  // The burst Núcleo's bar fades out, then goes.
+  useEffect(() => {
+    if (purged === null) return;
+    const id = setTimeout(() => setPurged(null), PURGED_MS);
+    return () => clearTimeout(id);
+  }, [purged]);
 
   // The chat sheet does not come into a run: it would take the keyboard and cover the playfield.
   useEffect(() => useUi.getState().closeChat(), []);
@@ -690,6 +714,7 @@ export function ArenaScreen({
         </Dialog>
       ) : null}
       {hud.boss && <BossBar boss={hud.boss} />}
+      {hud.fall ? <FallBar fall={hud.fall} /> : purged !== null ? <FallBar fall={{ name: purged, title: '', progress: 1 }} gone /> : null}
       <Comms comms={comms} hidden={!drawn || hud.status === 'choosing' || paused || briefing || !!asking || !!ending} alertsOff={!runNotices} />
       {briefing ? (
         <Briefing
