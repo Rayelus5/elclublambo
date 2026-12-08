@@ -2,7 +2,7 @@
 
 Lote 1.1, PR7. La Temporada 2 acaba el 1/1 a las 00:00 de Madrid (se alargó para el Torneo Navideño) y la Temporada 3 empieza justo entonces. Dura 59 días: del 1/1/2027 00:00 al 1/3/2027 00:00 (el último día de juego es el 28/2). Trae la anomalía Escarcha, las 8 skins Escarcha en la tienda de temporada y dos eventos, uno por mes.
 
-**Estado: preparada, sin publicar.** Se publica en PRE solo con el OK del propietario, con la skill `galaxy-publicar-config` y los pasos de abajo.
+**Estado: publicada en PRE el 8/12/2026 y programada** (ver «Publicado» al final).
 
 Todo parte de lo vivo de PRE leído el 8/12/2026 (`show-config`, solo lectura), no de los valores del código.
 
@@ -309,3 +309,21 @@ ssh -o BatchMode=yes $PRE "$CLI notice 'Llega Corazones gemelos: metas en grupo,
 - Las metas de las misiones por 59/28 sobre la base de 28 días y los costes del laboratorio redondeados.
 - Tres logros de oro.
 - Un aviso el 1/1 y otro opcional el 1/2.
+
+## Publicado
+
+El 8/12/2026, hacia las 14:00 de Madrid, con el OK del propietario en la conversación («La temporada 3 la puedes publicar, tienes mi OK»). Lo vivo de antes está en `antes/`.
+
+| Paso | Resultado |
+|---|---|
+| 0. `check-config` | «Se sostiene: content, achievements, events, gacha, cosmetics, temporada». Solo entradas nuevas, ninguna sale |
+| 1. `antes/` | `cosmetics`, `content`, `achievements`, `events` y `gacha` guardados |
+| 2. `cosmetics` | **No se publicó:** `check-config` dijo «Sin cambios en cosmetics (v0)». La clave nunca se ha publicado y lo vivo es el catálogo del código, que ya trae las 8 skins Escarcha desde el #312 |
+| 3. `content` | v17 → **v18** (`+frost-trail`) |
+| 4. `season-import` y `season-schedule` | `season-3` borrador v1, después **programada v2**, del 01/01/2027 00:00 al 01/03/2027 00:00 (Madrid) |
+| 5. `achievements` | v7 → **v8** (`+a-revive100 +a-minutes3000 +a-pulls500`) |
+| 6. `events` | v7 → **v8** (`+fuegos-ano-nuevo +corazones-gemelos`) |
+| 7. `gacha` | v7 → **v8** (`+fuegos-ano-nuevo +corazones-gemelos`) |
+| 8. Avisos | El del 1/1 (`cea84433…`, desde 2026-12-31T23:00Z, 7 días) y el de Corazones gemelos (`386c27ac…`, desde 2027-01-31T23:00Z, 7 días) |
+
+Después: `season-list` con `season-3` programada, salud `{"ok":true,"db":"up"}` y ningún error en el log del contenedor.
