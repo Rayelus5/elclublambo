@@ -44,23 +44,27 @@ function distinctColours(canvas: HTMLCanvasElement): number {
 const EVERY = 3;
 
 /**
- * A moment for the browser after each drawing: the test files of a shard share one main thread (same-origin iframes),
- * and a loop drawing hundreds of frames without one froze the others' frames and CSS transitions (comms.browser).
+ * A frame's time for the browser after each drawing: the test files of a shard share one main thread (same-origin
+ * iframes), and a loop drawing hundreds of frames without a pause starved the others' frames, timers and CSS
+ * transitions (comms.browser failed beside this file in the CI).
  */
-const breathe = () => new Promise<void>((r) => setTimeout(r, 4));
+const breathe = () => new Promise<void>((r) => setTimeout(r, 16));
 
-/** A stage on a 1280×720 canvas whose clock moves `ticks` frames (of 1/60 s) per drawing. */
+/** The canvas: 1280×720 for the shots; a quarter of the pixels otherwise, cheap for the CI's software WebGL and for the files beside this one. */
+const CANVAS = SHOTS ? { w: 1280, h: 720 } : { w: 640, h: 360 };
+
+/** A stage on its canvas whose clock moves `ticks` frames (of 1/60 s) per drawing. */
 async function stageFor(content: Content, sim: Sim, biome: 'nebula' | 'ice' = 'nebula'): Promise<{ canvas: HTMLCanvasElement; frame: (ticks?: number) => void }> {
   await page.viewport(1280, 720);
   document.body.style.margin = '0';
   const canvas = document.createElement('canvas');
-  canvas.width = 1280;
-  canvas.height = 720;
+  canvas.width = CANVAS.w;
+  canvas.height = CANVAS.h;
   document.body.appendChild(canvas);
   let now = performance.now();
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   stage = await createStage(canvas, content, { reduced: false, vision: 0, probe: 0, seed: '9', preserve: true, biome });
-  stage.resize(1280, 720);
+  stage.resize(CANVAS.w, CANVAS.h);
   return {
     canvas,
     frame: (ticks = 1) => {
