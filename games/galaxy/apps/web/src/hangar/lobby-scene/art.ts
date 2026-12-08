@@ -92,3 +92,9 @@ export async function loadBiomeArt(biome: BiomeId): Promise<BiomeImages> {
   );
   return out;
 }
+
+/** One layer of a biome's art as an image URL (the Códice's sector cards, 1.1 C1), or undefined when it has none. */
+export async function biomeLayerUrl(biome: BiomeId, layer: keyof BiomeImages): Promise<string | undefined> {
+  const load = FILES[`../lobby-art/${biome}/${layer}.png`];
+  return load ? load() : undefined;
+}

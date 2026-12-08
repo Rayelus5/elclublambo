@@ -355,6 +355,13 @@ const PATHS = {
       <path d="M6.5 9.5L12 15l5.5-5.5" />
     </>
   ),
+  // The Códice's search (1.1, C1): a magnifying glass.
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.2" />
+      <path d="M15.2 15.2L20 20" />
+    </>
+  ),
   next: (
     <>
       <path d="M9.5 5.5L16 12l-6.5 6.5" />

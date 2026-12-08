@@ -17,6 +17,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     title: 'La actualización de invierno',
     summary: 'Núcleos épicos, PERKINS por radio, un Códice nuevo y mucho más',
     items: [
+      { kind: 'nuevo', text: 'El Códice, renovado: una enciclopedia con imágenes, enemigos animados, sus ataques, consejos y fichas con números reales' },
       { kind: 'nuevo', text: 'Reparar una sala de la Estación se celebra con confeti y sonido, y lo que recoges vuela a tu cartera' },
       { kind: 'nuevo', text: 'Pulsa una galaxia de un trueque o del Tablón para ver su ficha en 3D con todos sus poderes, también antes de pedírsela a otro jugador' },
       { kind: 'mejora', text: 'La baliza de extracción, rediseñada: un haz de luz cae del cielo y su plataforma se enciende mientras aguantas dentro' },

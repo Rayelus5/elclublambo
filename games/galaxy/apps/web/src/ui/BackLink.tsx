@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { copy } from '../copy/es';
 import { Icon } from './Icon';
-import { usePreviousStep } from './trail';
+import { screenOf, usePreviousStep } from './trail';
 
 /** What «Volver» says for a destination: the screen's name, a player's page by its name, or plain «Volver». */
 export function backLabel(href: string): string {
   const t = copy.backTo;
   const path = href.split(/[?#]/)[0] || '/';
-  const named = t.screens[path] ?? t.screens[path.replace(/\/coleccion\/[^/]+$/, '/coleccion')];
+  const named = t.screens[path] ?? t.screens[screenOf(path)];
   if (named) return named;
   const player = /^\/perfil\/([^/]+)(\/coleccion)?$/.exec(path);
   if (player) return player[2] ? t.collectionOf(decodeURIComponent(player[1]!)) : t.profile(decodeURIComponent(player[1]!));

@@ -66,6 +66,22 @@ export interface CodexProgress {
   bossKills: number;
   maxDepth: number;
   level: number;
+  /** The Códice wiki (1.1, C1): the runs that count and how many of them extracted (absent from an older server: 0). */
+  runs?: number;
+  extractions?: number;
+  /** The Códice wiki (1.1, C1): every season that has started, oldest first (absent from an older server: none known). */
+  seasons?: CodexSeason[];
+}
+
+/** A season as the Códice reads it: its chapter opens by it (1.1, C1). */
+export interface CodexSeason {
+  id: string;
+  name: string;
+  startsAt: string;
+  /** Open right now. */
+  current: boolean;
+  /** The account finished a run that counts while it was open. */
+  played: boolean;
 }
 
 /** The first steps (GDD §12.2; M7c): each one is done or not, in order. */

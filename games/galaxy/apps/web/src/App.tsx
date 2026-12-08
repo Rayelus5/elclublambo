@@ -163,6 +163,8 @@ export function App() {
         <Route path="/misiones" element={<SignedIn><MissionsScreen /></SignedIn>} />
         <Route path="/catalogo" element={<SignedIn><CatalogScreen /></SignedIn>} />
         <Route path="/codice" element={<SignedIn><CodexScreen /></SignedIn>} />
+        <Route path="/codice/:seccion" element={<SignedIn><CodexScreen /></SignedIn>} />
+        <Route path="/codice/:seccion/:id" element={<SignedIn><CodexScreen /></SignedIn>} />
         <Route path="/guia" element={<SignedIn><GuideScreen /></SignedIn>} />
         <Route path="/temporada" element={<SignedIn><SeasonScreen /></SignedIn>} />
         <Route path="/trofeos" element={<SignedIn><TrophiesScreen /></SignedIn>} />
