@@ -23,7 +23,7 @@ afterEach(() => {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const n = copy.arena.notices;
-const boss = { name: 'La Madre Glaciar', title: copy.arena.core, hp: 7200, maxHp: 9000, phase: 1 };
+const boss = { name: 'La Madre Glaciar', title: copy.arena.core, hp: 7200, maxHp: 9000, phase: 2, combo: true };
 
 /** An arena with the given pieces under the channel (direct children, as in the run); `at` moves the channel's clock. */
 function arena(children: ReturnType<typeof createElement>[]) {
@@ -88,6 +88,18 @@ for (const [w, h] of [
     await vi.waitFor(() => expect(rect('.hud-static').top).toBeGreaterThanOrEqual(rect('.rn-card').bottom), SETTLE);
     const card = rect('.rn-card');
     expect(card.top).toBeGreaterThanOrEqual(rect('.hud-boss').bottom);
+    // Lote 1.1: the «¡Combo!» chip sits on the bar's top line, inside its block and clear of the title and the name.
+    const chip = rect('.atk-combo');
+    const bar = rect('.hud-boss');
+    expect(chip.right).toBeLessThanOrEqual(bar.right + 1);
+    expect(chip.bottom).toBeLessThanOrEqual(rect('.hud-boss-bar').top);
+    for (const sel of ['.hud-boss-title', '.hud-boss-name']) {
+      const r = document.querySelector<HTMLElement>(sel)!;
+      const range = document.createRange();
+      range.selectNodeContents(r);
+      const text = range.getBoundingClientRect();
+      expect(text.right <= chip.left || text.top >= chip.bottom, sel).toBe(true);
+    }
     expect(card.left).toBeGreaterThanOrEqual(0);
     expect(card.right).toBeLessThanOrEqual(w);
     expect(card.width).toBeLessThanOrEqual(560);

@@ -21,7 +21,8 @@ export interface HudSnapshot {
   loot: { coins: number; dust: number; components: number; signals: number };
   weapons: { id: string; level: number; evolved: boolean }[];
   passives: { id: string; level: number }[];
-  boss: { name: string; title: string; hp: number; maxHp: number; phase: number } | null;
+  /** The Núcleo in play; `combo` (lote 1.1, SIM 1.23.0) while it chains two attacks (the bar's chip). */
+  boss: { name: string; title: string; hp: number; maxHp: number; phase: number; combo: boolean } | null;
   /** The Núcleo falling (lote 1.1, SIM 1.22.0): its name and title, and how far the fall has gone (0–1). */
   fall: { name: string; title: string; progress: number } | null;
   /** The beacon relative to the probe (dx, dy), how long it has been held and how long is left (seconds). */
@@ -85,7 +86,7 @@ export function hudSnapshot(sim: Sim, probe: number): HudSnapshot {
   if (sim.boss) {
     const def = sim.content.bosses.find((b) => b.id === sim.boss!.def);
     const i = sim.boss.index;
-    if (def) boss = { name: def.name, title: def.title, hp: Math.max(0, sim.enemies.hp[i]!), maxHp: sim.enemies.maxHp[i]!, phase: sim.boss.phase };
+    if (def) boss = { name: def.name, title: def.title, hp: Math.max(0, sim.enemies.hp[i]!), maxHp: sim.enemies.maxHp[i]!, phase: sim.boss.phase, combo: sim.boss.chain };
   }
   let fall: HudSnapshot['fall'] = null;
   if (sim.fall) {

@@ -35,7 +35,7 @@ El contenido de las incursiones es la clave de configuración `content`. Su valo
 
 ### A3. `SIM_VERSION` y las partidas de referencia
 
-**Cuándo subir `SIM_VERSION`** (`packages/sim/src/version.ts`, hoy `1.22.0`): cuando el **código** hace que el mismo contenido, con la misma semilla y las mismas entradas, juegue distinto. Si no se sube, se rompen las repeticiones y el modo en grupo, que va en paralelo entre navegadores.
+**Cuándo subir `SIM_VERSION`** (`packages/sim/src/version.ts`, hoy `1.23.0`): cuando el **código** hace que el mismo contenido, con la misma semilla y las mismas entradas, juegue distinto. Si no se sube, se rompen las repeticiones y el modo en grupo, que va en paralelo entre navegadores.
 
 | Cambio | `SIM_VERSION` | Partidas de referencia |
 |---|---|---|
@@ -136,7 +136,7 @@ Al añadir una entrada, actualiza estos números en el mismo commit:
 | Test | Qué fija |
 |---|---|
 | `packages/sim/test/upgrades.test.ts` | 21 armas, cada una con su evolución (y las cinco de noviembre con su pasiva) |
-| `packages/sim/test/content.test.ts` | 25 pasivas, 25 enemigos, listas de sondas, los 18 Núcleos (3 formas por cada uno de los 6), sectores y biomas |
+| `packages/sim/test/content.test.ts` | 25 pasivas, 25 enemigos, listas de sondas, los 18 Núcleos (3 formas por cada uno de los 6), los 15 tipos de patrón, dónde van los cuatro del lote 1.1 y la regla de combos por sector, sectores y biomas |
 | `packages/sim/test/passives-nov.test.ts` | las 5 pasivas de noviembre y que el contenido publicado antes sigue validando |
 | `packages/sim/test/difficulty.test.ts` | la curva de dificultad (`GALAXY_CALIBRATE=1`, ver A8 bis): cuánto dura cada perfil en la Nebulosa, que quedarse quieto no compense, cuánto dura cada combate contra un Núcleo, que ninguno se atasque y que cada sector sea más corto que el anterior. Con `GALAXY_ANOMALY=<id>` compara cada perfil y sector con y sin esa anomalía: con ella se dura al menos el 90 % (una anomalía da sabor a la temporada, no es un muro) |
 | `packages/sim/test/variants.test.ts` | 16 variantes, en los niveles 4 y 8 de cada arma inicial |

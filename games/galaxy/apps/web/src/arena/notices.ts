@@ -156,6 +156,9 @@ export function radioFor(events: readonly SimEvent[], content: Content): { id: s
     else if (e.t === 'satellite' && e.what === 'appear') out.push({ id: 'satellite', text: r.satellite });
     else if (e.t === 'worldEvent' && e.what === 'appear') out.push({ id: `event:${e.kind}`, text: r.events[e.kind] });
     else if (e.t === 'layer') out.push({ id: 'layer', text: r.layer(e.layer) });
+    // Lote 1.1 (SIM 1.23.0): the first time a Núcleo uses each new attack, and the first time it chains two.
+    else if (e.t === 'telegraph' && r.attacks[e.kind]) out.push({ id: `attack:${e.kind}`, text: r.attacks[e.kind]! });
+    else if (e.t === 'bossCombo') out.push({ id: 'combo', text: r.combo });
   }
   return out;
 }

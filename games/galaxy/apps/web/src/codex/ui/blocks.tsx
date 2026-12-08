@@ -102,6 +102,11 @@ function Phases({ sprite, phases }: { sprite: string; phases: PhaseView[] }) {
         <span>
           <b>{t.num(ph.attacks.length)}</b> {t.attacks(ph.attacks.length)}
         </span>
+        {ph.combo ? (
+          <span className="cx-pcombo">
+            {t.comboEvery} <b>{t.comboAttacks(ph.combo.every)}</b> {t.comboChain} <b>{t.secs(ph.combo.gap)}</b>
+          </span>
+        ) : null}
       </div>
       <div className="cx-atks">
         {kinds.map((kind) => {

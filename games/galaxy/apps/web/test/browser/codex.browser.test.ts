@@ -91,6 +91,8 @@ const VIEWS: [name: string, path: string][] = [
   ['home', '/codice'],
   ['nucleos', '/codice/nucleos'],
   ['huevo', '/codice/nucleos/glacier-egg'],
+  // Lote 1.1: a deep Núcleo with the pulse and the rain (the Huevo shows the replicas and the cross).
+  ['eco', '/codice/nucleos/echo-core'],
   ['narval', '/codice/bestiario/narwhal'],
   ['sector', '/codice/sectores/frost-rings'],
   ['registro', '/codice/cronica/registro-9'],
@@ -140,6 +142,13 @@ for (const [w, h] of [
           phases.scrollIntoView({ block: 'start' });
           await wait(900);
           await page.screenshot({ path: `__shots__/codex-${name}-fases-${w}.png` });
+          // The last phase: every attack lit and its combo.
+          const last = [...phases.querySelectorAll<HTMLElement>('[role="tab"]')].at(-1);
+          if (last && (name === 'eco' || name === 'huevo')) {
+            last.click();
+            await wait(900);
+            await page.screenshot({ path: `__shots__/codex-${name}-fase3-${w}.png` });
+          }
         }
         // A weapon's recipe and variants, a probe's skins.
         const lower = document.querySelector<HTMLElement>('.cx-ars-recipes, .cx-son-skins');
@@ -153,7 +162,8 @@ for (const [w, h] of [
       root = null;
       document.body.innerHTML = '';
     }
-  }, 180_000);
+    // Saving the screenshots at 2560 takes longer than checking the layout.
+  }, import.meta.env['VITE_CODEX_SHOTS'] ? 600_000 : 180_000);
 }
 
 test('un registro cerrado no enseña su ficha ni su nombre', async () => {

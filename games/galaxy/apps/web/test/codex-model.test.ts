@@ -137,6 +137,37 @@ test('un ataque que el Códice no conoce se enseña con un texto genérico y sin
   expect(atk?.explain).toBe(copy.codex.patternOther);
 });
 
+// Lote 1.1 (SIM 1.23.0): the four new attacks of the Núcleos have their name, what they do, how to face them and their
+// numbers in their units; a phase that chains two attacks says so.
+test('los cuatro ataques nuevos tienen nombre, explicación, consejo y sus números, y la fase dice su combo', () => {
+  const live = structuredClone(DEFAULT_CONTENT);
+  const glacier = live.bosses.find((b) => b.id === 'glacier')!;
+  glacier.phases[2]!.patterns.push(
+    { kind: 'gravity', windup: 0.6, duration: 1.8, radius: 240, pull: 60, count: 22, speed: 125, damage: 11 },
+    { kind: 'rain', count: 5, step: 0.3, delay: 0.8, radius: 32, damage: 16 },
+  );
+  glacier.phases[2]!.combo = { every: 2, gap: 0.7 };
+  const phases = byId(codexEntries(live), 'core-glacier').blocks.find((b) => b.kind === 'phases');
+  const last = phases?.kind === 'phases' ? phases.phases[2]! : undefined;
+  expect(last?.combo).toEqual({ every: 2, gap: 0.7 });
+  expect(phases?.kind === 'phases' ? phases.phases[0]!.combo : 'x').toBeNull();
+  const t = copy.codex;
+  for (const kind of ['gravity', 'shadows', 'cross', 'rain']) {
+    const atk = last?.attacks.find((a) => a.kind === kind);
+    expect(atk?.name, kind).toBe(t.patterns[kind]!.name);
+    expect(atk?.explain, kind).toBe(t.patterns[kind]!.explain);
+    expect(t.patternTips[kind], kind).toBeTruthy();
+    expect(atk?.nums.length, kind).toBeGreaterThan(3);
+  }
+  const nums = (kind: string) => Object.fromEntries(last!.attacks.find((a) => a.kind === kind)!.nums);
+  expect(nums('cross')[t.nums['arms']!]).toBe('4');
+  expect(nums('cross')[t.nums['turn']!]).toBe('60°');
+  expect(nums('shadows')[t.nums['replicas']!]).toBe('3');
+  expect(nums('gravity')[t.nums['ringBullets']!]).toBe('22');
+  expect(nums('gravity')[t.nums['windup']!]).toBe('0,6 s');
+  expect(nums('rain')[t.nums['beat']!]).toBe('0,3 s');
+});
+
 test('la búsqueda solo encuentra lo que has descifrado', () => {
   const e = codexEntries();
   expect(searchCodex(e, fresh, 'premisa').map((x) => x.id)).toEqual(['chronicle-0']);

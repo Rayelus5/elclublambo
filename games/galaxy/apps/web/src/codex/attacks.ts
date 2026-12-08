@@ -18,6 +18,11 @@ const PATTERN_UNITS: Record<string, Record<string, Unit>> = {
   laser: { windup: 's', duration: 's', sweep: 'deg' },
   closing: { delay: 's', gap: 'deg' },
   barrage: { delay: 's', step: 's' },
+  // Lote 1.1 (SIM 1.23.0).
+  gravity: { windup: 's', duration: 's' },
+  shadows: { windup: 's', spread: 'deg' },
+  cross: { windup: 's', duration: 's', turn: 'deg' },
+  rain: { step: 's', delay: 's' },
 };
 const BEHAVIOR_UNITS: Record<string, Record<string, Unit>> = {
   charge: { windup: 's', dashTime: 's', cooldown: 's' },
@@ -35,13 +40,17 @@ const PATTERN_LABELS: Record<string, Record<string, string>> = {
   barrage: { step: t.nums['beat']!, count: t.nums['blasts']! },
   mines: { spread: t.nums['scatter']!, count: t.nums['blasts']! },
   closing: { radius: t.nums['ringRadius']! },
+  gravity: { count: t.nums['ringBullets']! },
+  shadows: { count: t.nums['replicas']!, offset: t.nums['replicaOffset']! },
+  cross: { count: t.nums['arms']! },
+  rain: { step: t.nums['beat']!, count: t.nums['blasts']! },
 };
 const BEHAVIOR_LABELS: Record<string, Record<string, string>> = {
   orbit: { radius: t.nums['orbit']!, every: t.nums['diveEvery']! },
   support: { range: t.nums['reach']! },
 };
 /** The order the numbers are told in; anything else comes after, in the content's order. */
-const ORDER = ['windup', 'delay', 'duration', 'sweep', 'length', 'width', 'count', 'gap', 'spread', 'every', 'step', 'radius', 'spacing', 'offset', 'range', 'keep', 'arc', 'reduction', 'turnRate', 'turn', 'dashTime', 'dashSpeed', 'diveSpeed', 'diveTime', 'speed', 'bulletSpeed', 'amount', 'effect', 'damage', 'bulletDamage', 'minion', 'weakTo', 'cooldown'];
+const ORDER = ['windup', 'delay', 'duration', 'sweep', 'length', 'width', 'count', 'shots', 'gap', 'spread', 'every', 'step', 'radius', 'pull', 'spacing', 'offset', 'range', 'keep', 'arc', 'reduction', 'turnRate', 'turn', 'dashTime', 'dashSpeed', 'diveSpeed', 'diveTime', 'speed', 'bulletSpeed', 'amount', 'effect', 'damage', 'bulletDamage', 'minion', 'weakTo', 'cooldown'];
 const rank = (k: string) => (ORDER.includes(k) ? ORDER.indexOf(k) : ORDER.length);
 
 /** An enemy's name for «un grupo de…»: its first word in plural and in lower case («Ácaro de estática»: ácaros de estática). */

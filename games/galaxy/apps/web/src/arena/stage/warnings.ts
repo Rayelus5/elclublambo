@@ -10,8 +10,13 @@ export interface Warning {
   y: number;
   angle: number;
   radius: number;
-  /** Nov plan B4: a laser's signed turn, a closing ring's way out (angle steps); 0 for the others. */
+  /**
+   * Nov plan B4: a laser's signed turn, a closing ring's way out (angle steps); lote 1.1: a cross's signed turn, the
+   * width of a replica's fan, the ticks before a gravity pulse starts pulling. 0 for the others.
+   */
   arc: number;
+  /** Lote 1.1: a cross's beams, a pulse's ring bullets, the replicas; 0 for the others. */
+  count: number;
   /** The tick of the event that raised it. */
   start: number;
   /** How long it lasts, in ticks (when it strikes). */
@@ -19,7 +24,7 @@ export interface Warning {
 }
 
 export function warningFrom(e: Extract<SimEvent, { t: 'telegraph' }>, tick: number): Warning {
-  return { kind: e.kind, x: e.x, y: e.y, angle: e.angle, radius: e.radius, arc: e.arc ?? 0, start: tick, total: e.ticks };
+  return { kind: e.kind, x: e.x, y: e.y, angle: e.angle, radius: e.radius, arc: e.arc ?? 0, count: e.count ?? 0, start: tick, total: e.ticks };
 }
 
 /**

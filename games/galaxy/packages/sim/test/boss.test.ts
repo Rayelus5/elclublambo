@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
-  activeLaser,
+  activeBeams,
   angleDiff,
   angleTo,
   bossIdAt,
   type BossPattern,
+  type BossPhase,
   type Content,
   contentSchema,
   cosA,
@@ -14,6 +15,7 @@ import {
   DEFAULT_COOP_RULES,
   DEFAULT_CONTENT,
   degToSteps,
+  hudSnapshot,
   IDLE,
   nextLayer,
   PROBE_RADIUS,
@@ -26,7 +28,7 @@ import {
   step,
   ticks,
 } from '../src/index';
-import { quietSim, tinyContent } from './fixtures';
+import { move, quietSim, tinyContent } from './fixtures';
 
 // The Static Core (GDD §5.5): phases that change with its life and patterns that are always announced first.
 
@@ -476,9 +478,9 @@ describe('patrones de las formas nuevas', () => {
     expect(tel.ticks).toBe(ticks(0.5));
     expect(Math.abs(angleDiff(tel.angle, angleTo(p.x - sim.enemies.x[b.index]!, p.y - sim.enemies.y[b.index]!)))).toBeLessThanOrEqual(2);
     expect(hurtWithin(sim, ticks(0.5) - 1)).toBe(false);
-    expect(activeLaser(sim)).toBeNull();
+    expect(activeBeams(sim)).toEqual([]);
     expect(hurtWithin(sim, 3)).toBe(true);
-    expect(activeLaser(sim)).toMatchObject({ length: 400, width: 12 });
+    expect(activeBeams(sim)).toMatchObject([{ length: 400, width: 12 }]);
   });
 
   test('laser: quema a lo largo de su segmento y no fuera de él', () => {
@@ -512,7 +514,7 @@ describe('patrones de las formas nuevas', () => {
     const hp = p.hp;
     for (let t = 0; t < ticks(0.3) + ticks(1) + 2; t++) {
       step(sim, [IDLE]);
-      const l = activeLaser(sim);
+      const l = activeBeams(sim)[0];
       if (l) last = l.angle;
       hurt ||= p.hp < hp;
     }
@@ -533,7 +535,7 @@ describe('patrones de las formas nuevas', () => {
     sim.enemies.freezeT[b.index] = 5;
     step(sim, [IDLE]);
     expect(sim.boss!.active).toBeNull();
-    expect(activeLaser(sim)).toBeNull();
+    expect(activeBeams(sim)).toEqual([]);
   });
 
   const closing: BossPattern = { kind: 'closing', count: 24, radius: 120, gap: 60, delay: 0.5, speed: 60, damage: 10 };
@@ -665,6 +667,445 @@ describe('patrones de las formas nuevas', () => {
       return stateHash(sim);
     };
     expect(play()).toBe(play());
+  });
+});
+
+// Lote 1.1 (SIM 1.23.0): four more attacks, each warned before it acts, escapable, and dropped by a stun.
+describe('patrones del lote 1.1', () => {
+  const gravity = (over: Partial<Extract<BossPattern, { kind: 'gravity' }>> = {}): BossPattern => ({ kind: 'gravity', windup: 0.5, duration: 1, radius: 200, pull: 40, count: 16, speed: 100, damage: 10, ...over });
+  const shadows = (over: Partial<Extract<BossPattern, { kind: 'shadows' }>> = {}): BossPattern => ({ kind: 'shadows', count: 3, offset: 120, windup: 0.5, shots: 3, spread: 30, speed: 150, damage: 10, ...over });
+  const cross = (over: Partial<Extract<BossPattern, { kind: 'cross' }>> = {}): BossPattern => ({ kind: 'cross', count: 4, windup: 0.5, duration: 1, turn: 60, length: 300, width: 12, damage: 10, ...over });
+  const rain = (over: Partial<Extract<BossPattern, { kind: 'rain' }>> = {}): BossPattern => ({ kind: 'rain', count: 1, step: 0.25, delay: 0.5, radius: 20, damage: 10, ...over });
+  const core = (sim: Sim) => ({ x: sim.enemies.x[sim.boss!.index]!, y: sim.enemies.y[sim.boss!.index]! });
+  const dist = (sim: Sim, at: { x: number; y: number }) => Math.hypot(sim.probes[0]!.x - at.x, sim.probes[0]!.y - at.y);
+
+  describe('gravity (Pulso gravitatorio)', () => {
+    test('avisa con su pozo alrededor del Núcleo y no atrae durante el aviso; después atrae hacia él', () => {
+      const sim = withPattern(gravity());
+      untilFired(sim, (s) => telegraphs(s, 'gravity').length > 0);
+      const tel = telegraphs(sim, 'gravity')[0]!;
+      const c = core(sim);
+      expect([tel.x, tel.y]).toEqual([c.x, c.y]);
+      expect(tel).toMatchObject({ radius: 200, ticks: ticks(0.5) + ticks(1), arc: ticks(0.5), count: 16 });
+      place(sim, c.x, c.y, 0, 100);
+      for (let t = 0; t < ticks(0.5) - 1; t++) {
+        step(sim, [IDLE]);
+        expect(dist(sim, c)).toBeCloseTo(100, 6);
+      }
+      for (let t = 0; t < 30; t++) step(sim, [IDLE]);
+      expect(dist(sim, c)).toBeLessThan(95);
+    });
+
+    test('tira más cerca del centro que en el borde, nada fuera, y nunca más que 0,8 veces la sonda más lenta', () => {
+      const pulled = (pull: number, d: number, speed?: number) => {
+        const sim = withPattern(gravity({ pull, windup: 0.2 }));
+        if (speed !== undefined) sim.probes[0]!.stats.speed = speed;
+        untilFired(sim, (s) => telegraphs(s, 'gravity').length > 0);
+        const c = core(sim);
+        place(sim, c.x, c.y, 0, d);
+        for (let t = 0; t < ticks(0.2) - 1; t++) step(sim, [IDLE]);
+        const before = dist(sim, c);
+        step(sim, [IDLE]);
+        return before - dist(sim, c);
+      };
+      expect(pulled(40, 50)).toBeGreaterThan(pulled(40, 150));
+      expect(pulled(40, 150)).toBeGreaterThan(0);
+      expect(pulled(40, 260)).toBe(0);
+      // The probe here walks 60 u/s: however strong the pull, at most 48 u/s (0.8 u a tick).
+      expect(pulled(10_000, 50)).toBeLessThanOrEqual(0.8 + 1e-9);
+      expect(pulled(10_000, 50)).toBeGreaterThan(0.79);
+      expect(pulled(10_000, 50, 30)).toBeLessThanOrEqual(0.4 + 1e-9);
+    });
+
+    test('se sale andando hacia fuera aunque tire con toda su fuerza', () => {
+      const sim = withPattern(gravity({ pull: 10_000, windup: 0.2, duration: 2 }));
+      untilFired(sim, (s) => telegraphs(s, 'gravity').length > 0);
+      const c = core(sim);
+      place(sim, c.x, c.y, 0, 100);
+      for (let t = 0; t < ticks(0.2) + ticks(2) - 2; t++) step(sim, [move(127, 0)]);
+      expect(dist(sim, c)).toBeGreaterThan(110);
+    });
+
+    test('acaba en un anillo de `count` balas que sale del Núcleo', () => {
+      const sim = withPattern(gravity());
+      untilFired(sim, (s) => telegraphs(s, 'gravity').length > 0);
+      const c = core(sim);
+      for (let t = 0; t < ticks(0.5) + ticks(1) - 1; t++) {
+        step(sim, [IDLE]);
+        expect(bullets(sim)).toHaveLength(0);
+      }
+      step(sim, [IDLE]);
+      const ring = bullets(sim);
+      expect(ring).toHaveLength(16);
+      for (const i of ring) expect(Math.hypot(sim.foeShots.x[i]! - c.x, sim.foeShots.y[i]! - c.y)).toBeLessThan(5);
+    });
+
+    test('un aturdimiento en el aviso o mientras atrae lo corta: no atrae más ni suelta el anillo', () => {
+      for (const after of [2, ticks(0.5) + 5]) {
+        const sim = withPattern(gravity());
+        untilFired(sim, (s) => telegraphs(s, 'gravity').length > 0);
+        const c = core(sim);
+        place(sim, c.x, c.y, 0, 100);
+        for (let t = 0; t < after; t++) step(sim, [IDLE]);
+        sim.enemies.freezeT[sim.boss!.index] = 5;
+        step(sim, [IDLE]);
+        expect(sim.boss!.active).toBeNull();
+        const d = dist(sim, c);
+        for (let t = 0; t < ticks(1); t++) {
+          step(sim, [IDLE]);
+          expect(bullets(sim)).toHaveLength(0);
+        }
+        expect(dist(sim, c)).toBeCloseTo(d, 6);
+      }
+    });
+  });
+
+  describe('shadows (Réplicas)', () => {
+    test('avisa con las réplicas alrededor de la sonda, que no son enemigos, y nadie dispara durante el aviso', () => {
+      const sim = withPattern(shadows());
+      const enemies = sim.enemies.count;
+      untilFired(sim, (s) => telegraphs(s, 'shadows').length > 0);
+      const tel = telegraphs(sim, 'shadows')[0]!;
+      const p = sim.probes[0]!;
+      expect([tel.x, tel.y]).toEqual([p.x, p.y]);
+      expect(tel).toMatchObject({ count: 3, radius: 120, ticks: ticks(0.5), arc: degToSteps(30) });
+      // The Núcleo and its replicas stand evenly round the probe: the first replica a quarter turn from it.
+      const c = core(sim);
+      expect(Math.abs(angleDiff(angleTo(c.x - tel.x, c.y - tel.y) + 1024, tel.angle))).toBeLessThanOrEqual(1);
+      expect(sim.enemies.count).toBe(enemies);
+      for (let t = 0; t < ticks(0.5) - 1; t++) {
+        step(sim, [IDLE]);
+        expect(bullets(sim)).toHaveLength(0);
+      }
+    });
+
+    test('al acabar el aviso disparan a la vez las réplicas y el Núcleo, cada uno su abanico hacia donde estaba la sonda', () => {
+      const sim = withPattern(shadows());
+      untilFired(sim, (s) => telegraphs(s, 'shadows').length > 0);
+      const tel = telegraphs(sim, 'shadows')[0]!;
+      untilFired(sim, (s) => bullets(s).length > 0);
+      const fs = sim.foeShots;
+      const all = bullets(sim);
+      expect(all).toHaveLength((3 + 1) * 3);
+      const near = all.filter((i) => Math.abs(Math.hypot(fs.x[i]! - tel.x, fs.y[i]! - tel.y) - 120) < 4);
+      expect(near).toHaveLength(9);
+      for (const i of all) expect(fs.vx[i]! * (tel.x - fs.x[i]!) + fs.vy[i]! * (tel.y - fs.y[i]!)).toBeGreaterThan(0);
+      // The Núcleo's own fan, from farther away, is narrower: as wide where the probe was as the replicas' fans.
+      const own = all.filter((i) => !near.includes(i)).map((i) => angleTo(fs.vx[i]!, fs.vy[i]!));
+      const c = core(sim);
+      const width = Math.abs(angleDiff(Math.min(...own), Math.max(...own)));
+      expect(width).toBeLessThanOrEqual(Math.round((degToSteps(30) * 120) / Math.hypot(c.x - tel.x, c.y - tel.y)) + 2);
+      expect(width).toBeGreaterThan(0);
+      // They die just past that point: the gaps between the lines stay clear on the far side.
+      const keys = bulletKeys(sim);
+      for (let t = 0; t < ticks((260 + 40) / 150) + 2; t++) step(sim, [IDLE]);
+      expect([...bulletKeys(sim)].filter((k) => keys.has(k))).toHaveLength(0);
+    });
+
+    test('en el centro te alcanzan; saliendo por un hueco entre las líneas, no', () => {
+      const play = (out: boolean) => {
+        const sim = withPattern(shadows());
+        untilFired(sim, (s) => telegraphs(s, 'shadows').length > 0);
+        const tel = telegraphs(sim, 'shadows')[0]!;
+        if (out) place(sim, tel.x, tel.y, tel.angle + 512, 70);
+        return hurtWithin(sim, ticks(0.5) + ticks(300 / 150));
+      };
+      expect(play(false)).toBe(true);
+      expect(play(true)).toBe(false);
+    });
+
+    test('un aturdimiento durante el aviso lo corta: nadie dispara', () => {
+      const sim = withPattern(shadows());
+      untilFired(sim, (s) => telegraphs(s, 'shadows').length > 0);
+      sim.enemies.freezeT[sim.boss!.index] = 5;
+      step(sim, [IDLE]);
+      expect(sim.boss!.active).toBeNull();
+      for (let t = 0; t < ticks(0.5) + 2; t++) {
+        step(sim, [IDLE]);
+        expect(bullets(sim)).toHaveLength(0);
+      }
+    });
+  });
+
+  describe('cross (Cruz de rayos)', () => {
+    test('avisa con sus brazos, la sonda entre dos de ellos, y no quema durante el aviso', () => {
+      const sim = withPattern(cross());
+      untilFired(sim, (s) => telegraphs(s, 'cross').length > 0);
+      const tel = telegraphs(sim, 'cross')[0]!;
+      const c = core(sim);
+      const p = sim.probes[0]!;
+      expect([tel.x, tel.y]).toEqual([c.x, c.y]);
+      expect(tel).toMatchObject({ count: 4, radius: 300, ticks: ticks(0.5) });
+      expect(Math.abs(tel.arc!)).toBe(degToSteps(60));
+      const off = Math.abs(angleDiff(angleTo(p.x - c.x, p.y - c.y), tel.angle));
+      expect(off).toBeGreaterThanOrEqual(511);
+      expect(off).toBeLessThanOrEqual(513);
+      expect(hurtWithin(sim, ticks(0.5) - 1)).toBe(false);
+      expect(activeBeams(sim)).toEqual([]);
+      step(sim, [IDLE]);
+      const beams = activeBeams(sim);
+      expect(beams).toHaveLength(4);
+      expect(beams.map((b) => (((b.angle - tel.angle) % 4096) + 4096) % 4096).sort((a, b) => a - b)).toEqual([0, 1024, 2048, 3072]);
+      expect(beams[0]).toMatchObject({ length: 300, width: 12 });
+    });
+
+    test('quien se queda quieto se quema; quien gira con los brazos o se aleja de su alcance, no', () => {
+      const still = withPattern(cross());
+      untilFired(still, (s) => telegraphs(s, 'cross').length > 0);
+      expect(hurtWithin(still, ticks(0.5) + ticks(1) + 2)).toBe(true);
+
+      const turning = withPattern(cross());
+      untilFired(turning, (s) => telegraphs(s, 'cross').length > 0);
+      const tel = telegraphs(turning, 'cross')[0]!;
+      const c = core(turning);
+      const hp = turning.probes[0]!.hp;
+      for (let t = 0; t < ticks(0.5) + ticks(1) + 2; t++) {
+        const arm = activeBeams(turning)[0]?.angle ?? tel.angle;
+        place(turning, c.x, c.y, arm + 512, 160);
+        step(turning, [IDLE]);
+      }
+      expect(turning.probes[0]!.hp).toBe(hp);
+
+      const far = withPattern(cross());
+      untilFired(far, (s) => telegraphs(s, 'cross').length > 0);
+      const ft = telegraphs(far, 'cross')[0]!;
+      place(far, ft.x, ft.y, ft.angle, 300 + PROBE_RADIUS + 8);
+      expect(hurtWithin(far, ticks(0.5) + ticks(1) + 2)).toBe(false);
+    });
+
+    test('gira los grados de `turn` hacia el lado que anuncia', () => {
+      const sim = withPattern(cross());
+      untilFired(sim, (s) => telegraphs(s, 'cross').length > 0);
+      const tel = telegraphs(sim, 'cross')[0]!;
+      let last = tel.angle;
+      for (let t = 0; t < ticks(0.5) + ticks(1) + 2; t++) {
+        step(sim, [IDLE]);
+        const b = activeBeams(sim)[0];
+        if (b) last = b.angle;
+      }
+      expect(Math.abs(angleDiff(tel.angle, last) - tel.arc!)).toBeLessThanOrEqual(Math.ceil(degToSteps(60) / ticks(1)) + 1);
+    });
+
+    test('un aturdimiento en el aviso o mientras quema lo corta', () => {
+      for (const after of [2, ticks(0.5) + 5]) {
+        const sim = withPattern(cross());
+        untilFired(sim, (s) => telegraphs(s, 'cross').length > 0);
+        for (let t = 0; t < after; t++) step(sim, [IDLE]);
+        sim.enemies.freezeT[sim.boss!.index] = 5;
+        step(sim, [IDLE]);
+        expect(sim.boss!.active).toBeNull();
+        expect(activeBeams(sim)).toEqual([]);
+      }
+    });
+  });
+
+  describe('rain (Lluvia dirigida)', () => {
+    test('marca la explosión donde va a estar la sonda según su velocidad; quieta, donde está', () => {
+      const sim = withPattern(rain());
+      let tel: Extract<SimEvent, { t: 'telegraph' }> | undefined;
+      for (let t = 0; t < 4 * 60 && !tel; t++) {
+        step(sim, [move(127, 0)]);
+        tel = telegraphs(sim, 'rain')[0];
+      }
+      const p = sim.probes[0]!;
+      expect(tel).toBeDefined();
+      expect(tel!.ticks).toBe(ticks(0.5));
+      expect(tel!.radius).toBe(20);
+      // 60 u/s for half a second: 30 u ahead.
+      expect(tel!.x).toBeCloseTo(p.x + 30, 6);
+      expect(tel!.y).toBeCloseTo(p.y, 6);
+      expect(sim.blasts).toHaveLength(1);
+
+      const still = withPattern(rain());
+      untilFired(still, (s) => telegraphs(s, 'rain').length > 0);
+      const st = telegraphs(still, 'rain')[0]!;
+      expect([st.x, st.y]).toEqual([still.probes[0]!.x, still.probes[0]!.y]);
+    });
+
+    test('quien sigue su camino se la come; quien cambia de dirección, no', () => {
+      const play = (turn: boolean) => {
+        const sim = withPattern(rain());
+        for (let t = 0; t < 4 * 60 && telegraphs(sim, 'rain').length === 0; t++) step(sim, [move(127, 0)]);
+        const p = sim.probes[0]!;
+        const hp = p.hp;
+        for (let t = 0; t < ticks(0.5) + 1; t++) step(sim, [turn ? move(0, -127) : move(127, 0)]);
+        return p.hp < hp;
+      };
+      expect(play(false)).toBe(true);
+      expect(play(true)).toBe(false);
+    });
+
+    test('una cada `step` s, cada una con su aviso; un aturdimiento corta las que faltan', () => {
+      const sim = withPattern(rain({ count: 3 }));
+      untilFired(sim, (s) => telegraphs(s, 'rain').length > 0);
+      const at = [sim.tick];
+      for (let t = 0; t < ticks(0.25) * 2 + 2; t++) {
+        step(sim, [IDLE]);
+        if (telegraphs(sim, 'rain').length > 0) at.push(sim.tick);
+      }
+      expect(at.map((x) => x - at[0]!)).toEqual([0, ticks(0.25), ticks(0.25) * 2]);
+
+      const cut = withPattern(rain({ count: 3 }));
+      untilFired(cut, (s) => telegraphs(s, 'rain').length > 0);
+      cut.enemies.freezeT[cut.boss!.index] = 5;
+      step(cut, [IDLE]);
+      expect(cut.boss!.active).toBeNull();
+      let more = 0;
+      for (let t = 0; t < ticks(0.25) * 2 + 2; t++) {
+        step(cut, [IDLE]);
+        more += telegraphs(cut, 'rain').length;
+      }
+      expect(more).toBe(0);
+    });
+  });
+
+  test('el daño de los cuatro sigue la capa y la dureza del sector', () => {
+    const hurtBy = (pattern: BossPattern, coreDamage: number) => {
+      const sim = withPattern(pattern, (c) => (c.sectors[0]!.coreDamage = coreDamage));
+      untilFired(sim, (s) => s.events.some((e) => e.t === 'telegraph' && e.kind !== 'burst'));
+      const tel = sim.events.find((e): e is Extract<SimEvent, { t: 'telegraph' }> => e.t === 'telegraph' && e.kind !== 'burst')!;
+      // The ring of a pulse starts towards the probe; a cross's first arm is half a gap from it.
+      if (pattern.kind === 'gravity') place(sim, tel.x, tel.y, 0, 150);
+      else if (pattern.kind === 'cross') place(sim, tel.x, tel.y, tel.angle, 120);
+      const p = sim.probes[0]!;
+      const hp = p.hp;
+      for (let t = 0; t < 6 * 60 && p.hp === hp; t++) step(sim, [IDLE]);
+      return hp - p.hp;
+    };
+    for (const pattern of [gravity(), shadows(), cross(), rain()]) {
+      expect(hurtBy(pattern, 1), pattern.kind).toBeCloseTo(10, 6);
+      expect(hurtBy(pattern, 1.5), pattern.kind).toBeCloseTo(15, 6);
+    }
+  });
+
+  test('la caída del Núcleo se lleva sus réplicas, sus rayos, su pozo y las explosiones que faltaban', () => {
+    for (const pattern of [gravity(), shadows(), cross(), rain({ count: 3 })]) {
+      const sim = withPattern(pattern);
+      untilFired(sim, (s) => s.events.some((e) => e.t === 'telegraph' && e.kind !== 'burst'));
+      for (let t = 0; t < ticks(0.5) + 3; t++) step(sim, [IDLE]);
+      dealDamage(sim, sim.boss!.index, 1e12, src);
+      expect(sim.boss, pattern.kind).toBeNull();
+      expect(activeBeams(sim), pattern.kind).toEqual([]);
+      expect(sim.blasts, pattern.kind).toEqual([]);
+      const p = sim.probes[0]!;
+      const at = { x: p.x, y: p.y };
+      const hp = p.hp;
+      for (let t = 0; t < 3 * 60; t++) {
+        step(sim, [IDLE]);
+        expect(bullets(sim), pattern.kind).toHaveLength(0);
+        expect(sim.events.some((e) => e.t === 'telegraph'), pattern.kind).toBe(false);
+      }
+      expect([p.x, p.y], pattern.kind).toEqual([at.x, at.y]);
+      expect(p.hp, pattern.kind).toBe(hp);
+    }
+  });
+
+  test('el esquema acepta los cuatro y sus límites: de 2 a 4 réplicas, de 2 a 8 brazos', () => {
+    const ok = (pattern: BossPattern) => {
+      const c = structuredClone(DEFAULT_CONTENT);
+      c.bosses[0]!.phases[0]!.patterns.push(pattern);
+      return contentSchema.safeParse(c).success;
+    };
+    for (const pattern of [gravity(), shadows(), cross(), rain()]) expect(ok(pattern), pattern.kind).toBe(true);
+    expect(ok(shadows({ count: 1 }))).toBe(false);
+    expect(ok(shadows({ count: 5 }))).toBe(false);
+    expect(ok(cross({ count: 1 }))).toBe(false);
+    expect(ok(cross({ count: 9 }))).toBe(false);
+  });
+
+  test('los cuatro son deterministas: la misma semilla da el mismo hash', () => {
+    const play = () => {
+      const sim = withPattern(gravity(), (c) => {
+        c.bosses[0]!.phases[0]!.patterns.push(shadows(), cross(), rain({ count: 3 }));
+      });
+      for (let t = 0; t < 900; t++) step(sim, [{ mx: t % 90 < 45 ? 1 : -1, my: t % 60 < 30 ? 1 : 0, aim: -1, pick: -1 }]);
+      return stateHash(sim);
+    };
+    expect(play()).toBe(play());
+  });
+});
+
+// Lote 1.1 (SIM 1.23.0): in its last phases a Núcleo chains two attacks; the second still comes with its warning.
+describe('combos', () => {
+  const radial: BossPattern = { kind: 'radial', count: 4, speed: 40, damage: 1 };
+  function withPhase(over: Partial<BossPhase>): Sim {
+    const sim = quietSim((c) => {
+      c.sectors[0]!.layerSeconds = 1;
+      c.bosses[0]!.phases = [{ below: 1, interval: 1, telegraph: 0.3, speed: 0.01, patterns: [radial], ...over }];
+    });
+    sim.probes[0]!.hp = 1e9;
+    for (let i = 0; i < 70 && !sim.boss; i++) step(sim, [IDLE]);
+    return sim;
+  }
+  /** The ticks the Núcleo fired, warned and called a combo over `n` ticks. */
+  function timeline(sim: Sim, n: number) {
+    const fired: number[] = [];
+    const warned: number[] = [];
+    const combos: number[] = [];
+    for (let t = 0; t < n; t++) {
+      const before = bulletKeys(sim);
+      step(sim, [IDLE]);
+      if ([...bulletKeys(sim)].some((k) => !before.has(k))) fired.push(sim.tick);
+      if (telegraphs(sim, 'burst').length > 0) warned.push(sim.tick);
+      if (sim.events.some((e) => e.t === 'bossCombo')) combos.push(sim.tick);
+    }
+    return { fired, warned, combos };
+  }
+  const gaps = (xs: number[]) => xs.slice(1).map((x, k) => x - xs[k]!);
+
+  test('cada `every` ataques encadena el siguiente tras `gap` s, con su aviso, y lo anuncia', () => {
+    const { fired, warned, combos } = timeline(withPhase({ combo: { every: 2, gap: 0.5 } }), 6 * 60);
+    expect(gaps(fired).slice(0, 4)).toEqual([60, 30, 60, 30]);
+    expect(combos.slice(0, 2)).toEqual([fired[1], fired[3]]);
+    for (const f of fired) expect(warned).toContain(f - ticks(0.3));
+  });
+
+  test('el hueco nunca es más corto que el aviso', () => {
+    const { fired, warned } = timeline(withPhase({ combo: { every: 2, gap: 0 } }), 4 * 60);
+    expect(gaps(fired)[1]).toBe(ticks(0.3) + 1);
+    expect(warned).toContain(fired[2]! - ticks(0.3));
+  });
+
+  test('sin combo (contenido publicado antes, o null) cada ataque espera su intervalo', () => {
+    for (const combo of [undefined, null]) {
+      const { fired, combos } = timeline(withPhase(combo === undefined ? {} : { combo }), 5 * 60);
+      expect(gaps(fired).slice(0, 3)).toEqual([60, 60, 60]);
+      expect(combos).toEqual([]);
+    }
+  });
+
+  test('el HUD enseña el combo desde el primer ataque hasta que sale el segundo', () => {
+    const sim = withPhase({ combo: { every: 2, gap: 0.5 } });
+    const seen: boolean[] = [];
+    let on = false;
+    for (let t = 0; t < 4 * 60; t++) {
+      step(sim, [IDLE]);
+      if (sim.events.some((e) => e.t === 'bossCombo')) on = true;
+      if (on) seen.push(hudSnapshot(sim, 0).boss!.combo);
+    }
+    // On from the combo's tick, off once the chained attack is out (30 ticks later).
+    expect(seen.slice(0, 30).every(Boolean)).toBe(true);
+    expect(seen[30]).toBe(false);
+  });
+
+  test('los combos son deterministas y una fase nueva no hereda la cadena', () => {
+    const play = () => {
+      const sim = withPhase({
+        combo: { every: 2, gap: 0.4 },
+        patterns: [radial, { kind: 'aimed', count: 3, spread: 30, speed: 90, damage: 1 }, { kind: 'rain', count: 2, step: 0.2, delay: 0.5, radius: 20, damage: 1 }],
+      });
+      for (let t = 0; t < 900; t++) step(sim, [{ mx: t % 90 < 45 ? 1 : -1, my: t % 60 < 30 ? 1 : 0, aim: -1, pick: -1 }]);
+      return stateHash(sim);
+    };
+    expect(play()).toBe(play());
+    const sim = withPhase({ combo: { every: 2, gap: 0.5 } });
+    sim.content.bosses[0]!.phases.push({ below: 0.5, interval: 1, telegraph: 0.3, speed: 0.01, patterns: [radial] });
+    for (let t = 0; t < 4 * 60 && !sim.boss!.chain; t++) step(sim, [IDLE]);
+    expect(sim.boss!.chain).toBe(true);
+    dealDamage(sim, sim.boss!.index, sim.enemies.maxHp[sim.boss!.index]! * 0.6, src);
+    step(sim, [IDLE]);
+    expect(sim.boss!.phase).toBe(1);
+    expect(sim.boss!.chain).toBe(false);
   });
 });
 

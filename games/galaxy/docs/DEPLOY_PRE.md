@@ -1843,3 +1843,62 @@ Comprueba con `rayelus` en una incursión de prueba: F2 › Información dice «
   Siete de diez llegan al 90 %. Las otras tres se quedan a 1,5 puntos como mucho, y la media es 1,01. El ruido del bot es de ±10–15 % por casilla: el 1,68 alarga la partida con el hielo en contra, y la Forja del novato dio 1,01 con un hielo más fuerte. Antes de publicarla con su temporada se puede suavizar desde el panel.
 
 Comprueba con `rayelus` en una incursión de prueba: al derribar el primer Núcleo, la pelea se para, la barra dice «Núcleo purgado» y se vacía de luz, los enemigos se deshacen, el Núcleo estalla y su botín queda en el suelo con la baliza abierta.
+
+## Cuatro ataques nuevos de los Núcleos y combos (SIM 1.23.0)
+
+**Por qué.** Lote 1.1 (PR9): los Núcleos repetían los mismos once ataques. Ahora tienen cuatro más y en sus fases finales encadenan dos.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.23.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **Cuatro tipos de ataque nuevos** en `bosses[].phases[].patterns`, cada uno con su aviso, que se cancelan si el Núcleo queda aturdido:
+  - **`gravity`, «Pulso gravitatorio»:** marca un pozo y atrae a las sondas de dentro durante `duration`. Acaba con un anillo de `count` balas. La atracción nunca pasa del 80 % de la velocidad de la sonda más lenta (con la Escarcha incluida), así que siempre se puede salir andando (`GRAVITY_CAP`, en el código).
+  - **`shadows`, «Réplicas»:** de 2 a 4 copias del Núcleo, repartidas alrededor de la sonda, que no reciben daño. Disparan sus abanicos de `shots` hacia ella a la vez que el Núcleo.
+  - **`cross`, «Cruz de rayos»:** de 2 a 8 rayos que giran `turn` grados mientras queman. Usan la misma quemadura que el láser.
+  - **`rain`, «Lluvia dirigida»:** `count` explosiones con aviso, una cada `step`, puestas donde estará la sonda dentro de `delay` si sigue en la misma dirección. Si te paras o cambias de rumbo al ver la marca, fallan.
+- **`combo` de una fase** (`{ every, gap }` o `null`): cada `every` ataques, el siguiente sale a los `gap` segundos, con su aviso, en vez de a los `interval` de siempre. La barra del Núcleo enseña «¡Combo!» y suena un aviso propio. Un contenido publicado antes no lo lleva y juega como antes.
+- **`DEFAULT_CONTENT`:**
+  - La Madre Glaciar lleva cruz y réplicas.
+  - La Anémona y el Yunque llevan el pulso. El Yunque lo encadena con su embestida.
+  - El Eco y la Señal llevan una mezcla.
+  - Las formas nuevas de la Colmena llevan lluvia o réplicas, y la Colmena Rota (`hive`), el primero de la Nebulosa, no cambia.
+  - Los combos: la Nebulosa solo en la fase 3, cada 3. Los demás en la fase 2 cada 3 y en la fase 3 cada 2, todos con `gap` 0,7.
+- **La caída del Núcleo** borra también las réplicas, los rayos y las explosiones de la lluvia.
+- **Web:**
+  - Los avisos y dibujos de los cuatro ataques en la arena, sus sonidos y las líneas de PERKINS.
+  - El chip «¡Combo!».
+  - En el Códice, el diagrama, el texto y los consejos de cada ataque, y la fila del combo en cada fase.
+  - En Admin › Contenido › Núcleos, los campos nuevos.
+  - Va en la nota de versión 1.1.
+
+**Después de desplegar no cambia nada en PRE hasta publicar `bosses`:** en `content` manda lo publicado y lo publicado no tiene los ataques nuevos. La carpeta es `ops/launch/2026-12-08-ataques-nucleo/`. Su `content.json` lleva solo `bosses`, tal como está vivo (v18, con la vida que el propietario subió en el panel), con las fases nuevas. Se publica con `check-config` y el OK del propietario (skill `galaxy-publicar-config`). Publicarlo antes del despliegue daría `config_invalid`.
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va del 1/12 al 1/1 (leído en PRE con `tournament-list` el 2026-12-08). Las partidas jugadas con la 1.22.0 dejan de poder comprobarse (`sim_version`). El panel lo avisa (`simChanged`) y se deciden en bloque. **Avisa al propietario y espera su OK antes de unir.**
+
+**Medido** (`difficulty.test.ts`, `GALAXY_CALIBRATE=1`, 16 semillas por perfil, sector a sector, prioridad baja y un hilo). Las bandas de la Nebulosa pasan:
+- el novato vence al primer Núcleo en 72 s (≤ 90) en 13 de 16 partidas, con 8,4 min de incursión;
+- el medio vence al primero en 35 s (30–60), con 24,5 min;
+- el avanzado tarda 9–18 s por capa (≤ 90), con 44,3 min;
+- ningún combate se atasca en ningún sector.
+
+Minutos de incursión (mediana) y semillas que llegan al límite de 50 minutos, con las fases nuevas frente a las de `develop` (mismo código, `GALAXY_CURVE_TRY` con las fases de antes):
+
+| Perfil | Nebulosa | Escarcha | Arrecife | Forja | Fisura |
+|---|---|---|---|---|---|
+| medio, ahora | 24,5 y 0 | 32,8 y 0 | 9,0 y 0 | 10,3 y 0 | 8,1 y 0 |
+| medio, antes | 24,4 y 0 | 20,5 y 1 | 8,4 y 0 | 9,8 y 0 | 11,0 y 0 |
+| veterano, ahora | 39,0 y 0 | 43,6 y 2 | 14,9 y 0 | 14,6 y 1 | 30,2 y 4 |
+| veterano, antes | 40,3 y 1 | 44,1 y 2 | 17,7 y 1 | 13,6 y 0 | 24,6 y 1 |
+| avanzado, ahora | 44,3 y 2 | 46,5 y 5 | 41,0 y 5 | 41,0 y 2 | 42,0 y 4 |
+| avanzado, antes | 44,7 y 4 | 47,4 y 7 | 40,9 y 4 | 40,3 y 2 | 43,4 y 3 |
+
+**Lectura de la tabla:**
+- **Los avisos suaves ya estaban en `develop`.** Más de 2 semillas del avanzado en el límite en la Escarcha, el Arrecife y la Fisura, y la mediana de la Escarcha por encima del tope: con las fases de antes salen igual o peor (20 semillas en el límite frente a 18 ahora).
+- **El veterano de la Fisura** pasa de 1 a 4 semillas en el límite. Es el único salto, y el avanzado del mismo sector solo pasa de 3 a 4.
+- **El medio de la Escarcha** sube de 20,5 a 32,8 min, pero su reparto es de dos bloques, uno que cae hacia el minuto 10 y otro que llega al 40. La mediana salta de uno a otro con una o dos semillas, y ninguna llega al límite.
+- **La palanca**, si hiciera falta, es `scaling.hpDoubleEvery` o la vida por capa (contenido, sin despliegue).
+
+Comprueba con `rayelus` en una incursión de prueba, después de publicar `bosses`, en la Escarcha y en el Arrecife:
+- en la fase 2 de la Madre Glaciar salen la cruz de rayos y las réplicas;
+- en la fase 2 de la Anémona sale el pulso, que atrae sin atraparte;
+- en la fase 3, la barra dice «¡Combo!» cuando encadena dos ataques.

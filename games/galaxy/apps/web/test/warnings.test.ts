@@ -40,3 +40,13 @@ test('Nov plan B4: el láser guarda hacia dónde girará y el anillo que se cier
   // The others have no arc.
   expect(mine.arc).toBe(0);
 });
+
+test('lote 1.1: la cruz guarda sus brazos, el pulso su anillo y las réplicas cuántas son; el resto, ninguno', () => {
+  const cross = warningFrom({ t: 'telegraph', kind: 'cross', x: 0, y: 0, angle: 256, ticks: 60, radius: 300, arc: 683, count: 4 }, 0);
+  expect(cross).toMatchObject({ kind: 'cross', arc: 683, count: 4 });
+  const well = warningFrom({ t: 'telegraph', kind: 'gravity', x: 0, y: 0, angle: 0, ticks: 132, radius: 220, arc: 36, count: 18 }, 0);
+  expect(well).toMatchObject({ kind: 'gravity', arc: 36, count: 18, total: 132 });
+  const shadows = warningFrom({ t: 'telegraph', kind: 'shadows', x: 3, y: 4, angle: 1024, ticks: 48, radius: 140, arc: 318, count: 3 }, 0);
+  expect(shadows).toMatchObject({ kind: 'shadows', radius: 140, count: 3 });
+  expect(mine.count).toBe(0);
+});

@@ -122,7 +122,7 @@ function coreEntry(b: BossDef, at: FirstAt | undefined, content: Content): Codex
       { kind: 'fight', place: 'main' },
       { kind: 'where', place: 'main' },
       ...(rows.length ? [{ kind: 'layers' as const, grows: t.growsBy(b.scaling.hpPerLayer, b.scaling.damagePerLayer), rows, note: home ? t.layersNote(home.name) : t.layersNoteAny, place: 'side' as const }] : []),
-      { kind: 'phases', sprite: b.sprite, phases: b.phases.map((ph) => ({ below: ph.below, interval: ph.interval, telegraph: ph.telegraph, speed: ph.speed, attacks: ph.patterns.map((x) => patternView(x, content)) })), place: 'wide' },
+      { kind: 'phases', sprite: b.sprite, phases: b.phases.map((ph) => ({ below: ph.below, interval: ph.interval, telegraph: ph.telegraph, speed: ph.speed, combo: ph.combo ?? null, attacks: ph.patterns.map((x) => patternView(x, content)) })), place: 'wide' },
       { kind: 'related', place: 'wide' },
     ],
     ...(fight.length ? { fight } : {}),

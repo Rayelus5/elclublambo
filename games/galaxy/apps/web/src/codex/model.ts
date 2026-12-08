@@ -76,6 +76,8 @@ export interface PhaseView {
   interval: number;
   telegraph: number;
   speed: number;
+  /** Lote 1.1: every `every` attacks it chains the next one `gap` seconds later; null when it does not. */
+  combo: { every: number; gap: number } | null;
   attacks: AttackView[];
 }
 
