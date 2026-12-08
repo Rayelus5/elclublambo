@@ -34,8 +34,11 @@ import { useReducedMotion } from '../ui/motion';
 import { announceFor } from './announce';
 import { createBeaconClock, playEvents } from './arena-sfx';
 import { sectorRadio } from '../codex/texts';
-import { BeaconMarker, BossBar, EventMarkers } from './hud/Overlays';
+import { BossBar } from './hud/Overlays';
 import { Comms } from './hud/Comms';
+import { createWorldPins, type PinCard, pinCards } from './hud/pins';
+import { WorldPins } from './hud/WorldPins';
+import { measureHud } from '../coop/hud-insets';
 import { Hud } from './hud/Hud';
 import { LevelUp } from './hud/LevelUp';
 import { PauseMenu } from './hud/PauseMenu';
@@ -44,7 +47,6 @@ import { actionOf, isAction, keyLabels } from '../settings/keybinds';
 import { createLoop, type Loop } from './loop';
 import { arenaZoom, manualAim as storedAim, markRadioSeen, radioSeen, setManualAim } from './settings';
 import { useWheelZoom } from './zoom';
-import type { Camera } from './stage/camera';
 import { createStage, type Stage } from './stage/stage';
 import { useUi } from '../state/ui';
 import { typing } from '../ui/keys';
@@ -133,8 +135,10 @@ export function ArenaScreen({
   // settings turn the alerts off (his radio still talks).
   const runNotices = usePrefs((p) => p.runNotices);
   const [hud, setHud] = useState<HudSnapshot>(() => hudSnapshot(sim, 0));
-  const [camera, setCamera] = useState<Camera | null>(null);
-  const [size, setSize] = useState({ w: 1280, h: 720 });
+  // The world cards (plan del lote 1.1, PR2): what they say with the HUD, where they sit every frame (pins.ts).
+  const [pins] = useState(createWorldPins);
+  const [cards, setCards] = useState<PinCard[]>([]);
+  useEffect(() => () => pins.destroy(), [pins]);
   const [paused, setPaused] = useState(false);
   // The music reads it a few times a second (plan «banda sonora»).
   const pausedRef = useRef(false);
@@ -161,6 +165,9 @@ export function ArenaScreen({
     if (opening) markRadioSeen(opening.id);
   }, [opening]);
   const [over, setOver] = useState(false);
+  // The arena drawn and the world running: until then PERKINS's channel waits (his opening line is not lost to a slow
+  // first load).
+  const [drawn, setDrawn] = useState(false);
   const [announce, setAnnounce] = useState('');
   const [ending, setEnding] = useState<'extracted' | 'died' | null>(null);
   const seen = useRef({ level: 1, boss: false, beacon: false, layer: 1, low: false });
@@ -430,7 +437,10 @@ export function ArenaScreen({
       },
       render: (alpha) => {
         if (debugRef.current) rates.onFrame(clock.now());
-        stageRef.current?.render(sim, sim.status === 'running' ? alpha : 1);
+        const a = sim.status === 'running' ? alpha : 1;
+        const stage = stageRef.current;
+        stage?.render(sim, a);
+        pins.frame(sim, a, stage?.view() ?? null);
       },
     });
     loopRef.current = loop;
@@ -442,7 +452,6 @@ export function ArenaScreen({
       canvas.width = w;
       canvas.height = h;
       stageRef.current?.resize(w, h);
-      setSize({ w, h });
     };
     const biome = run.content.sectors.find((s) => s.id === run.sector)?.biome ?? 'nebula';
     void createStage(canvas, run.content, { reduced, colorVision, probeGlow, vision: relicVision(sim, sim.probes[0]!), probe: 0, seed: run.seed, biome, zoom: arenaZoom(), skins: [run.skin] }).then((stage) => {
@@ -453,6 +462,7 @@ export function ArenaScreen({
       stageRef.current = stage;
       fit();
       loop.start();
+      setDrawn(true);
       // The tutorial's run waits behind its briefing.
       if (coachRef.current) loop.pause();
     });
@@ -479,7 +489,11 @@ export function ArenaScreen({
     const id = setInterval(() => {
       const h = hudSnapshot(sim, 0);
       setHud(h);
-      setCamera(stageRef.current?.camera() ?? null);
+      // The cards' words, measured from where the camera looks; and where the HUD covers the arena, for their place.
+      const view = stageRef.current?.view();
+      setCards(pinCards({ sim, focus: view ? { x: view.camX, y: view.camY } : sim.probes[0]! }));
+      const canvas = canvasRef.current;
+      if (canvas?.parentElement) pins.setInsets(measureHud(canvas.parentElement, canvas));
       const s = seen.current;
       if (h.level > s.level) setAnnounce(copy.arena.announce.level(h.level));
       else if (h.boss && !s.boss) setAnnounce(copy.arena.announce.boss(h.boss.name));
@@ -512,7 +526,7 @@ export function ArenaScreen({
       clearInterval(id);
       setMusicScene({ kind: 'menu' });
     };
-  }, [sim, say, comms]);
+  }, [sim, say, comms, pins]);
 
   // The chat sheet does not come into a run: it would take the keyboard and cover the playfield.
   useEffect(() => useUi.getState().closeChat(), []);
@@ -627,6 +641,7 @@ export function ArenaScreen({
   return (
     <div className={`arena${reduced ? ' reduced' : ''}`}>
       <canvas ref={canvasRef} className="arena-canvas" aria-label={copy.arena.loading} />
+      <WorldPins pins={pins} cards={cards} />
       <Hud hud={hud} content={run.content} onPause={pause} announce={announce} />
       {isTest ? <span className="arena-test-badge">{copy.arena.debug.badge}</span> : null}
       {debug && debugOpen ? (
@@ -675,9 +690,7 @@ export function ArenaScreen({
         </Dialog>
       ) : null}
       {hud.boss && <BossBar boss={hud.boss} />}
-      <Comms comms={comms} hidden={hud.status === 'choosing' || paused || briefing || !!asking || !!ending} alertsOff={!runNotices} />
-      {hud.beacon && <BeaconMarker beacon={hud.beacon} camera={camera} width={size.w} height={size.h} />}
-      <EventMarkers hud={hud} sector={sim.sector.id} content={run.content} camera={camera} width={size.w} height={size.h} />
+      <Comms comms={comms} hidden={!drawn || hud.status === 'choosing' || paused || briefing || !!asking || !!ending} alertsOff={!runNotices} />
       {briefing ? (
         <Briefing
           onLaunch={() => {

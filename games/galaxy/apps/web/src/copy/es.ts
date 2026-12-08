@@ -5676,6 +5676,23 @@ export const copy = {
     anomaly: '¡Anomalía!',
     beaconLeft: (s: number) => `Cierra en ${s} s`,
     beaconDistance: (u: number) => `${u} u`,
+    // The world cards (plan del lote 1.1, PR2): a compact card at the screen edge with its name and, under it, what to
+    // do, how far it is and how long it has left; over the beacon, what to do and how far along the extraction is.
+    pins: {
+      beacon: 'Baliza',
+      stayInside: 'Quédate dentro',
+      act: {
+        beacon: 'Llega a ella',
+        satellite: 'Rómpelo',
+        wreck: 'Saquéala',
+        capsule: 'Tócala',
+        bounty: 'Derríbalo',
+        meteors: 'Sal de los círculos',
+        storm: 'Aléjate',
+        ambush: 'Abre hueco',
+        well: 'No te acerques',
+      },
+    },
     // PERKINS on the radio, once per player each (lote 1.1: through his channel, in rich text). The sectors' and the
     // Núcleos' lines stay plain: the admin edits them in the content and the Códice quotes them.
     radio: {

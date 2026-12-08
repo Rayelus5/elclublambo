@@ -11,6 +11,26 @@ test('el panel de arriba, la lista del equipo, el kit y las cartas dan sus márg
   expect(hudInsets(canvas, { top: null, team: null, kit: r(20, 640, 400, 700), cards: r(260, 480, 1020, 700) }).bottom).toBe(248);
 });
 
+// Plan del lote 1.1, PR2: the world cards keep out of the HUD too, and a Núcleo's bar hangs below the top row.
+test('la barra del Núcleo baja el margen de arriba', () => {
+  const canvas = r(0, 0, 1280, 720);
+  expect(hudInsets(canvas, { top: r(20, 22, 1260, 90), team: null, kit: null, cards: null, boss: r(350, 86, 930, 150) }).top).toBe(158);
+  expect(hudInsets(canvas, { top: r(20, 22, 1260, 90), team: null, kit: null, cards: null, boss: null }).top).toBe(98);
+});
+
 test('sin HUD no hay márgenes', () => {
   expect(hudInsets(r(0, 0, 1280, 720), { top: null, team: null, kit: null, cards: null })).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+});
+
+// PR3 del lote 1.1: what hangs at the top centre (PERKINS's card while it shows, the Static's warning and the bar of
+// who you watch under it) is part of the HUD's top band too.
+test('la tarjeta de PERKINS y lo que cuelga debajo bajan el margen de arriba mientras se ven', () => {
+  const canvas = r(0, 0, 1280, 720);
+  const top = r(20, 22, 1260, 90);
+  expect(hudInsets(canvas, { top, team: null, kit: null, cards: null, middle: [r(360, 92, 920, 210), null, null] }).top).toBe(218);
+  // The Static's warning under his card: lower still.
+  expect(hudInsets(canvas, { top, team: null, kit: null, cards: null, middle: [r(360, 92, 920, 210), r(510, 222, 770, 254), null] }).top).toBe(262);
+  // Under the Núcleo's bar.
+  expect(hudInsets(canvas, { top, team: null, kit: null, cards: null, boss: r(350, 86, 930, 150), middle: [r(360, 162, 920, 270)] }).top).toBe(278);
+  expect(hudInsets(canvas, { top, team: null, kit: null, cards: null, middle: [null, null, null] }).top).toBe(98);
 });

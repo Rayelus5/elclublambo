@@ -24,6 +24,7 @@ vi.mock('../src/arena/stage/stage', () => ({
     feed: vi.fn(),
     resize: vi.fn(),
     camera: () => ({ zoom: 2, worldW: 640, worldH: 360, bars: 0, x: 0, y: 0 }),
+    view: () => ({ zoom: 2, posX: 640, posY: 360, w: 1280, h: 720, camX: 0, camY: 0, bars: 0 }),
     destroy: vi.fn(),
     follow: stageFollow,
     setInsets: vi.fn(),

@@ -98,6 +98,7 @@ export function Comms({ comms, hidden, alertsOff, clock = Date.now }: { comms: C
   }, [card, hidden]);
 
   // Where the card ends, for what sits under it (the Static's warning, the teammate being watched): set on its parent.
+  // While it shows (`rn-on`), the HUD's top band counts it too: the world cards at the top edge make room (hud-insets).
   const wrap = useRef<HTMLDivElement>(null);
   const showing = !!card && !card.leaving && !hidden;
   useLayoutEffect(() => {
@@ -113,7 +114,7 @@ export function Comms({ comms, hidden, alertsOff, clock = Date.now }: { comms: C
   }, []);
 
   return (
-    <div ref={wrap} className={`rn-wrap${hidden ? ' rn-hide' : ''}`}>
+    <div ref={wrap} className={`rn-wrap${hidden ? ' rn-hide' : ''}${showing ? ' rn-on' : ''}`}>
       {card ? <CommsCardView key={card.id} card={card} queue={state.view.queue} reduced={reduced} loot={state.loot} /> : null}
     </div>
   );

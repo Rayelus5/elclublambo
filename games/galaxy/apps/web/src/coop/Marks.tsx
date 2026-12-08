@@ -1,15 +1,12 @@
-import { COOP_MARKS, type CoopMark, type CoopPlayer } from '@galaxy/shared';
+import { COOP_MARKS, type CoopMark } from '@galaxy/shared';
 import type { CSSProperties } from 'react';
 import type { Camera } from '../arena/stage/camera';
-import { edgePoint } from '../arena/stage/edge';
-import { teamTint } from '../arena/stage/palette';
-import { usePrefs } from '../settings/prefs';
 import { copy } from '../copy/es';
 
 // Quick marks in a group run (multiplayer plan, phase 6c): a tap of Q marks «Aquí» where the pointer is; held, a wheel
 // of four opens there (Aquí to the left, Ayuda up, A la baliza right, Cuidado down) and releasing Q towards one sends
-// it. Every mark shows on everyone's screen for a few seconds in its player's colour, with their name; one off the
-// screen sits on its edge with an arrow towards it.
+// it. Every mark shows on everyone's screen for a few seconds in its player's colour, with their name: a world card
+// (arena/hud/pins.ts, plan del lote 1.1), a pin on the spot or, off the screen, a card at its edge with an arrow.
 
 const m = copy.coop.marks;
 export const MARK_SHOW_MS = 4500;
@@ -50,35 +47,6 @@ export function MarkWheel({ at, choice }: { at: { x: number; y: number }; choice
           {m.kinds[k]}
         </span>
       ))}
-    </div>
-  );
-}
-
-const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
-
-export function CoopMarks({ marks, camera, width, height, players, me }: { marks: ShownMark[]; camera: Camera | null; width: number; height: number; players: CoopPlayer[]; me: number }) {
-  const cvd = usePrefs((p) => p.colorVision);
-  const zoom = camera?.zoom ?? 2;
-  const field = { width, height, bars: camera?.bars ?? 0 };
-  return (
-    <div className="coop-marks" aria-live="polite">
-      {marks.map((k) => {
-          const { x, y, angle, inside } = edgePoint(field, (k.x - (camera?.x ?? 0)) * zoom, (k.y - (camera?.y ?? 0)) * zoom, 48);
-          const who = k.slot === me ? copy.coop.arena.you : (players[k.slot]?.username ?? '');
-          return (
-            <span
-              key={k.id}
-              className={`coop-mark k-${k.kind}${inside ? '' : ' edge'}`}
-              role="img"
-              aria-label={m.label(who, m.kinds[k.kind])}
-              style={{ left: `${Math.round(x)}px`, top: `${Math.round(y)}px`, '--tint': hex(teamTint(k.slot, cvd)) } as CSSProperties}
-            >
-              {inside ? <i className="coop-mark-pin" aria-hidden="true" /> : <i className="coop-mark-arrow" aria-hidden="true" style={{ transform: `rotate(${angle}rad)` }} />}
-              <b aria-hidden="true">{m.kinds[k.kind]}</b>
-              <small aria-hidden="true">{who}</small>
-            </span>
-          );
-        })}
     </div>
   );
 }

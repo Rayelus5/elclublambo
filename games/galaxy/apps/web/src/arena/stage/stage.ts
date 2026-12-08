@@ -8,7 +8,7 @@ import { probeHeading, probeView } from '../sprites/rotate';
 import { BAYER, buildAtlas, ditherTexture, fbm, maskTexture } from './atlas';
 import { bossAnchor, bossScale } from './boss-scale';
 import { createEnvironment, hashSeed, OVERLAY_MAX } from './environment';
-import { baseZoom, type Camera, cameraFor, inView, zoomSteps } from './camera';
+import { baseZoom, type Camera, cameraFor, inView, type StageView, zoomSteps } from './camera';
 import { pickupAlpha } from './pickup-fade';
 import { createFx, reactionLabel } from './fx';
 import { stagePalette, type StagePalette } from './palette';
@@ -16,7 +16,7 @@ import type { ColorVisionMode } from '../../a11y/color-vision';
 import { BIOME_LOOK } from './biomes';
 import { CHUNK, terrainAt } from './terrain';
 import { mateMarkers } from './mates';
-import { type Insets, NO_INSETS } from './edge';
+import { createInsetsGlide, type Insets } from './edge';
 import { type Warning, warningFrom, warningProgress } from './warnings';
 import { drawCoreBeam, drawCoreWarning, isCoreWarning } from './core-attacks';
 import { type HitTone, hitboxShapes } from './hitboxes';
@@ -66,6 +66,11 @@ export interface Stage {
   feed(events: readonly SimEvent[], tick?: number): void;
   resize(w: number, h: number): void;
   camera(): Camera | null;
+  /**
+   * Where the last frame drew the world (plan del lote 1.1, PR2), shake and zoom glide included; null before the first.
+   * The same object every frame, updated in place: read it, don't keep it.
+   */
+  view(): Readonly<StageView> | null;
   /** The mouse wheel: `steps` whole steps closer (negative: farther), within the camera's limits; it glides there. */
   zoom(steps: number): void;
   /** How many steps closer than the base view it is set to now. */
@@ -456,7 +461,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   const labelTexts: BitmapText[] = [];
   const tagTexts: BitmapText[] = [];
   const mateTexts: BitmapText[] = [];
-  let markerInsets: Insets = NO_INSETS;
+  // The HUD's bands for the teammates' arrows, gliding when a panel comes or goes (PERKINS's card, PR3 del lote 1.1).
+  const markerInsets = createInsetsGlide();
   /** Where the teammates were drawn this frame (their names go over them). */
   const tagAt: { i: number; x: number; y: number }[] = [];
   const pipPool = new SpritePool(enemies);
@@ -494,6 +500,9 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   let last = performance.now();
   let clock = 0;
   let cam: Camera | null = null;
+  /** Where the last frame drew the world (the world cards read it right after the frame). */
+  const shown: StageView = { zoom: 1, posX: 0, posY: 0, w: 0, h: 0, camX: 0, camY: 0, bars: 0 };
+  let drawn = false;
   // The player's zoom: the steps asked for, and the value drawn now (it glides there in a few frames).
   let closer = Math.max(0, Math.round(opts.zoom ?? 0));
   let shownCloser = closer;
@@ -1644,7 +1653,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     mateArrows.clear();
     let g = 0;
     if (sim.coop) {
-      for (const m of mateMarkers(sim.probes, c, { width: w, height: h, bars: c.bars }, opts.me ?? opts.probe, markerInsets)) {
+      for (const m of mateMarkers(sim.probes, c, { width: w, height: h, bars: c.bars }, opts.me ?? opts.probe, markerInsets.at(performance.now()))) {
         const team = pal.team[m.index % pal.team.length]!;
         const tint = m.state === 'down' ? pal.danger : team;
         const alpha = m.state === 'away' ? 0.4 : m.state === 'down' && !opts.reduced ? 0.55 + 0.45 * Math.sin(clock * 10) : 1;
@@ -1954,6 +1963,15 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       const originY = Math.round(h / 2);
       world.scale.set(c.zoom);
       world.position.set(originX - Math.round(c.x * c.zoom) + shake.x, originY - Math.round(c.y * c.zoom) + shake.y);
+      shown.zoom = c.zoom;
+      shown.posX = world.position.x;
+      shown.posY = world.position.y;
+      shown.w = w;
+      shown.h = h;
+      shown.camX = c.x;
+      shown.camY = c.y;
+      shown.bars = c.bars;
+      drawn = true;
       for (const [layer, speed] of [
         [ground, 0.5],
         [nebula, 0.25],
@@ -1998,6 +2016,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       paintVeil();
     },
     camera: () => cam,
+    view: () => (drawn ? shown : null),
     zoom(steps) {
       closer += Math.round(steps);
       clampCloser();
@@ -2007,7 +2026,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       opts.probe = probe;
     },
     setInsets(insets) {
-      markerInsets = insets;
+      markerInsets.set(insets);
     },
     setReduced(on) {
       opts.reduced = on;

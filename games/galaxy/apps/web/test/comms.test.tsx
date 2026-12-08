@@ -154,11 +154,19 @@ test('con los avisos apagados solo sale la radio', () => {
 
 test('dice dónde acaba la tarjeta, para que lo de debajo se aparte', () => {
   const { comms, host } = show();
+  const wrap = () => document.querySelector('.rn-wrap')!;
   expect(host.style.getPropertyValue('--rn-bottom')).toBe('0px');
+  expect(wrap()).not.toHaveClass('rn-on');
   act(() => comms.push([{ kind: 'info', text: copy.arena.notices.beacon }]));
   tick(40);
+  // While it shows, the HUD's top band counts it (the world cards at the top edge make room).
+  expect(wrap()).toHaveClass('rn-on');
   // jsdom lays nothing out: the card is there, so the value is its (zero) height plus where it sits.
   expect(host.style.getPropertyValue('--rn-bottom')).toMatch(/^\d+px$/);
-  tick(ALERT_MS + OUT_MS + 80);
+  // On its way out it already gives the room back.
+  tick(ALERT_MS);
+  expect(card()).toHaveClass('rn-out');
+  expect(wrap()).not.toHaveClass('rn-on');
+  tick(OUT_MS + 80);
   expect(host.style.getPropertyValue('--rn-bottom')).toBe('0px');
 });

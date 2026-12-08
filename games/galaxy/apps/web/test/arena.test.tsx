@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ArenaScreen, type RunEnd } from '../src/arena/ArenaScreen';
 import { OUT_MS, RADIO_MS, radioLine } from '../src/arena/notices';
 import { arenaZoom, markRadioSeen, radioSeen, setArenaZoom } from '../src/arena/settings';
+import { createStage } from '../src/arena/stage/stage';
 import { copy } from '../src/copy/es';
 import { parseRich } from '../src/perkins/rich';
 import { richPlain } from '../src/perkins/RichText';
@@ -26,6 +27,7 @@ vi.mock('../src/arena/stage/stage', () => ({
       feed: vi.fn(),
       resize: vi.fn(),
       camera: () => ({ zoom: 2, worldW: 640, worldH: 360, bars: 0, x: 0, y: 0 }),
+      view: () => ({ zoom: 2, posX: 640, posY: 360, w: 1280, h: 720, camX: 0, camY: 0, bars: 0 }),
       zoom: (steps: number) => {
         zoomed.level = Math.min(2, Math.max(0, zoomed.level + steps));
       },
@@ -223,6 +225,8 @@ test('Abandonar incursión pide confirmación y termina como abandonada, con la 
 
 test('PERKINS habla por radio una sola vez por mensaje y la línea se va sola', async () => {
   const first = await mount();
+  // His channel waits for the arena to be drawn, then speaks.
+  tick(50);
   expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.start));
   tick(RADIO_MS + OUT_MS + 200);
   expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
@@ -231,12 +235,24 @@ test('PERKINS habla por radio una sola vez por mensaje y la línea se va sola', 
   expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
 });
 
+// A slow first load does not eat his opening line: the channel waits, hidden and with its clock stopped, until the
+// arena is drawn.
+test('mientras la arena carga, el canal de PERKINS espera', async () => {
+  vi.mocked(createStage).mockImplementationOnce(() => new Promise(() => {}));
+  await mount();
+  tick(RADIO_MS * 2);
+  expect(document.querySelector('.rn-wrap')).toHaveClass('rn-hide');
+  expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
+});
+
 test('en un sector nuevo PERKINS lo presenta la primera vez, y no la segunda', async () => {
   markRadioSeen('start');
   const first = await mount({ ...run, sector: 'frost-rings' });
+  tick(50);
   expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.sectors['frost-rings']!));
   first.unmount();
   await mount({ ...run, sector: 'frost-rings' });
+  tick(50);
   expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
 });
 
