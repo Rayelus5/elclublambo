@@ -445,7 +445,9 @@ test('solo en la sala: el aviso y «Jugar en solitario» caben en el dock a 1280
 const withSkins: HangarView = { ...view, probes: view.probes.map((p) => (p.id === 'lumen' ? { ...p, skin: 'skin-lumen-coral', skins: ['skin-lumen-chatarra', 'skin-lumen-coral'], runs: 30 } : p)) };
 for (const [w, h] of [
   [1280, 720],
+  [1600, 900],
   [1920, 1080],
+  [2560, 1440],
 ] as const) {
   test(`skins en el lobby y en el Taller a ${w}×${h}`, async () => {
     await page.viewport(w, h);
@@ -463,10 +465,10 @@ for (const [w, h] of [
     mount(createElement(WorkshopScreen), { '/hangar': withSkins });
     await new Promise((r) => setTimeout(r, 1500));
     const picker = document.querySelector<HTMLElement>('.workshop-bay .skin-grid')!;
-    // Under «Equipar», the base and the ten collections of Lumen (two owned; Aurora, Leyenda and the shop's six packs
-    // locked), in mini cards that fit the bay's column.
-    expect(picker.querySelectorAll('input[type="radio"]')).toHaveLength(11);
-    expect(picker.querySelectorAll('input[type="radio"][aria-disabled="true"]')).toHaveLength(8);
+    // Under «Equipar», the base and the eleven collections of Lumen (two owned; Aurora, Leyenda, the shop's six packs
+    // and Season 3's Escarcha locked), in mini cards that fit the bay's column.
+    expect(picker.querySelectorAll('input[type="radio"]')).toHaveLength(12);
+    expect(picker.querySelectorAll('input[type="radio"][aria-disabled="true"]')).toHaveLength(9);
     const column = document.querySelector<HTMLElement>('.workshop-bay')!.getBoundingClientRect();
     for (const card of picker.querySelectorAll<HTMLElement>('.skin-mini')) {
       const r = card.getBoundingClientRect();
@@ -476,12 +478,15 @@ for (const [w, h] of [
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w + 1);
     // Big cards: the skin at ×4 (96 px).
     expect(picker.querySelector<HTMLElement>('.skin-mini img')!.getBoundingClientRect().width).toBe(96);
-    // Pointing at a locked skin previews it in the bay, big.
-    const fire = picker.querySelector<HTMLInputElement>('input[value="skin-lumen-fuego"]')!.closest('label')!;
-    fire.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-    fire.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
-    await expect.poll(() => document.querySelector('.workshop-probe')?.getAttribute('data-drawing')).toBe('skin-lumen-fuego');
+    // Pointing at a locked skin previews it in the bay, big: Season 3's Lumen escarcha, with its hint.
+    const frost = picker.querySelector<HTMLInputElement>('input[value="skin-lumen-escarcha"]')!.closest('label')!;
+    frost.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    frost.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
+    await expect.poll(() => document.querySelector('.workshop-probe')?.getAttribute('data-drawing')).toBe('skin-lumen-escarcha');
     expect(document.querySelector('.workshop-preview-tag')).not.toBeNull();
+    expect(document.querySelector('[data-testid="skin-caption"]')?.textContent).toContain('Tienda de temporada');
+    // Its card, the twelfth, still fits the column.
+    expect(frost.getBoundingClientRect().right).toBeLessThanOrEqual(column.right);
     picker.scrollIntoView({ block: 'center' });
     if (import.meta.env['VITE_ARENA_SHOTS']) {
       await page.screenshot({ path: `__shots__/workshop-skins-${w}.png` });

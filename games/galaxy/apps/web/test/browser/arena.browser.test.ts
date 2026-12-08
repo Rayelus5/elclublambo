@@ -613,6 +613,63 @@ test('Aurora y Leyenda en la arena, con su llama propia', async () => {
   if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/arena-skins-animadas.png', element: canvas });
 }, 90_000);
 
+// Season 3 «El Gran Frío» (lote 1.1, PR6): the Escarcha skins in a run. Mine in a played run, flying with its crystal
+// flame; then four of them together, as a group would fly.
+test('Escarcha en la incursión: su hielo y su llama de cristal, sola y cuatro juntas', async () => {
+  const icy = (canvas: HTMLCanvasElement, x0: number, x1: number, y0: number, y1: number) => {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.canvas.width = canvas.width;
+    ctx.canvas.height = canvas.height;
+    ctx.drawImage(canvas, 0, 0);
+    const data = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+    let n = 0;
+    // The body's pale ice blue (#8ec7ef).
+    for (let i = 0; i < data.length; i += 4) if (Math.abs(data[i]! - 0x8e) < 20 && Math.abs(data[i + 1]! - 0xc7) < 20 && Math.abs(data[i + 2]! - 0xef) < 20) n++;
+    return n;
+  };
+  const { sim, feed } = played(40 * 60);
+  const canvas = await mount(1280, 720);
+  stage = await createStage(canvas, DEFAULT_CONTENT, { reduced: false, vision: 0, probe: 0, me: 0, seed: '20261107', preserve: true, zoom: 2, skins: ['skin-lumen-escarcha'] });
+  stage.resize(1280, 720);
+  feed(stage);
+  // A few more ticks drawn one by one, so its thruster has a flame behind it.
+  for (let i = 0; i < 24 && sim.status === 'running'; i++) {
+    step(sim, [botInput(sim, 0, 99)]);
+    stage.feed(sim.events, sim.tick);
+    stage.render(sim, 1);
+  }
+  // The camera follows my probe: its ice is at the centre.
+  expect(icy(canvas, 560, 720, 280, 440)).toBeGreaterThan(20);
+  if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/arena-escarcha.png', element: canvas });
+  stage.destroy();
+  stage = null;
+  document.body.innerHTML = '';
+
+  const group = createSim({
+    seed: '20261112',
+    content: DEFAULT_CONTENT,
+    sector: 'outer-nebula',
+    probes: (['lumen', 'comet', 'spark', 'prism'] as const).map((probe) => ({ probe, relics: [] })),
+    coop: coopRulesOf(parseConfig('coop', {})),
+  });
+  step(group, [IDLE, IDLE, IDLE, IDLE]);
+  const me = group.probes[0]!;
+  group.probes.forEach((p, i) => {
+    p.x = p.px = me.x + [0, 44, -44, 0][i]!;
+    p.y = p.py = me.y + [0, 0, 0, 40][i]!;
+  });
+  const four = await mount(1280, 720);
+  stage = await createStage(four, DEFAULT_CONTENT, { reduced: false, vision: 0, probe: 0, me: 0, seed: '20261112', preserve: true, names: ['yo', 'vega', 'orion', 'lyra'], zoom: 2, skins: ['skin-lumen-escarcha', 'skin-comet-escarcha', 'skin-spark-escarcha', 'skin-prism-escarcha'] });
+  stage.resize(1280, 720);
+  stage.render(group, 1);
+  // Ice on each of them: mine at the centre, Cometa to the right, Chispa to the left and Prisma below.
+  expect(icy(four, 590, 690, 310, 410)).toBeGreaterThan(10);
+  expect(icy(four, 760, 880, 310, 410)).toBeGreaterThan(10);
+  expect(icy(four, 400, 520, 310, 410)).toBeGreaterThan(10);
+  expect(icy(four, 580, 700, 460, 570)).toBeGreaterThan(10);
+  if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/arena-escarcha-grupo.png', element: four });
+}, 120_000);
+
 // The owner: your probe is drawn over its own abilities (shots, beams, blasts, sparks), never under them; the foes'
 // bullets stay over it, so you see what hits you. The glow behind it sits right under the probes.
 test('tu sonda va encima de tus habilidades; las balas enemigas, encima de tu sonda', async () => {
