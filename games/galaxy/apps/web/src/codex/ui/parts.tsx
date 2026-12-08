@@ -97,6 +97,13 @@ export function FightList({ tips }: { tips: readonly string[] }) {
   );
 }
 
+/** A row's names: the open (or already public) ones by name, the rest only counted. */
+function namesOf(names: NonNullable<WhereRow['names']>, isOpen: (id: string) => boolean): string {
+  const shown = names.filter((n) => n.known || isOpen(n.id)).map((n) => n.name);
+  const locked = names.length - shown.length;
+  return locked ? copy.codex.whereLocked(shown, locked) : shown.join(', ');
+}
+
 /** «Dónde aparece» and «Qué hay»: each row leads to its record when it has one (and it is open). */
 export function WhereList({ rows }: { rows: readonly WhereRow[] }) {
   const d = useCodex();
@@ -104,13 +111,14 @@ export function WhereList({ rows }: { rows: readonly WhereRow[] }) {
     <ul className="cx-where">
       {rows.map((r) => {
         const to = r.to ? d.byId.get(r.to) : undefined;
-        const key = `${r.place}-${r.detail}`;
+        const key = r.names ? r.place : `${r.place}-${r.detail}`;
+        const detail = r.names ? namesOf(r.names, (id) => !!d.byId.get(id) && d.isOpen(d.byId.get(id)!)) : r.detail;
         if (to && d.isOpen(to))
           return (
             <li key={key}>
               <Link className="cx-link" to={hrefOf(d, to)}>
                 <b>{r.place}</b>
-                <span>{r.detail}</span>
+                <span>{detail}</span>
                 <Icon name="next" />
               </Link>
             </li>
@@ -119,7 +127,7 @@ export function WhereList({ rows }: { rows: readonly WhereRow[] }) {
           <li key={key}>
             <div className="cx-link cx-static">
               <b>{r.place}</b>
-              <span>{r.detail}</span>
+              <span>{detail}</span>
             </div>
           </li>
         );

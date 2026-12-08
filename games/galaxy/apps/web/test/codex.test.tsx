@@ -102,6 +102,18 @@ test('el Códice usa el contenido publicado', async () => {
   expect(await screen.findByRole('link', { name: /Nebulosa Renombrada/ })).toBeInTheDocument();
 });
 
+test('un sector abierto no nombra los Núcleos que aún no has visto: solo el suyo, que ya sale en la sala', async () => {
+  const name = (id: string) => DEFAULT_CONTENT.bosses.find((b) => b.id === id)!.name;
+  const nebula = DEFAULT_CONTENT.sectors.find((s) => s.id === 'outer-nebula')!;
+  const deep = nebula.deepBoss!.cycle?.[0] ?? nebula.deepBoss!.boss;
+  open('/codice/sectores/outer-nebula', { ...fresh, sectors: { 'outer-nebula': { maxSeconds: 30, bossKills: 0 } } });
+  expect(await screen.findByRole('heading', { name: nebula.name })).toBeInTheDocument();
+  const page = screen.getByRole('article');
+  expect(page).toHaveTextContent(name('hive'));
+  for (const id of ['hive-swarm', 'hive-queen', deep]) expect(page).not.toHaveTextContent(name(id));
+  expect(page).toHaveTextContent(t.whereLocked([name('hive')], 2));
+});
+
 test('la búsqueda solo encuentra lo que has descifrado', async () => {
   open('/codice');
   const box = await screen.findByRole('searchbox', { name: t.searchLabel });

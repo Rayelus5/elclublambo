@@ -59,6 +59,11 @@ export interface WhereRow {
   place: string;
   detail: string;
   to?: string;
+  /**
+   * Records named in the row: each name shows only once its record is open (or when it is `known`, already public
+   * elsewhere, like a sector's first Núcleo in the lobby); the rest are counted as undeciphered. Replaces `detail`.
+   */
+  names?: readonly { id: string; name: string; known?: boolean }[];
 }
 
 /** One attack (a Núcleo's pattern or a creature's behaviour) with its live numbers. */
