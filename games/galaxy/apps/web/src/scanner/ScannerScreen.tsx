@@ -29,6 +29,7 @@ import { useRevealMode } from "./useRevealMode";
 import { BackLink } from "../ui/BackLink";
 import { emitTour } from "../tour/bus";
 import { tourActive, useTutorial } from "../api/tutorial";
+import { useMusicScene } from "../audio/music";
 
 // The deep scan (GDD §9): everything the player needs to decide is visible BEFORE paying — the odds of each tier on
 // the next scan (rising luck included), how far the guaranteed Legendary is, the welcome luck — then scan with the
@@ -285,6 +286,8 @@ function PullRow({
 }
 
 export function ScannerScreen() {
+  // The scanner's own piece in the OST (lote 1.1), before scanning (the reveal holds it and plays its own).
+  useMusicScene({ kind: 'scanner' });
   const gacha = useGacha();
   const findsQuery = useFinds();
   const finds = findsQuery.data;

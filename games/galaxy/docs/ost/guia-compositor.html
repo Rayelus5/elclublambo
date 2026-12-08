@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Banda sonora de Galaxy Survivor - Guía para el compositor</title>
+<style>
+@font-face { font-family: 'Bungee'; src: url(../../apps/web/public/fonts/bungee-latin.woff2) format('woff2'); }
+@font-face { font-family: 'Bungee'; src: url(../../apps/web/public/fonts/bungee-latin-ext.woff2) format('woff2'); unicode-range: U+0100-024F; }
+@font-face { font-family: 'Fredoka'; src: url(../../apps/web/public/fonts/fredoka-latin.woff2) format('woff2'); font-weight: 300 700; }
+@font-face { font-family: 'Fredoka'; src: url(../../apps/web/public/fonts/fredoka-latin-ext.woff2) format('woff2'); font-weight: 300 700; unicode-range: U+0100-024F; }
+@page { size: A4; margin: 18mm 17mm 20mm; }
+@page :first { margin: 0; }
+:root { --ink: #12133a; --soft: #4a4f7c; --mute: #7d82a8; --line: #dfe2f2; --tint: #f3f4fc; --void: #070a1c; --panel: #181a3d; --solar: #ffc94a; --solar2: #ff9a3c; --nova: #e8435a; --terminal: #17b07e; --uv: #5a43d6; --uvs: #9b86ff; --sky: #3a58e0; --ice: #bfe3ff; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; color: var(--ink); font: 400 10.6pt/1.5 'Fredoka', system-ui, sans-serif; }
+h1, h2, h3 { font-family: 'Bungee', sans-serif; font-weight: 400; line-height: 1.12; margin: 0; }
+h2 { font-size: 17pt; color: var(--uv); margin: 0 0 4mm; padding-top: 2.5mm; break-after: avoid; }
+h3 { font-size: 11.5pt; color: var(--ink); margin: 6mm 0 2mm; break-after: avoid; }
+p { margin: 0 0 2.6mm; }
+ul, ol { margin: 0 0 3mm; padding-left: 5mm; }
+li { margin-bottom: 1.2mm; }
+b { font-weight: 600; }
+code { font: 500 9.4pt/1.3 ui-monospace, 'Cascadia Mono', Consolas, monospace; background: var(--tint); border-radius: 3px; padding: 0.2mm 1.2mm; color: var(--uv); white-space: nowrap; }
+section { break-before: page; }
+section > :last-child, .grid2 > div > :last-child { margin-bottom: 0; }
+.toc { list-style: none; }
+section.flow { break-before: auto; margin-top: 9mm; }
+.lead { font-size: 12pt; color: var(--soft); max-width: 160mm; }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.6pt; break-inside: auto; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { text-align: left; font-weight: 600; color: var(--mute); font-size: 8.8pt; border-bottom: 1.5px solid var(--ink); padding: 1.6mm 2mm; }
+td { border-bottom: 1px solid var(--line); padding: 1.8mm 2mm; vertical-align: top; }
+td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.box { border-radius: 4mm; padding: 4mm 5mm; margin: 3mm 0 4mm; background: var(--tint); break-inside: avoid; }
+.box.warn { background: #fff4dc; }
+.box.good { background: #e6f8f0; }
+.box h3 { margin-top: 0; }
+.tag { display: inline-block; padding: 0.3mm 2mm; border-radius: 99px; font-size: 8.4pt; font-weight: 600; color: #fff; background: var(--uv); vertical-align: 1px; white-space: nowrap; }
+.tag.solar { background: var(--solar2); }
+.tag.terminal { background: var(--terminal); }
+.tag.nova { background: var(--nova); }
+.tag.sky { background: var(--sky); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.fig { margin: 3mm 0 5mm; break-inside: avoid; }
+.fig svg { width: 100%; height: auto; display: block; }
+.fig figcaption { font-size: 9pt; color: var(--mute); margin-top: 1.5mm; }
+.check li { list-style: none; position: relative; padding-left: 6mm; }
+.check li::before { content: ''; position: absolute; left: 0; top: 1.2mm; width: 3mm; height: 3mm; border: 1.4px solid var(--ink); border-radius: 0.8mm; }
+.check { padding-left: 1mm; }
+/* Cover */
+.cover { height: 296mm; padding: 26mm 22mm; background: radial-gradient(130mm 90mm at 78% 18%, #2a2470 0, transparent 70%), radial-gradient(90mm 70mm at 12% 88%, #3a1c5e 0, transparent 70%), var(--void); color: #f3f5ff; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+.cover .stars { position: absolute; inset: 0; }
+.cover .brand { font: 400 13pt 'Bungee'; color: var(--solar); letter-spacing: .02em; position: relative; }
+.cover h1 { font-size: 40pt; margin-top: 64mm; color: #fff; position: relative; max-width: 150mm; }
+.cover .sub { font-size: 16pt; color: #b9bfe6; margin-top: 6mm; position: relative; }
+.cover .meta { margin-top: auto; position: relative; font-size: 10.5pt; color: #8890c4; display: grid; gap: 1mm; }
+.cover .meta b { color: #f3f5ff; }
+.toc { columns: 2; column-gap: 10mm; padding-left: 5mm; }
+.toc li { break-inside: avoid; }
+.num { font-family: 'Bungee'; color: var(--uv); }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <svg class="stars" viewBox="0 0 210 297" preserveAspectRatio="none" aria-hidden="true" id="stars"></svg>
+  <div class="brand">Galaxy Survivor</div>
+  <h1>Banda sonora original</h1>
+  <div class="sub">Guía para el compositor: qué hay que entregar, en qué formato y cómo suena dentro del juego</div>
+  <div class="meta">
+    <div><b>Versión de la guía</b> diciembre de 2026</div>
+    <div><b>Entregas</b> 51 archivos (52 con la capa mítica opcional)</div>
+    <div><b>Formato de entrega</b> WAV 48 kHz, 24 bits, estéreo</div>
+  </div>
+</div>
+
+<section>
+  <h2>Antes de empezar</h2>
+  <p class="lead">Galaxy Survivor es un juego de naves en pixel art que se juega en el navegador, en ordenador. Tiene una estación espacial que hace de menú y unas incursiones de acción en sectores del espacio donde la tensión sube y baja. La música tiene que acompañar todo eso sin cortes.</p>
+  <p>Hoy la música del juego se genera sola con sintetizadores. Tu banda sonora será un estilo nuevo, <b>OST</b>, que el jugador elige en Ajustes. Mientras falte alguna pieza, el juego la cubre con otra de tu banda sonora o, en último caso, con la generada, así que puedes entregar por partes.</p>
+  <ul class="toc">
+    <li><span class="num">1</span> Cómo funciona la música en el juego</li>
+    <li><span class="num">2</span> Qué hay que entregar</li>
+    <li><span class="num">3</span> Formato y sonoridad</li>
+    <li><span class="num">4</span> Bucles sin costura</li>
+    <li><span class="num">5</span> Capas e intensidad</li>
+    <li><span class="num">6</span> Transiciones entre piezas</li>
+    <li><span class="num">7</span> Remates (stingers)</li>
+    <li><span class="num">8</span> El carácter de cada pieza</li>
+    <li><span class="num">9</span> Nombres y carpetas</li>
+    <li><span class="num">10</span> Cómo probarlo</li>
+    <li><span class="num">11</span> Entrega y derechos</li>
+    <li><span class="num">12</span> Lista de comprobación</li>
+  </ul>
+
+  <section class="flow">
+    <h2>1. Cómo funciona la música en el juego</h2>
+    <p>El juego siempre está en un <b>contexto</b> (el menú, la tienda, una incursión en un sector, un Núcleo…) y cada contexto tiene su pieza. Hay tres ideas clave:</p>
+    <ul>
+      <li><b>Las piezas largas son bucles.</b> Un jugador puede pasar media hora en un sector. La pieza se repite sin que se note el empalme.</li>
+      <li><b>Dentro de una incursión la intensidad cambia sola.</b> Hay tres niveles, <span class="tag terminal">calma</span> <span class="tag solar">combate</span> <span class="tag nova">peligro</span>. Cada pieza de sector se entrega en <b>capas</b> que suenan a la vez y el juego sube o baja el volumen de cada una. Así la música nunca se corta: se espesa o se aligera.</li>
+      <li><b>Los cambios de pieza son fundidos en el compás.</b> Cuando cambias de pantalla o aparece un Núcleo, el juego espera al siguiente compás y funde la pieza nueva sobre la anterior. Por eso cada pieza tiene un tempo fijo y conocido.</li>
+    </ul>
+    <p>Además hay <b>remates</b> (stingers): golpes cortos que suenan sobre la música, que baja un poco, cuando pasa algo importante, como subir de capa, morir o vencer a un Núcleo.</p>
+  </section>
+</section>
+
+<section>
+  <h2>2. Qué hay que entregar</h2>
+  <p>Son <b>51 archivos</b> (52 con la capa mítica opcional). La tabla los agrupa por contexto; la sección 9 da el nombre exacto de cada uno.</p>
+  <table>
+    <thead><tr><th>Contexto</th><th>Archivos</th><th>Tipo</th><th>Duración</th><th>Cuándo suena</th></tr></thead>
+    <tbody>
+      <tr><td><b>Menú</b></td><td class="n">4</td><td>Piezas enteras</td><td>2:00–3:30 cada una</td><td>La estación y el inicio. Se turnan en lista, así que pueden tener principio y final</td></tr>
+      <tr><td><b>Tienda y mercado</b></td><td class="n">1</td><td>Bucle</td><td>40–90 s</td><td>La tienda, el mercado y los trueques comparten pista: al pasar de uno a otro no se corta</td></tr>
+      <tr><td><b>Estación y laboratorio</b></td><td class="n">1</td><td>Bucle</td><td>40–90 s</td><td>Las salas de la estación y el laboratorio</td></tr>
+      <tr><td><b>Escáner</b></td><td class="n">1</td><td>Bucle</td><td>40–90 s</td><td>La pantalla del escáner, antes de escanear</td></tr>
+      <tr><td><b>Revelado del escáner</b></td><td class="n">4 (+1)</td><td>Capas de un bucle</td><td>20–40 s</td><td>La cinemática de escanear: entra una capa más con cada rareza alta que sale (ver 5)</td></tr>
+      <tr><td><b>Sala de incursión</b></td><td class="n">1</td><td>Bucle</td><td>40–90 s</td><td>La sala antes de despegar, solo o en grupo</td></tr>
+      <tr><td><b>Sectores</b></td><td class="n">5 × 4 = 20</td><td>Capas de un bucle</td><td>60–90 s</td><td>La incursión en cada uno de los cinco sectores</td></tr>
+      <tr><td><b>Núcleos</b></td><td class="n">6 × 2 = 12</td><td>Capas de un bucle</td><td>45–90 s</td><td>El combate contra el jefe de cada sector y el Núcleo profundo</td></tr>
+      <tr><td><b>Resultados</b></td><td class="n">2</td><td>Bucles</td><td>30–60 s</td><td>La pantalla final: una si extraes, otra si caes</td></tr>
+      <tr><td><b>Remates</b></td><td class="n">5</td><td>Golpes cortos</td><td>1–10 s</td><td>Subir de capa, extraer, caer, el Núcleo cayendo y el Núcleo derrotado</td></tr>
+    </tbody>
+  </table>
+  <div class="box">
+    <h3>Si quieres entregar por partes</h3>
+    <p>El estilo OST aparece en Ajustes en cuanto existe lo mínimo: <b>una pieza de menú, un sector completo con sus 4 capas, un Núcleo y los resultados</b>. Lo que falte se cubre con otra pieza tuya (la tienda, la estación o el escáner con el menú; un Núcleo con otro). Orden recomendado: un sector y su Núcleo primero, porque son lo que más se oye y lo que más fija el sonido del juego.</p>
+  </div>
+</section>
+
+<section>
+  <h2>3. Formato y sonoridad</h2>
+  <table>
+    <thead><tr><th>Qué</th><th>Valor</th><th>Por qué</th></tr></thead>
+    <tbody>
+      <tr><td>Archivo maestro</td><td><b>WAV PCM, 48 kHz, 24 bits, estéreo</b></td><td>Nosotros lo convertimos a los formatos del navegador (Opus y AAC). No entregues MP3 ni archivos ya comprimidos</td></tr>
+      <tr><td>Sonoridad de las piezas</td><td><b>−16 LUFS integrados ±1</b></td><td>Medidos con todas las capas sonando (la intensidad máxima). Es el nivel del resto del juego y de los efectos</td></tr>
+      <tr><td>Sonoridad de los remates</td><td><b>−14 LUFS a corto plazo</b> en el golpe</td><td>Tienen que destacar sobre la música, que baja 8 dB mientras suenan</td></tr>
+      <tr><td>Picos</td><td><b>−1 dBTP como máximo</b> (true peak)</td><td>La compresión del navegador puede recortar si se roza 0 dB</td></tr>
+      <tr><td>Tempo</td><td><b>Fijo en toda la pieza</b>, compás declarado (4/4 si no dices otro)</td><td>El juego calcula los compases para los fundidos y para que las capas casen</td></tr>
+      <tr><td>Duración de un bucle</td><td><b>Compases enteros</b>, máximo <b>64 compases y 90 s</b></td><td>El navegador guarda en memoria cada capa descomprimida: 90 s por capa ya son unos 35 MB</td></tr>
+      <tr><td>Inicio</td><td>El primer tiempo del primer compás en la <b>muestra 0</b></td><td>Sin silencio delante: el bucle salta del último instante al primero</td></tr>
+      <tr><td>Piezas del menú</td><td>Hasta <b>3:30</b>, pueden tener final</td><td>Suenan en lista, una detrás de otra</td></tr>
+      <tr><td>Remates</td><td>Hasta <b>10 s</b> con su cola</td><td>Se oyen una vez, encima de la música</td></tr>
+    </tbody>
+  </table>
+  <div class="box warn">
+    <h3>Junto con los archivos, dinos de cada pieza</h3>
+    <p>Su <b>tempo</b> (bpm, con decimales si los tiene), su <b>compás</b>, cuántos <b>compases</b> dura el bucle y su <b>tonalidad</b>. Una línea por pieza en un documento basta (hay una plantilla en la sección 11).</p>
+  </div>
+</section>
+
+<section>
+  <h2>4. Bucles sin costura</h2>
+  <p>Todas las piezas salvo las del menú y los remates se repiten sin parar. El oyente no debe notar dónde empieza la vuelta.</p>
+  <h3>Cómo exportar un bucle</h3>
+  <ol>
+    <li>Compón el bucle con un número entero de compases, por ejemplo 32.</li>
+    <li>Las colas (reverberación, ecos, notas que se alargan) del final tienen que sonar <b>encima del principio</b>. Para eso, exporta <b>dos vueltas seguidas</b> y quédate con la segunda: empieza en el compás 33 y termina en el 64. Esa segunda vuelta ya lleva dentro la cola de la primera.</li>
+    <li>Corta exactamente en la muestra del primer tiempo, sin fundidos de entrada ni de salida.</li>
+    <li>Escucha el empalme en bucle durante varias vueltas, con auriculares.</li>
+  </ol>
+  <div class="fig">
+    <svg viewBox="0 0 600 120" role="img" aria-label="Exportar dos vueltas y quedarse con la segunda">
+      <rect x="20" y="30" width="270" height="44" rx="8" fill="#e9e6fb"/>
+      <rect x="290" y="30" width="270" height="44" rx="8" fill="#5a43d6"/>
+      <path d="M290 74 C 320 74, 340 60, 370 58 L 370 74 Z" fill="#9b86ff" opacity=".8"/>
+      <path d="M20 74 C 50 74, 70 60, 100 58 L 100 74 Z" fill="#c9c1f5"/>
+      <text x="155" y="57" text-anchor="middle" font-family="Fredoka" font-size="15" fill="#12133a">Vuelta 1 (se descarta)</text>
+      <text x="425" y="57" text-anchor="middle" font-family="Fredoka" font-size="15" fill="#ffffff" font-weight="600">Vuelta 2 (el archivo)</text>
+      <text x="330" y="96" font-family="Fredoka" font-size="12" fill="#4a4f7c">la cola de la vuelta 1 ya suena aquí</text>
+      <line x1="290" y1="18" x2="290" y2="86" stroke="#e8435a" stroke-width="2" stroke-dasharray="4 3"/>
+      <line x1="560" y1="18" x2="560" y2="86" stroke="#e8435a" stroke-width="2" stroke-dasharray="4 3"/>
+      <text x="290" y="13" text-anchor="middle" font-family="Fredoka" font-size="12" fill="#e8435a">muestra 0</text>
+      <text x="560" y="13" text-anchor="middle" font-family="Fredoka" font-size="12" fill="#e8435a">final exacto</text>
+    </svg>
+    <figcaption>La segunda vuelta empieza con la cola de la primera, así que al repetirse el empalme no se oye</figcaption>
+  </div>
+  <div class="box">
+    <h3>Una nota sobre el final</h3>
+    <p>No hace falta que la pieza «termine»: lo natural es que el último compás lleve de vuelta al primero (por ejemplo, con una dominante o un redoble que resuelve en el tiempo 1).</p>
+  </div>
+</section>
+
+<section>
+  <h2>5. Capas e intensidad</h2>
+  <p>Las piezas de los sectores, los Núcleos y el revelado del escáner se entregan en <b>capas</b>: varias pistas de la misma duración que arrancan a la vez y se oyen juntas. El juego sube o baja cada capa en algo más de un segundo, sin cortar nada.</p>
+  <h3>Sectores: 4 capas</h3>
+  <table>
+    <thead><tr><th>Capa</th><th>Archivo</th><th>Cuándo se oye</th><th>Qué suele llevar</th></tr></thead>
+    <tbody>
+      <tr><td><b>Base</b></td><td><code>-capa0</code></td><td>Siempre</td><td>Pulso, bajo, armonía: lo que hace reconocible el sector</td></tr>
+      <tr><td><b>Calma</b></td><td><code>-capa1</code></td><td>Solo en calma (primeras oleadas)</td><td>Texturas, una melodía tranquila, ambiente</td></tr>
+      <tr><td><b>Combate</b></td><td><code>-capa2</code></td><td>En combate y en peligro</td><td>Percusión completa, energía, el tema principal</td></tr>
+      <tr><td><b>Peligro</b></td><td><code>-capa3</code></td><td>Solo en peligro (poca vida o capas profundas)</td><td>Tensión: ostinatos, metales, disonancia, un tempo que parece correr</td></tr>
+    </tbody>
+  </table>
+  <div class="fig">
+    <svg viewBox="0 0 600 170" style="max-height:38mm" role="img" aria-label="Capas que entran y salen con la intensidad">
+      <text x="10" y="40" font-family="Fredoka" font-size="12" fill="#4a4f7c">Base</text>
+      <text x="10" y="74" font-family="Fredoka" font-size="12" fill="#4a4f7c">Calma</text>
+      <text x="10" y="108" font-family="Fredoka" font-size="12" fill="#4a4f7c">Combate</text>
+      <text x="10" y="142" font-family="Fredoka" font-size="12" fill="#4a4f7c">Peligro</text>
+      <rect x="80" y="28" width="500" height="18" rx="5" fill="#5a43d6"/>
+      <path d="M80 62 H 230 L 250 80 H 80 Z" fill="#17b07e"/>
+      <rect x="80" y="62" width="160" height="18" rx="5" fill="#17b07e"/>
+      <rect x="236" y="96" width="344" height="18" rx="5" fill="#ff9a3c"/>
+      <rect x="420" y="130" width="120" height="18" rx="5" fill="#e8435a"/>
+      <line x1="240" y1="18" x2="240" y2="160" stroke="#12133a" stroke-dasharray="3 3"/>
+      <line x1="420" y1="18" x2="420" y2="160" stroke="#12133a" stroke-dasharray="3 3"/>
+      <line x1="540" y1="18" x2="540" y2="160" stroke="#12133a" stroke-dasharray="3 3"/>
+      <text x="160" y="14" text-anchor="middle" font-family="Fredoka" font-size="12" fill="#17b07e" font-weight="600">calma</text>
+      <text x="330" y="14" text-anchor="middle" font-family="Fredoka" font-size="12" fill="#ff9a3c" font-weight="600">combate</text>
+      <text x="480" y="14" text-anchor="middle" font-family="Fredoka" font-size="12" fill="#e8435a" font-weight="600">peligro</text>
+      <text x="560" y="14" text-anchor="middle" font-family="Fredoka" font-size="12" fill="#ff9a3c" font-weight="600">combate</text>
+    </svg>
+    <figcaption>Una incursión típica: las capas entran y salen según lo que pasa, siempre alineadas</figcaption>
+  </div>
+  <div class="box warn">
+    <h3>Reglas de las capas</h3>
+    <ul>
+      <li>Todas las capas de una pieza: <b>mismo tempo, misma duración exacta</b> (al número de muestra) y mismo punto de inicio.</li>
+      <li>Cada combinación tiene que sonar completa: <b>base + calma</b>, <b>base + combate</b> y <b>base + combate + peligro</b>.</li>
+      <li>Exporta cada capa con sus propios efectos (la reverberación de la percusión va en la capa de combate, no en la base).</li>
+      <li>La sonoridad de −16 LUFS se mide con <b>base + combate + peligro</b> sonando a la vez.</li>
+    </ul>
+  </div>
+  <div class="grid2">
+    <div>
+      <h3>Núcleos: 2 capas</h3>
+      <p><code>-capa0</code> suena durante todo el combate; <code>-capa3</code> entra cuando el Núcleo pasa a sus fases finales (por debajo del 60 % de vida) y le da más rabia.</p>
+    </div>
+    <div>
+      <h3>Revelado del escáner: 4 capas (+1)</h3>
+      <p><code>base</code> siempre; <code>rara</code>, <code>epica</code>, <code>legendaria</code> y la opcional <code>mitica</code> entran con la primera carta de su rareza. Bucle de 20 a 40 s.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>6. Transiciones entre piezas</h2>
+  <p>Al cambiar de contexto, el juego <b>espera al siguiente compás</b> de la pieza que suena (como mucho 1,5 s) y hace un <b>fundido cruzado</b> de 1 a 2 s con la nueva, que entra desde su principio. Entre la tienda y el mercado no hay cambio: siguen con la misma pista.</p>
+  <table>
+    <thead><tr><th>Momento</th><th>Qué hace la música</th></tr></thead>
+    <tbody>
+      <tr><td>Menú, tienda, estación, escáner, sala</td><td>Fundido cruzado en el compás entre sus piezas</td></tr>
+      <tr><td>Empieza una incursión</td><td>Entra el sector en calma (base + calma)</td></tr>
+      <tr><td>Sube la tensión</td><td>Las capas cambian de volumen; la pieza no se corta</td></tr>
+      <tr><td>Aparece el Núcleo</td><td>Fundido en el compás del sector al tema del Núcleo</td></tr>
+      <tr><td>El Núcleo cae (5 a 9 s de espectáculo)</td><td>El tema del Núcleo baja, suena <b>Núcleo cayendo</b> y, en el estallido final, <b>Núcleo derrotado</b>; después vuelve el sector en combate</td></tr>
+      <tr><td>Subes de capa</td><td>Suena el remate <b>capa</b> sobre la música, que baja un momento</td></tr>
+      <tr><td>Extraes o caes</td><td>La música se apaga, suena su remate y entra la pieza de resultados</td></tr>
+    </tbody>
+  </table>
+  <div class="box good">
+    <h3>Tonalidades que se dan la mano</h3>
+    <p>Para que el paso del sector a su Núcleo suene natural, escribe el tema de cada Núcleo en una tonalidad cercana a la de su sector (la misma, la relativa, la dominante o la subdominante) y en un tempo igual o algo más rápido. Las piezas del menú, la tienda, la estación y el escáner conviene que compartan una familia tonal tranquila. Es una recomendación: si una ruptura sirve a la música, adelante.</p>
+  </div>
+</section>
+
+<section>
+  <h2>7. Remates (stingers)</h2>
+  <p>Suenan una vez, por encima de la pieza, que baja 8 dB mientras tanto (150 ms para bajar y 400 ms para volver). Con el estilo OST, los remates sintetizados del juego se apagan y suenan solo los tuyos.</p>
+  <table>
+    <thead><tr><th>Remate</th><th>Cuándo</th><th>Duración</th><th>Notas</th></tr></thead>
+    <tbody>
+      <tr><td><b>Capa</b></td><td>Al bajar a una capa más profunda del sector</td><td>2–4 s</td><td>Aviso de que todo se endurece: grave, breve, sin resolver del todo</td></tr>
+      <tr><td><b>Extracción</b></td><td>La sonda despega con su botín</td><td>3–6 s</td><td>Alivio y triunfo; puede resolver en mayor</td></tr>
+      <tr><td><b>Sonda caída</b></td><td>Pierdes la incursión</td><td>3–6 s</td><td>Derrota sin dramatismo excesivo: el jugador lo oirá muchas veces</td></tr>
+      <tr><td><b>Núcleo cayendo</b></td><td>Durante la caída del Núcleo</td><td>10 s</td><td>Un crescendo que sube sin parar. <b>Se corta en cualquier punto</b> (entre los 5 y los 9 s) con un fundido corto, porque la duración del espectáculo se ajusta desde el panel. Que no tenga un clímax antes del segundo 9</td></tr>
+      <tr><td><b>Núcleo derrotado</b></td><td>El estallido final del Núcleo</td><td>4–8 s</td><td>Impacto fuerte en el primer instante y una resolución luminosa y larga</td></tr>
+    </tbody>
+  </table>
+  <p>Escríbelos en una tonalidad que funcione sobre cualquier sector (por ejemplo, centrados en un acorde sin tercera o en un golpe de percusión con una cola tonal suave), o dinos que prefieres un juego por sector y lo hablamos.</p>
+</section>
+
+<section>
+  <h2>8. El carácter de cada pieza</h2>
+  <p>El mundo del juego: la Nebulosa era un cielo de galaxias que cantaban en luz hasta que una señal, <b>la Estática</b>, empezó a corromperlas. El jugador opera una estación medio en ruinas con <b>PERKINS</b>, una IA de humor seco que vive en una máquina de braille, y manda sondas a rescatar galaxias. El tono general: <b>asombro y melancolía espacial</b> en la estación, <b>acción con pulso</b> en las incursiones, y una pizca de humor. Referencias de partida, no obligatorias: el pixel art de 16 bits, la electrónica cálida, los sintetizadores analógicos con orquesta ligera.</p>
+  <table>
+    <thead><tr><th>Pieza</th><th>Carácter</th><th>Tempo y modo de hoy (orientativo)</th></tr></thead>
+    <tbody>
+      <tr><td><b>Menú</b> (4)</td><td>Calma amplia, observatorio de noche, nostalgia. Cuatro colores distintos para que la lista no canse</td><td>66–74 bpm; lidio, dórico, jónico, mixolidio</td></tr>
+      <tr><td><b>Tienda y mercado</b></td><td>Animada y amable, un bazar entre estrellas; un poco de swing</td><td>Libre</td></tr>
+      <tr><td><b>Estación y laboratorio</b></td><td>Máquinas que zumban, trabajo tranquilo, curiosidad</td><td>Libre</td></tr>
+      <tr><td><b>Escáner</b></td><td>Expectación, el instante antes de abrir un regalo</td><td>Libre</td></tr>
+      <tr><td><b>Sala de incursión</b></td><td>Cuenta atrás, preparación, compañeros que se reúnen</td><td>Libre</td></tr>
+      <tr><td><b>Nebulosa Exterior</b></td><td>El primer sector: gas rosado, enjambres de ácaros. Aventura que empieza</td><td>94 bpm, mi dórico</td></tr>
+      <tr><td><b>Anillos de Escarcha</b></td><td>Hielo y lentitud: la Estática ralentiza hasta la luz. Cristal, campanas, frío</td><td>88 bpm, eólico</td></tr>
+      <tr><td><b>Arrecife Hueco</b></td><td>Coral vaciado que ahora dispara: acuático, orgánico, burbujas con mala intención</td><td>100 bpm, mixolidio</td></tr>
+      <tr><td><b>Forja Rota</b></td><td>Una fundición de estrellas que sigue trabajando sola: metal, martillos, industrial</td><td>104 bpm, frigio</td></tr>
+      <tr><td><b>Fisura de la Señal</b></td><td>Una grieta en el cielo que repite algo: glitch, ecos, un patrón que casi se entiende</td><td>108 bpm, menor armónico</td></tr>
+      <tr><td><b>La Colmena Rota</b></td><td>Enjambre sin reina y con hambre: frenético, zumbidos</td><td>Cerca de la Nebulosa</td></tr>
+      <tr><td><b>La Madre Glaciar</b></td><td>Congela el tiempo para proteger lo que incuba: solemne, gélida, maternal y terrible</td><td>Cerca de Escarcha</td></tr>
+      <tr><td><b>La Anémona Rey</b></td><td>Antes filtraba la luz, ahora la bebe: hipnótica, ondulante</td><td>Cerca del Arrecife</td></tr>
+      <tr><td><b>El Yunque</b></td><td>La máquina que daba forma a las estrellas y sigue golpeando: rítmica, implacable</td><td>Cerca de la Forja</td></tr>
+      <tr><td><b>La Señal</b></td><td>No ataca, emite: quien la escucha demasiado empieza a entenderla. Inquietante, casi bella</td><td>Cerca de la Fisura</td></tr>
+      <tr><td><b>El Eco Profundo</b></td><td>Aparece en lo más hondo de cualquier sector y repite los movimientos de las sondas que perdió: abismal, espejos, la pieza más oscura</td><td>Libre (suena en todos los sectores)</td></tr>
+      <tr><td><b>Resultados</b></td><td>Extraer: respiro, recuento del botín. Caer: derrota serena, ganas de volver</td><td>Lentos</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>9. Nombres y carpetas</h2>
+  <p>Entrega una carpeta <code>ost</code> con estas subcarpetas y nombres, en minúsculas, sin tildes ni espacios. Todas las capas acaban en <code>-capaN</code>.</p>
+  <table>
+    <thead><tr><th>Carpeta</th><th>Archivos</th></tr></thead>
+    <tbody>
+      <tr><td><code>menu/</code></td><td><code>menu-1.wav</code> <code>menu-2.wav</code> <code>menu-3.wav</code> <code>menu-4.wav</code></td></tr>
+      <tr><td><code>tienda/</code></td><td><code>tienda.wav</code></td></tr>
+      <tr><td><code>estacion/</code></td><td><code>estacion.wav</code></td></tr>
+      <tr><td><code>escaner/</code></td><td><code>escaner.wav</code> <code>revelado-base.wav</code> <code>revelado-rara.wav</code> <code>revelado-epica.wav</code> <code>revelado-legendaria.wav</code> y, opcional, <code>revelado-mitica.wav</code></td></tr>
+      <tr><td><code>sala/</code></td><td><code>sala.wav</code></td></tr>
+      <tr><td><code>sectores/</code></td><td>Para cada sector <code>nebulosa</code> <code>hielo</code> <code>arrecife</code> <code>forja</code> <code>fisura</code>: <code>&lt;sector&gt;-capa0.wav</code> a <code>&lt;sector&gt;-capa3.wav</code></td></tr>
+      <tr><td><code>nucleos/</code></td><td>Para cada Núcleo <code>colmena</code> <code>glaciar</code> <code>anemona</code> <code>yunque</code> <code>senal</code> <code>eco</code>: <code>&lt;nucleo&gt;-capa0.wav</code> y <code>&lt;nucleo&gt;-capa3.wav</code></td></tr>
+      <tr><td><code>resultados/</code></td><td><code>extraccion.wav</code> <code>caida.wav</code></td></tr>
+      <tr><td><code>remates/</code></td><td><code>capa.wav</code> <code>extraccion.wav</code> <code>sonda-caida.wav</code> <code>nucleo-cayendo.wav</code> <code>nucleo-derrotado.wav</code></td></tr>
+    </tbody>
+  </table>
+  <p>Un ejemplo completo para el sector helado: <code>ost/sectores/hielo-capa0.wav</code>, <code>hielo-capa1.wav</code>, <code>hielo-capa2.wav</code>, <code>hielo-capa3.wav</code>, y su Núcleo <code>ost/nucleos/glaciar-capa0.wav</code> y <code>glaciar-capa3.wav</code>.</p>
+</section>
+
+<section>
+  <h2>10. Cómo probarlo</h2>
+  <p>El juego tiene una página de ensayo para administradores, <b>Administración › Música</b>, con una pestaña <b>OST</b>. Cuando subamos tus archivos podrás:</p>
+  <ul>
+    <li>ver la lista de lo que el juego espera y lo que falta;</li>
+    <li>tocar cualquier pieza o capa por separado;</li>
+    <li>forzar la intensidad (calma, combate, peligro) y las fases del Núcleo para oír los cambios de capas;</li>
+    <li>lanzar cada remate sobre la pieza que suena;</li>
+    <li>saltar a 5 s antes del final del bucle para escuchar el empalme;</li>
+    <li>ver un medidor de nivel.</li>
+  </ul>
+  <p>Antes de entregar, nosotros pasamos una comprobación automática: sonoridad, picos, que la duración de cada bucle sea un número entero de compases a su tempo y que todas las capas de una pieza midan lo mismo. Si algo no cuadra, te lo devolvemos con el detalle.</p>
+</section>
+
+<section>
+  <h2>11. Entrega y derechos</h2>
+  <ul>
+    <li><b>Cómo:</b> una carpeta comprimida o un enlace de descarga con la carpeta <code>ost</code> y un documento de texto con una línea por pieza.</li>
+    <li><b>Plantilla de la línea:</b> <code>sectores/hielo, 88 bpm, 4/4, 32 compases, do menor</code></li>
+    <li><b>Masters:</b> guarda tus proyectos y masters. En el juego solo publicamos las versiones comprimidas.</li>
+  </ul>
+  <div class="box warn">
+    <h3>Derechos de uso</h3>
+    <p>El código del juego es <b>público</b>: los archivos comprimidos de la música se podrán descargar desde el repositorio del juego, igual que cualquier sonido del juego. Antes de publicarla necesitamos por escrito una <b>licencia o cesión</b> que permita usar, comprimir, publicar y distribuir la música dentro del juego, en su web y en sus vídeos promocionales. No uses muestras ni loops de terceros que no permitan esto.</p>
+  </div>
+
+  <section class="flow">
+    <h2>12. Lista de comprobación</h2>
+    <ul class="check">
+      <li>Los 51 archivos (o la entrega parcial mínima) con los nombres y carpetas de la sección 9</li>
+      <li>WAV 48 kHz, 24 bits, estéreo</li>
+      <li>−16 LUFS integrados (con todas las capas), picos por debajo de −1 dBTP</li>
+      <li>Bucles en compases enteros, máximo 64 compases y 90 s, primer tiempo en la muestra 0</li>
+      <li>Colas del final dentro del principio (exportado en dos vueltas)</li>
+      <li>Todas las capas de cada pieza con la misma duración exacta</li>
+      <li>Cada combinación de capas suena completa</li>
+      <li>«Núcleo cayendo» se puede cortar entre los 5 y los 9 s</li>
+      <li>Remates con su cola, de 10 s como mucho</li>
+      <li>Documento con tempo, compás, compases y tonalidad de cada pieza</li>
+      <li>Licencia o cesión firmada</li>
+    </ul>
+  </section>
+</section>
+
+<script>
+{
+  const svg = document.getElementById('stars');
+  let s = 7, out = '';
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  for (let i = 0; i < 260; i++) {
+    const xv = r() * 210, yv = r() * 297, z = r() < 0.1 ? 0.7 : 0.35;
+    if ((yv > 84 && yv < 160 && xv < 190) || (yv > 250 && xv < 140) || (yv < 34 && xv < 90)) continue;
+    const x = xv.toFixed(2), y = yv.toFixed(2);
+    out += `<rect x="${x}" y="${y}" width="${z}" height="${z}" fill="${r() < 0.2 ? '#bfe3ff' : '#ffffff'}" opacity="${(0.3 + r() * 0.7).toFixed(2)}"/>`;
+  }
+  svg.innerHTML = out;
+}
+</script>
+</body>
+</html>

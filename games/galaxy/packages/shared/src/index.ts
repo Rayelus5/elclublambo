@@ -90,4 +90,6 @@ export * from './popups/index';
 export * from './api/popups';
 export * from './links';
 export * from './web/titles';
+export * from './web/ost-catalog';
+export * from './web/ost';
 export * from './device';

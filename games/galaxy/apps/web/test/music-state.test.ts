@@ -26,6 +26,11 @@ test('el Núcleo trae su pieza: el profundo la suya, los demás alternan por cap
   expect(runScene(mood({ phase: 'boss', layer: 4, boss: { phase: 1 } }), 'reef', true, false)).toMatchObject({ boss: { deep: true } });
 });
 
+test('el Núcleo dice de qué sector es: la OST toca el tema de ese sector', () => {
+  expect(runScene(mood({ phase: 'boss', layer: 1, boss: { phase: 1 } }), 'forge', false, false)).toMatchObject({ boss: { sector: 'forge' } });
+  expect(runScene(mood({ phase: 'fall', layer: 1 }), 'rift', false, false)).toMatchObject({ boss: { sector: 'rift' } });
+});
+
 test('mientras cae el Núcleo sigue su pieza, más baja, y al estallar vuelve la de la capa', () => {
   // Lote 1.1: the Núcleo is gone from the field during its fall, but its piece holds until it bursts.
   expect(runScene(mood({ phase: 'fall', layer: 1 }), 'reef', false, false)).toMatchObject({ boss: { deep: false, form: 1 }, intensity: 2, fall: true });

@@ -193,6 +193,25 @@ test('la portada enseña el capítulo de la temporada abierta, o el último', ()
   expect(currentChapter({ ...fresh, seasons: [season('season-1', false), season('season-2', true)] }, extra)?.id).toBe('chapter-2');
 });
 
+// Season 3 «El Gran Frío» (lote 1.1, PR7; approved demo D0): its chapter opens when the season starts, and every
+// chapter's title is its own name with the season as a small tag («Temporada 3»), never «Temporada 1 · La Señal».
+test('el capítulo de la Temporada 3 se abre al empezar la temporada, y cada capítulo lleva la temporada en su etiqueta', () => {
+  const season = (id: string, current: boolean) => ({ id, name: id, startsAt: '2027-01-01T00:00:00.000Z', current, played: false });
+  const cold = CHAPTERS.find((c) => c.season === 'season-3')!;
+  expect(cold).toMatchObject({ id: 'chapter-3', slug: 'temporada-3', number: 3, title: 'El Gran Frío', biome: 'ice' });
+  expect(cold.open(fresh)).toBe(false);
+  expect(cold.open({ ...fresh, seasons: [season('season-3', true)] })).toBe(true);
+  expect(currentChapter({ ...fresh, seasons: [season('season-2', false), season('season-3', true)] })?.id).toBe('chapter-3');
+  expect(CHAPTERS.find((c) => c.season === 'season-1')!.title).toBe('La Señal');
+  for (const c of CHAPTERS) {
+    expect(c.title, c.id).not.toMatch(/[·:—]|^Temporada/);
+    expect(c.radio ?? '', c.id).not.toMatch(/\.$/);
+  }
+  const entry = byId(codexEntries(), 'chapter-3');
+  expect(entry.tags).toContain(copy.codex.tags.season(3));
+  expect(entry.related).toEqual(expect.arrayContaining(['event-anomaly-frost-trail', 'sector-frost-rings']));
+});
+
 test('lo nuevo: la primera visita no marca nada y lo que se abre después sí, hasta leerlo', () => {
   const first = noteOpen(null, ['a', 'b'], 1000);
   expect(isNew(first, 'a')).toBe(false);

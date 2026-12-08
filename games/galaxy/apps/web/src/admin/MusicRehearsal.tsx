@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { audioBus } from '../audio/mixer';
 import { COMPOSITIONS } from '../audio/music/compositions';
 import { createEngine, type EngineState, type MusicEngine, type StingerKind } from '../audio/music/engine';
@@ -9,11 +10,13 @@ import { Segmented } from '../ui/Segmented';
 import { Select } from '../ui/Select';
 import { Slider } from '../ui/Slider';
 import { Switch } from '../ui/Switch';
+import { OstRehearsal } from './OstRehearsal';
 
 // The music Ensayo (plan «banda sonora», part A2; the owner directs the soundtrack as he did the scanner's cinema).
 // It plays any piece in any style with its own engine (the game's music waits in the panel), holds an intensity,
 // tries the level-up dim, the pause and the stingers, changes each instrument's level and the seed, says what is
-// playing (piece, section, bar, loop, voices) and copies the settings as JSON to hand over.
+// playing (piece, section, bar, loop, voices) and copies the settings as JSON to hand over. Its second tab, always
+// there (lote 1.1, PR13), rehearses the OST: the composer's files, piece by piece and layer by layer (OstRehearsal).
 
 const t = copy.admin.music;
 const PIECES = COMPOSITIONS.map((c) => ({ value: c.id, label: `${c.name} (${t.groups[c.group]})` }));
@@ -26,7 +29,64 @@ function seedNow(): number {
   }
 }
 
+const TABS = [
+  { tab: 'generated', slug: null },
+  { tab: 'ost', slug: 'ost' },
+] as const;
+type Tab = (typeof TABS)[number]['tab'];
+
+/** The music Ensayo: the generated music, and the OST (`?pestana=ost`). */
 export function MusicRehearsal() {
+  const ids = useId();
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get('pestana') === 'ost' ? 'ost' : 'generated';
+  const choose = (next: Tab) =>
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        const slug = TABS.find((x) => x.tab === next)!.slug;
+        if (slug) q.set('pestana', slug);
+        else q.delete('pestana');
+        return q;
+      },
+      { replace: true },
+    );
+  // WAI-ARIA tabs: the arrows, Home and End move between them (and choose), Tab leaves for the panel.
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const at = TABS.findIndex((x) => x.tab === tab);
+    const to = e.key === 'ArrowRight' ? (at + 1) % TABS.length : e.key === 'ArrowLeft' ? (at - 1 + TABS.length) % TABS.length : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    choose(TABS[to]!.tab);
+    document.getElementById(`${ids}-${TABS[to]!.tab}`)?.focus();
+  };
+  return (
+    <section className="admin-page rehearsal music-rehearsal">
+      <h1>{t.title}</h1>
+      <div className="tabs admin-tabs" role="tablist" aria-label={t.tabs} onKeyDown={onKey}>
+        {TABS.map((x) => (
+          <button
+            key={x.tab}
+            id={`${ids}-${x.tab}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === x.tab}
+            aria-controls={`${ids}-panel`}
+            tabIndex={tab === x.tab ? 0 : -1}
+            onClick={() => choose(x.tab)}
+          >
+            {t.tab[x.tab]}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`${ids}-panel`} aria-labelledby={`${ids}-${tab}`} className="music-tab">
+        {tab === 'ost' ? <OstRehearsal /> : <GeneratedRehearsal />}
+      </div>
+    </section>
+  );
+}
+
+function GeneratedRehearsal() {
   const ids = useId();
   const [style, setStyle] = useState<MusicStyleId>('ambient');
   const [piece, setPiece] = useState(PIECES[0]!.value);
@@ -77,8 +137,7 @@ export function MusicRehearsal() {
   const settings = JSON.stringify({ estilo: style, pieza: piece, intensidad: intensity, semilla: seed, mezcla: mix }, null, 2);
 
   return (
-    <section className="admin-page rehearsal music-rehearsal">
-      <h1>{t.title}</h1>
+    <>
       <p className="panel-note">{t.intro}</p>
       <div className="lip panel rehearsal-panel">
         <div className="rehearsal-grid">
@@ -154,6 +213,6 @@ export function MusicRehearsal() {
             : t.idle}
         </p>
       </div>
-    </section>
+    </>
   );
 }

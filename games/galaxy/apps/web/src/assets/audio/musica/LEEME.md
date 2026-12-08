@@ -48,6 +48,10 @@ Por ejemplo: `propia/sector-hielo-capa0.ogg`, `propia/sector-hielo-capa2.ogg`.
 - **Capas:** todas las de una pieza con el mismo tempo y la misma duración, para que sigan alineadas.
 - **Sonoridad:** unos **−16 LUFS**, con picos por debajo de **−1 dBTP**, para que no salte frente a la generada.
 
+## La OST
+
+La carpeta `ost/` es otra cosa: la banda sonora original que entrega un compositor, con sus propios nombres y su `pistas.json`, que suena como el estilo «OST» de Ajustes en cuanto está el mínimo. No sigue las reglas de esta página: mira la guía del compositor (`docs/ost/guia-compositor.html`) y `docs/CONTENIDO.md`, apartado B13. Las piezas de estas carpetas no la tocan, ni ella a ellas.
+
 ## Cómo se publica
 
 Los archivos se encuentran al compilar el juego: se suben al repositorio y se despliegan como cualquier cambio, y salen con un nombre único y caché larga. Un nombre mal escrito no rompe nada: simplemente no se usa.

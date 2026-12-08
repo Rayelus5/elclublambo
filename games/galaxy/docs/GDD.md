@@ -981,6 +981,7 @@ Todo parámetro del juego vive en **configuración versionada en base de datos**
 
 - Sintetizado con WebAudio y un planificador anticipado.
 - **Música adaptativa y generativa** (plan «banda sonora», a petición del propietario): 13 composiciones (4 del menú que se turnan, una por bioma de sector, 3 de Núcleo y la de resultados) que cada estilo toca a su manera (Ambiente espacial por defecto; Lo-fi espacial y Synthwave suave), con capas por intensidad, remates y variación con semilla en cada vuelta. Un archivo en `apps/web/src/assets/audio/musica/` sustituye a una pieza (ver su `LEEME.md`).
+- **Banda sonora original (OST)** (lote 1.1): un compositor la entrega con la guía `docs/ost/guia-compositor.html` (51 archivos: 4 piezas de menú, una por pantalla, los 5 sectores en 4 capas, los 6 Núcleos en 2, los resultados y 5 remates). Es un estilo más de Ajustes en cuanto está el mínimo; mientras tanto, nada cambia (DESIGN_SYSTEM §8 quinquagies quinquies, CONTENIDO B13).
 - **Efectos del gachapón** que escalan con la rareza.
 - **Sello sonoro:** el clac de la máquina Perkins.
 

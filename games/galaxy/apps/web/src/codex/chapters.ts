@@ -34,12 +34,27 @@ export const CHAPTERS: readonly SeasonChapter[] = [
     slug: 'temporada-1',
     season: 'season-1',
     number: 1,
-    title: 'Temporada 1 · La Señal',
+    // The season goes in the small tag («Temporada 1»), not in the title (lote 1.1, PR7).
+    title: 'La Señal',
     text: 'La Señal está en braille. Está mal transcrita, como si alguien la hubiera copiado con prisa hace muchísimo tiempo. PERKINS es capaz de leer una parte. La parte que lee es su propio número de serie.',
     hint: 'Se abre al purgar el Núcleo de la Fisura de la Señal',
     open: (p) => (p.sectors['signal-rift']?.bossKills ?? 0) > 0,
     biome: 'rift',
     related: ['sector-signal-rift', 'core-signal', 'chronicle-11'],
+  },
+  // Season 3 «El Gran Frío» (lote 1.1, PR7; docs/LORE.md §9; the text of the approved demo D0). Season 2 told no chapter.
+  {
+    id: 'chapter-3',
+    slug: 'temporada-3',
+    season: 'season-3',
+    number: 3,
+    title: 'El Gran Frío',
+    text: 'Los Anillos de Escarcha han dejado de cantar. El frío ya no se queda en su sector: avanza por la Nebulosa capa a capa, y lo que toca se queda quieto. Las estaciones del borde informan de escarcha en los receptores. PERKINS ha bajado la calefacción sin que nadie se lo pida.',
+    hint: 'Se abre al empezar la Temporada 3',
+    open: seasonStarted('season-3'),
+    radio: 'He bajado la calefacción. No preguntes por qué. Pregunta qué viene detrás del frío',
+    biome: 'ice',
+    related: ['event-anomaly-frost-trail', 'sector-frost-rings', 'core-glacier', 'beast-narwhal', 'beast-floe'],
   },
 ];
 

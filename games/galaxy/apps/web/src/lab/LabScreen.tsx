@@ -13,6 +13,7 @@ import { Dialog } from '../ui/Dialog';
 import { useReducedMotion } from '../ui/motion';
 import { LabBoard } from './board/LabBoard';
 import { Redshift, useRedshiftShown } from './Redshift';
+import { useMusicScene } from '../audio/music';
 
 // The Laboratorio (GDD §10.6, DESIGN_SYSTEM §8 octies): a lab blueprint with four branches, each a tree: a node's item
 // holds the list of the nodes it opens. Each node says
@@ -130,6 +131,8 @@ function NodeItem(props: { node: LabNodeView; kids: Map<string, LabNodeView[]>; 
 }
 
 export function LabScreen() {
+  // The lab plays the station's piece in the OST (lote 1.1).
+  useMusicScene({ kind: 'station' });
   const lab = useLab();
   const upgrade = useUpgradeLabNode();
   const reduced = useReducedMotion();

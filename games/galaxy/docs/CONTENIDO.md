@@ -2,7 +2,7 @@
 
 Cómo se añade y se cambia el contenido de Galaxy Survivor sin romper nada:
 - **Contenido de incursión** (parte A): armas, pasivas, reliquias, enemigos, Núcleos, sectores, sondas y anomalías.
-- **Operación en vivo** (parte B): temporadas, eventos, escáneres, potenciadores, misiones y logros.
+- **Operación en vivo** (parte B): temporadas, eventos, escáneres, potenciadores, misiones y logros, y las pistas de la OST (B13).
 - **Entrega y publicación** (parte C).
 
 Es la referencia común de las skills `.claude/skills/galaxy-*`. Las skills dicen los pasos de cada tipo de contenido; aquí están las reglas que valen para todos. Vale igual para cualquier IA o persona: si no usas skills, sigue esta guía y las tablas de `referencia.md` de cada skill.
@@ -351,6 +351,7 @@ Un id nunca se reutiliza ni cambia de significado:
 - `deep-scan` tiene que seguir en `gacha.banners`: el esquema no lo exige, pero `check-config` y el test sí.
 - Los avisos, la anomalía y los potenciadores van en el popup de Noticias, nunca sueltos por la pantalla.
 - **Notas de versión:** lo que se publica por configuración no pasa por un despliegue. Si el jugador lo nota (un evento, una temporada, armas o sectores nuevos), añade su cambio a la nota de versión en `packages/shared/src/notes/entries.ts` en el PR que prepara la carpeta, o pide al propietario que lo anuncie desde Administración, en Notas de versión, al publicar.
+- **Notas programadas** (lote 1.1, 2026-12-08): una nota con fecha futura (del código o del panel) llega con el despliegue pero los jugadores no la ven hasta las 00:00 de Madrid de ese día (`noteOut` en `notes/schema.ts`); el panel la marca «Programada». Así la nota de una temporada que empieza el día 1 va en el PR de su carpeta con esa fecha (la `27.01` de la Temporada 3). La portada (`apps/landing`) es HTML compilado: la enseña desde el primer despliegue a partir de ese día.
 
 ### B8. Temporada
 
@@ -414,7 +415,7 @@ Un id nunca se reutiliza ni cambia de significado:
 - El factor se guarda al empezar la incursión (`runs.sector_factor`): cambiarlo no toca las que están en marcha.
 - En la simulación, el botín en bruto por minuto sigue siendo el mismo en todos los sectores (±15 %, `calibration.test.ts`); la diferencia la pone el servidor al pagar.
 
-**Textos fijos:** «Temporada 1 · La Señal» en `codex/entries.ts` y «Beta Abierta» en `es.ts`.
+**Textos fijos:** el capítulo de cada temporada en la Crónica del Códice (`codex/chapters.ts`, ligado por el id de la temporada: título propio, como «El Gran Frío», y la etiqueta «Temporada 3»; se abre al empezar, `seasonStarted`), su capítulo en `docs/LORE.md` y «Beta Abierta» en `es.ts`.
 
 **El núcleo de temporada del laboratorio** (el `lab` de la ficha; antes `lab.season`) es un segundo árbol, aparte del permanente (`lab.nodes`). El árbol permanente nuevo tiene que caber con el de cada temporada que aún corre:
 - Sus niveles se guardan por `season.id` (`galaxy.lab_season_nodes`). Con un id nuevo empieza vacío, y entre temporadas ni se ve ni da nada.
@@ -552,6 +553,19 @@ Las galaxias se hacen al recogerlas, cada jugador las suyas, y la misma recogida
 - **Las cuentas nuevas** también la ven mientras dure, salvo que el público sea un segmento con fechas de alta.
 - **Los resultados** se leen en su página (`/admin/encuestas/<id>/resultados`). Los textos, con el nombre de quien los escribió, solo los ven los admins. «Exportar CSV» baja una fila por respuesta.
 - **Nunca se prueba con cuentas nuevas en PRE.** Se prueba con un segmento de nombres del equipo, con el OK del propietario.
+
+### B13. La OST: añadir las pistas del compositor
+
+La banda sonora original vive en `apps/web/src/assets/audio/musica/ost/<contexto>/<nombre>.{ogg,m4a}`, con los nombres de la guía (`docs/ost/guia-compositor.html`, sección 9), y su `pistas.json` dice el tempo, el compás, los compases, el punto de bucle y un ajuste de ganancia de cada archivo. No es configuración viva: entra con un PR, como el código.
+
+1. **Comprueba los masters** (WAV, 48 kHz, 24 bits, estéreo, en una carpeta con las mismas subcarpetas): `node games/galaxy/scripts/ost-check.mjs <carpeta de masters>`. Mide la duración frente a sus compases, los límites (64 compases y 90 s por bucle, 3:30 el menú, 10 s un remate), que las capas duren lo mismo, la sonoridad de cada pieza con todas sus capas (−16 LUFS ± 1; −14 a corto plazo en el golpe de un remate) y el pico real (−1 dBTP). Necesita ffmpeg; sin él, avisa y no sigue.
+2. **Rellena `pistas.json`**, una entrada por archivo con su id (`"sectores/hielo-capa0": { "bpm": 96, "compases": 32 }`); las capas de una pieza comparten tempo, compás, compases y bucle. Sin BOM (no lo guardes desde PowerShell).
+3. **Codifica:** `node games/galaxy/scripts/ost-encode.mjs <carpeta de masters>` escribe el `.ogg` (Opus 128 kb/s) y el `.m4a` (AAC 160 kb/s) de cada uno en la carpeta del juego, y se niega si un nombre no es de la guía. Los WAV nunca entran en el repo (los ignora su `.gitignore`).
+4. **Vuelve a comprobar** lo codificado (`node games/galaxy/scripts/ost-check.mjs`, sin carpeta) y pasa `apps/web/test/ost-manifest.test.ts`, que exige que archivos y entradas casen en los dos sentidos.
+5. **Escucha** cada pieza en `/admin/musica?pestana=ost`: las capas por intensidad, cada empalme con «Saltar al empalme», los remates y la caída; mira el nivel. En cuanto esté el mínimo, Ajustes ofrece el estilo «OST».
+6. **PR** a `develop`. La primera entrega con el estilo ya disponible lleva su nota de versión.
+
+**Derechos:** el repo es público; solo entra música con los derechos cedidos por escrito.
 
 ## C. Entrega y publicación
 
