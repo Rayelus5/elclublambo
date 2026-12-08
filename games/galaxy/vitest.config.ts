@@ -68,8 +68,12 @@ export default defineConfig({
           browser: {
             enabled: true,
             // Software WebGL (SwiftShader) everywhere: CI runners have no GPU, and the same renderer locally keeps
-            // the image comparison with the Python PNGs reproducible.
-            provider: playwright({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } }),
+            // the image comparison with the Python PNGs reproducible. The page itself is composited without it
+            // (`--disable-gpu-compositing`, as Chrome does on a computer without a GPU): otherwise every CSS animation,
+            // card and canvas of every page of a shard was painted through that one software GPU, which then froze the
+            // pages beside it for whole seconds (a click waiting a minute for two frames). On a shard it cut the GPU
+            // process's work by two thirds and its time by half; WebGL still draws with SwiftShader.
+            provider: playwright({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-compositing'] } }),
             headless: true,
             instances: [{ browser: 'chromium' }],
           },
