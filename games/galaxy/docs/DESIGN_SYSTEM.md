@@ -1356,11 +1356,11 @@ Una tarjeta lista para recoger lleva un borde Solar, y una ya recogida se atenú
 
 ## 8 septvicies. Códice
 
-Una enciclopedia del juego (1.1, C1 y C2; demo D0 aprobada). Estilos en `apps/web/src/styles/codex.css`, todo con el prefijo `cx-`; el Arsenal y las Sondas, en `codex-arsenal.css` (`cx-ars-`, `cx-son-`).
+Una enciclopedia del juego (1.1, C1, C2 y C3; demo D0 aprobada). Estilos en `apps/web/src/styles/codex.css`, todo con el prefijo `cx-`; el Arsenal y las Sondas, en `codex-arsenal.css` (`cx-ars-`, `cx-son-`); Galaxias y reliquias y Sucesos, en `codex-galaxias.css` (`cx-gal-`, `cx-suc-`).
 
 **Direcciones**, desde la sala Archivo. Todas se pueden abrir directamente y «Volver» dice adónde va:
 - `/codice`: la portada;
-- `/codice/:seccion`: una sección (`cronica`, `sectores`, `nucleos`, `bestiario`, `arsenal`, `sondas`, `fragmentos`);
+- `/codice/:seccion`: una sección (`cronica`, `sectores`, `nucleos`, `bestiario`, `arsenal`, `sondas`, `galaxias`, `sucesos`, `fragmentos`);
 - `/codice/:seccion/:id`: un registro (el id del contenido, o `registro-N`, `temporada-N`, `fragmento-N`; una pasiva cuyo id ya tiene un arma, `pasiva-<id>`);
 - `?q=` guarda la búsqueda.
 
@@ -1399,6 +1399,17 @@ Una enciclopedia del juego (1.1, C1 y C2; demo D0 aprobada). Estilos en `apps/we
 - La escena es la sonda volando entre estrellas y girando por sus ocho direcciones (los dibujos de la arena), con su llama.
 - Bloques: «Su rasgo» en una tarjeta Solar con sus números, «Su arma» con sus variantes (comprobado o candado según el nivel de tu sonda), «Sus aspectos» (las que tienes en color; las demás en silueta, sin nombre, con de dónde salen) y «Cómo se consigue» con su nivel.
 
+**Galaxias y reliquias** (C3): rarezas, acabados, fenómenos, familias, núcleos y conjuntos, con un chip por grupo.
+- Rarezas, familias, núcleos y conjuntos están siempre abiertos; un fenómeno o un acabado, al conseguirlo (el álbum del Catálogo; sin él, siguen cerrados).
+- El arte son cartas de verdad (`GalaxyCard`) de semillas de muestra fijas (`codex/samples.ts`; un test comprueba que cada una sigue teniendo su rasgo); un conjunto abre dos o tres en abanico. Cerrado, dorsos de carta sin color.
+- La cabecera: un cielo estrellado en el color de su rareza y la carta grande a la derecha, que se inclina con el ratón.
+- Bloques: «Según la rareza» con una barra por rareza en su color y la de la página marcada, «Cómo se usa» en Terminal, lo que cambia según la galaxia, «De qué sale la potencia» y «Todos los …» con los registros de su grupo.
+
+**Sucesos de incursión** (C3): los sucesos, el satélite, la baliza, la Estática que te alcanza y las anomalías de temporada.
+- Se abren jugando: cada suceso tras las incursiones que suele tardar en salir según sus pesos publicados, la baliza con el primer Núcleo, la Estática con la primera incursión, las anomalías al jugar una temporada. Una anomalía nueva del contenido sale sola, con sus consejos según sus valores.
+- El arte es su sprite o una escena propia de 64×44 (`codex/ui/scenes.ts`), animada; la cabecera, el cielo de su sector con la escena en grande.
+- Bloques: «Botín por capa» con el icono y el color de cada recurso, «Cuándo y dónde» (su parte de los sucesos, los sectores que lo prefieren con su nombre propio, sus franjas) y «Cómo combatirlo».
+
 **Teclado:**
 - las flechas pasan de tarjeta (Inicio y Fin, a los extremos);
 - en un registro, ← y → pasan al anterior y al siguiente abierto;
@@ -1408,7 +1419,7 @@ Una enciclopedia del juego (1.1, C1 y C2; demo D0 aprobada). Estilos en `apps/we
 
 **Nuevo:** lo que se abre después de la primera visita sale como «Nuevo» hasta que lees su página. Se guarda en el dispositivo, por cuenta.
 - Va por secciones: una sección que el dispositivo no había visto (el Arsenal y las Sondas al llegar C2) entra entera como conocida, sin llenar lo nuevo.
-- Las Sondas solo se apuntan cuando el hangar ha contestado, para que tus sondas no salgan como nuevas mientras carga.
+- Las Sondas solo se apuntan cuando el hangar ha contestado, y Galaxias y reliquias cuando ha contestado el álbum del Catálogo, para que tus sondas y lo que ya encontraste no salgan como nuevos mientras carga.
 
 **Movimiento:** solo se anima lo que está a la vista. Con movimiento reducido, todo queda quieto.
 

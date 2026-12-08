@@ -2,6 +2,7 @@ import type { CodexProgress, MeResponse } from '@galaxy/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useCatalogAlbum } from '../api/catalog';
 import { api } from '../api/client';
 import { useLiveContent } from '../api/content';
 import { useHangar } from '../api/runs';
@@ -10,8 +11,8 @@ import { copy } from '../copy/es';
 import { BackLink } from '../ui/BackLink';
 import { Icon } from '../ui/Icon';
 import { codexEntries } from './entries';
-import { CODEX_SECTIONS, sectionBySlug } from './sections';
 import type { CodexLive } from './model';
+import { CODEX_SECTIONS, sectionBySlug } from './sections';
 import { loadSeen, noteOpenBySection, noteRead, saveSeen, type SeenMarks } from './seen';
 import { useArtScale } from './ui/Art';
 import { CodexContext, type CodexData, type SectionView } from './ui/context';
@@ -42,13 +43,20 @@ export function CodexScreen() {
   // The hangar's probes (C2): which ones the account has, its progress towards the rest, their levels and skins.
   const liveSectors = hangar.data?.sectors;
   const liveProbes = hangar.data?.probes;
-  const live = useMemo<CodexLive>(() => ({ ...(liveSectors ? { sectors: liveSectors } : {}), ...(liveProbes ? { probes: liveProbes } : {}) }), [liveSectors, liveProbes]);
+  // The Catálogo's album (1.1, C3): the phenomena and finishes found open their records in Galaxias y reliquias.
+  const catalog = useCatalogAlbum();
+  const album = catalog.data;
+  const live = useMemo<CodexLive>(
+    () => ({ ...(liveSectors ? { sectors: liveSectors } : {}), ...(liveProbes ? { probes: liveProbes } : {}), ...(album ? { catalog: album } : {}) }),
+    [liveSectors, liveProbes, album],
+  );
   const entries = useMemo(() => codexEntries(content, live), [content, live]);
   const scale = useArtScale();
   const p = progress.data;
 
   // The «Nuevo» marks: what opened since the last visit on this device, read again whenever a record is read. A section
-  // that opens with live data (the Sondas) is only noted once that data arrived, or every probe you have would be «Nuevo».
+  // that opens with live data (the Sondas, Galaxias y reliquias with the Catálogo's album) is only noted once that data
+  // arrived, or every probe you have or phenomenon you found would be «Nuevo».
   const [now] = useState(() => Date.now());
   const [reads, setReads] = useState(0);
   const seen = useMemo(() => {

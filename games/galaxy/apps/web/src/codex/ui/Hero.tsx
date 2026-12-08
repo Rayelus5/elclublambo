@@ -13,7 +13,7 @@ import { onTick, useInView } from './ticker';
 // a record of the Archivo, its braille transcription typing itself. The title sits over its left side.
 
 const arts = new Map<BiomeId, Promise<BiomeImages>>();
-const artOf = (b: BiomeId) => {
+export const artOf = (b: BiomeId) => {
   let p = arts.get(b);
   if (!p) {
     p = loadBiomeArt(b);
@@ -25,7 +25,7 @@ const artOf = (b: BiomeId) => {
 const TONES = { terminal: '#45e3a6', nova: '#ff6b7a', ice: '#bfe3ff' } as const;
 
 /** The sector behind a hero: sky and spires bottom-aligned, the subject's gap at `gapX`. */
-function paintScene(x: Ctx, w: number, h: number, t: number, img: BiomeImages, biome: BiomeId, gapX: number): void {
+export function paintScene(x: Ctx, w: number, h: number, t: number, img: BiomeImages, biome: BiomeId, gapX: number): void {
   x.fillStyle = '#060a1e';
   x.fillRect(0, 0, w, h);
   const s = Math.max(1, Math.ceil(w / 960));
@@ -126,11 +126,12 @@ export function Hero({ art, kind, children }: { art: CodexArt; kind: 'core' | 'b
         if (!biome) paintBraille(x, w, h, reduced ? 999 : t, art.glyph, TONES[art.tone], !!art.noise, art.seed);
         return;
       }
-      if (art.kind === 'sector') return;
       if (art.kind === 'weapon' || art.kind === 'probe') {
         paintArsenalHero(x, w, h, t, art, scene);
         return;
       }
+      // A sector shows its sky alone; a galaxy's cards and an event's scene have their own heroes (art-galaxias.tsx).
+      if (art.kind !== 'sprite') return;
       const bob = reduced ? 0 : Math.round(Math.sin(t * 1.6) * 2);
       const sc = Math.min(fitScale(art.sprite, (w * 0.34) / 1, h * 0.62), kind === 'beast' ? 8 : 5);
       glow(x, subjectX, h * 0.5, Math.min(h, 220), '#bfe3ff', 0.22);
