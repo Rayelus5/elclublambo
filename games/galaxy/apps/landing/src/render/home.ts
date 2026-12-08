@@ -1,4 +1,4 @@
-import { RELEASE_NOTES, type ReleaseNote } from '@galaxy/shared';
+import type { ReleaseNote } from '@galaxy/shared';
 import GALAXIES from '../assets/galaxies/galaxies.json';
 import { SITE } from '../site';
 import type { Locale } from '../i18n/locales';
@@ -111,8 +111,9 @@ export function noteCards(all: readonly ReleaseNote[], version: (version: string
   return `<div class="notes${lone ? ' lone' : ''}">${cards}</div>`;
 }
 
-function news(d: Dict) {
-  return `<div class="txt">${heading(d.news, 'solar')}</div>${noteCards(RELEASE_NOTES, d.news.version)}`;
+/** «Novedades»: the newest notes out when the landing is built (one dated ahead waits for a build from its day). */
+function news(d: Dict, notes: readonly ReleaseNote[]) {
+  return `<div class="txt">${heading(d.news, 'solar')}</div>${noteCards(notes, d.news.version)}`;
 }
 
 function faq(d: Dict) {
@@ -170,7 +171,8 @@ function structuredData(l: Locale) {
   ];
 }
 
-export function homePage(l: Locale): string {
+/** The home page, with the release notes already out when it is built (`notesOut`). */
+export function homePage(l: Locale, notes: readonly ReleaseNote[]): string {
   const d = l.dict;
   const main = [
     route,
@@ -190,7 +192,7 @@ export function homePage(l: Locale): string {
     stop({ id: 'grupo', biome: '#3a58e0', anchor: 50 }, group(d)),
     stop({ id: 'comunidad', biome: '#7a2fa0', anchor: 5, center: true }, community(d)),
     stop({ id: 'historia', biome: '#0f6b52', anchor: 95, center: true }, lore(d)),
-    stop({ id: 'novedades', biome: '#3346b8', anchor: 5, center: true }, news(d)),
+    stop({ id: 'novedades', biome: '#3346b8', anchor: 5, center: true }, news(d, notes)),
     stop({ id: 'preguntas', biome: '#2a3a9a', anchor: 95, center: true }, faq(d)),
     final(l),
   ].join('\n');

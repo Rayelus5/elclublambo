@@ -39,6 +39,19 @@ test('la lista dice de dónde viene cada nota y si está oculta', async () => {
   expect(within(panel!).getByRole('button', { name: t.deleteOf('1.1') })).toBeInTheDocument();
 });
 
+// Scheduled notes (lote 1.1, PR7): one dated ahead is listed as scheduled, with the day the players start to read it.
+test('una nota con fecha futura sale como programada, con el día en que la verán los jugadores', async () => {
+  const ahead = { ...view.notes[0]!, id: 'v27-01-futura', version: '27.01', date: '2099-01-01', title: 'Futura' };
+  mockApi({ 'GET /galaxy/api/admin/notes': () => jsonResponse(200, { notes: [ahead, ...view.notes] }) });
+  open();
+  const table = await screen.findByRole('table', { name: t.tableTitle });
+  const [future, game] = within(table).getAllByRole('row').slice(1);
+  expect(within(future!).getByText(t.scheduled)).toHaveAttribute('title', t.scheduledHint('2099-01-01'));
+  expect(future).not.toHaveTextContent(t.visible);
+  expect(game).toHaveTextContent(t.visible);
+  expect(game).not.toHaveTextContent(t.scheduled);
+});
+
 test('«Nueva nota» crea la nota con sus cambios, con un id sacado de la versión y el título', async () => {
   let saved: unknown = null;
   const fetch = routes({

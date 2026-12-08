@@ -477,7 +477,10 @@ async function checkConfig(args: string[], deps: CliDeps): Promise<number> {
   }
   let candidate: ReturnType<typeof normalizeSeasonRecord> | null = null;
   if (record !== undefined) {
-    const issues = seasonRecordIssues(record, await seasonContext(config));
+    // The record is imported after the batch's keys are published (lote 1.1, PR7: Season 3 brings Escarcha in its
+    // content and its skins in its cosmetics), so it is checked over what they would leave live.
+    const batched = { get: async <K extends ConfigKey>(k: K): Promise<ConfigValue<K>> => (after[k] as ConfigValue<K> | undefined) ?? (await config.get(k)) };
+    const issues = seasonRecordIssues(record, await seasonContext(batched));
     if (issues.length > 0) {
       deps.out('La temporada no vale:');
       for (const i of issues) deps.out(`  ${i.path || '(raíz)'}: ${i.message}`);

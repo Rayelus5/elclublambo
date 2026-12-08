@@ -1050,7 +1050,7 @@ export const copy = {
     // «Notas de versión» in the panel (plan «notas de versión»).
     notes: {
       title: 'Notas de versión',
-      intro: 'Las notas del juego llegan con cada cambio. Aquí puedes añadir notas nuevas y corregir u ocultar las del juego sin desplegar. Los jugadores ven las visibles, de la versión más alta a la más baja',
+      intro: 'Las notas del juego llegan con cada cambio. Aquí puedes añadir notas nuevas y corregir u ocultar las del juego sin desplegar. Los jugadores ven las visibles, de la versión más alta a la más baja. Una nota con fecha futura queda programada y sale sola ese día a las 00:00 de Madrid',
       tableTitle: 'Notas de versión',
       create: 'Nueva nota',
       edit: 'Editar',
@@ -1069,6 +1069,8 @@ export const copy = {
       saving: 'Guardando',
       hidden: 'Oculta',
       visible: 'Visible',
+      scheduled: 'Programada',
+      scheduledHint: (day: string) => `Los jugadores la verán desde el ${day.split('-').reverse().join('/')} a las 00:00 de Madrid`,
       clash: 'Versión repetida',
       clashHint: 'Otra nota visible tiene esta versión. Cambia la del panel u oculta una de las dos',
       empty: 'No hay notas',
