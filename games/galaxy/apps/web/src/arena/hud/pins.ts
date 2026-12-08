@@ -5,7 +5,7 @@ import { copy } from '../../copy/es';
 import type { IconName } from '../../ui/Icon';
 import { eventName } from '../event-names';
 import type { StageView } from '../stage/camera';
-import { type Insets, NO_INSETS, pinLayout, type PinTarget } from '../stage/edge';
+import { createInsetsGlide, type Insets, pinLayout, type PinTarget } from '../stage/edge';
 import { teamTint } from '../stage/palette';
 
 // The world cards (plan del lote 1.1, PR2; DESIGN_SYSTEM §8 quinquies): the beacon, the satellite, the in-run events and
@@ -236,7 +236,8 @@ export function createWorldPins(): WorldPins {
   let host: HTMLElement | null = null;
   let entries = new Map<string, Entry>();
   let marks: readonly PinMark[] = [];
-  let insets: Insets = NO_INSETS;
+  // The HUD's bands: a panel coming or going (PERKINS's card above all) moves the cards there smoothly.
+  const insets = createInsetsGlide();
   const wasEdge = new Map<string, boolean>();
   const sizes = new WeakMap<Element, { w: number; h: number }>();
   const observed = new Set<Element>();
@@ -310,7 +311,7 @@ export function createWorldPins(): WorldPins {
       marks = m;
     },
     setInsets(i) {
-      insets = i;
+      insets.set(i);
     },
     frame(sim, alpha, view) {
       if (!host || entries.size === 0) return;
@@ -326,7 +327,7 @@ export function createWorldPins(): WorldPins {
         const size = (e.card && sizes.get(e.card)) || CARD;
         targets.push({ key: pt.key, sx: view.posX + pt.x * view.zoom, sy: view.posY + pt.y * view.zoom, dist: Math.hypot(pt.x - focus.x, pt.y - focus.y), w: size.w, h: size.h });
       }
-      const places = pinLayout({ width: view.w, height: view.h, bars: view.bars }, targets, wasEdge, insets);
+      const places = pinLayout({ width: view.w, height: view.h, bars: view.bars }, targets, wasEdge, insets.at(performance.now()));
       const placed = new Set<string>();
       for (const p of places) {
         placed.add(p.key);

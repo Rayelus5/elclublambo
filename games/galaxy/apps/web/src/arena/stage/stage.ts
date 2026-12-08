@@ -16,7 +16,7 @@ import type { ColorVisionMode } from '../../a11y/color-vision';
 import { BIOME_LOOK } from './biomes';
 import { CHUNK, terrainAt } from './terrain';
 import { mateMarkers } from './mates';
-import { type Insets, NO_INSETS } from './edge';
+import { createInsetsGlide, type Insets } from './edge';
 import { type Warning, warningFrom, warningProgress } from './warnings';
 import { drawCoreBeam, drawCoreWarning, isCoreWarning } from './core-attacks';
 import { type HitTone, hitboxShapes } from './hitboxes';
@@ -461,7 +461,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   const labelTexts: BitmapText[] = [];
   const tagTexts: BitmapText[] = [];
   const mateTexts: BitmapText[] = [];
-  let markerInsets: Insets = NO_INSETS;
+  // The HUD's bands for the teammates' arrows, gliding when a panel comes or goes (PERKINS's card, PR3 del lote 1.1).
+  const markerInsets = createInsetsGlide();
   /** Where the teammates were drawn this frame (their names go over them). */
   const tagAt: { i: number; x: number; y: number }[] = [];
   const pipPool = new SpritePool(enemies);
@@ -1652,7 +1653,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     mateArrows.clear();
     let g = 0;
     if (sim.coop) {
-      for (const m of mateMarkers(sim.probes, c, { width: w, height: h, bars: c.bars }, opts.me ?? opts.probe, markerInsets)) {
+      for (const m of mateMarkers(sim.probes, c, { width: w, height: h, bars: c.bars }, opts.me ?? opts.probe, markerInsets.at(performance.now()))) {
         const team = pal.team[m.index % pal.team.length]!;
         const tint = m.state === 'down' ? pal.danger : team;
         const alpha = m.state === 'away' ? 0.4 : m.state === 'down' && !opts.reduced ? 0.55 + 0.45 * Math.sin(clock * 10) : 1;
@@ -2025,7 +2026,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       opts.probe = probe;
     },
     setInsets(insets) {
-      markerInsets = insets;
+      markerInsets.set(insets);
     },
     setReduced(on) {
       opts.reduced = on;

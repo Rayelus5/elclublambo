@@ -16,6 +16,44 @@ export type EdgePoint = { x: number; y: number; angle: number; inside: boolean }
 
 export const NO_INSETS: Insets = Object.freeze({ top: 0, right: 0, bottom: 0, left: 0 });
 
+/** The HUD's bands as the cards and arrows at the edge see them: the first ones at once, then each change glides there. */
+export interface InsetsGlide {
+  /** Where the HUD's panels are now (measured with the HUD, ten times a second). */
+  set(insets: Insets): void;
+  /** The bands to lay out with at `now` (ms, any clock that only goes forward; every frame). */
+  at(now: number): Insets;
+}
+
+/**
+ * PR3 del lote 1.1: PERKINS's card comes and goes at the top centre and joins the top band while it shows, so the
+ * cards and arrows on that edge make room for it; they glide there (`ms`: the time constant) instead of jumping.
+ */
+export function createInsetsGlide(ms = 140): InsetsGlide {
+  let want: Insets = NO_INSETS;
+  let cur: Insets | null = null;
+  let last: number | null = null;
+  const sides = ['top', 'right', 'bottom', 'left'] as const;
+  return {
+    set(insets) {
+      want = insets;
+      cur ??= insets;
+    },
+    at(now) {
+      const dt = last === null ? 0 : Math.max(0, now - last);
+      last = now;
+      if (!cur) return want;
+      const k = 1 - Math.exp(-dt / ms);
+      const next = { ...cur };
+      for (const s of sides) {
+        const v = cur[s] + (want[s] - cur[s]) * k;
+        next[s] = Math.abs(want[s] - v) < 0.5 ? want[s] : v;
+      }
+      cur = next;
+      return cur;
+    },
+  };
+}
+
 /** The free field's box: inside the bars and the HUD's bands, `pad` in. */
 export function freeBox(field: Field, pad: number, insets: Insets = NO_INSETS): { x0: number; x1: number; y0: number; y1: number } {
   return {
