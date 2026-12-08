@@ -8,7 +8,7 @@ import { probeHeading, probeView } from '../sprites/rotate';
 import { BAYER, buildAtlas, ditherTexture, fbm, maskTexture } from './atlas';
 import { bossAnchor, bossScale } from './boss-scale';
 import { createEnvironment, hashSeed, OVERLAY_MAX } from './environment';
-import { baseZoom, type Camera, cameraFor, inView, zoomSteps } from './camera';
+import { baseZoom, type Camera, cameraFor, inView, type StageView, zoomSteps } from './camera';
 import { pickupAlpha } from './pickup-fade';
 import { createFx, reactionLabel } from './fx';
 import { stagePalette, type StagePalette } from './palette';
@@ -66,6 +66,11 @@ export interface Stage {
   feed(events: readonly SimEvent[], tick?: number): void;
   resize(w: number, h: number): void;
   camera(): Camera | null;
+  /**
+   * Where the last frame drew the world (plan del lote 1.1, PR2), shake and zoom glide included; null before the first.
+   * The same object every frame, updated in place: read it, don't keep it.
+   */
+  view(): Readonly<StageView> | null;
   /** The mouse wheel: `steps` whole steps closer (negative: farther), within the camera's limits; it glides there. */
   zoom(steps: number): void;
   /** How many steps closer than the base view it is set to now. */
@@ -494,6 +499,9 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   let last = performance.now();
   let clock = 0;
   let cam: Camera | null = null;
+  /** Where the last frame drew the world (the world cards read it right after the frame). */
+  const shown: StageView = { zoom: 1, posX: 0, posY: 0, w: 0, h: 0, camX: 0, camY: 0, bars: 0 };
+  let drawn = false;
   // The player's zoom: the steps asked for, and the value drawn now (it glides there in a few frames).
   let closer = Math.max(0, Math.round(opts.zoom ?? 0));
   let shownCloser = closer;
@@ -1954,6 +1962,15 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       const originY = Math.round(h / 2);
       world.scale.set(c.zoom);
       world.position.set(originX - Math.round(c.x * c.zoom) + shake.x, originY - Math.round(c.y * c.zoom) + shake.y);
+      shown.zoom = c.zoom;
+      shown.posX = world.position.x;
+      shown.posY = world.position.y;
+      shown.w = w;
+      shown.h = h;
+      shown.camX = c.x;
+      shown.camY = c.y;
+      shown.bars = c.bars;
+      drawn = true;
       for (const [layer, speed] of [
         [ground, 0.5],
         [nebula, 0.25],
@@ -1998,6 +2015,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       paintVeil();
     },
     camera: () => cam,
+    view: () => (drawn ? shown : null),
     zoom(steps) {
       closer += Math.round(steps);
       clampCloser();

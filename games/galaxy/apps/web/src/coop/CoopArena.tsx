@@ -2,14 +2,16 @@ import { COOP_SUM_EVERY, type CoopGate, type CoopRunStart, type CoopServerMessag
 import { CoopFeed, createSim, decodeLog, fromBase64, hudSnapshot, type HudSnapshot, relicVision, type Sim, type SimEvent, stateHash, step } from '@galaxy/sim';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddFriendButton } from '../social/AddFriendButton';
-import { hudInsets } from './hud-insets';
+import { measureHud } from './hud-insets';
 import { announceFor } from '../arena/announce';
 import { createNoticeQueue, noticesFor, type RunNotice as Notice } from '../arena/notices';
 import { RunNotice } from '../arena/hud/RunNotice';
 import { createBeaconClock, playEvents } from '../arena/arena-sfx';
 import { musicStinger, setMusicScene, startMusic } from '../audio/music';
 import { deepLayer, runScene } from '../audio/music/state';
-import { BeaconMarker, BossBar, EventMarkers } from '../arena/hud/Overlays';
+import { BossBar } from '../arena/hud/Overlays';
+import { createWorldPins, type PinCard, pinCards } from '../arena/hud/pins';
+import { WorldPins } from '../arena/hud/WorldPins';
 import { Hud } from '../arena/hud/Hud';
 import { PauseMenu } from '../arena/hud/PauseMenu';
 import { DASH_BUTTONS, dashWaits, emptyInput, mouseCode, pointerAngle, readInput } from '../arena/input';
@@ -17,7 +19,6 @@ import { actionOf, isAction } from '../settings/keybinds';
 import { createLockstep, type Lockstep } from '../arena/lockstep';
 import { arenaZoom, manualAim as storedAim, setManualAim } from '../arena/settings';
 import { useWheelZoom } from '../arena/zoom';
-import type { Camera } from '../arena/stage/camera';
 import { createStage, type Stage } from '../arena/stage/stage';
 import { retryDelay } from '../chat/useChatSocket';
 import { copy } from '../copy/es';
@@ -28,7 +29,7 @@ import { useReducedMotion } from '../ui/motion';
 import type { CoopMark } from '@galaxy/shared';
 import { CoopCards, LifeNotice, SpectateBar, spectateTarget, TeamPanel } from './CoopHud';
 import { CoopLoading, LOADING_FADE_MS, LOADING_MIN_MS, type LoadingStep } from './CoopLoading';
-import { CoopMarks, MARK_SHOW_MS, markFrom, MarkWheel, type ShownMark, toWorld } from './Marks';
+import { MARK_SHOW_MS, markFrom, MarkWheel, type ShownMark, toWorld } from './Marks';
 import { playMark } from './sfx';
 import { ReportDialog } from './ReportDialog';
 import { TeamResults, teamRows } from './TeamResults';
@@ -346,8 +347,10 @@ function CoopWorld({
   const runNotices = usePrefs((p) => p.runNotices);
   const [notices] = useState(createNoticeQueue);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [camera, setCamera] = useState<Camera | null>(null);
-  const [size, setSize] = useState({ w: 1280, h: 720 });
+  // The world cards (plan del lote 1.1, PR2): what they say with the HUD, where they sit every frame (pins.ts).
+  const [pins] = useState(createWorldPins);
+  const [cards, setCards] = useState<PinCard[]>([]);
+  useEffect(() => () => pins.destroy(), [pins]);
   const [menu, setMenu] = useState(false);
   // The menu open (over the running world): the dash keys belong to it then.
   const menuRef = useRef(false);
@@ -449,6 +452,7 @@ function CoopWorld({
           const tail = (now: number) => {
             if (disposed || now > until) return;
             stageRef.current?.render(sim, 1);
+            pins.frame(sim, 1, stageRef.current?.view() ?? null);
             clock.schedule(tail);
           };
           clock.schedule(tail);
@@ -456,7 +460,10 @@ function CoopWorld({
       },
       render: (alpha) => {
         sendInput();
-        stageRef.current?.render(sim, sim.status === 'running' ? alpha : 1);
+        const a = sim.status === 'running' ? alpha : 1;
+        const stage = stageRef.current;
+        stage?.render(sim, a);
+        pins.frame(sim, a, stage?.view() ?? null);
       },
     });
     loopRef.current = loop;
@@ -468,7 +475,6 @@ function CoopWorld({
       canvas.width = w;
       canvas.height = h;
       stageRef.current?.resize(w, h);
-      setSize({ w, h });
     };
     const biome = start.content.sectors.find((s) => s.id === start.sector)?.biome ?? 'nebula';
     void createStage(canvas, start.content, {
@@ -511,6 +517,32 @@ function CoopWorld({
   useEffect(() => stageRef.current?.setColorVision(colorVision), [colorVision]);
   useEffect(() => stageRef.current?.setProbeGlow(probeGlow), [probeGlow]);
 
+  // What the world cards say, measured from where the camera looks (a teammate's probe while I watch them). The quick
+  // marks are cards too: they are placed every frame like the rest, redrawn as they come and go, and the newest one is
+  // said aloud for screen readers. The marks and the palette are read through refs, so a change of either never restarts
+  // the HUD's loop below (nor its music).
+  const marksRef = useRef(marks);
+  const visionRef = useRef(colorVision);
+  useEffect(() => {
+    visionRef.current = colorVision;
+  }, [colorVision]);
+  const showCards = useCallback(() => {
+    const view = stageRef.current?.view();
+    setCards(pinCards({ sim, focus: view ? { x: view.camX, y: view.camY } : sim.probes[slot]!, marks: marksRef.current, players: start.players, me: slot, colorVision: visionRef.current }));
+  }, [sim, slot, start.players]);
+  const lastMark = useRef(0);
+  useEffect(() => {
+    marksRef.current = marks;
+    pins.setMarks(marks);
+    showCards();
+    const newest = marks.at(-1);
+    if (newest && newest.id > lastMark.current) {
+      lastMark.current = newest.id;
+      const who = newest.slot === slot ? copy.coop.arena.you : (start.players[newest.slot]?.username ?? '');
+      setAnnounce(copy.coop.marks.label(who, copy.coop.marks.kinds[newest.kind]));
+    }
+  }, [marks, pins, showCards, slot, start.players]);
+
   // The HUD a few times per second; friends see the layer.
   useEffect(() => {
     const id = setInterval(() => {
@@ -525,14 +557,15 @@ function CoopWorld({
         if (scene) setMusicScene(scene);
       }
       watch(spectateTarget(h, slot, watchingRef.current));
-      setCamera(stageRef.current?.camera() ?? null);
+      showCards();
       setBehind(loopRef.current?.behind() ?? 0);
-      // Where the HUD covers the arena: the teammates' arrows keep out of it (Nov plan A2 review).
+      // Where the HUD covers the arena: the teammates' arrows and the world cards keep out of it (Nov plan A2 review).
       const canvas = canvasRef.current;
       const box = canvas?.parentElement;
       if (canvas && box) {
-        const at = (sel: string) => box.querySelector(sel)?.getBoundingClientRect() ?? null;
-        stageRef.current?.setInsets(hudInsets(canvas.getBoundingClientRect(), { top: at('.hud-top'), team: at('.coop-team'), kit: at('.hud-kit'), cards: at('.coop-cards') }));
+        const insets = measureHud(box, canvas);
+        stageRef.current?.setInsets(insets);
+        pins.setInsets(insets);
       }
     }, HUD_EVERY_MS);
     if (!viewer) startMusic();
@@ -540,7 +573,7 @@ function CoopWorld({
       clearInterval(id);
       if (!viewer) setMusicScene({ kind: 'menu' });
     };
-  }, [sim, slot, watch, viewer, notices]);
+  }, [sim, slot, watch, viewer, notices, pins, showCards]);
   useEffect(() => {
     useLive.getState().setRun({ layer: hud.layer });
   }, [hud.layer]);
@@ -750,6 +783,7 @@ function CoopWorld({
   return (
     <div className={`arena coop-arena${reduced ? ' reduced' : ''}`}>
       <canvas ref={canvasRef} className="arena-canvas" aria-label={copy.arena.loading} />
+      <WorldPins pins={pins} cards={cards} />
       <Hud hud={hud} content={start.content} onPause={viewer ? undefined : () => setMenu(true)} announce={announce} />
       {viewer ? (
         <div className="coop-viewer">
@@ -779,9 +813,6 @@ function CoopWorld({
       <TeamPanel hud={hud} players={start.players} slot={slot} />
       {hud.boss && <BossBar boss={hud.boss} />}
       {runNotices ? <RunNotice notice={notice} /> : null}
-      {hud.beacon && <BeaconMarker beacon={hud.beacon} camera={camera} width={size.w} height={size.h} />}
-      <EventMarkers hud={hud} sector={sim.sector.id} camera={camera} width={size.w} height={size.h} />
-      <CoopMarks marks={marks} camera={camera} width={size.w} height={size.h} players={start.players} me={slot} />
       {wheel ? <MarkWheel at={wheel} choice={wheel.choice} /> : null}
       <LifeNotice hud={hud} downSeconds={start.rules.downSeconds} />
       {watching !== null && !ending ? <SpectateBar hud={hud} players={start.players} me={slot} watching={watching} onWatch={watch} /> : null}
