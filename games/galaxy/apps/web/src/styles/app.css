@@ -2787,6 +2787,13 @@
   .trade-closed .market-rows li { grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr); }
   .trade-status { padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 700; background: rgb(255 255 255 / .06); color: var(--color-ink-soft); }
   .trade-status.done { background: color-mix(in srgb, var(--color-terminal) 16%, transparent); color: var(--color-terminal); }
+  /* A galaxy of a trade or of the board opens its sheet (plan «lote 1.1», PR1): the card is the button, as in the
+     market; the sheet says which side of the deal it is on, in the solar of what is mine or the ice of the other's. */
+  .trade-see { cursor: zoom-in; }
+  .trade-see-side { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--color-panel-2); color: var(--color-ink); font-weight: 700; line-height: 1.35; box-shadow: inset 3px 0 0 var(--trade-see-tone); }
+  .trade-see-side[data-whose='mine'] { --trade-see-tone: var(--color-solar); }
+  .trade-see-side[data-whose='theirs'] { --trade-see-tone: var(--color-ice); }
+  .trade-see-side .ico { flex: none; font-size: 20px; color: var(--trade-see-tone); }
   .profile-actions { display: flex; flex-wrap: wrap; gap: 10px; }
   /* How notices reach me (real-time notices plan): a bell, «Avisos» and its dropdown; in the privacy tab, with a hint. */
   .profile-actions { align-items: center; }
@@ -5324,13 +5331,12 @@
   .lobby-slot-remove { position: absolute; z-index: 4; top: 6px; right: 6px; display: grid; place-items: center; inline-size: 24px; block-size: 24px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .45); color: var(--color-ink-soft); font-size: 14px; cursor: pointer; }
   .lobby-slot-remove:hover { background: var(--color-nova); color: var(--color-on-nova); }
   .lobby-slot-remove:focus-visible { outline: 3px solid var(--color-ice); outline-offset: 2px; }
-  /* A relic's powers in one chip; its window lists each power (hangar/SkillTags). */
+  /* A relic's powers in one chip, which opens its sheet (hangar/SkillTags); the sheet lists each power as a skill row. */
   .skills-chip { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; max-inline-size: 100%; block-size: 22px; padding: 0 4px 0 9px; border-radius: 99px; border: 1px solid rgb(207 196 255 / .35); background: rgb(114 89 238 / .3); color: #e2dbff; font: 700 11.5px var(--font-sans); cursor: pointer; transition: border-color .15s ease, background .15s ease; }
   .skills-chip:hover { border-color: #cfc4ff; background: rgb(114 89 238 / .45); }
   .skills-chip:focus-visible { outline: 2px solid var(--color-ice); outline-offset: 2px; }
   .skills-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .skills-chip-more { flex: none; padding: 1px 6px; border-radius: 99px; background: rgb(0 0 0 / .35); font-size: 11px; }
-  .skill-info { width: min(100%, 480px); }
   .skill-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
   .skill-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 2px 10px; padding: 10px 12px; border-radius: 14px; background: rgb(255 255 255 / .04); border-inline-start: 3px solid var(--k, rgb(255 255 255 / .2)); }
   .skill-row .skill-kind { grid-row: span 3; align-self: start; }
