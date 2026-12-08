@@ -18,6 +18,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     summary: 'Núcleos épicos, PERKINS por radio, un Códice nuevo y mucho más',
     items: [
       { kind: 'nuevo', text: 'Los Núcleos caen a lo grande: el combate se detiene, sus enemigos se desintegran y el Núcleo estalla en luz antes de soltar su botín' },
+      { kind: 'nuevo', text: 'Reparar una sala de la Estación se celebra con confeti y sonido, y lo que recoges vuela a tu cartera' },
       { kind: 'nuevo', text: 'Pulsa una galaxia de un trueque o del Tablón para ver su ficha en 3D con todos sus poderes, también antes de pedírsela a otro jugador' },
       { kind: 'mejora', text: 'La baliza de extracción, rediseñada: un haz de luz cae del cielo y su plataforma se enciende mientras aguantas dentro' },
       { kind: 'mejora', text: 'El botón de habilidades de una reliquia abre su ficha completa, con la carta en 3D y los conjuntos que forma con tu equipo' },
