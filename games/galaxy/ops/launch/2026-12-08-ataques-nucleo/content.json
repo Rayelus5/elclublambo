@@ -1,0 +1,2777 @@
+{
+  "bosses": [
+    {
+      "id": "hive",
+      "name": "La Colmena Rota",
+      "title": "Núcleo de la Estática",
+      "sprite": "hive",
+      "hp": 5200,
+      "radius": 30,
+      "speed": 28,
+      "damage": 20,
+      "xp": 60,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.6,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "radial",
+              "count": 16,
+              "speed": 110,
+              "damage": 8
+            },
+            {
+              "kind": "summon",
+              "enemy": "mite",
+              "count": 6
+            },
+            {
+              "kind": "aimed",
+              "count": 5,
+              "spread": 40,
+              "speed": 150,
+              "damage": 9
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "radial",
+              "count": 20,
+              "speed": 120,
+              "damage": 11
+            },
+            {
+              "kind": "charge",
+              "windup": 0.9,
+              "dashSpeed": 300,
+              "dashTime": 0.6,
+              "damage": 24
+            },
+            {
+              "kind": "aimed",
+              "count": 7,
+              "spread": 50,
+              "speed": 160,
+              "damage": 12
+            },
+            {
+              "kind": "summon",
+              "enemy": "mite",
+              "count": 6
+            }
+          ]
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "spiral",
+              "duration": 2.5,
+              "every": 0.08,
+              "step": 23,
+              "speed": 130,
+              "damage": 10
+            },
+            {
+              "kind": "radial",
+              "count": 24,
+              "speed": 130,
+              "damage": 12
+            },
+            {
+              "kind": "summon",
+              "enemy": "mite",
+              "count": 8
+            },
+            {
+              "kind": "charge",
+              "windup": 0.7,
+              "dashSpeed": 340,
+              "dashTime": 0.6,
+              "damage": 26
+            }
+          ]
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "hive-swarm",
+      "name": "El Nido Voraz",
+      "title": "Núcleo de la Estática",
+      "sprite": "hive-swarm",
+      "hp": 5200,
+      "radius": 30,
+      "speed": 32,
+      "damage": 20,
+      "xp": 60,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.6,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "closing",
+              "count": 24,
+              "radius": 130,
+              "gap": 70,
+              "delay": 1,
+              "speed": 70,
+              "damage": 9
+            },
+            {
+              "kind": "summon",
+              "enemy": "mite",
+              "count": 8
+            },
+            {
+              "kind": "aimed",
+              "count": 5,
+              "spread": 40,
+              "speed": 150,
+              "damage": 9
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "closing",
+              "count": 28,
+              "radius": 125,
+              "gap": 60,
+              "delay": 0.9,
+              "speed": 75,
+              "damage": 10
+            },
+            {
+              "kind": "radial",
+              "count": 20,
+              "speed": 120,
+              "damage": 11
+            },
+            {
+              "kind": "rain",
+              "count": 4,
+              "step": 0.35,
+              "delay": 0.9,
+              "radius": 30,
+              "damage": 14
+            },
+            {
+              "kind": "summon",
+              "enemy": "mite",
+              "count": 8
+            },
+            {
+              "kind": "charge",
+              "windup": 0.9,
+              "dashSpeed": 300,
+              "dashTime": 0.6,
+              "damage": 24
+            }
+          ]
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "closing",
+              "count": 32,
+              "radius": 120,
+              "gap": 55,
+              "delay": 0.8,
+              "speed": 80,
+              "damage": 11
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.5,
+              "every": 0.08,
+              "step": 23,
+              "speed": 130,
+              "damage": 10
+            },
+            {
+              "kind": "rain",
+              "count": 5,
+              "step": 0.3,
+              "delay": 0.8,
+              "radius": 32,
+              "damage": 16
+            },
+            {
+              "kind": "summon",
+              "enemy": "mite",
+              "count": 10
+            },
+            {
+              "kind": "aimed",
+              "count": 7,
+              "spread": 50,
+              "speed": 160,
+              "damage": 12
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "hive-queen",
+      "name": "La Reina Falsa",
+      "title": "Núcleo de la Estática",
+      "sprite": "hive-queen",
+      "hp": 5200,
+      "radius": 30,
+      "speed": 26,
+      "damage": 20,
+      "xp": 60,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.6,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "barrage",
+              "count": 6,
+              "spacing": 42,
+              "radius": 26,
+              "delay": 1,
+              "step": 0.18,
+              "damage": 15
+            },
+            {
+              "kind": "radial",
+              "count": 18,
+              "speed": 115,
+              "damage": 9
+            },
+            {
+              "kind": "summon",
+              "enemy": "mite",
+              "count": 6
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "barrage",
+              "count": 7,
+              "spacing": 42,
+              "radius": 28,
+              "delay": 0.9,
+              "step": 0.16,
+              "damage": 16
+            },
+            {
+              "kind": "wall",
+              "count": 26,
+              "gap": 55,
+              "speed": 120,
+              "damage": 10
+            },
+            {
+              "kind": "shadows",
+              "count": 2,
+              "offset": 150,
+              "windup": 0.9,
+              "shots": 3,
+              "spread": 24,
+              "speed": 150,
+              "damage": 9
+            },
+            {
+              "kind": "summon",
+              "enemy": "mite",
+              "count": 8
+            },
+            {
+              "kind": "aimed",
+              "count": 7,
+              "spread": 50,
+              "speed": 160,
+              "damage": 12
+            }
+          ]
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "barrage",
+              "count": 8,
+              "spacing": 42,
+              "radius": 30,
+              "delay": 0.8,
+              "step": 0.15,
+              "damage": 18
+            },
+            {
+              "kind": "closing",
+              "count": 32,
+              "radius": 120,
+              "gap": 55,
+              "delay": 0.8,
+              "speed": 80,
+              "damage": 11
+            },
+            {
+              "kind": "shadows",
+              "count": 2,
+              "offset": 145,
+              "windup": 0.8,
+              "shots": 3,
+              "spread": 26,
+              "speed": 155,
+              "damage": 10
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.5,
+              "every": 0.08,
+              "step": 23,
+              "speed": 130,
+              "damage": 10
+            },
+            {
+              "kind": "summon",
+              "enemy": "mite",
+              "count": 8
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "glacier",
+      "name": "La Madre Glaciar",
+      "title": "Núcleo de la Estática",
+      "sprite": "glacier",
+      "hp": 6200,
+      "radius": 30,
+      "speed": 26,
+      "damage": 20,
+      "xp": 60,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.6,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "wall",
+              "count": 24,
+              "gap": 60,
+              "speed": 110,
+              "damage": 8
+            },
+            {
+              "kind": "aimed",
+              "count": 5,
+              "spread": 40,
+              "speed": 150,
+              "damage": 9
+            },
+            {
+              "kind": "summon",
+              "enemy": "splinter",
+              "count": 6
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2.1,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "wall",
+              "count": 28,
+              "gap": 50,
+              "speed": 120,
+              "damage": 10
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.2,
+              "every": 0.09,
+              "step": 25,
+              "speed": 125,
+              "damage": 9
+            },
+            {
+              "kind": "cross",
+              "count": 2,
+              "windup": 1,
+              "duration": 2,
+              "turn": 45,
+              "length": 300,
+              "width": 12,
+              "damage": 13
+            },
+            {
+              "kind": "aimed",
+              "count": 7,
+              "spread": 50,
+              "speed": 160,
+              "damage": 11
+            },
+            {
+              "kind": "summon",
+              "enemy": "splinter",
+              "count": 6
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.7,
+          "telegraph": 0.5,
+          "speed": 1.25,
+          "patterns": [
+            {
+              "kind": "wall",
+              "count": 32,
+              "gap": 45,
+              "speed": 130,
+              "damage": 11
+            },
+            {
+              "kind": "cross",
+              "count": 4,
+              "windup": 0.9,
+              "duration": 2.2,
+              "turn": 60,
+              "length": 320,
+              "width": 12,
+              "damage": 14
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.5,
+              "every": 0.08,
+              "step": 23,
+              "speed": 130,
+              "damage": 10
+            },
+            {
+              "kind": "shadows",
+              "count": 3,
+              "offset": 140,
+              "windup": 0.8,
+              "shots": 3,
+              "spread": 28,
+              "speed": 160,
+              "damage": 10
+            },
+            {
+              "kind": "summon",
+              "enemy": "splinter",
+              "count": 8
+            },
+            {
+              "kind": "aimed",
+              "count": 9,
+              "spread": 60,
+              "speed": 170,
+              "damage": 12
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "glacier-egg",
+      "name": "El Huevo de Escarcha",
+      "title": "Núcleo de la Estática",
+      "sprite": "glacier-egg",
+      "hp": 6200,
+      "radius": 30,
+      "speed": 20,
+      "damage": 20,
+      "xp": 60,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.6,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 1,
+              "duration": 1.4,
+              "sweep": 60,
+              "length": 320,
+              "width": 12,
+              "damage": 14
+            },
+            {
+              "kind": "wall",
+              "count": 24,
+              "gap": 60,
+              "speed": 110,
+              "damage": 8
+            },
+            {
+              "kind": "summon",
+              "enemy": "splinter",
+              "count": 6
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 0.9,
+              "duration": 1.5,
+              "sweep": 80,
+              "length": 340,
+              "width": 12,
+              "damage": 15
+            },
+            {
+              "kind": "wall",
+              "count": 28,
+              "gap": 50,
+              "speed": 120,
+              "damage": 10
+            },
+            {
+              "kind": "shadows",
+              "count": 2,
+              "offset": 150,
+              "windup": 0.9,
+              "shots": 3,
+              "spread": 24,
+              "speed": 150,
+              "damage": 9
+            },
+            {
+              "kind": "aimed",
+              "count": 7,
+              "spread": 50,
+              "speed": 160,
+              "damage": 11
+            },
+            {
+              "kind": "summon",
+              "enemy": "splinter",
+              "count": 6
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 0.8,
+              "duration": 1.6,
+              "sweep": 100,
+              "length": 360,
+              "width": 14,
+              "damage": 16
+            },
+            {
+              "kind": "cross",
+              "count": 3,
+              "windup": 1,
+              "duration": 2,
+              "turn": 60,
+              "length": 320,
+              "width": 12,
+              "damage": 14
+            },
+            {
+              "kind": "wall",
+              "count": 32,
+              "gap": 45,
+              "speed": 130,
+              "damage": 11
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.5,
+              "every": 0.08,
+              "step": 23,
+              "speed": 130,
+              "damage": 10
+            },
+            {
+              "kind": "summon",
+              "enemy": "splinter",
+              "count": 8
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "glacier-daughter",
+      "name": "La Hija del Glaciar",
+      "title": "Núcleo de la Estática",
+      "sprite": "glacier-daughter",
+      "hp": 6200,
+      "radius": 30,
+      "speed": 30,
+      "damage": 20,
+      "xp": 60,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.6,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "closing",
+              "count": 24,
+              "radius": 130,
+              "gap": 70,
+              "delay": 1,
+              "speed": 70,
+              "damage": 9
+            },
+            {
+              "kind": "aimed",
+              "count": 5,
+              "spread": 40,
+              "speed": 150,
+              "damage": 9
+            },
+            {
+              "kind": "wall",
+              "count": 24,
+              "gap": 60,
+              "speed": 110,
+              "damage": 8
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "closing",
+              "count": 28,
+              "radius": 125,
+              "gap": 60,
+              "delay": 0.9,
+              "speed": 75,
+              "damage": 10
+            },
+            {
+              "kind": "blink",
+              "offset": 120,
+              "windup": 0.8,
+              "count": 14,
+              "speed": 115,
+              "damage": 9
+            },
+            {
+              "kind": "cross",
+              "count": 3,
+              "windup": 1,
+              "duration": 2,
+              "turn": 60,
+              "length": 320,
+              "width": 12,
+              "damage": 14
+            },
+            {
+              "kind": "laser",
+              "windup": 0.9,
+              "duration": 1.5,
+              "sweep": 80,
+              "length": 340,
+              "width": 12,
+              "damage": 15
+            },
+            {
+              "kind": "summon",
+              "enemy": "splinter",
+              "count": 6
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "closing",
+              "count": 32,
+              "radius": 120,
+              "gap": 55,
+              "delay": 0.8,
+              "speed": 80,
+              "damage": 11
+            },
+            {
+              "kind": "shadows",
+              "count": 4,
+              "offset": 140,
+              "windup": 0.8,
+              "shots": 3,
+              "spread": 28,
+              "speed": 160,
+              "damage": 10
+            },
+            {
+              "kind": "blink",
+              "offset": 110,
+              "windup": 0.6,
+              "count": 18,
+              "speed": 125,
+              "damage": 10
+            },
+            {
+              "kind": "laser",
+              "windup": 0.8,
+              "duration": 1.6,
+              "sweep": 100,
+              "length": 360,
+              "width": 14,
+              "damage": 16
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.5,
+              "every": 0.08,
+              "step": 23,
+              "speed": 130,
+              "damage": 10
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "anemone",
+      "name": "La Anémona Rey",
+      "title": "Núcleo de la Estática",
+      "sprite": "anemone",
+      "hp": 7200,
+      "radius": 30,
+      "speed": 24,
+      "damage": 20,
+      "xp": 60,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.6,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "summon",
+              "enemy": "polyp",
+              "count": 5
+            },
+            {
+              "kind": "radial",
+              "count": 14,
+              "speed": 105,
+              "damage": 8
+            },
+            {
+              "kind": "mines",
+              "count": 3,
+              "spread": 80,
+              "radius": 30,
+              "delay": 1.2,
+              "damage": 14
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2.1,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "mines",
+              "count": 4,
+              "spread": 90,
+              "radius": 32,
+              "delay": 1.1,
+              "damage": 16
+            },
+            {
+              "kind": "wall",
+              "count": 24,
+              "gap": 60,
+              "speed": 115,
+              "damage": 9
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.7,
+              "duration": 1.6,
+              "radius": 220,
+              "pull": 50,
+              "count": 18,
+              "speed": 115,
+              "damage": 10
+            },
+            {
+              "kind": "summon",
+              "enemy": "polyp",
+              "count": 6
+            },
+            {
+              "kind": "radial",
+              "count": 18,
+              "speed": 115,
+              "damage": 10
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.7,
+          "telegraph": 0.5,
+          "speed": 1.25,
+          "patterns": [
+            {
+              "kind": "spiral",
+              "duration": 2.4,
+              "every": 0.08,
+              "step": 24,
+              "speed": 125,
+              "damage": 9
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.6,
+              "duration": 1.8,
+              "radius": 240,
+              "pull": 60,
+              "count": 22,
+              "speed": 125,
+              "damage": 11
+            },
+            {
+              "kind": "mines",
+              "count": 5,
+              "spread": 100,
+              "radius": 34,
+              "delay": 1,
+              "damage": 18
+            },
+            {
+              "kind": "wall",
+              "count": 28,
+              "gap": 50,
+              "speed": 125,
+              "damage": 10
+            },
+            {
+              "kind": "summon",
+              "enemy": "polyp",
+              "count": 8
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "anemone-spore",
+      "name": "La Flor de Esporas",
+      "title": "Núcleo de la Estática",
+      "sprite": "anemone-spore",
+      "hp": 7200,
+      "radius": 30,
+      "speed": 22,
+      "damage": 20,
+      "xp": 60,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.6,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "barrage",
+              "count": 6,
+              "spacing": 42,
+              "radius": 26,
+              "delay": 1,
+              "step": 0.18,
+              "damage": 15
+            },
+            {
+              "kind": "summon",
+              "enemy": "polyp",
+              "count": 5
+            },
+            {
+              "kind": "radial",
+              "count": 14,
+              "speed": 105,
+              "damage": 8
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "barrage",
+              "count": 7,
+              "spacing": 42,
+              "radius": 28,
+              "delay": 0.9,
+              "step": 0.16,
+              "damage": 16
+            },
+            {
+              "kind": "mines",
+              "count": 4,
+              "spread": 90,
+              "radius": 32,
+              "delay": 1.1,
+              "damage": 16
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.7,
+              "duration": 1.6,
+              "radius": 220,
+              "pull": 50,
+              "count": 18,
+              "speed": 115,
+              "damage": 10
+            },
+            {
+              "kind": "wall",
+              "count": 24,
+              "gap": 60,
+              "speed": 115,
+              "damage": 9
+            },
+            {
+              "kind": "summon",
+              "enemy": "polyp",
+              "count": 6
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "barrage",
+              "count": 8,
+              "spacing": 42,
+              "radius": 30,
+              "delay": 0.8,
+              "step": 0.15,
+              "damage": 18
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.6,
+              "duration": 1.8,
+              "radius": 240,
+              "pull": 60,
+              "count": 22,
+              "speed": 125,
+              "damage": 11
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.4,
+              "every": 0.08,
+              "step": 24,
+              "speed": 125,
+              "damage": 9
+            },
+            {
+              "kind": "mines",
+              "count": 5,
+              "spread": 100,
+              "radius": 34,
+              "delay": 1,
+              "damage": 18
+            },
+            {
+              "kind": "summon",
+              "enemy": "polyp",
+              "count": 8
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "anemone-maw",
+      "name": "La Boca del Arrecife",
+      "title": "Núcleo de la Estática",
+      "sprite": "anemone-maw",
+      "hp": 7200,
+      "radius": 30,
+      "speed": 24,
+      "damage": 20,
+      "xp": 60,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.6,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 1,
+              "duration": 1.4,
+              "sweep": 60,
+              "length": 320,
+              "width": 12,
+              "damage": 14
+            },
+            {
+              "kind": "radial",
+              "count": 16,
+              "speed": 110,
+              "damage": 9
+            },
+            {
+              "kind": "summon",
+              "enemy": "polyp",
+              "count": 5
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 0.9,
+              "duration": 1.5,
+              "sweep": 80,
+              "length": 340,
+              "width": 12,
+              "damage": 15
+            },
+            {
+              "kind": "barrage",
+              "count": 7,
+              "spacing": 42,
+              "radius": 28,
+              "delay": 0.9,
+              "step": 0.16,
+              "damage": 16
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.7,
+              "duration": 1.6,
+              "radius": 220,
+              "pull": 50,
+              "count": 18,
+              "speed": 115,
+              "damage": 10
+            },
+            {
+              "kind": "wall",
+              "count": 24,
+              "gap": 60,
+              "speed": 115,
+              "damage": 9
+            },
+            {
+              "kind": "radial",
+              "count": 18,
+              "speed": 115,
+              "damage": 10
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 0.8,
+              "duration": 1.6,
+              "sweep": 100,
+              "length": 360,
+              "width": 14,
+              "damage": 16
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.6,
+              "duration": 1.8,
+              "radius": 240,
+              "pull": 60,
+              "count": 22,
+              "speed": 125,
+              "damage": 11
+            },
+            {
+              "kind": "barrage",
+              "count": 8,
+              "spacing": 42,
+              "radius": 30,
+              "delay": 0.8,
+              "step": 0.15,
+              "damage": 18
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.4,
+              "every": 0.08,
+              "step": 24,
+              "speed": 125,
+              "damage": 9
+            },
+            {
+              "kind": "summon",
+              "enemy": "polyp",
+              "count": 8
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "anvil",
+      "name": "El Yunque",
+      "title": "Núcleo de la Estática",
+      "sprite": "anvil",
+      "hp": 9300,
+      "radius": 30,
+      "speed": 24,
+      "damage": 22,
+      "xp": 60,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.6,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "charge",
+              "windup": 0.9,
+              "dashSpeed": 300,
+              "dashTime": 0.6,
+              "damage": 24
+            },
+            {
+              "kind": "mines",
+              "count": 3,
+              "spread": 90,
+              "radius": 32,
+              "delay": 1.2,
+              "damage": 16
+            },
+            {
+              "kind": "aimed",
+              "count": 5,
+              "spread": 40,
+              "speed": 150,
+              "damage": 9
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "mines",
+              "count": 4,
+              "spread": 100,
+              "radius": 34,
+              "delay": 1.1,
+              "damage": 18
+            },
+            {
+              "kind": "wall",
+              "count": 26,
+              "gap": 55,
+              "speed": 120,
+              "damage": 10
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.7,
+              "duration": 1.6,
+              "radius": 220,
+              "pull": 50,
+              "count": 18,
+              "speed": 115,
+              "damage": 10
+            },
+            {
+              "kind": "charge",
+              "windup": 0.8,
+              "dashSpeed": 320,
+              "dashTime": 0.6,
+              "damage": 26
+            },
+            {
+              "kind": "mines",
+              "count": 4,
+              "spread": 100,
+              "radius": 34,
+              "delay": 1.1,
+              "damage": 18
+            },
+            {
+              "kind": "aimed",
+              "count": 7,
+              "spread": 50,
+              "speed": 160,
+              "damage": 11
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "mines",
+              "count": 5,
+              "spread": 110,
+              "radius": 36,
+              "delay": 1,
+              "damage": 20
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.6,
+              "duration": 1.8,
+              "radius": 240,
+              "pull": 60,
+              "count": 22,
+              "speed": 125,
+              "damage": 11
+            },
+            {
+              "kind": "charge",
+              "windup": 0.7,
+              "dashSpeed": 340,
+              "dashTime": 0.6,
+              "damage": 28
+            },
+            {
+              "kind": "wall",
+              "count": 30,
+              "gap": 45,
+              "speed": 130,
+              "damage": 11
+            },
+            {
+              "kind": "summon",
+              "enemy": "ember",
+              "count": 6
+            },
+            {
+              "kind": "aimed",
+              "count": 9,
+              "spread": 60,
+              "speed": 170,
+              "damage": 12
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "anvil-hammer",
+      "name": "El Martinete",
+      "title": "Núcleo de la Estática",
+      "sprite": "anvil-hammer",
+      "hp": 9300,
+      "radius": 30,
+      "speed": 22,
+      "damage": 22,
+      "xp": 60,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.6,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "barrage",
+              "count": 6,
+              "spacing": 42,
+              "radius": 26,
+              "delay": 1,
+              "step": 0.18,
+              "damage": 15
+            },
+            {
+              "kind": "charge",
+              "windup": 0.9,
+              "dashSpeed": 300,
+              "dashTime": 0.6,
+              "damage": 24
+            },
+            {
+              "kind": "aimed",
+              "count": 5,
+              "spread": 40,
+              "speed": 150,
+              "damage": 9
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "barrage",
+              "count": 7,
+              "spacing": 42,
+              "radius": 28,
+              "delay": 0.9,
+              "step": 0.16,
+              "damage": 16
+            },
+            {
+              "kind": "wall",
+              "count": 26,
+              "gap": 55,
+              "speed": 120,
+              "damage": 10
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.7,
+              "duration": 1.6,
+              "radius": 220,
+              "pull": 50,
+              "count": 18,
+              "speed": 115,
+              "damage": 10
+            },
+            {
+              "kind": "charge",
+              "windup": 0.8,
+              "dashSpeed": 320,
+              "dashTime": 0.6,
+              "damage": 26
+            },
+            {
+              "kind": "mines",
+              "count": 4,
+              "spread": 100,
+              "radius": 34,
+              "delay": 1.1,
+              "damage": 18
+            },
+            {
+              "kind": "aimed",
+              "count": 7,
+              "spread": 50,
+              "speed": 160,
+              "damage": 11
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "barrage",
+              "count": 8,
+              "spacing": 42,
+              "radius": 30,
+              "delay": 0.8,
+              "step": 0.15,
+              "damage": 18
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.6,
+              "duration": 1.8,
+              "radius": 240,
+              "pull": 60,
+              "count": 22,
+              "speed": 125,
+              "damage": 11
+            },
+            {
+              "kind": "charge",
+              "windup": 0.7,
+              "dashSpeed": 340,
+              "dashTime": 0.6,
+              "damage": 28
+            },
+            {
+              "kind": "wall",
+              "count": 30,
+              "gap": 45,
+              "speed": 130,
+              "damage": 11
+            },
+            {
+              "kind": "summon",
+              "enemy": "ember",
+              "count": 6
+            },
+            {
+              "kind": "mines",
+              "count": 5,
+              "spread": 110,
+              "radius": 36,
+              "delay": 1,
+              "damage": 20
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "anvil-furnace",
+      "name": "La Fragua Ciega",
+      "title": "Núcleo de la Estática",
+      "sprite": "anvil-furnace",
+      "hp": 9300,
+      "radius": 30,
+      "speed": 24,
+      "damage": 22,
+      "xp": 60,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.6,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 1,
+              "duration": 1.4,
+              "sweep": 60,
+              "length": 320,
+              "width": 12,
+              "damage": 14
+            },
+            {
+              "kind": "mines",
+              "count": 3,
+              "spread": 90,
+              "radius": 32,
+              "delay": 1.2,
+              "damage": 16
+            },
+            {
+              "kind": "aimed",
+              "count": 5,
+              "spread": 40,
+              "speed": 150,
+              "damage": 9
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 0.9,
+              "duration": 1.5,
+              "sweep": 80,
+              "length": 340,
+              "width": 12,
+              "damage": 15
+            },
+            {
+              "kind": "barrage",
+              "count": 7,
+              "spacing": 42,
+              "radius": 28,
+              "delay": 0.9,
+              "step": 0.16,
+              "damage": 16
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.7,
+              "duration": 1.6,
+              "radius": 220,
+              "pull": 50,
+              "count": 18,
+              "speed": 115,
+              "damage": 10
+            },
+            {
+              "kind": "charge",
+              "windup": 0.8,
+              "dashSpeed": 320,
+              "dashTime": 0.6,
+              "damage": 26
+            },
+            {
+              "kind": "wall",
+              "count": 26,
+              "gap": 55,
+              "speed": 120,
+              "damage": 10
+            },
+            {
+              "kind": "mines",
+              "count": 4,
+              "spread": 100,
+              "radius": 34,
+              "delay": 1.1,
+              "damage": 18
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 0.8,
+              "duration": 1.6,
+              "sweep": 120,
+              "length": 360,
+              "width": 14,
+              "damage": 17
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.6,
+              "duration": 1.8,
+              "radius": 240,
+              "pull": 60,
+              "count": 22,
+              "speed": 125,
+              "damage": 11
+            },
+            {
+              "kind": "charge",
+              "windup": 0.7,
+              "dashSpeed": 340,
+              "dashTime": 0.6,
+              "damage": 28
+            },
+            {
+              "kind": "barrage",
+              "count": 8,
+              "spacing": 42,
+              "radius": 30,
+              "delay": 0.8,
+              "step": 0.15,
+              "damage": 18
+            },
+            {
+              "kind": "mines",
+              "count": 5,
+              "spread": 110,
+              "radius": 36,
+              "delay": 1,
+              "damage": 20
+            },
+            {
+              "kind": "summon",
+              "enemy": "ember",
+              "count": 6
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "echo-core",
+      "name": "El Eco Profundo",
+      "title": "Núcleo abisal",
+      "sprite": "echo-core",
+      "hp": 13500,
+      "radius": 32,
+      "speed": 26,
+      "damage": 22,
+      "xp": 90,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.4,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "radial",
+              "count": 18,
+              "speed": 115,
+              "damage": 9
+            },
+            {
+              "kind": "wall",
+              "count": 26,
+              "gap": 55,
+              "speed": 120,
+              "damage": 9
+            },
+            {
+              "kind": "mines",
+              "count": 3,
+              "spread": 90,
+              "radius": 30,
+              "delay": 1.2,
+              "damage": 15
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "aimed",
+              "count": 7,
+              "spread": 50,
+              "speed": 165,
+              "damage": 11
+            },
+            {
+              "kind": "blink",
+              "offset": 120,
+              "windup": 0.7,
+              "count": 16,
+              "speed": 120,
+              "damage": 10
+            },
+            {
+              "kind": "rain",
+              "count": 4,
+              "step": 0.35,
+              "delay": 0.9,
+              "radius": 30,
+              "damage": 14
+            },
+            {
+              "kind": "summon",
+              "enemy": "mite",
+              "count": 6
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.4,
+              "every": 0.08,
+              "step": 24,
+              "speed": 130,
+              "damage": 10
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "blink",
+              "offset": 110,
+              "windup": 0.6,
+              "count": 20,
+              "speed": 130,
+              "damage": 11
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.6,
+              "duration": 1.8,
+              "radius": 240,
+              "pull": 60,
+              "count": 22,
+              "speed": 125,
+              "damage": 11
+            },
+            {
+              "kind": "charge",
+              "windup": 0.7,
+              "dashSpeed": 340,
+              "dashTime": 0.6,
+              "damage": 28
+            },
+            {
+              "kind": "mines",
+              "count": 5,
+              "spread": 110,
+              "radius": 34,
+              "delay": 1,
+              "damage": 18
+            },
+            {
+              "kind": "rain",
+              "count": 5,
+              "step": 0.3,
+              "delay": 0.8,
+              "radius": 32,
+              "damage": 16
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.6,
+              "every": 0.07,
+              "step": 22,
+              "speed": 135,
+              "damage": 11
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "echo-choir",
+      "name": "El Coro Abisal",
+      "title": "Núcleo abisal",
+      "sprite": "echo-choir",
+      "hp": 13500,
+      "radius": 32,
+      "speed": 26,
+      "damage": 22,
+      "xp": 90,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.4,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "closing",
+              "count": 28,
+              "radius": 130,
+              "gap": 60,
+              "delay": 0.9,
+              "speed": 80,
+              "damage": 10
+            },
+            {
+              "kind": "radial",
+              "count": 18,
+              "speed": 115,
+              "damage": 9
+            },
+            {
+              "kind": "mines",
+              "count": 3,
+              "spread": 90,
+              "radius": 30,
+              "delay": 1.2,
+              "damage": 15
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "closing",
+              "count": 30,
+              "radius": 125,
+              "gap": 60,
+              "delay": 0.9,
+              "speed": 80,
+              "damage": 10
+            },
+            {
+              "kind": "blink",
+              "offset": 120,
+              "windup": 0.7,
+              "count": 16,
+              "speed": 120,
+              "damage": 10
+            },
+            {
+              "kind": "shadows",
+              "count": 3,
+              "offset": 140,
+              "windup": 0.8,
+              "shots": 3,
+              "spread": 28,
+              "speed": 160,
+              "damage": 10
+            },
+            {
+              "kind": "aimed",
+              "count": 7,
+              "spread": 50,
+              "speed": 165,
+              "damage": 11
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.4,
+              "every": 0.08,
+              "step": 24,
+              "speed": 130,
+              "damage": 10
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "closing",
+              "count": 32,
+              "radius": 120,
+              "gap": 55,
+              "delay": 0.8,
+              "speed": 85,
+              "damage": 11
+            },
+            {
+              "kind": "shadows",
+              "count": 3,
+              "offset": 140,
+              "windup": 0.8,
+              "shots": 3,
+              "spread": 28,
+              "speed": 160,
+              "damage": 10
+            },
+            {
+              "kind": "blink",
+              "offset": 110,
+              "windup": 0.6,
+              "count": 20,
+              "speed": 130,
+              "damage": 11
+            },
+            {
+              "kind": "rain",
+              "count": 5,
+              "step": 0.3,
+              "delay": 0.8,
+              "radius": 32,
+              "damage": 16
+            },
+            {
+              "kind": "mines",
+              "count": 5,
+              "spread": 110,
+              "radius": 34,
+              "delay": 1,
+              "damage": 18
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.6,
+              "every": 0.07,
+              "step": 22,
+              "speed": 135,
+              "damage": 11
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "echo-mirror",
+      "name": "El Reflejo Profundo",
+      "title": "Núcleo abisal",
+      "sprite": "echo-mirror",
+      "hp": 13500,
+      "radius": 32,
+      "speed": 26,
+      "damage": 22,
+      "xp": 90,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.4,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 0.9,
+              "duration": 1.5,
+              "sweep": 90,
+              "length": 360,
+              "width": 14,
+              "damage": 16
+            },
+            {
+              "kind": "wall",
+              "count": 26,
+              "gap": 55,
+              "speed": 120,
+              "damage": 9
+            },
+            {
+              "kind": "barrage",
+              "count": 6,
+              "spacing": 42,
+              "radius": 26,
+              "delay": 1,
+              "step": 0.18,
+              "damage": 15
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 0.9,
+              "duration": 1.5,
+              "sweep": 100,
+              "length": 360,
+              "width": 14,
+              "damage": 16
+            },
+            {
+              "kind": "blink",
+              "offset": 120,
+              "windup": 0.7,
+              "count": 16,
+              "speed": 120,
+              "damage": 10
+            },
+            {
+              "kind": "cross",
+              "count": 3,
+              "windup": 1,
+              "duration": 2,
+              "turn": 60,
+              "length": 320,
+              "width": 12,
+              "damage": 14
+            },
+            {
+              "kind": "closing",
+              "count": 28,
+              "radius": 125,
+              "gap": 60,
+              "delay": 0.9,
+              "speed": 75,
+              "damage": 10
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.4,
+              "every": 0.08,
+              "step": 24,
+              "speed": 130,
+              "damage": 10
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 0.8,
+              "duration": 1.6,
+              "sweep": 120,
+              "length": 380,
+              "width": 14,
+              "damage": 17
+            },
+            {
+              "kind": "cross",
+              "count": 4,
+              "windup": 0.9,
+              "duration": 2.2,
+              "turn": 60,
+              "length": 320,
+              "width": 12,
+              "damage": 14
+            },
+            {
+              "kind": "barrage",
+              "count": 8,
+              "spacing": 42,
+              "radius": 30,
+              "delay": 0.8,
+              "step": 0.15,
+              "damage": 18
+            },
+            {
+              "kind": "shadows",
+              "count": 3,
+              "offset": 140,
+              "windup": 0.8,
+              "shots": 3,
+              "spread": 28,
+              "speed": 160,
+              "damage": 10
+            },
+            {
+              "kind": "blink",
+              "offset": 110,
+              "windup": 0.6,
+              "count": 20,
+              "speed": 130,
+              "damage": 11
+            },
+            {
+              "kind": "closing",
+              "count": 32,
+              "radius": 120,
+              "gap": 55,
+              "delay": 0.8,
+              "speed": 80,
+              "damage": 11
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "signal",
+      "name": "La Señal",
+      "title": "Núcleo de temporada",
+      "sprite": "signal",
+      "hp": 25300,
+      "radius": 30,
+      "speed": 26,
+      "damage": 20,
+      "xp": 70,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.5,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "wall",
+              "count": 24,
+              "gap": 60,
+              "speed": 115,
+              "damage": 9
+            },
+            {
+              "kind": "blink",
+              "offset": 120,
+              "windup": 0.8,
+              "count": 12,
+              "speed": 110,
+              "damage": 9
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.2,
+              "every": 0.09,
+              "step": 26,
+              "speed": 120,
+              "damage": 9
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "mines",
+              "count": 4,
+              "spread": 100,
+              "radius": 32,
+              "delay": 1.1,
+              "damage": 16
+            },
+            {
+              "kind": "blink",
+              "offset": 110,
+              "windup": 0.7,
+              "count": 16,
+              "speed": 120,
+              "damage": 10
+            },
+            {
+              "kind": "rain",
+              "count": 4,
+              "step": 0.35,
+              "delay": 0.9,
+              "radius": 30,
+              "damage": 14
+            },
+            {
+              "kind": "wall",
+              "count": 28,
+              "gap": 50,
+              "speed": 125,
+              "damage": 10
+            },
+            {
+              "kind": "summon",
+              "enemy": "glitch",
+              "count": 5
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "spiral",
+              "duration": 2.6,
+              "every": 0.07,
+              "step": 22,
+              "speed": 135,
+              "damage": 11
+            },
+            {
+              "kind": "rain",
+              "count": 5,
+              "step": 0.3,
+              "delay": 0.8,
+              "radius": 32,
+              "damage": 16
+            },
+            {
+              "kind": "blink",
+              "offset": 100,
+              "windup": 0.6,
+              "count": 20,
+              "speed": 130,
+              "damage": 11
+            },
+            {
+              "kind": "shadows",
+              "count": 3,
+              "offset": 140,
+              "windup": 0.8,
+              "shots": 3,
+              "spread": 28,
+              "speed": 160,
+              "damage": 10
+            },
+            {
+              "kind": "mines",
+              "count": 5,
+              "spread": 110,
+              "radius": 34,
+              "delay": 1,
+              "damage": 18
+            },
+            {
+              "kind": "wall",
+              "count": 32,
+              "gap": 45,
+              "speed": 135,
+              "damage": 11
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "signal-carrier",
+      "name": "La Onda Portadora",
+      "title": "Núcleo de temporada",
+      "sprite": "signal-carrier",
+      "hp": 25300,
+      "radius": 30,
+      "speed": 26,
+      "damage": 20,
+      "xp": 70,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.5,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 1,
+              "duration": 1.5,
+              "sweep": 80,
+              "length": 340,
+              "width": 12,
+              "damage": 15
+            },
+            {
+              "kind": "wall",
+              "count": 24,
+              "gap": 60,
+              "speed": 115,
+              "damage": 9
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.2,
+              "every": 0.09,
+              "step": 26,
+              "speed": 120,
+              "damage": 9
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 0.9,
+              "duration": 1.5,
+              "sweep": 100,
+              "length": 350,
+              "width": 12,
+              "damage": 16
+            },
+            {
+              "kind": "blink",
+              "offset": 110,
+              "windup": 0.7,
+              "count": 16,
+              "speed": 120,
+              "damage": 10
+            },
+            {
+              "kind": "cross",
+              "count": 2,
+              "windup": 1,
+              "duration": 2,
+              "turn": 45,
+              "length": 300,
+              "width": 12,
+              "damage": 13
+            },
+            {
+              "kind": "mines",
+              "count": 4,
+              "spread": 100,
+              "radius": 32,
+              "delay": 1.1,
+              "damage": 16
+            },
+            {
+              "kind": "summon",
+              "enemy": "glitch",
+              "count": 5
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "laser",
+              "windup": 0.8,
+              "duration": 1.6,
+              "sweep": 120,
+              "length": 360,
+              "width": 14,
+              "damage": 17
+            },
+            {
+              "kind": "cross",
+              "count": 4,
+              "windup": 0.9,
+              "duration": 2.2,
+              "turn": 60,
+              "length": 320,
+              "width": 12,
+              "damage": 14
+            },
+            {
+              "kind": "blink",
+              "offset": 100,
+              "windup": 0.6,
+              "count": 20,
+              "speed": 130,
+              "damage": 11
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.6,
+              "duration": 1.8,
+              "radius": 240,
+              "pull": 60,
+              "count": 22,
+              "speed": 125,
+              "damage": 11
+            },
+            {
+              "kind": "wall",
+              "count": 32,
+              "gap": 45,
+              "speed": 135,
+              "damage": 11
+            },
+            {
+              "kind": "spiral",
+              "duration": 2.6,
+              "every": 0.07,
+              "step": 22,
+              "speed": 135,
+              "damage": 11
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    },
+    {
+      "id": "signal-answer",
+      "name": "La Respuesta",
+      "title": "Núcleo de temporada",
+      "sprite": "signal-answer",
+      "hp": 25300,
+      "radius": 30,
+      "speed": 28,
+      "damage": 20,
+      "xp": 70,
+      "phases": [
+        {
+          "below": 1,
+          "interval": 2.5,
+          "telegraph": 0.6,
+          "speed": 1,
+          "patterns": [
+            {
+              "kind": "closing",
+              "count": 24,
+              "radius": 130,
+              "gap": 70,
+              "delay": 1,
+              "speed": 70,
+              "damage": 9
+            },
+            {
+              "kind": "barrage",
+              "count": 6,
+              "spacing": 42,
+              "radius": 26,
+              "delay": 1,
+              "step": 0.18,
+              "damage": 15
+            },
+            {
+              "kind": "blink",
+              "offset": 120,
+              "windup": 0.8,
+              "count": 12,
+              "speed": 110,
+              "damage": 9
+            }
+          ]
+        },
+        {
+          "below": 0.6,
+          "interval": 2,
+          "telegraph": 0.6,
+          "speed": 1.1,
+          "patterns": [
+            {
+              "kind": "closing",
+              "count": 28,
+              "radius": 125,
+              "gap": 60,
+              "delay": 0.9,
+              "speed": 75,
+              "damage": 10
+            },
+            {
+              "kind": "barrage",
+              "count": 7,
+              "spacing": 42,
+              "radius": 28,
+              "delay": 0.9,
+              "step": 0.16,
+              "damage": 16
+            },
+            {
+              "kind": "gravity",
+              "windup": 0.7,
+              "duration": 1.6,
+              "radius": 220,
+              "pull": 50,
+              "count": 18,
+              "speed": 115,
+              "damage": 10
+            },
+            {
+              "kind": "laser",
+              "windup": 0.9,
+              "duration": 1.5,
+              "sweep": 90,
+              "length": 340,
+              "width": 12,
+              "damage": 16
+            },
+            {
+              "kind": "summon",
+              "enemy": "glitch",
+              "count": 5
+            }
+          ],
+          "combo": {
+            "every": 3,
+            "gap": 0.7
+          }
+        },
+        {
+          "below": 0.25,
+          "interval": 1.6,
+          "telegraph": 0.5,
+          "speed": 1.3,
+          "patterns": [
+            {
+              "kind": "closing",
+              "count": 32,
+              "radius": 120,
+              "gap": 55,
+              "delay": 0.8,
+              "speed": 80,
+              "damage": 11
+            },
+            {
+              "kind": "shadows",
+              "count": 4,
+              "offset": 140,
+              "windup": 0.8,
+              "shots": 3,
+              "spread": 28,
+              "speed": 160,
+              "damage": 10
+            },
+            {
+              "kind": "barrage",
+              "count": 8,
+              "spacing": 42,
+              "radius": 30,
+              "delay": 0.8,
+              "step": 0.15,
+              "damage": 18
+            },
+            {
+              "kind": "rain",
+              "count": 5,
+              "step": 0.3,
+              "delay": 0.8,
+              "radius": 32,
+              "damage": 16
+            },
+            {
+              "kind": "laser",
+              "windup": 0.8,
+              "duration": 1.6,
+              "sweep": 110,
+              "length": 360,
+              "width": 14,
+              "damage": 17
+            },
+            {
+              "kind": "blink",
+              "offset": 100,
+              "windup": 0.6,
+              "count": 20,
+              "speed": 130,
+              "damage": 11
+            }
+          ],
+          "combo": {
+            "every": 2,
+            "gap": 0.7
+          }
+        }
+      ],
+      "scaling": {
+        "hpPerLayer": 0.35,
+        "damagePerLayer": 0.2
+      }
+    }
+  ]
+}
