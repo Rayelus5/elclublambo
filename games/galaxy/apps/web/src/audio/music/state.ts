@@ -6,8 +6,9 @@ import type { Layer } from './styles';
 // from the second layer or at the beacon, danger with under 30 % of life or in a Núcleo's later phases; the Núcleo
 // brings its own piece (the deep one its own, the rest alternating by layer); a level-up choice dims it and a pause
 // ducks it. While a Núcleo falls (lote 1.1) its piece holds, ducked under the fall's sound, until it bursts. Once the
-// run is over (extracted or down for good) it says nothing: the stinger and the results' piece take over. Pure, so it
-// is tested as a table.
+// run is over (extracted or down for good) it says nothing: the stinger and the results' piece take over. The Núcleo
+// also says its form and its sector, so the OST (lote 1.1, PR13) plays that sector's theme and its last-phases layer.
+// Pure, so it is tested as a table.
 
 export interface RunMood {
   hp: number;
@@ -29,7 +30,7 @@ export function runScene(m: RunMood, biome: Biome, deep: boolean, paused: boolea
   return {
     kind: 'run',
     biome,
-    boss: onBoss ? { deep, form: m.layer % 2 === 1 ? 1 : 2 } : null,
+    boss: onBoss ? { deep, form: m.layer % 2 === 1 ? 1 : 2, sector: biome } : null,
     intensity,
     choosing: m.status === 'choosing',
     paused,

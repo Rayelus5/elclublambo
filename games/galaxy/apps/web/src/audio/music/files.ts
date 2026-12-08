@@ -8,8 +8,11 @@ import type { MusicStyleId } from './styles';
 // file is simply not there and the generated piece plays (on this server an unknown path would answer the page, not a
 // 404). `propia/` holds a style of its own, «Mi música», offered only when it has files. See its LEEME.md.
 
-/** «Mi música»: the owner's own files, over the default style for whatever they leave out. */
-export type MusicChoice = MusicStyleId | 'own';
+/**
+ * «Mi música»: the owner's own files, over the default style for whatever they leave out; «OST»: the composer's original
+ * soundtrack (lote 1.1, PR13), played by its own engine (ost.ts), never by the generated one.
+ */
+export type MusicChoice = MusicStyleId | 'own' | 'ost';
 
 /** Each style's folder (the styles still to come keep theirs, so files can wait for them). */
 const FOLDERS: Readonly<Record<string, string>> = { ambient: 'ambiente', lofi: 'lofi', synthwave: 'synthwave', own: 'propia' };

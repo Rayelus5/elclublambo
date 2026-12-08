@@ -105,6 +105,9 @@ test('el estilo de música: Ambiente espacial por defecto; uno que no existe vue
   expect(getPrefs().musicStyle).toBe('ambient');
   setPrefs({ musicStyle: 'own' });
   expect(readStoredPrefs().musicStyle).toBe('own');
+  // Lote 1.1: the OST is kept too (it plays once its files are there).
+  setPrefs({ musicStyle: 'ost' });
+  expect(readStoredPrefs().musicStyle).toBe('ost');
   localStorage.setItem('galaxy.prefs', JSON.stringify({ state: { musicStyle: 'reguetón' }, version: 1 }));
   expect(readStoredPrefs().musicStyle).toBe('ambient');
 });

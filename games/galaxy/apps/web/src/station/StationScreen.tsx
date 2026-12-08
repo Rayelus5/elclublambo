@@ -20,6 +20,7 @@ import { WalletBar } from '../hub/WalletBar';
 import { emitTour } from '../tour/bus';
 import { useRushFx } from '../perkins/rush-fx';
 import { type StationFx, useStationFx } from './StationFx';
+import { useMusicScene } from '../audio/music';
 
 // The station (GDD §10, DESIGN_SYSTEM §8 septies): the base is the menu. Two decks of five rooms in a side cut; a
 // working tool opens its screen, the machines (refinery, antenna) and Comunicaciones open their panels, a broken room
@@ -431,6 +432,8 @@ function CommsPanel({ view, onClose }: { view: StationView; onClose: () => void 
 }
 
 export function StationScreen() {
+  // The station's own piece in the OST (lote 1.1), the same as the lab's.
+  useMusicScene({ kind: 'station' });
   const station = useStation();
   // The hub's wallet is the one every action updates (api/wallet.ts); the station's own copy fills in until it loads.
   const hubWallet = useGacha().data?.wallet;
