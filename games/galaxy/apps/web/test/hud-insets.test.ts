@@ -21,3 +21,16 @@ test('la barra del Núcleo baja el margen de arriba', () => {
 test('sin HUD no hay márgenes', () => {
   expect(hudInsets(r(0, 0, 1280, 720), { top: null, team: null, kit: null, cards: null })).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
 });
+
+// PR3 del lote 1.1: what hangs at the top centre (PERKINS's card while it shows, the Static's warning and the bar of
+// who you watch under it) is part of the HUD's top band too.
+test('la tarjeta de PERKINS y lo que cuelga debajo bajan el margen de arriba mientras se ven', () => {
+  const canvas = r(0, 0, 1280, 720);
+  const top = r(20, 22, 1260, 90);
+  expect(hudInsets(canvas, { top, team: null, kit: null, cards: null, middle: [r(360, 92, 920, 210), null, null] }).top).toBe(218);
+  // The Static's warning under his card: lower still.
+  expect(hudInsets(canvas, { top, team: null, kit: null, cards: null, middle: [r(360, 92, 920, 210), r(510, 222, 770, 254), null] }).top).toBe(262);
+  // Under the Núcleo's bar.
+  expect(hudInsets(canvas, { top, team: null, kit: null, cards: null, boss: r(350, 86, 930, 150), middle: [r(360, 162, 920, 270)] }).top).toBe(278);
+  expect(hudInsets(canvas, { top, team: null, kit: null, cards: null, middle: [null, null, null] }).top).toBe(98);
+});

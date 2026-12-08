@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ArenaScreen, type ArenaDebug, type RunEnd } from '../src/arena/ArenaScreen';
 import { markRadioSeen } from '../src/arena/settings';
 import { copy, fmt } from '../src/copy/es';
+import { parseRich } from '../src/perkins/rich';
+import { richPlain } from '../src/perkins/RichText';
 import { setPrefs } from '../src/settings/prefs';
 
 // The admin debug mode in a solo run (2026-11-15): F2 or the pause menu opens a side panel; looking (information,
@@ -79,6 +81,9 @@ async function mount(debug?: ArenaDebug) {
 }
 
 const t = copy.arena.debug;
+/** What PERKINS's channel says now (its card's whole line), or null. */
+const said = () => document.querySelector('.rn-card .rn-typed')?.textContent ?? null;
+const plain = (rich: string) => richPlain(parseRich(rich));
 const panel = () => screen.queryByRole('complementary', { name: t.title });
 const f2 = () => fireEvent.keyDown(window, { code: 'F2', key: 'F2' });
 const admin = (over: Partial<ArenaDebug> = {}): ArenaDebug & { markTest: ReturnType<typeof vi.fn> } => ({ test: false, draft: false, markTest: vi.fn(async () => {}), ...over }) as never;
@@ -271,33 +276,35 @@ test('elegir una mejora de la lista no se queda el foco: Espacio sigue siendo el
   expect(document.activeElement).not.toBe(option);
 });
 
-// Centre-screen notices (2026-11-16): what happens says so in the middle of the screen; the run's settings turn them off.
-test('pasar de capa lo dice en el centro de la pantalla, salvo con los avisos apagados', async () => {
+// PERKINS's channel (lote 1.1; centre-screen notices since 2026-11-16): what happens, he says; the run's settings turn
+// his alerts off.
+test('pasar de capa lo dice PERKINS en su canal, salvo con los avisos apagados', async () => {
   await mount(admin({ test: true }));
   f2();
   fireEvent.click(screen.getByRole('button', { name: t.layer }));
   act(() => vi.advanceTimersByTime(150));
-  expect(screen.getByText(copy.arena.notices.layer(2))).toBeTruthy();
+  expect(said()).toBe(plain(copy.arena.notices.layer(2)));
+  expect(document.querySelector('.rn-card')?.classList.contains('t-info')).toBe(true);
 });
 
-test('con los avisos apagados no sale nada en el centro', async () => {
+test('con los avisos apagados no sale ninguna alerta', async () => {
   setPrefs({ runNotices: false });
   await mount(admin({ test: true }));
   f2();
   fireEvent.click(screen.getByRole('button', { name: t.layer }));
   act(() => vi.advanceTimersByTime(150));
-  expect(screen.queryByText(copy.arena.notices.layer(2))).toBeNull();
+  expect(said()).toBeNull();
   setPrefs({ runNotices: true });
 });
 
-// In-run events (2026-11-16): the panel brings any of them now, and the centre of the screen says it came.
-test('el panel trae un evento al momento y lo dice en el centro', async () => {
+// In-run events (2026-11-16): the panel brings any of them now, and PERKINS says it came.
+test('el panel trae un evento al momento y PERKINS lo dice', async () => {
   await mount(admin({ test: true }));
   f2();
   fireEvent.click(screen.getByRole('button', { name: copy.arena.events.wreck.name }));
   act(() => vi.advanceTimersByTime(150));
   expect(sim.world.active.map((e) => e.kind)).toEqual(['wreck']);
-  expect(screen.getByText(copy.arena.notices.event.wreck)).toBeTruthy();
+  expect(said()).toBe(plain(copy.arena.notices.event.wreck));
 });
 
 // A pending minor (2026-11-16): while the test-run question is up, losing the window's focus does not open the pause

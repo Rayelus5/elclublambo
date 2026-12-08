@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { edgePoint, PIN_LAYOUT, pinLayout } from '../src/arena/stage/edge';
+import { createInsetsGlide, edgePoint, PIN_LAYOUT, pinLayout } from '../src/arena/stage/edge';
 
 // Pinning a marker to the screen's edge (Nov plan A2): the beacon, the co-op marks and the teammates' arrows share it.
 const field = { width: 1280, height: 720, bars: 0 };
@@ -122,4 +122,30 @@ describe('pinLayout', () => {
     expect(p!.x - card.w / 2).toBeGreaterThanOrEqual(600);
     expect(p!.ax).toBeGreaterThan(600);
   });
+});
+
+// PR3 del lote 1.1: PERKINS's channel joins the HUD's top band while it shows, so a panel coming or going moves the
+// edge's cards and arrows; they glide there instead of jumping.
+test('los márgenes del HUD se deslizan hasta su sitio nuevo, sin saltos', () => {
+  const g = createInsetsGlide(100);
+  const hud = { top: 98, right: 0, bottom: 88, left: 0 };
+  // The first margins are where they are.
+  g.set(hud);
+  expect(g.at(0)).toEqual(hud);
+  // PERKINS's card comes in: the top glides down, a little at a time, and gets there.
+  g.set({ ...hud, top: 230 });
+  const a = g.at(16).top;
+  expect(a).toBeGreaterThan(98);
+  expect(a).toBeLessThan(130);
+  const b = g.at(100).top;
+  expect(b).toBeGreaterThan(a);
+  expect(b).toBeLessThan(230);
+  expect(g.at(1000)).toEqual({ ...hud, top: 230 });
+  // Going back glides too.
+  g.set(hud);
+  expect(g.at(1016).top).toBeGreaterThan(200);
+  expect(g.at(3000)).toEqual(hud);
+  // A long gap (a hidden tab) lands on it, never past it.
+  g.set({ ...hud, top: 160 });
+  expect(g.at(60_000).top).toBe(160);
 });

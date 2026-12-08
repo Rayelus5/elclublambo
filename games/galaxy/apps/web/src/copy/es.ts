@@ -5483,8 +5483,8 @@ export const copy = {
     colorVision: 'Visión del color',
     colorVisionHint: 'Cambia los colores que avisan de algo (rarezas, jugadores, peligro, elementos) por otros que se distinguen mejor. El arte de las galaxias no cambia',
     colorVisions: { none: 'Normal', protan: 'Protanopía (rojo)', deutan: 'Deuteranopía (verde)', tritan: 'Tritanopía (azul)' },
-    runNotices: 'Avisos en el centro de la pantalla',
-    runNoticesHint: 'Te dice lo que pasa en la incursión: capa nueva, Núcleo, sucesos y lo que ganas',
+    runNotices: 'Avisos de PERKINS en la incursión',
+    runNoticesHint: 'Te avisa de lo que pasa: capa nueva, Núcleo, sucesos y lo que ganas. Su radio sigue hablando aunque los quites',
     probeGlow: 'Brillo detrás de tu sonda',
     probeGlowHint: 'Un halo blanco suave detrás de tu sonda en las incursiones, para distinguirla mejor del fondo',
     preview: 'Vista previa',
@@ -5925,42 +5925,52 @@ export const copy = {
     // No number: the share without extraction is `runs.deathShare`, set by the admin (the results screen says the real one).
     abandonBody: 'Solo cobras una parte del botín, como si la sonda cayera. No se puede deshacer',
     keepPlaying: 'Seguir jugando',
-    // Centre-screen notices (2026-11-16): what happens in the run, one at a time.
+    // PERKINS's channel in a run (lote 1.1, the owner's demo «perkins»; arena/notices.ts): what happens, one card at a
+    // time, in his rich text (perkins/rich.ts: [[word|tone]] a keyword, {res:kind:n} a chip). Names come from the content
+    // and amounts from the event: nothing here is a number the admin sets.
     notices: {
-      layer: (n: number) => `Avanzas a la capa ${n}`,
-      boss: (name: string) => `¡${name} aparece!`,
-      beacon: 'La baliza de extracción está abierta',
-      satellite: 'Hay un satélite cerca: rómpelo y llévate una señal del escáner profundo',
-      signal: (n: number) => `+${n} ${n === 1 ? 'señal' : 'señales'} del escáner profundo`,
-      staticWarn: 'La Estática se acerca: muévete',
-      staticStart: 'La Estática te alcanza: no te curas hasta que te muevas',
+      layer: (n: number) => `Avanzas a la [[capa ${n}|uv]]. La [[Estática|nova]] se espesa`,
+      boss: (name: string) => `¡[[${name}|nova]] ha despertado!`,
+      beacon: 'La [[baliza de extracción|terminal]] está abierta: llega antes de que cierre',
+      satellite: 'Hay un [[satélite|sky]] cerca: rómpelo y llévate una señal del escáner profundo',
+      staticWarn: 'La [[Estática|nova]] se acerca: [[muévete]]',
+      staticStart: 'La [[Estática|nova]] te alcanza: no te curas hasta que te [[muevas]]',
       // In-run events (2026-11-16).
       event: {
-        wreck: 'Hay una nave abandonada cerca: quédate dentro para saquearla',
-        capsule: 'Cae una cápsula de suministros: tócala para abrirla',
-        bounty: 'Un cazarrecompensas huye con botín: derríbalo',
+        wreck: 'Hay una [[nave abandonada|solar]] cerca: quédate dentro para saquearla',
+        capsule: 'Cae una [[cápsula de suministros|solar]]: tócala para abrirla',
+        bounty: 'Un [[cazarrecompensas|solar]] huye con botín: derríbalo',
       },
       // The hazards: their sector's name and what to do.
       hazard: {
-        meteors: (name: string) => `¡${name}! Sal de los círculos`,
-        storm: (name: string) => `¡${name}! Aléjate: te sigue despacio`,
-        ambush: () => '¡Emboscada! Abre hueco antes de que se cierre el anillo',
-        well: (name: string) => `¡${name}! Sal antes de que te atrape`,
+        meteors: (name: string) => `¡[[${name}|nova]]! Sal de los [[círculos rojos|nova]]`,
+        storm: (name: string) => `¡[[${name}|uv]]! Aléjate: te sigue despacio`,
+        ambush: () => '¡[[Emboscada|nova]]! Abre hueco antes de que se cierre el anillo',
+        well: (name: string) => `¡[[${name}|uv]]! Sal antes de que te atrape`,
       },
-      eventDone: (kind: 'wreck' | 'capsule' | 'bounty', r: { coins: number; dust: number; components: number }) => {
-        const title = { wreck: 'Nave saqueada', capsule: 'Cápsula abierta', bounty: 'Cazarrecompensas derribado' }[kind];
-        const parts = [
-          r.coins > 0 ? `+${fmt(r.coins)} monedas` : null,
-          r.dust > 0 ? `+${fmt(r.dust)} polvo` : null,
-          r.components > 0 ? `+${fmt(r.components)} ${r.components === 1 ? 'componente' : 'componentes'}` : null,
-        ].filter(Boolean);
-        return parts.length > 0 ? `${title}: ${parts.join(' · ')}` : title;
+      // What gave loot: its headline alone, and inside a joined one («Nave saqueada y cápsula abierta»). The amounts go
+      // in the card's chips, from the event.
+      loot: {
+        wreck: { title: '[[Nave saqueada|solar]]', tail: '[[nave saqueada|solar]]' },
+        capsule: { title: '[[Cápsula abierta|solar]]', tail: '[[cápsula abierta|solar]]' },
+        bounty: { title: '[[Cazarrecompensas derribado|solar]]', tail: '[[cazarrecompensas derribado|solar]]' },
+        signal: { title: '[[Señal recogida|sky]]', tail: '[[señal recogida|sky]]' },
       },
+      /** «A», «A y b», «A, b y c». */
+      joined: (parts: readonly string[]) => (parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`),
       eventFail: {
-        wreck: 'La nave abandonada se ha perdido',
-        capsule: 'La cápsula de suministros se ha perdido',
-        bounty: 'El cazarrecompensas ha escapado',
+        wreck: 'La [[nave abandonada|solar]] se ha perdido',
+        capsule: 'La [[cápsula de suministros|solar]] se ha perdido',
+        bounty: 'El [[cazarrecompensas|solar]] ha escapado',
       },
+    },
+    // The channel's card (arena/hud/Comms.tsx): its tag, a radio picked up after an alert, what waits, and each chip.
+    comms: {
+      tags: { danger: 'ALERTA', loot: 'BOTÍN', info: 'AVISO', radio: 'RADIO' },
+      again: 'Sigue',
+      queued: 'En cola',
+      chip: (kind: 'coins' | 'dust' | 'components' | 'signal', n: number) =>
+        `+${fmt(n)} ${{ coins: n === 1 ? 'moneda' : 'monedas', dust: 'polvo', components: n === 1 ? 'componente' : 'componentes', signal: n === 1 ? 'señal' : 'señales' }[kind]}`,
     },
     // «La Estática te alcanza» (2026-11-16): standing still in a small area.
     still: {
@@ -6111,24 +6121,26 @@ export const copy = {
         well: 'No te acerques',
       },
     },
-    closeRadio: 'Cerrar mensaje',
+    // PERKINS on the radio, once per player each (lote 1.1: through his channel, in rich text). The sectors' and the
+    // Núcleos' lines stay plain: the admin edits them in the content and the Códice quotes them.
     radio: {
-      start: 'PERKINS: Sector a la vista. La Estática ya se ha comido medio cielo. Muévete, la sonda dispara sola',
-      boss: 'PERKINS: Núcleo de la Estática en el radar. Es grande. Tú también, más o menos',
-      beacon: 'PERKINS: Baliza abierta. Tienes un minuto para llegar o bajamos una capa',
-      satellite: 'PERKINS: Satélite abandonado a la deriva. Rómpelo antes de que se aleje y nos quedamos su señal',
+      start: 'PERKINS: Sector a la vista. La [[Estática|nova]] ya se ha comido medio cielo. [[Muévete]]: la sonda dispara sola',
+      boss: 'PERKINS: [[Núcleo de la Estática|nova]] en el radar. Es grande. Tú también, más o menos',
+      beacon: 'PERKINS: [[Baliza|terminal]] abierta. Llega antes de que cierre o bajamos una capa',
+      satellite: 'PERKINS: [[Satélite abandonado|sky]] a la deriva. Rómpelo antes de que se aleje y nos quedamos su señal',
       // In-run events (2026-11-16): the first time each one comes.
       events: {
-        wreck: 'PERKINS: Una nave abandonada. Quédate dentro unos segundos y desmonto lo que lleve. Eso sí, la Estática no espera',
-        capsule: 'PERKINS: Te mando una cápsula de suministros. Ve a por ella antes de que se la trague la Estática',
-        bounty: 'PERKINS: Ese que huye lleva botín robado. Derríbalo antes de que se escape',
-        meteors: 'PERKINS: Cae de todo del cielo. Los círculos rojos dicen dónde. Tú, fuera de ellos',
-        storm: 'PERKINS: Una tormenta de Estática viene a por ti. Es lenta. Tú no lo eres. Sigue moviéndote',
-        ambush: 'PERKINS: Te están rodeando. Rompe el anillo por un lado antes de que se cierre',
-        well: 'PERKINS: Un pozo de gravedad. Tira de ti y del botín. Si te acercas al centro, sal rápido',
+        wreck: 'PERKINS: Una [[nave abandonada|solar]]. Quédate dentro unos segundos y desmonto lo que lleve. Eso sí, la [[Estática|nova]] no espera',
+        capsule: 'PERKINS: Te mando una [[cápsula de suministros|solar]]. Ve a por ella antes de que se la trague la [[Estática|nova]]',
+        bounty: 'PERKINS: Ese que huye lleva [[botín robado|solar]]. Derríbalo antes de que se escape',
+        meteors: 'PERKINS: Cae de todo del cielo. Los [[círculos rojos|nova]] dicen dónde. Tú, fuera de ellos',
+        storm: 'PERKINS: Una [[tormenta de Estática|uv]] viene a por ti. Es lenta. Tú no lo eres. [[Sigue moviéndote]]',
+        ambush: 'PERKINS: Te están rodeando. [[Rompe el anillo]] por un lado antes de que se cierre',
+        well: 'PERKINS: Un [[pozo de gravedad|uv]]. Tira de ti y del botín. Si te acercas al centro, sal rápido',
       },
-      levelup: 'PERKINS: Subes de nivel. Elige una mejora: el sector espera mientras decides',
-      layer: (n: number) => `PERKINS: Capa ${n}. Aquí la Estática muerde más fuerte, y el botín también`,
+      // Said when the first cards open and heard once they close (the channel waits while you choose).
+      levelup: 'PERKINS: Cada vez que subes de nivel eliges una [[mejora|solar]]. Te acompaña hasta el final de la incursión',
+      layer: (n: number) => `PERKINS: [[Capa ${n}|uv]]. Aquí la [[Estática|nova]] muerde más fuerte, y el [[botín|solar]] también`,
       // The first run in each new sector, and the first time each new Core shows up (GDD §15: one line, skippable).
       sectors: {
         'frost-rings': 'PERKINS: Anillos de Escarcha. Si oyes cantar al hielo, apártate: la Estática lo afila',
