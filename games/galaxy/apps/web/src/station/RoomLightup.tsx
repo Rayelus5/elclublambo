@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { FRAME_H, FRAME_W, frameAt, LIGHTUP, lightOnAt, lightsOf, lit } from './lightup';
+import { FRAME_H, FRAME_W, frameAt, LIGHTUP, lightOnAt, lightsOf, lit, type Pixels } from './lightup';
 
 // A room repaired lighting up (lote 1.1, PR8; the approved demo): a canvas laid exactly over the room's art. The
 // broken room warms up under a faint ghost of the working one, its lamps pop on one by one (each with a stutter, a
@@ -24,6 +24,21 @@ function load(src: string): Promise<HTMLImageElement> {
   });
 }
 
+/**
+ * A strip's pixels, read from a canvas kept in memory (`willReadFrequently`): reading one on the GPU waits for every
+ * frame the GPU still has queued, and a busy one (another page drawing, a software GPU) froze the page for seconds and
+ * the light-up skipped to its end (lote 1.1). Null without a canvas.
+ */
+export function stripPixels(strip: HTMLImageElement): (Pixels & { data: Uint8ClampedArray }) | null {
+  const off = document.createElement('canvas');
+  off.width = strip.naturalWidth;
+  off.height = strip.naturalHeight;
+  const og = off.getContext('2d', { willReadFrequently: true });
+  if (!og) return null;
+  og.drawImage(strip, 0, 0);
+  return { data: og.getImageData(0, 0, off.width, off.height).data, w: off.width, h: off.height };
+}
+
 export function RoomLightup({ box, from, to, onLight }: { box: Box; from: string; to: string; onLight: (i: number) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const sound = useRef(onLight);
@@ -39,14 +54,9 @@ export function RoomLightup({ box, from, to, onLight }: { box: Box; from: string
     const start = performance.now();
     Promise.all([load(from), load(to)]).then(([broken, working]) => {
       if (!alive) return;
-      const off = document.createElement('canvas');
-      off.width = working.naturalWidth;
-      off.height = working.naturalHeight;
-      const og = off.getContext('2d');
-      if (!og) return;
-      og.drawImage(working, 0, 0);
-      const px = og.getImageData(0, 0, off.width, off.height);
-      const lamps = lightsOf({ data: px.data, w: off.width, h: off.height });
+      const px = stripPixels(working);
+      if (!px) return;
+      const lamps = lightsOf(px);
       const on = lamps.map((_, i) => lightOnAt(i, lamps.length));
       const cw = c.width;
       const ch = c.height;
@@ -74,7 +84,7 @@ export function RoomLightup({ box, from, to, onLight }: { box: Box; from: string
           for (const j of lamp.px) {
             const x = j % FRAME_W;
             const y = (j / FRAME_W) | 0;
-            const p = (y * px.width + fr * FRAME_W + x) * 4;
+            const p = (y * px.w + fr * FRAME_W + x) * 4;
             g.fillStyle = `rgb(${px.data[p]},${px.data[p + 1]},${px.data[p + 2]})`;
             g.fillRect(x * s, y * s, s, s);
           }
