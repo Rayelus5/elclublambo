@@ -185,6 +185,29 @@ test('dice cuándo aterriza el primer chip y entonces su chip del monedero da un
   }
 });
 
+// A screen that goes away mid-flight takes its timers with it: nothing runs after (a late update once the page, or
+// the test's jsdom, is gone threw «window is not defined»).
+test('al desmontar con los chips en el aire no queda ningún temporizador ni salta nada después', () => {
+  vi.useFakeTimers();
+  try {
+    withWallet('signal');
+    const target = document.querySelector<HTMLElement>('[data-wallet] .res.signal')!;
+    const animate = vi.fn();
+    Object.assign(target, { animate });
+    let view: ReturnType<typeof render> | null = null;
+    act(() => {
+      view = render(<BurstMany reward={{ signal: 3, title: 'Pionero' }} />);
+    });
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    view!.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.runAllTimers();
+    expect(animate).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('si no vuela nada, el primer chip aterriza en 0', () => {
   withWallet('coins');
   let lands = -1;

@@ -1,5 +1,5 @@
 import { pieceName } from '@galaxy/shared';
-import { type CSSProperties, useCallback, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { copy } from '../copy/es';
 import { Icon, type IconName } from '../ui/Icon';
@@ -73,6 +73,22 @@ export function piecesOf(reward: Reward): RewardCard[] {
 export function useClaimFx(reduced: boolean) {
   const [chips, setChips] = useState<Chip[]>([]);
   const [pieces, setPieces] = useState<Piece[]>([]);
+  // Its timers (the hop, the chips and the pieces leaving) go with the screen: none runs once it is gone.
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const later = useCallback((fn: () => void, ms: number) => {
+    const id = setTimeout(() => {
+      timers.current.delete(id);
+      fn();
+    }, ms);
+    timers.current.add(id);
+  }, []);
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      pending.forEach(clearTimeout);
+      pending.clear();
+    };
+  }, []);
   const burst = useCallback(
     (from: Element | DOMRectReadOnly | null, reward: Reward, { perAmount = false }: { perAmount?: boolean } = {}): number => {
       if (reduced || !from || typeof document === 'undefined') return 0;
@@ -96,7 +112,7 @@ export function useClaimFx(reduced: boolean) {
         const first = k * 120 + FLIGHT_MS;
         if (lands === 0) lands = first;
         // Its chip in the wallet hops as the first one lands (the count climbs from then on).
-        if (chip && typeof (chip as HTMLElement).animate === 'function') setTimeout(() => (chip as HTMLElement).animate(HOP, { duration: HOP_MS, easing: 'cubic-bezier(.34, 1.56, .64, 1)' }), first);
+        if (chip && typeof (chip as HTMLElement).animate === 'function') later(() => (chip as HTMLElement).animate(HOP, { duration: HOP_MS, easing: 'cubic-bezier(.34, 1.56, .64, 1)' }), first);
         k++;
       }
       // The pieces pop one after another over the button, once the first chips have left it, stacked upwards.
@@ -105,16 +121,16 @@ export function useClaimFx(reduced: boolean) {
         setChips((c) => [...c, ...made]);
         const ids = new Set(made.map((c) => c.id));
         // Gone once the last one has landed (the latest leaves last).
-        setTimeout(() => setChips((c) => c.filter((x) => !ids.has(x.id))), Math.max(...made.map((c) => c.delay)) + FLIGHT_MS + 100);
+        later(() => setChips((c) => c.filter((x) => !ids.has(x.id))), Math.max(...made.map((c) => c.delay)) + FLIGHT_MS + 100);
       }
       if (popped.length > 0) {
         setPieces((c) => [...c, ...popped]);
         const ids = new Set(popped.map((c) => c.id));
-        setTimeout(() => setPieces((c) => c.filter((x) => !ids.has(x.id))), PIECE_MS + popped.length * PIECE_GAP_MS + 200);
+        later(() => setPieces((c) => c.filter((x) => !ids.has(x.id))), PIECE_MS + popped.length * PIECE_GAP_MS + 200);
       }
       return lands;
     },
-    [reduced],
+    [reduced, later],
   );
   const view =
     (chips.length > 0 || pieces.length > 0) && typeof document !== 'undefined'
