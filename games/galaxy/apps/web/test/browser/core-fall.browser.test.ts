@@ -163,83 +163,107 @@ test('la Escarcha deja hielo en el suelo y la sonda patina encima', async () => 
 /** A busy CI browser may lose the window's focus, which pauses the run (by design): back to it. */
 const unpause = () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === copy.arena.resume)?.click();
 
-for (const [w, h] of [
+/** The four screens the HUD must fit (DESIGN_SYSTEM §1). */
+const SCREENS = [
   [1280, 720],
   [1600, 900],
   [1920, 1080],
   [2560, 1440],
-] as const) {
-  test(`la barra del Núcleo se vuelve «Núcleo purgado» y se vacía de luz a ${w}×${h}`, async () => {
-    const content = structuredClone(DEFAULT_CONTENT);
-    content.sectors[0]!.layerSeconds = 2;
-    const run: RunStart = {
-      id: '00000000-0000-4000-8000-000000000011',
-      seed: '20261208',
-      sector: 'outer-nebula',
-      probe: 'lumen',
-      relics: [],
-      bonuses: [],
-      variant: null,
-      anomaly: null,
-      skin: null,
-      content,
-      contentVersion: 0,
-      startedAt: '2026-12-08T10:00:00.000Z',
-    };
+] as const;
+
+// One arena for the four screens: it is resized while its fall is held halfway (a CI browser draws a whole arena with
+// software WebGL, and four of them crowded out the tests beside them).
+test('la barra del Núcleo se vuelve «Núcleo purgado» y se vacía de luz a 1280, 1600, 1920 y 2560', async () => {
+  const content = structuredClone(DEFAULT_CONTENT);
+  content.sectors[0]!.layerSeconds = 2;
+  const run: RunStart = {
+    id: '00000000-0000-4000-8000-000000000011',
+    seed: '20261208',
+    sector: 'outer-nebula',
+    probe: 'lumen',
+    relics: [],
+    bonuses: [],
+    variant: null,
+    anomaly: null,
+    skin: null,
+    content,
+    contentVersion: 0,
+    startedAt: '2026-12-08T10:00:00.000Z',
+  };
+  await page.viewport(SCREENS[0][0], SCREENS[0][1]);
+  document.body.style.margin = '0';
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  let sim: Sim | null = null;
+  root = createRoot(host);
+  root.render(
+    createElement(ArenaScreen, {
+      run,
+      onEnd: () => {},
+      onSim: (s: Sim) => {
+        if (sim) return;
+        sim = s;
+        s.debug = { god: true };
+        const p = s.probes[0]!;
+        p.xpNext = 1e12;
+        while (!s.boss && s.tick < 600) step(s, [IDLE]);
+        // One hit left, right beside the probe: its own weapons finish it.
+        const b = s.boss!.index;
+        s.enemies.hp[b] = 1;
+        s.enemies.x[b] = s.enemies.px[b] = p.x + 40;
+        s.enemies.y[b] = s.enemies.py[b] = p.y;
+      },
+    }),
+  );
+  await vi.waitFor(
+    () => {
+      unpause();
+      expect(document.querySelector('.cine-fall')).not.toBeNull();
+    },
+    { timeout: 30_000 },
+  );
+  expect(document.querySelector('.cine-fall-title')!.textContent).toBe(copy.arena.fall.title);
+  const fall = sim!.fall!;
+  const at = () => (sim!.tick - fall.start) / fall.total;
+  const light = () => Number.parseFloat(document.querySelector<HTMLElement>('.cine-fall-bar')?.style.getPropertyValue('--p') ?? '100');
+  for (const [w, h] of SCREENS) {
     await page.viewport(w, h);
-    document.body.style.margin = '0';
-    const host = document.createElement('div');
-    document.body.appendChild(host);
-    let sim: Sim | null = null;
-    root = createRoot(host);
-    root.render(
-      createElement(ArenaScreen, {
-        run,
-        onEnd: () => {},
-        onSim: (s: Sim) => {
-          if (sim) return;
-          sim = s;
-          s.debug = { god: true };
-          const p = s.probes[0]!;
-          p.xpNext = 1e12;
-          while (!s.boss && s.tick < 600) step(s, [IDLE]);
-          // One hit left, right beside the probe: its own weapons finish it.
-          const b = s.boss!.index;
-          s.enemies.hp[b] = 1;
-          s.enemies.x[b] = s.enemies.px[b] = p.x + 40;
-          s.enemies.y[b] = s.enemies.py[b] = p.y;
-        },
-      }),
-    );
+    // A third of the way through, a third of its light gone: the test holds the fall there on every try (the run goes on
+    // in real time meanwhile, and a bar that drifted would pass any range).
+    const hold = () => (fall.start = sim!.tick - Math.round(fall.total * 0.3));
+    hold();
     await vi.waitFor(
       () => {
         unpause();
-        expect(document.querySelector('.cine-fall')).not.toBeNull();
+        hold();
+        expect(window.innerWidth).toBe(w);
+        expect(light()).toBeGreaterThanOrEqual(60);
+        expect(light()).toBeLessThanOrEqual(75);
       },
-      { timeout: 30_000 },
+      { timeout: 15_000 },
     );
-    expect(document.querySelector('.cine-fall-title')!.textContent).toBe(copy.arena.fall.title);
-    // Halfway through, its light half gone. The test moves the fall on itself: a CI browser draws the show slowly
-    // (software WebGL), and real time would make it wait for the frames, not for the HUD.
-    const fall = sim!.fall!;
-    const at = () => (sim!.tick - fall.start) / fall.total;
-    while (sim!.fall && at() < 0.5) step(sim!, [IDLE]);
-    const light = () => Number.parseFloat(document.querySelector<HTMLElement>('.cine-fall-bar')?.style.getPropertyValue('--p') ?? '100');
-    await vi.waitFor(() => {
-      unpause();
-      expect(light()).toBeLessThanOrEqual(55);
-    }, { timeout: 15_000 });
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
     const bar = document.querySelector('.cine-fall')!.getBoundingClientRect();
     expect(bar.left).toBeGreaterThanOrEqual(0);
     expect(bar.right).toBeLessThanOrEqual(w);
     if (SHOTS) await page.screenshot({ path: `__shots__/core-fall-hud-${w}.png` });
-    // It bursts: the bar fades out and goes, the beacon opens. The screen plays the last ticks itself, so it sees the burst.
-    while (sim!.fall && at() < 0.97) step(sim!, [IDLE]);
-    await vi.waitFor(() => {
+  }
+  // It bursts: the bar fades out and goes, the beacon opens. The screen plays the last ticks itself, so it sees the burst;
+  // back on the small screen, which a CI browser draws faster.
+  await page.viewport(SCREENS[0][0], SCREENS[0][1]);
+  while (sim!.fall && at() < 0.97) step(sim!, [IDLE]);
+  await vi.waitFor(
+    () => {
       unpause();
       expect(sim!.beacon).not.toBeNull();
-    }, { timeout: 30_000 });
-    await vi.waitFor(() => expect(document.querySelector('.cine-fall')).toBeNull(), { timeout: 10_000 });
-  }, 120_000);
-}
+    },
+    { timeout: 30_000 },
+  );
+  await vi.waitFor(
+    () => {
+      unpause();
+      expect(document.querySelector('.cine-fall')).toBeNull();
+    },
+    { timeout: 20_000 },
+  );
+}, 120_000);
