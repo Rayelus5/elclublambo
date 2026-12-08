@@ -180,6 +180,14 @@ function canBlur(ctx: CanvasRenderingContext2D): boolean {
   }
 }
 
+/**
+ * The options of a scratch canvas drawn into `ctx`: in memory when `ctx` is (the 3D inspector's faces), so its copy never
+ * reads back from the GPU; the browser's choice when `ctx` is on screen (a card), so it stays on the GPU.
+ */
+function scratchOf(ctx: CanvasRenderingContext2D): CanvasRenderingContext2DSettings | undefined {
+  return ctx.getContextAttributes?.().willReadFrequently ? { willReadFrequently: true } : undefined;
+}
+
 function circle(path: Path2D, x: number, y: number, r: number): void {
   path.moveTo(x + r, y);
   path.arc(x, y, r, 0, Math.PI * 2);
@@ -245,7 +253,7 @@ export function drawBrailleRelief(ctx: CanvasRenderingContext2D, lines: string |
     const layer = document.createElement('canvas');
     layer.width = Math.ceil(box.w);
     layer.height = Math.ceil(box.h);
-    const lctx = layer.getContext('2d');
+    const lctx = layer.getContext('2d', scratchOf(ctx));
     if (lctx) {
       lctx.translate(-box.x, -box.y);
       for (const [b, set] of buckets) {
@@ -302,12 +310,12 @@ export function domeNormal(dx: number, dy: number, r: number, depth: number): [n
 const RAISED_DEPTH = 0.6;
 const BLANK_DEPTH = -0.18;
 
-/** A dome's normals as a sprite, its centre at (`fx`, `fy`) inside the first pixel (the subpixel phase). */
-function domeSprite(r: number, depth: number, fx: number, fy: number): HTMLCanvasElement {
+/** A dome's normals as a sprite, its centre at (`fx`, `fy`) inside the first pixel (the subpixel phase), on a canvas made with `options`. */
+function domeSprite(r: number, depth: number, fx: number, fy: number, options: CanvasRenderingContext2DSettings | undefined): HTMLCanvasElement {
   const size = Math.ceil(2 * r) + 3;
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d', options)!;
   const img = ctx.createImageData(size, size);
   const centre = Math.floor(size / 2);
   for (let py = 0; py < size; py++) {
@@ -342,6 +350,7 @@ export function drawBrailleNormal(ctx: CanvasRenderingContext2D, lines: string |
   ctx.fillRect(box.x, box.y, box.w, box.h);
   // One sprite per subpixel phase (an eighth of a pixel), so every dot is the exact dome at its own position.
   const sprites = new Map<string, HTMLCanvasElement>();
+  const scratch = scratchOf(ctx);
   eachDot(cells, g, (x, y, raised) => {
     if (!raised && !blanks) return;
     const r = raised ? g.radius : g.radius * 0.55;
@@ -352,7 +361,7 @@ export function drawBrailleNormal(ctx: CanvasRenderingContext2D, lines: string |
     const fy = Math.round((y - iy) * 8) / 8;
     const key = `${raised ? 1 : 0}:${fx}:${fy}`;
     let sprite = sprites.get(key);
-    if (!sprite) sprites.set(key, (sprite = domeSprite(r, depth, fx, fy)));
+    if (!sprite) sprites.set(key, (sprite = domeSprite(r, depth, fx, fy, scratch)));
     const centre = Math.floor(sprite.width / 2);
     ctx.drawImage(sprite, ix - centre, iy - centre);
   });
