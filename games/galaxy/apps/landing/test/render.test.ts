@@ -1,4 +1,4 @@
-import { RELEASE_NOTES } from '@galaxy/shared';
+import { notesOut, RELEASE_NOTES } from '@galaxy/shared';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { LEGAL_TOKENS, PAGES, renderSite } from '../src/render/entry';
@@ -8,8 +8,10 @@ import { noteCards } from '../src/render/home';
 // portada-design.md): every page carries its full SEO head, nothing the server's CSP would block, and the copy the
 // owner chose.
 
-const NOW = new Date('2026-11-17T12:00:00Z');
+// A build in December 2026: the 27.01 of Season 3 is dated 1 January and is not out yet.
+const NOW = new Date('2026-12-20T12:00:00Z');
 const files = renderSite({ now: NOW });
+const OUT = notesOut(RELEASE_NOTES, NOW);
 const byFile = (f: string) => files.find((x) => x.file === f)!;
 const pages = files.filter((f) => f.type.startsWith('text/html') && f.role !== 'moved');
 const ORIGIN = 'https://galaxysurvivor.es';
@@ -129,10 +131,24 @@ test('la portada: el título, el H1 y la descripción que eligió el propietario
 
 test('las novedades son las últimas notas de versión, con su resumen', () => {
   const h = byFile('index.html').body;
-  for (const n of RELEASE_NOTES.slice(0, 3)) {
+  expect(OUT.length).toBeGreaterThan(0);
+  for (const n of OUT.slice(0, 3)) {
     expect(h).toContain(n.title.replace(/&/g, '&amp;'));
     expect(h).toContain(n.summary!.replace(/&/g, '&amp;'));
   }
+});
+
+// Scheduled notes (lote 1.1, PR7): a note dated ahead is not on the landing built before its day (Madrid); a build from
+// that day on shows it, and the home's date in the sitemap follows the newest note out.
+test('una nota con fecha futura no sale en la portada compilada antes de su día', () => {
+  const ahead = RELEASE_NOTES.filter((n) => !OUT.includes(n));
+  expect(ahead.map((n) => n.version)).toContain('27.01');
+  for (const n of ahead) expect(byFile('index.html').body).not.toContain(n.summary.replace(/&/g, '&amp;'));
+  const later = renderSite({ now: new Date('2027-01-01T00:30:00+01:00') });
+  const home = later.find((x) => x.file === 'index.html')!.body;
+  const note = RELEASE_NOTES.find((n) => n.version === '27.01')!;
+  expect(home).toContain(note.summary.replace(/&/g, '&amp;'));
+  expect(later.find((x) => x.file === 'sitemap.xml')!.body).toContain(`<lastmod>${note.date}</lastmod>`);
 });
 
 // The owner, 2026-12-05: the beta's notes became a single 1.0. Three or more, the newest three side by side; a lone one
@@ -203,7 +219,7 @@ test('sitemap.xml: las cinco páginas indexables, con su fecha fija', () => {
   expect(s.type).toBe('application/xml; charset=utf-8');
   const locs = all(s.body, /<loc>([^<]+)<\/loc>/g).map((m) => m[1]);
   expect(locs).toEqual(['/', '/aviso-legal', '/privacidad', '/cookies', '/condiciones'].map((p) => ORIGIN + p));
-  expect(s.body).toContain(`<lastmod>${RELEASE_NOTES[0]!.date}</lastmod>`);
+  expect(s.body).toContain(`<lastmod>${OUT[0]!.date}</lastmod>`);
   expect(s.body).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/);
 });
 

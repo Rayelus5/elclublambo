@@ -1,4 +1,4 @@
-import { type AdminReleaseNote, compareVersions, NOTE_KINDS, type NoteKind, nextNoteVersion, type ReleaseNote } from '@galaxy/shared';
+import { type AdminReleaseNote, compareVersions, NOTE_KINDS, type NoteKind, nextNoteVersion, noteOut, type ReleaseNote } from '@galaxy/shared';
 import { useId, useState } from 'react';
 import { type NoteAction, useAdminNotes, useNoteChange } from '../api/notes';
 import { errorText } from '../auth/useMe';
@@ -208,7 +208,16 @@ export function NotesAdmin() {
                     <span className={`admin-chip note-${n.source}`}>{t.sources[n.source]}</span>
                   </td>
                   <td>
-                    {n.hidden ? <span className="admin-chip warn">{t.hidden}</span> : <span className="admin-chip ok">{t.visible}</span>}
+                    {n.hidden ? (
+                      <span className="admin-chip warn">{t.hidden}</span>
+                    ) : noteOut(n, new Date()) ? (
+                      <span className="admin-chip ok">{t.visible}</span>
+                    ) : (
+                      // Dated ahead (lote 1.1, PR7): the players read it from that day at 00:00 in Madrid.
+                      <span className="admin-chip note-scheduled" title={t.scheduledHint(n.date)}>
+                        {t.scheduled}
+                      </span>
+                    )}
                     {n.clash ? <span className="admin-chip bad" title={t.clashHint}>{t.clash}</span> : null}
                   </td>
                   <td className="notes-admin-actions">

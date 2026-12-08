@@ -10,6 +10,22 @@ import type { ReleaseNote } from './schema';
 // the last note read changed with it (`readSinceBeta`).
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
+  // Season 3 (lote 1.1, PR7): dated ahead, the players read it from 1 January at 00:00 in Madrid (`noteOut`).
+  {
+    id: 'v27-01-gran-frio',
+    version: '27.01',
+    date: '2027-01-01',
+    title: 'El Gran Frío',
+    summary: 'Empieza la Temporada 3 con la anomalía Escarcha, las skins Escarcha en la tienda de temporada y dos eventos',
+    items: [
+      { kind: 'nuevo', text: 'Empieza la Temporada 3, El Gran Frío, con su ruta de recompensas, su tienda, sus misiones y un núcleo nuevo en el laboratorio' },
+      { kind: 'nuevo', text: 'Anomalía Escarcha: algunos enemigos dejan un rastro de hielo que te frena hasta que se derrite' },
+      { kind: 'nuevo', text: 'Las skins Escarcha, animadas y una para cada sonda, en la tienda de temporada con la moneda de la temporada' },
+      { kind: 'nuevo', text: 'Fuegos de Año Nuevo estrena el año con metas que pagan señales de su escáner, con cometas destacados' },
+      { kind: 'nuevo', text: 'Después llega Corazones gemelos, con metas para jugar en grupo, reanimar y con tu clan, y galaxias en fusión destacadas en su escáner' },
+      { kind: 'nuevo', text: 'La Crónica del Códice estrena capítulo, El Gran Frío' },
+    ],
+  },
   {
     id: 'v1-1-invierno',
     version: '1.1',

@@ -1,4 +1,4 @@
-import { type AdminReleaseNote, compareVersions, RELEASE_NOTES, type ReleaseNote, releaseNoteItemSchema } from '@galaxy/shared';
+import { type AdminReleaseNote, compareVersions, noteOut, RELEASE_NOTES, type ReleaseNote, releaseNoteItemSchema } from '@galaxy/shared';
 import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { type AuditActor, writeAudit } from '../audit';
@@ -11,7 +11,9 @@ import { HttpError } from '../errors';
 // it, a row with a new id adds one («Del panel»). The players read the visible ones, highest version first. Through the
 // panel two visible notes never share a version (one change at a time, under a lock); a code note arriving in a deploy
 // with a version the panel already used is shown to both and flagged in the panel. Hiding and showing again keep a
-// correction; only «revert» takes a code note back to the game's text. Every change is audited.
+// correction; only «revert» takes a code note back to the game's text. Every change is audited. A note dated ahead (lote
+// 1.1, PR7: the 27.01 of Season 3 ships before 1 January) is listed in the panel but the players read it only from its
+// day at 00:00 in Madrid.
 
 type Row = { id: string; version: string; date: string; title: string; summary: string; items: unknown; hidden: boolean; updated_at: Date | string; updated_by: string | null };
 type Contents = Omit<ReleaseNote, 'id'>;
@@ -61,9 +63,9 @@ export async function adminNotes(db: Kysely<DB>): Promise<AdminReleaseNote[]> {
   return out.sort(byVersion);
 }
 
-/** What the players read: the visible notes, highest version first. */
-export async function releaseNotes(db: Kysely<DB>): Promise<ReleaseNote[]> {
-  return (await adminNotes(db)).filter((n) => !n.hidden).map(({ id, version, date, title, summary, items }) => ({ id, version, date, title, summary, items }));
+/** What the players read at `now`: the visible notes already out, highest version first. */
+export async function releaseNotes(db: Kysely<DB>, now: Date = new Date()): Promise<ReleaseNote[]> {
+  return (await adminNotes(db)).filter((n) => !n.hidden && noteOut(n, now)).map(({ id, version, date, title, summary, items }) => ({ id, version, date, title, summary, items }));
 }
 
 /** One change at a time, so two admins never give two visible notes the same version. */

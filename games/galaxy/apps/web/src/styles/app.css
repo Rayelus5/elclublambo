@@ -2960,6 +2960,8 @@
   .admin-chip.warn { background: color-mix(in srgb, var(--color-solar) 18%, transparent); color: var(--color-solar); }
   .admin-chip.ok { background: color-mix(in srgb, var(--color-terminal) 16%, transparent); color: var(--color-terminal); }
   .admin-chip.staff { background: color-mix(in srgb, var(--color-ice) 16%, transparent); color: var(--color-ice); }
+  /* A release note dated ahead (lote 1.1, PR7): waiting for its day. */
+  .admin-chip.note-scheduled { background: color-mix(in srgb, var(--color-ice) 16%, transparent); color: var(--color-ice); }
   .admin-player-head h1 { display: inline; }
   .admin-chips { display: inline; margin: 0 0 0 8px; }
   .admin-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 0; }
