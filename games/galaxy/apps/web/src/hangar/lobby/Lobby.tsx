@@ -20,6 +20,7 @@ import { Rail } from './Rail';
 import { RelicStrip } from './RelicStrip';
 import { type Mode, Stage } from './Stage';
 import { WherePanel } from './WherePanel';
+import { useMusicScene } from '../../audio/music';
 
 // The lobby (/incursion; the owner's «Escenario», Brawl Stars style): a living backdrop of the chosen sector (things
 // happen far away), the game's bar on top and its places on the rail, and the run built in order: 1, who with (alone
@@ -73,6 +74,8 @@ export function Lobby({
     .map((p) => probeDrawing(p.skin, p.sprite))
     .join(',');
   const biome = (sector?.biome ?? 'nebula') as BiomeId;
+  // The lobby's own piece in the OST (lote 1.1); its sector's layers are decoded meanwhile, ready for the launch.
+  useMusicScene({ kind: 'lobby', biome });
   const cast = useMemo(() => ({ biome, look, fauna: fauna ? fauna.split(',') : [], probes: probes ? probes.split(',') : [], seed: sector?.id ?? 'none' }), [biome, look, fauna, probes, sector?.id]);
   const seed = view.loadout.find((g) => g !== null)?.seed ?? '2026110901';
   const onMode = (m: Mode) => setParams(m === 'group' ? { modo: 'grupo' } : {}, { replace: true });

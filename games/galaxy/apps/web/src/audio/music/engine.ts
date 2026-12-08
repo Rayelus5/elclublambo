@@ -18,15 +18,23 @@ import { VOICES } from './voices';
 // (files.ts), the piece plays from it instead, its layers following the intensity; a file that fails to load leaves
 // the generated piece in its place. A Núcleo's fall (lote 1.1) ducks it less than a pause, under the fall's own sound,
 // with a stinger at the killing blow (`coreFall`, low and falling) and another at the burst (`coreDown`, bright).
+// The OST's contexts (lote 1.1, PR13: the shop, the station, the scanner, the lobby) play the menu here, so the
+// generated styles sound exactly as they did before them.
+
+/** The screens with a piece of their own in the OST; the generated styles play the menu in them. */
+export type MenuLikeScene = { kind: 'menu' } | { kind: 'shop' } | { kind: 'station' } | { kind: 'scanner' } | { kind: 'lobby'; biome?: Biome };
 
 export type MusicScene =
-  | { kind: 'menu' }
-  | { kind: 'results' }
+  | MenuLikeScene
+  | { kind: 'results'; outcome?: 'extracted' | 'died' | 'abandoned' }
   | {
       kind: 'run';
       biome: Biome;
-      /** A Núcleo on the field: the deep one has its own piece; the others alternate (form 1 or 2). */
-      boss: null | { deep: boolean; form: 1 | 2 };
+      /**
+       * A Núcleo on the field: the deep one has its own piece; the others alternate (form 1 or 2). `sector` is the
+       * biome of the sector it belongs to (the OST plays that sector's Núcleo theme).
+       */
+      boss: null | { deep: boolean; form: 1 | 2; sector?: Biome };
       intensity: Layer;
       choosing: boolean;
       paused: boolean;
@@ -144,7 +152,7 @@ export function createEngine(ctx: BaseAudioContext, out: AudioNode, opts: Engine
   let lookahead = opts.lookahead ?? 0.15;
   const cap = opts.voiceCap ?? 32;
   const session = opts.seed ?? 1;
-  const styleOf = (c: MusicChoice): Style => (c === 'own' ? STYLES.ambient : (STYLES[c] ?? STYLES.ambient));
+  const styleOf = (c: MusicChoice): Style => (c === 'own' || c === 'ost' ? STYLES.ambient : (STYLES[c] ?? STYLES.ambient));
   let choice: MusicChoice = opts.choice ?? 'ambient';
   let style = styleOf(choice);
   const load =
@@ -240,15 +248,15 @@ export function createEngine(ctx: BaseAudioContext, out: AudioNode, opts: Engine
   function pieceFor(s: MusicScene): string {
     if (forced.piece) return forced.piece;
     if (s.kind === 'results') return 'resultados';
-    if (s.kind === 'menu') return current && current.comp.group === 'menu' ? current.comp.id : (pending?.piece && menu.includes(pending.piece) ? pending.piece : nextMenu(null));
+    if (s.kind !== 'run') return current && current.comp.group === 'menu' ? current.comp.id : (pending?.piece && menu.includes(pending.piece) ? pending.piece : nextMenu(null));
     if (s.boss) return s.boss.deep ? 'nucleo-profundo' : s.boss.form === 2 ? 'nucleo-2' : 'nucleo-1';
     return SECTOR_PIECE(s.biome);
   }
 
   function intensityFor(s: MusicScene, group: Composition['group'] | undefined): Layer {
     if (forced.intensity !== null) return forced.intensity;
-    if (s.kind === 'menu') return 2;
     if (s.kind === 'results') return 1;
+    if (s.kind !== 'run') return 2;
     return group === 'boss' ? (Math.max(2, s.intensity) as Layer) : s.intensity;
   }
 

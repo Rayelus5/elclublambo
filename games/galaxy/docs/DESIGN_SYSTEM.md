@@ -1798,6 +1798,26 @@ La IA de la estación tiene cara y voz (tutorial v2, 2026-12-04, sobre la demo q
 
 Espera a que el inicio tenga dibujado su «Jugar» y a que no haya otra ventana abierta, y va antes que cualquier consejo. Vive en `tour/TipHost.tsx`, con los consejos.
 
+## 8 quinquagies quinquies. La banda sonora original (OST)
+
+Lote 1.1, PR13: el juego queda listo para la OST que compone un compositor, con la guía que aprobó el propietario (`docs/ost/guia-compositor.html`, en PDF con `node scripts/ost-guide-pdf.mjs`). Hasta que lleguen las pistas, nada cambia: suena la música generada.
+
+- **El estilo «OST»** sale en Ajustes › Sonido › Estilo de música solo cuando está el mínimo: una pieza de menú, un sector con sus 4 capas, un Núcleo con sus 2 y los dos resultados. Elegido y sin el mínimo (porque se quitó un archivo), suena Ambiente espacial.
+- **Cada pantalla dice su contexto** con `useMusicScene` en su raíz: menú, tienda (también el mercado y el trueque, que comparten pieza), estación (y el laboratorio), escáner, sala de incursión (con su sector, para tener sus capas listas al lanzar), resultados (extracción o caída) y la incursión (sector, intensidad, Núcleo con su fase y su caída). Manda la pantalla de dentro; al salir queda la de fuera, y al final el menú. Los estilos generados tocan la música del menú en todas las nuevas, igual que antes.
+- **Cómo suena** (`audio/music/ost.ts`):
+  - los bucles se decodifican y se repiten al sample; el menú va en streaming (`HTMLAudioElement`), una pieza tras otra;
+  - las capas de un sector siguen la intensidad: el cambio espera a la siguiente línea de compás y entra con un fundido de igual potencia de algo más de un segundo, en el mismo punto del bucle;
+  - un cambio de contexto espera también a la línea de compás (1,5 s como mucho) y funde una pieza en la otra; se asienta 400 ms antes, así que pasar por una pantalla de paso no cambia nada;
+  - los remates bajan la base 8 dB mientras suenan, y con la OST no suena ningún remate sintetizado; la caída de un Núcleo toca «Núcleo cayendo», que se corta con «Núcleo derrotado» cuando estalla;
+  - lo que falta se cubre así: una pantalla sin su pieza toca el menú; un Núcleo sin su tema, otro tema o el sector a máxima intensidad; un sector sin las suyas, otro sector. Solo si no hay nada de la OST suena la música generada;
+  - lo decodificado se guarda hasta unos 160 MB (lo más viejo sale primero) y lo que probablemente viene después se prepara antes: en la sala, las capas del sector; en la incursión, el tema del Núcleo y los remates.
+- **El revelado del escáner** usa sus capas de la OST (base, rara, épica, legendaria y la mítica, opcional) cuando es el estilo; si no, sus archivos o los sintetizados de siempre.
+- **El Ensayo** (`/admin/musica`) tiene dos pestañas, «Música generada» y «OST» (`?pestana=ost`), siempre visible:
+  - arriba, cuántos de los 51 archivos están listos (los dos formatos y su entrada en `pistas.json`), si Ajustes ya ofrece el estilo o qué le falta, los problemas de `pistas.json` y los archivos con un nombre que no es de la guía (en Solar, con su icono);
+  - el **reproductor**: la pieza, la intensidad (sectores), la fase (Núcleos) o la rareza (revelado), una capa sola, Reproducir, «Saltar al empalme» (5 s antes del punto de bucle), los remates y la caída entera de 5, 7 o 9 s;
+  - el **nivel de salida** (`role="meter"`, se lee en voz cuatro veces por segundo): la media en verde Terminal que pasa a Solar y Nova al acercarse a 0, el pico en una raya de Tinta y el objetivo de la guía, −16, en Hielo sobre la escala;
+  - la **lista de archivos** por carpeta, cada uno con su icono y su palabra (Listo, Falta, «Falta el .m4a», «Sin entrada en pistas.json»), nunca solo el color. En pantallas anchas, el reproductor a la izquierda, fijo al desplazar, y la lista en columnas a la derecha.
+
 ## 9. Copy
 
 - Tú, frases cortas, verbos claros. Botones que dicen lo que pasa («Entrar», «Crear cuenta», «Verificar código»).

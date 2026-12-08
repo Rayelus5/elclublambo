@@ -15,6 +15,7 @@ import { eur } from './art-hooks';
 import { CheckoutDialog } from './CheckoutDialog';
 import { amountsText, blockText, giftText, PackCanvas, ProductCard } from './ProductCard';
 import { usePurchaseFx } from './PurchaseFx';
+import { useMusicScene } from '../audio/music';
 
 // The resource shop (shop and lab plan, F5; the approved F0 mockup): the featured offer with its real countdown, the
 // welcome pack and the first purchase's extra, then a tab per currency and one for packs, six products each in a grid
@@ -86,6 +87,8 @@ function TermsDialog({ shop, onClose }: { shop: ShopView; onClose: () => void })
 }
 
 export function ShopScreen() {
+  // The shop's own piece in the OST (lote 1.1), the same as the market's.
+  useMusicScene({ kind: 'shop' });
   const shop = useShop();
   const reduced = useReducedMotion();
   const [params, setParams] = useSearchParams();

@@ -26,7 +26,7 @@ import {
   toBase64,
 } from '@galaxy/sim';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { musicStinger, setMusicScene, startMusic } from '../audio/music';
+import { claimMusicScene, musicStinger, startMusic } from '../audio/music';
 import { deepLayer, runScene } from '../audio/music/state';
 import { emitTour } from '../tour/bus';
 import { Briefing } from './hud/Briefing';
@@ -502,6 +502,8 @@ export function ArenaScreen({
 
   // The HUD reads the simulation a few times per second.
   useEffect(() => {
+    // The run's music context, over the screens below it (lote 1.1: the lobby's), as long as the arena is mounted.
+    const music = claimMusicScene(null);
     const id = setInterval(() => {
       const h = hudSnapshot(sim, 0);
       setHud(h);
@@ -536,12 +538,12 @@ export function ArenaScreen({
       }
       // The music follows the run (plan «banda sonora»): the sector's piece, its intensity, the Núcleo's, a choice.
       const scene = runScene({ hp: h.hp, maxHp: h.maxHp, phase: h.phase, layer: h.layer, status: h.status, boss: h.boss ? { phase: h.boss.phase } : null }, sim.sector.biome, deepLayer(sim), pausedRef.current);
-      if (scene) setMusicScene(scene);
+      if (scene) music.set(scene);
     }, HUD_EVERY_MS);
     startMusic();
     return () => {
       clearInterval(id);
-      setMusicScene({ kind: 'menu' });
+      music.release();
     };
   }, [sim, say, comms, pins]);
 
