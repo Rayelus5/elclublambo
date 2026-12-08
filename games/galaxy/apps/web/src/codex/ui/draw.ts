@@ -51,8 +51,10 @@ export function opaqueBox(id: string): { x: number; y: number; w: number; h: num
 /** A sprite's frame at `t` seconds of its loop (0 when still). */
 export function frameAt(id: string, t: number): number {
   const def = spriteDef(id);
-  if (!def || def.fps <= 0 || def.frames.length < 2) return 0;
-  return Math.floor(t * def.fps) % def.frames.length;
+  const n = def?.frames.length ?? 0;
+  if (!def || def.fps <= 0 || n < 2 || !Number.isFinite(t)) return 0;
+  // Always one of its frames, also for a time before the clock's start.
+  return ((Math.floor(t * def.fps) % n) + n) % n;
 }
 
 /** The largest whole scale at which a sprite's drawing fits `maxW`×`maxH` (at least 1). */

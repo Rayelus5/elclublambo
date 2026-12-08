@@ -12,7 +12,8 @@ let raf = 0;
 let start = 0;
 
 function loop(now: number): void {
-  const t = (now - start) / 1000;
+  // A frame's stamp is when it began, which can be before the clock started (the first drawing subscribed during it).
+  const t = Math.max(0, (now - start) / 1000);
   for (const fn of subs) fn(t);
   raf = subs.size ? requestAnimationFrame(loop) : 0;
 }
