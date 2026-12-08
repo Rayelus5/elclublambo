@@ -6,7 +6,7 @@ import { fakeContext } from './fake-audio';
 // looked like a bug), only on its owner's screen.
 const ctx = fakeContext();
 vi.mock('../src/audio/mixer', () => ({ sfxOut: () => ({ ctx, out: ctx.createGain() }) }));
-const { playEvents } = await import('../src/arena/arena-sfx');
+const { createBeaconClock, playEvents } = await import('../src/arena/arena-sfx');
 
 const anomaly = (probe: number, what: 'blink' | 'freeze' | 'strike'): SimEvent => ({ t: 'anomaly', probe, what, fx: 0, fy: 0, tx: 0, ty: 0, radius: 0, targets: [] });
 
@@ -56,4 +56,78 @@ test('un salto entre enemigos suena con un chasquido eléctrico, una vez aunque 
   ctx.started.length = 0;
   playEvents([jump(90)], 0);
   expect(ctx.started.filter((s) => s.kind === 'buffer')).toHaveLength(0);
+});
+
+// Plan del lote 1.1, PR4: the beacon's own sounds, like the demo's. It arrives with a whoosh as its shaft falls, a thump
+// where it lands, a tick per segment as the pad unfolds and a chime once it is up; the lift-off is a rising whoosh over
+// a bright arpeggio. While it is held, every segment that fills rings a note higher, and its last 10 s tick.
+const now = () => (ctx as unknown as { currentTime: number }).currentTime;
+const wait = (s: number) => {
+  (ctx as unknown as { currentTime: number }).currentTime += s;
+};
+
+test('la baliza llega con un silbido que cae, un golpe al posarse y una campanilla al desplegarse', () => {
+  const t0 = now();
+  playEvents([{ t: 'beaconOpen', x: 0, y: 0 }], 0);
+  const noise = ctx.started.filter((s) => s.kind === 'buffer');
+  const tones = ctx.started.filter((s) => s.kind === 'osc');
+  // The whoosh now, the crunch of its landing after the fall.
+  expect(noise.some((s) => s.at === t0)).toBe(true);
+  expect(noise.some((s) => s.at > t0 + 0.3 && s.at < t0 + 0.4)).toBe(true);
+  // The pad's ticks one after another, and the chime once it has unfolded.
+  expect(tones.filter((s) => s.at > t0 + 0.35 && s.at < t0 + 0.95).length).toBeGreaterThanOrEqual(12);
+  expect(tones.some((s) => s.at >= t0 + 0.9)).toBe(true);
+});
+
+test('al extraer, un silbido que sube y un arpegio brillante', () => {
+  playEvents([{ t: 'extracted' }], 0);
+  expect(ctx.started.filter((s) => s.kind === 'buffer').length).toBeGreaterThanOrEqual(1);
+  expect(ctx.started.filter((s) => s.kind === 'osc').length).toBeGreaterThanOrEqual(5);
+});
+
+/** A beacon `left` s before it closes, with `hold` s of its 8 held. */
+const beacon = (left: number, hold = 0) => ({ x: 100, y: 50, t: Math.round(left * 60), hold: Math.round(hold * 60), holdNeeded: 480, radius: 70 });
+
+test('en sus últimos 10 s la baliza hace tic cada segundo, y antes no', () => {
+  const clock = createBeaconClock();
+  const ticks: number[] = [];
+  for (let k = 14 * 60; k >= 0; k--) {
+    wait(1 / 60);
+    const before = ctx.started.length;
+    clock.update(beacon(k / 60));
+    if (ctx.started.length > before) ticks.push(k / 60);
+  }
+  expect(ticks).toHaveLength(10);
+  expect(Math.max(...ticks)).toBeLessThanOrEqual(10);
+  expect(Math.min(...ticks)).toBeGreaterThan(0);
+});
+
+test('cada segmento que se llena suena una nota más aguda', () => {
+  const clock = createBeaconClock();
+  let chimes = 0;
+  for (let k = 0; k <= 480; k++) {
+    wait(1 / 60);
+    const before = ctx.started.length;
+    clock.update(beacon(40, k / 60));
+    if (ctx.started.length > before) chimes++;
+  }
+  expect(chimes).toBe(12);
+});
+
+test('con una baliza que acaba de aparecer, o mientras se pone al día, no suena nada', () => {
+  const clock = createBeaconClock();
+  clock.update(beacon(5, 4));
+  expect(ctx.started).toHaveLength(0);
+  // Catching up (co-op): it keeps count without sounding, and does not owe the ticks afterwards.
+  for (let k = 5 * 60; k >= 2 * 60; k--) clock.update(beacon(k / 60, 4), false);
+  expect(ctx.started).toHaveLength(0);
+  wait(1);
+  clock.update(beacon(1.9, 4));
+  expect(ctx.started).toHaveLength(0);
+  clock.update(beacon(0.9, 4));
+  expect(ctx.started.length).toBeGreaterThan(0);
+  // Gone (closed or extracted): silence.
+  ctx.started.length = 0;
+  clock.update(null);
+  expect(ctx.started).toHaveLength(0);
 });

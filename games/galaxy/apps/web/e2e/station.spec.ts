@@ -55,15 +55,19 @@ test('la estación: entrar desde el menú, cargar la refinería y reparar la ant
   await page.keyboard.press('Escape');
   await expect(refinery).toBeHidden();
 
-  // Components repair the antenna: it starts catching signals.
+  // Components repair the antenna: the panel closes, the room lights up and is celebrated (lote 1.1, PR8), and it
+  // starts catching signals.
   grant(username, 'components', 30);
   await page.reload();
   await deck.getByRole('button', { name: /Antena/ }).click();
   const antenna = page.getByRole('dialog', { name: 'Antena' });
   await antenna.getByRole('button', { name: /Reparar/ }).click();
-  await expect(antenna).toContainText('Una señal cada 8 h');
-  await expect(page.getByRole('img', { name: '0 componentes' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(antenna).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: '¡Antena reparada!' })).toBeVisible();
   await expect(deck.getByRole('button', { name: /Antena/ })).toContainText('Nivel 1');
+  await expect(page.getByRole('img', { name: '0 componentes' })).toBeVisible();
+  await deck.getByRole('button', { name: /Antena/ }).click();
+  await expect(antenna).toContainText('Una señal cada 8 h');
+  await page.keyboard.press('Escape');
   expect(csp).toEqual([]);
 });

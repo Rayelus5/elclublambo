@@ -3769,6 +3769,28 @@ export const copy = {
       fullAt: (time: string, day: string) =>
         day === 'today' ? `Se llena a las ${time}` : day === 'tomorrow' ? `Se llena mañana a las ${time}` : `Se llena el ${day} a las ${time}`,
     },
+    /** A room repaired is celebrated (lote 1.1, PR8): its banner, what it does now, and PERKINS pleased. */
+    fx: {
+      repaired: {
+        scanner: '¡Escáner reparado!',
+        planetarium: '¡Planetario reparado!',
+        lab: '¡Laboratorio reparado!',
+        hangar: '¡Taller reparado!',
+        collider: '¡Colisionador reparado!',
+        comms: '¡Comunicaciones reparadas!',
+        refinery: '¡Refinería reparada!',
+        antenna: '¡Antena reparada!',
+        archive: '¡Archivo reparado!',
+        trophies: '¡Trofeos reparados!',
+      },
+      /** What it does now (the rest say what they are for, `hints`). */
+      repairedSub: { antenna: 'Ya capta señales de galaxia', lab: 'Ya puedes investigar mejoras permanentes' } as Partial<Record<string, string>>,
+      perkins: {
+        antenna: '¿Lo oyes? Ruido de fondo. Es el mejor ruido que he oído en meses.',
+        lab: 'Un laboratorio otra vez. Prometo no investigar nada que me apague.',
+      } as Partial<Record<string, string>>,
+      perkinsAny: 'Otra sala en marcha. La estación respira un poco mejor.',
+    },
   },
   mail: {
     button: 'Buzón',
