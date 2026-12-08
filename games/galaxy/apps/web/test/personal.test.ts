@@ -22,6 +22,12 @@ test('la anomalía de la reliquia de otro tampoco suena en mi pantalla', () => {
 });
 
 test('lo que pasa en el mundo es de todos', () => {
-  expect(isPersonal({ t: 'bossDown', x: 0, y: 0 }, 0)).toBe(true);
+  expect(isPersonal({ t: 'bossDown', x: 0, y: 0, boss: 'hive', ticks: 420 }, 0)).toBe(true);
+  expect(isPersonal({ t: 'dissolve', x: 0, y: 0, enemies: [] }, 3)).toBe(true);
   expect(isPersonal({ t: 'kill', x: 0, y: 0, enemy: 'swarmer', elite: false }, 3)).toBe(true);
+});
+
+test('el hielo de la Escarcha bajo otra sonda no es mío', () => {
+  expect(isPersonal({ t: 'frost', probe: 1, on: true }, 0)).toBe(false);
+  expect(isPersonal({ t: 'frost', probe: 0, on: true }, 0)).toBe(true);
 });

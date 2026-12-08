@@ -3,7 +3,9 @@
 -- at its nozzle. They take the colour of what makes them (the shock's lilac, the chain's cyan, the beam's element), so
 -- each is drawn twice: its body in three greys that the arena tints (lit to the top left), and its white-hot core,
 -- drawn untinted over it. The spark is drawn over the fauna, so its solid frames carry the 1 px #0b0c24 contour; the
--- flare and the flash add light on the beam and have none (a dark edge adds nothing to light).
+-- flare and the flash add light on the beam and have none (a dark edge adds nothing to light). The boom (lote 1.1,
+-- the Núcleo's fall): the small blasts that break out on a falling Núcleo's body and around its burst, six frames
+-- played once, tinted by the biome's accent; it adds light too, so it has no contour.
 --
 -- Run from games/galaxy:
 --   aseprite -b --script-param out=art/fx --script-param web=apps/web/src/arena/sprites \
@@ -184,6 +186,118 @@ local MUZZLE = {
     '.........',
   },
 }
+-- The boom (16×16; lote 1.1): a hot flash, the ball swelling to its ragged peak, its heart burning out into a ring,
+-- the ring breaking into smoke, the last embers.
+local BOOM = {
+  {
+    '................',
+    '................',
+    '................',
+    '................',
+    '.......MM.......',
+    '......MLLM......',
+    '.....MLWWLM.....',
+    '....MLWWWWLM....',
+    '....MLWWWWLM....',
+    '.....MLWWLM.....',
+    '......MLLM......',
+    '.......MM.......',
+    '................',
+    '................',
+    '................',
+    '................',
+  },
+  {
+    '................',
+    '................',
+    '......M..M......',
+    '.....MLMMLM.....',
+    '....MLLWWLLM....',
+    '...MLWWWWWWLM...',
+    '..MLWWWWWWWWLM..',
+    '..MLWWWWWWWWLD..',
+    '..MLWWWWWWWWLD..',
+    '...LWWWWWWWLMD..',
+    '...MLWWWWWLMD...',
+    '....MLLWWLMD....',
+    '.....DMLLMD.....',
+    '......DMMD......',
+    '................',
+    '................',
+  },
+  {
+    '.....M....M.....',
+    '....MLM..MLM....',
+    '...MLLLMMLLLM...',
+    '..MLLWWLLWWLLM..',
+    '.MLLWWWWWWWWLLM.',
+    '.MLWWWWWWWWWWLMD',
+    'MLWWWWWWWWWWWLMD',
+    'MLLWWWWWWWWWWLMD',
+    '.MLWWWWWWWWWWLD.',
+    '.MLLWWWWWWWWLLD.',
+    '..MLLWWWWWWLLMD.',
+    '..DMLLWWWWLLMD..',
+    '...DMMLLLLMMD...',
+    '....DDMMMMDD....',
+    '.....D.DD.D.....',
+    '................',
+  },
+  {
+    '....M......M....',
+    '...MLM.MM.MLM...',
+    '..MLL.MLLM.LLM..',
+    '.ML.LLLWWLLL.LM.',
+    '.L.LLWWWWWWLL.D.',
+    'ML.LWWMMMMWWL.MD',
+    'L.LWWM....MWWL.D',
+    'MLLWM......MWLMD',
+    '.LLWM......MWLD.',
+    '.MLWWM....MWWLD.',
+    '..MLWWMMMMWWLMD.',
+    '..D.LLWWWWLL.D..',
+    '...DM.LLLL.MD...',
+    '....DD.MM.DD....',
+    '......D..D......',
+    '................',
+  },
+  {
+    '................',
+    '....D.D..D.D....',
+    '...DMD.DD.DMD...',
+    '..DM.MD..DM.MD..',
+    '.DM.D......D.MD.',
+    '.D.M........M.D.',
+    'D.ML........LM.D',
+    'DM.M........M.MD',
+    '.DM..........MD.',
+    '.D.M........M.D.',
+    '..DM.D....D.MD..',
+    '...DMD.DD.DMD...',
+    '....DD.D..DD....',
+    '.......D........',
+    '................',
+    '................',
+  },
+  {
+    '................',
+    '...D.......D....',
+    '................',
+    '.D.....D......D.',
+    '................',
+    'D..............D',
+    '................',
+    '.......D........',
+    'D..............D',
+    '................',
+    '..D..........D..',
+    '................',
+    '....D.....D.....',
+    '.........D......',
+    '................',
+    '................',
+  },
+}
 
 -- ── Layers of one frame: the body (greys, with its contour when asked) and the core ─────────────────────────────────
 local function layersOf(rows, contour)
@@ -314,6 +428,7 @@ build('fx-spark', SPARK, 20, { 0.5, 0.5 }, function(f) return f < 2 end)
 build('fx-flare', FLARE, 14, { 0.5, 0.5 }, function() return false end)
 -- The nozzle is the middle of the flash's hot core (its fifth column).
 build('fx-muzzle', MUZZLE, 20, { 4.5 / 9, 0.5 }, function() return false end)
+build('fx-boom', BOOM, 16, { 0.5, 0.5 }, function() return false end)
 
 -- ── The module the game draws from ──────────────────────────────────────────────────────────────────────────────
 local function num(v)
@@ -328,8 +443,9 @@ if WEB then
     '',
     '/**',
     ' * The arena\'s light effects: the spark on an enemy a jump strikes (`fx-spark`, four frames played once), the flare',
-    ' * where a laser breaks up (`fx-flare`) and the flash at its nozzle (`fx-muzzle`). Each body is in greys the arena',
-    ' * tints; its `-core` is the white-hot heart drawn over it untinted.',
+    ' * where a laser breaks up (`fx-flare`), the flash at its nozzle (`fx-muzzle`) and the small blasts of a falling',
+    ' * Núcleo (`fx-boom`, six frames played once). Each body is in greys the arena tints; its `-core` is the white-hot',
+    ' * heart drawn over it untinted.',
     ' */',
     'export const FX_ART: Record<string, SpriteDef> = {',
   }
@@ -360,16 +476,17 @@ end
 -- An 8× preview sheet: one row per drawing and tint (lilac, cyan), its frames, on a panel blue that shows the contour.
 if PREVIEW then
   local TINTS = { '#b39dff', '#6fe3ff' }
-  local order, ids, cw, ch = {}, {}, 0, 0
+  local order, ids, cw, ch, cols = {}, {}, 0, 0, 0
   for _, p in ipairs(previews) do
     cw = math.max(cw, p.w * 8)
     ch = math.max(ch, p.h * 8)
+    cols = math.max(cols, p.f)
     if not ids[p.id] then
       order[#order + 1] = p.id
       ids[p.id] = #order
     end
   end
-  local sheet = Image(4 * (cw + 8), #order * #TINTS * (ch + 8), ColorMode.RGB)
+  local sheet = Image(cols * (cw + 8), #order * #TINTS * (ch + 8), ColorMode.RGB)
   sheet:clear(colour('#20244a'))
   for _, p in ipairs(previews) do
     for t, tint in ipairs(TINTS) do

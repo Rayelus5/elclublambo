@@ -48,7 +48,7 @@ export const GOLDEN_RUNS: { name: string; options: () => SimOptions; hashes: str
     // The Escarcha anomaly (lote 1.1, SIM 1.22.0): its ice and its own random stream, the same in every engine.
     name: 'una sonda con la Escarcha',
     options: () => ({ seed: '1225', content: C, sector: C.sectors[1]!.id, probes: [{ probe: C.probes[1]!.id, relics: [] }], anomaly: 'frost-trail' }),
-    hashes: ['1200:f650f4e58f31a918', '2400:8e257b40c71754e4', '3600:0f314aa02ca86466', '4800:5112430bf3f96d8e', '6000:130aaed77e6ff420', '7200:115d38b694d58461'],
+    hashes: ['1200:4fd5efa16b63b5f8', '2400:7431f0feac006bc9', '3600:7123b0d313fd0e04', '4800:b9bd7bad6a65c5d9', '6000:c79618bd466a66e4', '7200:91136e6a02ae5e5a'],
   },
 ];
 

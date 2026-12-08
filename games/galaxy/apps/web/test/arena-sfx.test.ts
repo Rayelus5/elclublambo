@@ -57,3 +57,38 @@ test('un salto entre enemigos suena con un chasquido eléctrico, una vez aunque 
   playEvents([jump(90)], 0);
   expect(ctx.started.filter((s) => s.kind === 'buffer')).toHaveLength(0);
 });
+
+// Lote 1.1, the Núcleo's fall: a crack at the killing blow, a drone that rises with the fall (its filter opens and its
+// tremble quickens) and goes quiet in pause, a boom with a bright chord at the burst, and a crunch on stepping on ice.
+test('la caída del Núcleo suena: chasquido, zumbido que sube y estallido con acorde', async () => {
+  const { fallSound } = await import('../src/arena/arena-sfx');
+  playEvents([{ t: 'bossDown', x: 0, y: 0, boss: 'hive', ticks: 420 }], 0);
+  expect(ctx.started.filter((s) => s.kind === 'buffer').length).toBeGreaterThanOrEqual(1);
+  expect(ctx.started.filter((s) => s.kind === 'osc').length).toBeGreaterThanOrEqual(1);
+  ctx.started.length = 0;
+  const gains = ctx.gains.length;
+  fallSound(0.1);
+  const voices = ctx.started.length;
+  expect(voices).toBeGreaterThanOrEqual(2);
+  fallSound(0.6);
+  // The same drone: nothing new starts while it plays.
+  expect(ctx.started.length).toBe(voices);
+  fallSound(null);
+  // Its level fades out from where it is.
+  const faded = ctx.gains.slice(gains).filter((g) => g.gain.moves.some((m) => m.kind === 'cancel'));
+  expect(faded).toHaveLength(1);
+  expect(faded[0]!.gain.moves.at(-1)!.value).toBeLessThan(0.01);
+  ctx.started.length = 0;
+  playEvents([{ t: 'coreBurst', x: 0, y: 0, boss: 'hive' }], 0);
+  expect(ctx.started.filter((s) => s.kind === 'osc').length).toBeGreaterThanOrEqual(5);
+  expect(ctx.started.filter((s) => s.kind === 'buffer').length).toBeGreaterThanOrEqual(1);
+});
+
+test('pisar el hielo de la Escarcha cruje, solo en mi pantalla', () => {
+  playEvents([{ t: 'frost', probe: 1, on: true }], 0);
+  expect(ctx.started).toHaveLength(0);
+  playEvents([{ t: 'frost', probe: 0, on: false }], 0);
+  expect(ctx.started).toHaveLength(0);
+  playEvents([{ t: 'frost', probe: 0, on: true }], 0);
+  expect(ctx.started.filter((s) => s.kind === 'buffer').length).toBeGreaterThanOrEqual(1);
+});

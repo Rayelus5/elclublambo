@@ -1814,3 +1814,23 @@ Comprueba con `rayelus` en una incursión de prueba: F2 › Información dice «
   - `POST /:id/answer`, con `Idempotency-Key`, guarda las respuestas (los textos pasan el filtro de palabras del chat) y paga el premio con `grantGifts` y la clave `popup:<id>`. No lo cobran quien la publicó (`self`), el equipo (`staff`, la regla del buzón, que pasa a `gifts/guard.ts`) ni una cuenta creada después de publicarse (`newcomer`). Si se mostró antes del final, admite respuestas 15 minutos más.
 - **Resultados en el panel:** `GET /admin/popups/:id/results` (totales y resumen de cada pregunta), `GET /:id/texts?question=&cursor=` (de 50 en 50, con el usuario) y `GET /:id/results.csv` (una fila por respuesta, 20 000 como mucho, con BOM y a salvo de fórmulas).
 - **Todavía no se ve nada:** la web del jugador y el panel llegan en sus PR.
+
+## La caída del Núcleo y la Escarcha (SIM 1.22.0)
+
+**Por qué.** Lote 1.1 (PR5), con la demo «caída» que aprobó el propietario: derribar un Núcleo tiene que sentirse como un final, no como un enemigo más que suelta su botín.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.22.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **La caída:** el golpe final empieza la fase `fall`. Durante `coreFall.seconds` (7; `deepSeconds`, 9, en un Núcleo profundo) la pelea se para: no sale fauna, nadie hace ni recibe daño y se borran los disparos y las áreas. Una onda a `coreFall.wave` (360 u/s) deshace a los enemigos que quedan, sin botín ni bajas, y los que no alcanza se deshacen al estallar. Después el Núcleo estalla con el cofre, el imán y la baliza de siempre. Las cartas de mejora esperan al estallido. En grupo, la cuenta atrás de quien ha caído se para y su carta abierta conserva el plazo.
+- **`content.coreFall`**, campo nuevo de la raíz, editable en Admin › Contenido › Núcleos. No está publicado en PRE, así que entra con 7, 9 y 360 en cuanto se despliega.
+- **La anomalía `frost-trail` («Escarcha»)** va en `DEFAULT_CONTENT`: parte de la fauna deja placas de hielo que frenan a la sonda hasta que se derriten. **En PRE no existe todavía:** `anomalies` está publicado con `contagion`, `swarm`, `iron-static` y `rush` (leído el 2026-12-08). Llegará con la temporada que la use, publicando `anomalies` con la carpeta de esa temporada (skill `galaxy-publicar-config`, con el OK del propietario). Nadie la juega hasta entonces.
+- **Web:** el espectáculo de la caída (DESIGN_SYSTEM §8 quater), la barra «Núcleo purgado» (§8 quinquies), sus sonidos, la música que baja a la mitad con sus dos remates y la línea de PERKINS al estallar. Nota de versión 1.1.
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos:** las partidas jugadas con la 1.21.0 en un torneo en curso o en revisión dejan de poder comprobarse (`sim_version`). El panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio el OK a esta subida con el torneo en marcha.
+
+**Medido** (`difficulty.test.ts`, `GALAXY_CALIBRATE=1`, 16 semillas, prioridad baja y un hilo):
+- los combates contra el primer Núcleo siguen en sus bandas (se miden hasta el golpe final, que la caída no cambia): novato 71,8 s (≤ 90), medio 35,2 s (30–60);
+- la Escarcha (`GALAXY_ANOMALY=frost-trail`) deja durar al menos el 90 % de lo que se dura sin ella en cada sector, con novato y medio. Ver el PR para la tabla.
+
+Comprueba con `rayelus` en una incursión de prueba: al derribar el primer Núcleo, la pelea se para, la barra dice «Núcleo purgado» y se vacía de luz, los enemigos se deshacen, el Núcleo estalla y su botín queda en el suelo con la baliza abierta.

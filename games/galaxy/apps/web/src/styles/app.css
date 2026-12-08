@@ -1750,6 +1750,14 @@
   .hud-boss-name { display: block; font: 400 20px var(--font-display); color: var(--color-ink); text-shadow: 0 3px 0 rgb(0 0 0 / .6); margin: 2px 0 6px; }
   .hud-boss-bar { height: 14px; border-radius: 7px; background: var(--color-panel-lip); border: 2px solid rgb(255 77 109 / .4); overflow: hidden; }
   .hud-boss-bar i { display: block; height: 100%; width: var(--p); background: linear-gradient(90deg, var(--color-nova-lip), var(--color-static)); transition: width .2s ease; }
+  /* Lote 1.1: a Núcleo's fall. Its bar turns to light and drains as the Núcleo fills with white, under «Núcleo purgado»;
+     once it bursts the bar fades out. */
+  .cine-fall .cine-fall-title { color: #fff; text-shadow: 0 0 10px rgb(255 255 255 / .9), 0 2px 0 rgb(0 0 0 / .6); }
+  .cine-fall .cine-fall-bar { border-color: rgb(255 255 255 / .75); box-shadow: 0 0 14px rgb(255 255 255 / .55); }
+  .cine-fall .cine-fall-bar i { background: linear-gradient(180deg, #fff, var(--color-ice)); box-shadow: 0 0 10px #fff; }
+  .cine-fall.is-gone { animation: cine-fall-out .5s ease .25s forwards; }
+  @keyframes cine-fall-out { to { opacity: 0; } }
+  :where(:root[data-motion='reduced']) { .cine-fall.is-gone { animation: none; opacity: 0; } .cine-fall .cine-fall-bar i { transition: none; } }
   .hud-beacon { position: absolute; transform: translate(-50%, -50%); pointer-events: none; display: grid; justify-items: center; gap: 4px; }
   /* Plan «skins, perfil y entorno», part E: an abandoned satellite off screen, in the deep scanner's cyan. */
   /* Something to go for (a satellite, the in-run events): each kind its colour. */

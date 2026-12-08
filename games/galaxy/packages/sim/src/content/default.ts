@@ -2196,7 +2196,7 @@ export const DEFAULT_CONTENT: Content = {
       elite: 1,
       xp: 1,
       contagion: null,
-      frost: { chance: 0.3, every: 0.4, radius: 12, seconds: 6, slow: 0.6, max: 800 },
+      frost: { chance: 0.2, every: 0.5, radius: 12, seconds: 4, slow: 0.8, max: 800 },
     },
   ],
 };

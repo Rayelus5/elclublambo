@@ -26,6 +26,23 @@ export function BossBar({ boss }: { boss: NonNullable<HudSnapshot['boss']> }) {
   );
 }
 
+/**
+ * A Núcleo's fall (lote 1.1; the owner's demo «caída»): its bar, now «Núcleo purgado», turns to light and drains as the
+ * Núcleo fills with white; `gone` once it has burst (it fades out).
+ */
+export function FallBar({ fall, gone = false }: { fall: NonNullable<HudSnapshot['fall']>; gone?: boolean }) {
+  const p = Math.max(0, Math.min(100, (1 - fall.progress) * 100));
+  return (
+    <div className={`hud-boss cine-fall${gone ? ' is-gone' : ''}`} role="group" aria-label={`${copy.arena.fall.title}: ${fall.name}`}>
+      <span className="hud-boss-title cine-fall-title">{copy.arena.fall.title}</span>
+      <b className="hud-boss-name">{fall.name}</b>
+      <div className="hud-boss-bar cine-fall-bar" aria-hidden="true" style={{ '--p': `${p}%` } as CSSProperties}>
+        <i />
+      </div>
+    </div>
+  );
+}
+
 /** The beacon: a marker at the screen edge pointing at it when it is off screen, or a label over it. */
 export function BeaconMarker({ beacon, camera, width, height }: { beacon: NonNullable<HudSnapshot['beacon']>; camera: Camera | null; width: number; height: number }) {
   const zoom = camera?.zoom ?? 2;

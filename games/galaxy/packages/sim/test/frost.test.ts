@@ -48,7 +48,7 @@ describe('Escarcha', () => {
     const still = spawnEnemy(sim, sim.content.enemies.find((e) => e.id === 'dummy')!, 0, 200);
     expect([sim.enemies.frost[walker], sim.enemies.frost[plain], sim.enemies.frost[still]]).toEqual([1, 1, 1]);
     sim.enemies.frost[plain] = 0;
-    run(sim, 60);
+    run(sim, 90);
     const ice = sim.frost!.patches;
     expect(ice.length).toBeGreaterThan(2);
     // All of it on the walker's way (x > 0, y ≈ 0): none from the plain one nor from the one standing still.

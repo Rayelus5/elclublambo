@@ -121,6 +121,11 @@ const AT_LIMIT = 2;
 const CROWD_MAX = 150;
 
 export interface Outcome {
+  /**
+   * Minutes played: the run's clock without the Núcleos' falls (lote 1.1, SIM 1.22.0). A fall is a show of 7–9 s where
+   * nobody fights; an advanced run sees seven or eight, so its clock gains about a minute that is not play. The bands
+   * below were set on play time, and the bot's 50-minute limit counts it too.
+   */
   minutes: number;
   layer: number;
   /** The team's level at the end. */
@@ -160,11 +165,13 @@ export function botOutcome(content: Content, sector: string, profile: ProfileId,
   let bossAt = -1;
   const fights: Outcome['fights'] = [];
   const crowd: Outcome['crowd'] = CROWD_AT.map(() => null);
-  while (sim.tick < maxMinutes * 3600 && (sim.status === 'running' || sim.status === 'choosing')) {
+  let falling = 0;
+  while (sim.tick - falling < maxMinutes * 3600 && (sim.status === 'running' || sim.status === 'choosing')) {
     const probe = sim.probes[0]!;
     if (sim.status === 'choosing') step(sim, [{ mx: 0, my: 0, aim: -1, pick: probe.offer ? pickFor(p, probe.offer) : -1 }]);
     else if (p.wiggle) step(sim, [{ ...IDLE, mx: Math.floor(sim.tick / Math.max(1, Math.round(p.wiggle / 2))) % 2 === 0 ? 127 : -127 }]);
     else step(sim, [idles(p, sim.tick) ? IDLE : botInput(sim, 0, 99)]);
+    if (sim.phase === 'fall') falling++;
     const at = CROWD_AT.indexOf(sim.tick / 3600);
     if (at >= 0) crowd[at] = sim.enemies.count - (sim.boss ? 1 : 0);
     for (const e of sim.events) {
@@ -179,7 +186,7 @@ export function botOutcome(content: Content, sector: string, profile: ProfileId,
     }
   }
   const stuck = sim.status !== 'dead' && sim.phase === 'boss' && bossAt >= 0 && sim.tick - bossAt > 300 * 60;
-  return { minutes: sim.tick / 3600, layer: sim.layer, level: Math.max(...sim.probes.map((q) => q.level)), sawBoss, beatBoss, fights, stuck, crowd };
+  return { minutes: (sim.tick - falling) / 3600, layer: sim.layer, level: Math.max(...sim.probes.map((q) => q.level)), sawBoss, beatBoss, fights, stuck, crowd };
 }
 
 /** The mean of the middle half (a trimmed mean): steadier than a median with the bot's long tails. */

@@ -1,0 +1,223 @@
+import type { RunStart } from '@galaxy/shared';
+import { type Content, createSim, dealDamage, DEFAULT_CONTENT, IDLE, type Sim, spawnEnemy, step } from '@galaxy/sim';
+import { createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { ArenaScreen } from '../../src/arena/ArenaScreen';
+import { copy } from '../../src/copy/es';
+import { createStage, type Stage } from '../../src/arena/stage/stage';
+import '../../src/styles/app.css';
+
+// Lote 1.1, the Núcleo's fall in a real browser (the owner's approved demo «caída»): the blow, the wave that undoes the
+// fauna, the streaks while it fills with light, the implosion and the burst, drawn by the stage on the game's camera;
+// the Escarcha's ice on the ground; and the whole run screen with the Núcleo's bar turned «Núcleo purgado» at the four
+// widths. With VITE_ARENA_SHOTS=1 it saves screenshots for review.
+
+const SHOTS = !!import.meta.env['VITE_ARENA_SHOTS'];
+let stage: Stage | null = null;
+let root: Root | null = null;
+afterEach(() => {
+  stage?.destroy();
+  stage = null;
+  root?.unmount();
+  root = null;
+  vi.restoreAllMocks();
+  document.body.innerHTML = '';
+  localStorage.clear();
+});
+
+/** Colours seen on a sparse sample of the canvas: a real scene, not one flat colour. */
+function distinctColours(canvas: HTMLCanvasElement): number {
+  const copyOf = document.createElement('canvas');
+  copyOf.width = canvas.width;
+  copyOf.height = canvas.height;
+  const ctx = copyOf.getContext('2d')!;
+  ctx.drawImage(canvas, 0, 0);
+  const data = ctx.getImageData(0, 0, copyOf.width, copyOf.height).data;
+  const seen = new Set<number>();
+  for (let i = 0; i < data.length; i += 4 * 97) seen.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
+  return seen.size;
+}
+
+/** A stage on a 1280×720 canvas whose clock moves a frame (1/60 s) per drawing. */
+async function stageFor(content: Content, sim: Sim, biome: 'nebula' | 'ice' = 'nebula'): Promise<{ canvas: HTMLCanvasElement; frame: () => void }> {
+  await page.viewport(1280, 720);
+  document.body.style.margin = '0';
+  const canvas = document.createElement('canvas');
+  canvas.width = 1280;
+  canvas.height = 720;
+  document.body.appendChild(canvas);
+  let now = performance.now();
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  stage = await createStage(canvas, content, { reduced: false, vision: 0, probe: 0, seed: '9', preserve: true, biome });
+  stage.resize(1280, 720);
+  return {
+    canvas,
+    frame: () => {
+      now += 1000 / 60;
+      stage!.render(sim, 1);
+    },
+  };
+}
+
+const src = { probe: 0, weapon: null, relic: null, element: null };
+
+test('la caída del Núcleo: golpe, onda, estelas, implosión y estallido', async () => {
+  const content = structuredClone(DEFAULT_CONTENT);
+  content.sectors[0]!.layerSeconds = 2;
+  const sim = createSim({ seed: '9', content, sector: 'outer-nebula', probes: [{ probe: 'lumen', relics: [] }] });
+  const p = sim.probes[0]!;
+  p.hp = p.stats.maxHp = 1e9;
+  p.weapons = [];
+  const { canvas, frame } = await stageFor(content, sim);
+  const tick = () => {
+    step(sim, [IDLE]);
+    stage!.feed(sim.events, sim.tick);
+    frame();
+  };
+  for (let t = 0; t < 400 && !sim.boss; t++) tick();
+  // The Núcleo close by, on screen, and a crowd around for the wave to undo.
+  const b = sim.boss!.index;
+  sim.enemies.x[b] = sim.enemies.px[b] = p.x + 120;
+  sim.enemies.y[b] = sim.enemies.py[b] = p.y - 30;
+  const mite = content.enemies.find((e) => e.id === 'mite') ?? content.enemies[0]!;
+  for (let k = 0; k < 28; k++) {
+    const a = (k / 28) * Math.PI * 2;
+    spawnEnemy(sim, mite, p.x + Math.cos(a) * (90 + (k % 4) * 40), p.y + Math.sin(a) * (70 + (k % 3) * 35));
+  }
+  tick();
+  dealDamage(sim, b, 1e9, src);
+  expect(sim.fall).not.toBeNull();
+  stage!.feed(sim.events, sim.tick);
+  const total = sim.fall!.total;
+  const at = () => (sim.fall ? (sim.tick - sim.fall.start) / total : 1);
+  const shoot = async (name: string) => {
+    if (SHOTS) await page.screenshot({ path: `__shots__/${name}.png`, element: canvas });
+  };
+  frame();
+  await shoot('core-fall-golpe');
+  const until = async (k: number, name: string) => {
+    while (sim.fall && at() < k) tick();
+    await shoot(name);
+  };
+  await until(0.08, 'core-fall-onda');
+  await until(0.55, 'core-fall-estelas');
+  expect(distinctColours(canvas)).toBeGreaterThan(12);
+  // The wave has undone the crowd by now; nothing new came.
+  let alive = 0;
+  for (let e = 0; e < sim.enemies.top; e++) if (sim.enemies.alive[e]) alive++;
+  expect(alive).toBe(0);
+  await until(0.9, 'core-fall-implosion');
+  await until(0.985, 'core-fall-aliento');
+  while (sim.fall) tick();
+  expect(sim.beacon).not.toBeNull();
+  for (let f = 0; f < 4; f++) frame();
+  await shoot('core-fall-estallido');
+  for (let t = 0; t < 100; t++) tick();
+  await shoot('core-fall-botin');
+  expect(distinctColours(canvas)).toBeGreaterThan(12);
+}, 120_000);
+
+test('la Escarcha deja hielo en el suelo y la sonda patina encima', async () => {
+  const content = structuredClone(DEFAULT_CONTENT);
+  const frost = content.anomalies.find((a) => a.id === 'frost-trail')!;
+  frost.frost = { ...frost.frost!, chance: 1 };
+  content.sectors[1]!.layerSeconds = 600;
+  const sim = createSim({ seed: '9', content, sector: content.sectors[1]!.id, probes: [{ probe: 'lumen', relics: [] }], anomaly: 'frost-trail' });
+  const p = sim.probes[0]!;
+  p.hp = p.stats.maxHp = 1e9;
+  p.weapons = [];
+  const { canvas, frame } = await stageFor(content, sim, 'ice');
+  const runner = content.enemies.find((e) => e.id === content.sectors[1]!.spawns[0]?.enemy) ?? content.enemies[0]!;
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    spawnEnemy(sim, runner, p.x + Math.cos(a) * 150, p.y + Math.sin(a) * 110);
+  }
+  for (let t = 0; t < 150; t++) {
+    step(sim, [t < 90 ? IDLE : { ...IDLE, mx: 1, my: 0 }]);
+    stage!.feed(sim.events, sim.tick);
+    frame();
+  }
+  expect(sim.frost!.patches.length).toBeGreaterThan(5);
+  expect(distinctColours(canvas)).toBeGreaterThan(8);
+  if (SHOTS) await page.screenshot({ path: '__shots__/escarcha-hielo.png', element: canvas });
+}, 120_000);
+
+/** A busy CI browser may lose the window's focus, which pauses the run (by design): back to it. */
+const unpause = () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === copy.arena.resume)?.click();
+
+for (const [w, h] of [
+  [1280, 720],
+  [1600, 900],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`la barra del Núcleo se vuelve «Núcleo purgado» y se vacía de luz a ${w}×${h}`, async () => {
+    const content = structuredClone(DEFAULT_CONTENT);
+    content.sectors[0]!.layerSeconds = 2;
+    const run: RunStart = {
+      id: '00000000-0000-4000-8000-000000000011',
+      seed: '20261208',
+      sector: 'outer-nebula',
+      probe: 'lumen',
+      relics: [],
+      bonuses: [],
+      variant: null,
+      anomaly: null,
+      skin: null,
+      content,
+      contentVersion: 0,
+      startedAt: '2026-12-08T10:00:00.000Z',
+    };
+    await page.viewport(w, h);
+    document.body.style.margin = '0';
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    let sim: Sim | null = null;
+    root = createRoot(host);
+    root.render(
+      createElement(ArenaScreen, {
+        run,
+        onEnd: () => {},
+        onSim: (s: Sim) => {
+          if (sim) return;
+          sim = s;
+          s.debug = { god: true };
+          const p = s.probes[0]!;
+          p.xpNext = 1e12;
+          while (!s.boss && s.tick < 600) step(s, [IDLE]);
+          // One hit left, right beside the probe: its own weapons finish it.
+          const b = s.boss!.index;
+          s.enemies.hp[b] = 1;
+          s.enemies.x[b] = s.enemies.px[b] = p.x + 40;
+          s.enemies.y[b] = s.enemies.py[b] = p.y;
+        },
+      }),
+    );
+    await vi.waitFor(
+      () => {
+        unpause();
+        expect(document.querySelector('.cine-fall')).not.toBeNull();
+      },
+      { timeout: 30_000 },
+    );
+    expect(document.querySelector('.cine-fall-title')!.textContent).toBe(copy.arena.fall.title);
+    // Halfway through, its light half gone.
+    await vi.waitFor(() => {
+      unpause();
+      expect(sim!.fall && (sim!.tick - sim!.fall.start) / sim!.fall.total).toBeGreaterThan(0.45);
+    }, { timeout: 30_000 });
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    const bar = document.querySelector('.cine-fall')!.getBoundingClientRect();
+    expect(bar.left).toBeGreaterThanOrEqual(0);
+    expect(bar.right).toBeLessThanOrEqual(w);
+    if (SHOTS) await page.screenshot({ path: `__shots__/core-fall-hud-${w}.png` });
+    // It bursts: the bar fades out and goes, the beacon opens.
+    await vi.waitFor(() => {
+      unpause();
+      expect(sim!.beacon).not.toBeNull();
+    }, { timeout: 30_000 });
+    await vi.waitFor(() => expect(document.querySelector('.cine-fall')).toBeNull(), { timeout: 10_000 });
+  }, 120_000);
+}
