@@ -1,6 +1,7 @@
-import type { CatalogView, CodexProgress, Finish, SectorCard, Tier } from '@galaxy/shared';
+import type { CatalogView, CodexProgress, Finish, ProbeCard, SectorCard, Tier } from '@galaxy/shared';
 import type { BiomeId, Content } from '@galaxy/sim';
 import type { IconName } from '../ui/Icon';
+import type { ArsenalBlock, ArsenalKind } from './arsenal-model';
 
 // The Códice as a wiki (1.1, C1; GDD §15; DESIGN_SYSTEM §8 septvicies): every record is a `CodexEntry` built by a pure
 // function of its section (sections/*.ts) from the live content (the numbers) and the approved texts (texts.ts, LORE).
@@ -14,6 +15,8 @@ export type CodexSectionId = (typeof CODEX_SECTION_IDS)[number];
 /** What the live game adds to the content: the sectors as the hangar tells them (their pay and what opens them). */
 export interface CodexLive {
   sectors?: readonly SectorCard[];
+  /** The hangar's probes (C2): which ones the account has, how far it is towards the rest, their levels and skins. */
+  probes?: readonly ProbeCard[];
   /** The Catálogo's album (1.1, C3): the phenomena and finishes the account has found open their Galaxias records. */
   catalog?: CatalogView;
 }
@@ -39,6 +42,10 @@ export type CodexArt =
   | { kind: 'sprite'; sprite: string; biome?: BiomeId; portrait?: string }
   | { kind: 'sector'; biome: BiomeId; sprite: string }
   | { kind: 'braille'; glyph: string; tone: 'terminal' | 'nova' | 'ice'; seed: number; noise?: boolean; biome?: BiomeId }
+  /** An Arsenal record (C2): its icon on the cards; a weapon's page plays its painted scene (hangar/weapons) when it has one. */
+  | { kind: 'weapon'; sprite: string; tone: ArsenalKind; weapon?: string; biome?: BiomeId }
+  /** A probe (C2): its drawing on the cards; its page turns it through its eight headings. */
+  | { kind: 'probe'; sprite: string; biome?: BiomeId }
   /** Galaxias y reliquias (1.1, C3): real cards of fixed sample seeds drawn by the engine (a set fans two or three). */
   | { kind: 'galaxy'; seeds: readonly string[]; finish?: Finish; biome?: undefined }
   /** Sucesos (1.1, C3): a small scene painted in code (ui/scenes.ts), with a sprite of the game as its actor. */
@@ -89,6 +96,8 @@ export type CodexBlock = { place: BlockPlace } & (
   | { kind: 'fight' }
   | { kind: 'where' }
   | { kind: 'related' }
+  /** The Arsenal's and the Sondas' (C2): levels, recipes, variants, quirk, skins… (arsenal-model.ts). */
+  | ArsenalBlock
   // Galaxias y reliquias and Sucesos (1.1, C3; their views in ui/blocks-galaxias.tsx).
   /** A value per rarity as bars in each rarity's colour (the one of the page marked). */
   | { kind: 'tiers'; title: string; icon: IconName; rows: TierRow[]; note: string }
@@ -131,6 +140,8 @@ export interface CodexEntry {
   art: CodexArt;
   /** Its filter chip in the section (a sector, a family, history or season). */
   group?: string;
+  /** More filter chips it answers to besides its group (C2: a weapon's element). */
+  chips?: string[];
   sheet?: SheetRow[];
   blocks: CodexBlock[];
   /** «Cómo combatirlo» (or how to use it), from its real behaviour. */
@@ -149,7 +160,14 @@ export interface CodexEntry {
 export interface CodexFilter {
   id: string;
   label: string;
+  /** It starts a second row of chips (C2: the elements after the kinds). */
+  split?: boolean;
+  /** An element whose glyph goes before its name (C2). */
+  el?: string;
 }
+
+/** Whether a record shows under a filter chip: «all», its group or one of its other chips. */
+export const inFilter = (e: CodexEntry, id: string) => id === 'all' || e.group === id || !!e.chips?.includes(id);
 
 /** A section of the Códice: its address, its look and the builder of its entries. */
 export interface CodexSectionDef {
@@ -160,6 +178,8 @@ export interface CodexSectionDef {
   /** Its tone, a colour token of DESIGN_SYSTEM §2.1. */
   tone: string;
   build: (ctx: CodexCtx) => CodexEntry[];
+  /** The live data its records open with (C2: the Sondas, the hangar's probes): what opened is noted once it arrived. */
+  live?: keyof CodexLive;
   /** Its filter chips (the first is «all»), from its own entries. */
   filters?: (entries: readonly CodexEntry[], ctx: CodexCtx) => CodexFilter[];
 }

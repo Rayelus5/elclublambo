@@ -45,9 +45,9 @@ test('las galaxias de muestra siguen teniendo el rasgo que enseñan', () => {
   }
 });
 
-test('Galaxias y Sucesos van entre el Bestiario y los Fragmentos, con direcciones únicas', () => {
+test('Galaxias y Sucesos van entre las Sondas y los Fragmentos, con direcciones únicas', () => {
   const slugs = CODEX_SECTIONS.map((s) => s.slug);
-  expect(slugs.indexOf('galaxias')).toBe(slugs.indexOf('bestiario') + 1);
+  expect(slugs.indexOf('galaxias')).toBe(slugs.indexOf('sondas') + 1);
   expect(slugs.indexOf('sucesos')).toBe(slugs.indexOf('galaxias') + 1);
   expect(slugs.at(-1)).toBe('fragmentos');
   const all = codexEntries();

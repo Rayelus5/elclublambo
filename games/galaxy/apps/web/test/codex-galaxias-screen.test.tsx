@@ -1,6 +1,6 @@
 import type { CatalogView, CodexProgress } from '@galaxy/shared';
 import { type Content, DEFAULT_CONTENT } from '@galaxy/sim';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { CodexScreen } from '../src/codex/CodexScreen';
 import { eventsText, galaxiesText } from '../src/codex/texts-galaxias';
@@ -71,10 +71,13 @@ test('un fenómeno ya encontrado no sale como nuevo aunque el Catálogo conteste
   mockApi({ 'GET /galaxy/api/codex': () => jsonResponse(200, fresh), 'GET /galaxy/api/catalog': (() => late) as unknown as () => Response });
   renderAt('/codice/galaxias', routes);
   expect(await screen.findByRole('heading', { name: 'Galaxias y reliquias' })).toBeInTheDocument();
-  // The Códice is shown while the album is on its way, and no mark is taken yet.
-  expect(localStorage.getItem('galaxy.codex.seen')).toBeNull();
+  // The Códice is shown while the album is on its way, and nothing of Galaxias is noted yet (the rest is).
+  const before = Object.keys(JSON.parse(localStorage.getItem('galaxy.codex.seen') ?? '{}') as object);
+  expect(before.length).toBeGreaterThan(0);
+  expect(before.filter((k) => k.includes('galax'))).toEqual([]);
   answer(jsonResponse(200, album(['supernova'])));
   expect(await screen.findByRole('link', { name: /Supernova/ })).toBeInTheDocument();
+  await waitFor(() => expect(localStorage.getItem('galaxy.codex.seen')).toContain('galaxy-phenomenon-supernova'));
   const marks = JSON.parse(localStorage.getItem('galaxy.codex.seen')!) as Record<string, { read: boolean }>;
   expect(marks['galaxy-phenomenon-supernova']).toEqual({ at: 0, read: true });
 });

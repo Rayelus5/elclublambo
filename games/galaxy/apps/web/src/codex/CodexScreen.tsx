@@ -13,7 +13,7 @@ import { Icon } from '../ui/Icon';
 import { codexEntries } from './entries';
 import type { CodexLive } from './model';
 import { CODEX_SECTIONS, sectionBySlug } from './sections';
-import { loadSeen, noteOpen, noteRead, saveSeen, type SeenMarks } from './seen';
+import { loadSeen, noteOpenBySection, noteRead, saveSeen, type SeenMarks } from './seen';
 import { useArtScale } from './ui/Art';
 import { CodexContext, type CodexData, type SectionView } from './ui/context';
 import { Ring } from './ui/parts';
@@ -40,27 +40,36 @@ export function CodexScreen() {
   // what the live configuration says of each sector (its pay, what opens it).
   const content = useLiveContent();
   const hangar = useHangar();
+  // The hangar's probes (C2): which ones the account has, its progress towards the rest, their levels and skins.
   const liveSectors = hangar.data?.sectors;
+  const liveProbes = hangar.data?.probes;
   // The Catálogo's album (1.1, C3): the phenomena and finishes found open their records in Galaxias y reliquias.
   const catalog = useCatalogAlbum();
-  const live = useMemo<CodexLive>(() => ({ ...(liveSectors ? { sectors: liveSectors } : {}), ...(catalog.data ? { catalog: catalog.data } : {}) }), [liveSectors, catalog.data]);
+  const album = catalog.data;
+  const live = useMemo<CodexLive>(
+    () => ({ ...(liveSectors ? { sectors: liveSectors } : {}), ...(liveProbes ? { probes: liveProbes } : {}), ...(album ? { catalog: album } : {}) }),
+    [liveSectors, liveProbes, album],
+  );
   const entries = useMemo(() => codexEntries(content, live), [content, live]);
   const scale = useArtScale();
   const p = progress.data;
-  const albumPending = catalog.isPending;
 
-  // The «Nuevo» marks: what opened since the last visit on this device, read again whenever a record is read. Nothing is
-  // noted until the album answers (or fails): a phenomenon found would otherwise open after this visit's marks were
-  // taken and show as «Nuevo» by mistake.
+  // The «Nuevo» marks: what opened since the last visit on this device, read again whenever a record is read. A section
+  // that opens with live data (the Sondas, Galaxias y reliquias with the Catálogo's album) is only noted once that data
+  // arrived, or every probe you have or phenomenon you found would be «Nuevo».
   const [now] = useState(() => Date.now());
   const [reads, setReads] = useState(0);
   const seen = useMemo(() => {
     if (!p) return null;
     const before = loadSeen(account);
-    if (albumPending) return before ? { marks: before, changed: false, reads } : null;
-    const after = noteOpen(before, entries.filter((e) => e.open(p)).map((e) => e.id), now);
+    const ready = CODEX_SECTIONS.filter((s) => !s.live || live[s.live] !== undefined);
+    const after = noteOpenBySection(
+      before,
+      ready.map((s) => ({ id: s.id, open: entries.filter((e) => e.section === s.id && e.open(p)).map((e) => e.id) })),
+      now,
+    );
     return { marks: after, changed: after !== before, reads };
-  }, [p, entries, account, now, reads, albumPending]);
+  }, [p, entries, live, account, now, reads]);
   useEffect(() => {
     if (seen?.changed) saveSeen(seen.marks, account);
   }, [seen, account]);

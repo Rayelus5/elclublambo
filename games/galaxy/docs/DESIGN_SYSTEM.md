@@ -1356,12 +1356,12 @@ Una tarjeta lista para recoger lleva un borde Solar, y una ya recogida se atenú
 
 ## 8 septvicies. Códice
 
-Una enciclopedia del juego (1.1, C1; demo D0 aprobada). Estilos en `apps/web/src/styles/codex.css`, todo con el prefijo `cx-`.
+Una enciclopedia del juego (1.1, C1, C2 y C3; demo D0 aprobada). Estilos en `apps/web/src/styles/codex.css`, todo con el prefijo `cx-`; el Arsenal y las Sondas, en `codex-arsenal.css` (`cx-ars-`, `cx-son-`); Galaxias y reliquias y Sucesos, en `codex-galaxias.css` (`cx-gal-`, `cx-suc-`).
 
 **Direcciones**, desde la sala Archivo. Todas se pueden abrir directamente y «Volver» dice adónde va:
 - `/codice`: la portada;
-- `/codice/:seccion`: una sección (`cronica`, `sectores`, `nucleos`, `bestiario`, `fragmentos`);
-- `/codice/:seccion/:id`: un registro (el id del contenido, o `registro-N`, `temporada-N`, `fragmento-N`);
+- `/codice/:seccion`: una sección (`cronica`, `sectores`, `nucleos`, `bestiario`, `arsenal`, `sondas`, `galaxias`, `sucesos`, `fragmentos`);
+- `/codice/:seccion/:id`: un registro (el id del contenido, o `registro-N`, `temporada-N`, `fragmento-N`; una pasiva cuyo id ya tiene un arma, `pasiva-<id>`);
 - `?q=` guarda la búsqueda.
 
 **Paneles.** La página nunca crece de lado: cada panel hace scroll por dentro.
@@ -1388,6 +1388,28 @@ Una enciclopedia del juego (1.1, C1; demo D0 aprobada). Estilos en `apps/web/src
   - todos: «Cómo combatirlo» en Terminal, «Dónde aparece» y «Relacionado».
 - Un registro cerrado enseña su silueta, cómo se abre y su progreso, y nunca un número ni su nombre.
 
+**Arsenal** (C2), siempre abierto: cada arma, evolución, variante de arma inicial y pasiva del contenido publicado.
+- Chips por tipo (Todo, Armas, Evoluciones, Variantes, Pasivas) y, en una segunda fila, por elemento, cada uno con su glifo en su color (el de la paleta de visión del color elegida).
+- La escena del registro es la pintura animada del arma del hangar si la tiene, o su icono grande en el brillo de su tipo: Solar el arma, magenta la evolución, cian la variante, Terminal la pasiva.
+- Un arma: la ficha con sus números al nivel 1, los niveles en una tabla (las columnas son lo que lee su tipo; en Solar lo que cambia respecto a la fila de arriba; si no cabe, la tabla hace scroll dentro de su caja), «Su evolución» (base al nivel máximo, más la pasiva o la reliquia que pide, da la evolución, cada pieza con enlace), «Variantes de su sonda» con su pintura y el nivel que las abre, «Cómo usarla» y «Relacionado».
+- Una evolución compara su nivel con su base al máximo y dice «De dónde sale»; una pasiva enseña su total en cada nivel, su tope en la incursión y «Lo que hace evolucionar».
+
+**Sondas** (C2): una por sonda del contenido. Se abre cuando la sonda es tuya, cosa que dice el hangar; sin él, todas siguen cerradas.
+- Chips Iniciales y Por desbloquear. Cerrada, dice cómo se consigue (la condición viva del hangar) y cuánto te falta.
+- La escena es la sonda volando entre estrellas y girando por sus ocho direcciones (los dibujos de la arena), con su llama.
+- Bloques: «Su rasgo» en una tarjeta Solar con sus números, «Su arma» con sus variantes (comprobado o candado según el nivel de tu sonda), «Sus aspectos» (las que tienes en color; las demás en silueta, sin nombre, con de dónde salen) y «Cómo se consigue» con su nivel.
+
+**Galaxias y reliquias** (C3): rarezas, acabados, fenómenos, familias, núcleos y conjuntos, con un chip por grupo.
+- Rarezas, familias, núcleos y conjuntos están siempre abiertos; un fenómeno o un acabado, al conseguirlo (el álbum del Catálogo; sin él, siguen cerrados).
+- El arte son cartas de verdad (`GalaxyCard`) de semillas de muestra fijas (`codex/samples.ts`; un test comprueba que cada una sigue teniendo su rasgo); un conjunto abre dos o tres en abanico. Cerrado, dorsos de carta sin color.
+- La cabecera: un cielo estrellado en el color de su rareza y la carta grande a la derecha, que se inclina con el ratón.
+- Bloques: «Según la rareza» con una barra por rareza en su color y la de la página marcada, «Cómo se usa» en Terminal, lo que cambia según la galaxia, «De qué sale la potencia» y «Todos los …» con los registros de su grupo.
+
+**Sucesos de incursión** (C3): los sucesos, el satélite, la baliza, la Estática que te alcanza y las anomalías de temporada.
+- Se abren jugando: cada suceso tras las incursiones que suele tardar en salir según sus pesos publicados, la baliza con el primer Núcleo, la Estática con la primera incursión, las anomalías al jugar una temporada. Una anomalía nueva del contenido sale sola, con sus consejos según sus valores.
+- El arte es su sprite o una escena propia de 64×44 (`codex/ui/scenes.ts`), animada; la cabecera, el cielo de su sector con la escena en grande.
+- Bloques: «Botín por capa» con el icono y el color de cada recurso, «Cuándo y dónde» (su parte de los sucesos, los sectores que lo prefieren con su nombre propio, sus franjas) y «Cómo combatirlo».
+
 **Teclado:**
 - las flechas pasan de tarjeta (Inicio y Fin, a los extremos);
 - en un registro, ← y → pasan al anterior y al siguiente abierto;
@@ -1396,20 +1418,10 @@ Una enciclopedia del juego (1.1, C1; demo D0 aprobada). Estilos en `apps/web/src
 **La búsqueda** solo encuentra lo descifrado, y desde un resultado «Volver» lleva a los resultados.
 
 **Nuevo:** lo que se abre después de la primera visita sale como «Nuevo» hasta que lees su página. Se guarda en el dispositivo, por cuenta.
+- Va por secciones: una sección que el dispositivo no había visto (el Arsenal y las Sondas al llegar C2) entra entera como conocida, sin llenar lo nuevo.
+- Las Sondas solo se apuntan cuando el hangar ha contestado, y Galaxias y reliquias cuando ha contestado el álbum del Catálogo, para que tus sondas y lo que ya encontraste no salgan como nuevos mientras carga.
 
 **Movimiento:** solo se anima lo que está a la vista. Con movimiento reducido, todo queda quieto.
-
-**Galaxias y reliquias** (`/codice/galaxias`; 1.1, C3; estilos en `styles/codex-galaxias.css`, prefijos `cx-gal-` y `cx-suc-`):
-- rarezas, acabados, fenómenos, familias, núcleos y conjuntos, con un chip por grupo;
-- el arte son cartas de verdad (`GalaxyCard`) de semillas de muestra fijas (`codex/samples.ts`, un test comprueba que cada una sigue teniendo su rasgo); un conjunto abre dos o tres en abanico. Cerrado, dorsos de carta sin color;
-- su cabecera: un cielo estrellado en el color de su rareza y la carta grande a la derecha, que se inclina con el ratón;
-- «Según la rareza»: una barra por rareza en su color, con la de la página marcada; «Cómo se usa» en Terminal; «Todos los …» con los registros de su grupo;
-- rarezas, familias, núcleos y conjuntos están siempre abiertos; un fenómeno o un acabado, al conseguirlo (el álbum del Catálogo). Los «Nuevo» esperan a que conteste el álbum.
-
-**Sucesos de incursión** (`/codice/sucesos`): los sucesos, el satélite, la baliza, la Estática que te alcanza y las anomalías de temporada.
-- El arte es su sprite o una escena propia de 64×44 (`codex/ui/scenes.ts`), animada; su cabecera, el cielo de su sector con la escena en grande.
-- «Botín por capa» con el icono y el color de cada recurso; «Cuándo y dónde» con su parte de los sucesos, los sectores que lo prefieren y sus franjas.
-- Se abren jugando: cada suceso tras las incursiones que suele tardar en salir según sus pesos publicados, la baliza con el primer Núcleo, las anomalías al jugar una temporada. Una anomalía nueva del contenido sale sola, con sus consejos según sus valores.
 
 ## 8 octovicies. Primeros pasos y Guía
 

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./codex.css";
+@import "./codex-arsenal.css";
 @import "./codex-galaxias.css";
 
 /* Fonts (OFL, self-hosted: the CSP allows no external font source). */

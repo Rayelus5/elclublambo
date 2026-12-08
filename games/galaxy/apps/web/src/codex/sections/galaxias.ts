@@ -403,6 +403,8 @@ export const galaxies: CodexSectionDef = {
   slug: 'galaxias',
   icon: 'star',
   tone: 'var(--color-uv-soft)',
+  // What opened is noted once the Catálogo's album arrived: a phenomenon found would otherwise read as «Nuevo».
+  live: 'catalog',
   build: (ctx) => [
     ...tierEntries(ctx),
     ...finishEntries(ctx),

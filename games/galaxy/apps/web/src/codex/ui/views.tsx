@@ -1,14 +1,15 @@
-import { type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { copy } from '../../copy/es';
 import { Icon } from '../../ui/Icon';
 import { currentChapter } from '../chapters';
-import type { CodexEntry } from '../model';
+import { type CodexEntry, inFilter } from '../model';
 import { searchCodex } from '../search';
 import { isNew, recentlyOpened, whenLabel } from '../seen';
 import { Art } from './Art';
 import { GalaxyHero, SceneHero } from './art-galaxias';
 import { BlockView } from './blocks';
+import { ElementGlyph } from './blocks-arsenal';
 import { type CodexData, type SectionView, hrefOf, sectionOf, useCodex } from './context';
 import { Hero } from './Hero';
 import { Block, NewBadge, PerkinsQuote, Ring, Stats, Tag } from './parts';
@@ -216,8 +217,8 @@ export function SectionPage({ sec }: { sec: SectionView }) {
   const location = useLocation();
   const [filter, setFilter] = useState('all');
   const ref = useRef<HTMLDivElement>(null);
-  const filters = useMemo(() => (sec.def.filters?.(sec.entries, d.ctx) ?? []).filter((f) => f.id === 'all' || sec.entries.some((e) => e.group === f.id)), [sec, d.ctx]);
-  const list = filter === 'all' ? sec.entries : sec.entries.filter((e) => e.group === filter);
+  const filters = useMemo(() => (sec.def.filters?.(sec.entries, d.ctx) ?? []).filter((f) => f.id === 'all' || sec.entries.some((e) => inFilter(e, f.id))), [sec, d.ctx]);
+  const list = sec.entries.filter((e) => inFilter(e, filter));
   const focus = (location.state as FromState | null)?.focus;
   useEffect(() => {
     if (!focus) return;
@@ -240,10 +241,14 @@ export function SectionPage({ sec }: { sec: SectionView }) {
       {filters.length > 1 ? (
         <div className="cx-chips" role="toolbar" aria-label={t.filter}>
           {filters.map((f) => (
-            <button key={f.id} type="button" className="cx-chip" aria-pressed={f.id === filter} onClick={() => setFilter(f.id)}>
-              {f.label}
-              <i>{f.id === 'all' ? sec.entries.length : sec.entries.filter((e) => e.group === f.id).length}</i>
-            </button>
+            <Fragment key={f.id}>
+              {f.split ? <span className="cx-ars-break" aria-hidden="true" /> : null}
+              <button type="button" className="cx-chip" aria-pressed={f.id === filter} onClick={() => setFilter(f.id)}>
+                {f.el ? <ElementGlyph el={f.el} decorative /> : null}
+                {f.label}
+                <i>{sec.entries.filter((e) => inFilter(e, f.id)).length}</i>
+              </button>
+            </Fragment>
           ))}
         </div>
       ) : null}
@@ -314,7 +319,7 @@ export function ListPane({ sec, current }: { sec: SectionView; current: CodexEnt
   );
 }
 
-const HERO_KIND = { cores: 'core', bestiary: 'beast', sectors: 'sector', events: 'beast' } as const;
+const HERO_KIND = { cores: 'core', bestiary: 'beast', sectors: 'sector', arsenal: 'weapon', probes: 'probe', events: 'beast' } as const;
 
 /** The hero of a record by its art: a galaxy's cards and an event's scene have their own (C3), the rest the sprite's. */
 function OwnHero({ art, kind, scale, children }: { art: CodexEntry['art']; kind: Parameters<typeof Hero>[0]['kind']; scale: number; children: ReactNode }) {
