@@ -1853,7 +1853,7 @@ Comprueba con `rayelus` en una incursión de prueba: al derribar el primer Núcl
   - **`gravity`, «Pulso gravitatorio»:** marca un pozo y atrae a las sondas de dentro durante `duration`. Acaba con un anillo de `count` balas. La atracción nunca pasa del 80 % de la velocidad de la sonda más lenta (con la Escarcha incluida), así que siempre se puede salir andando (`GRAVITY_CAP`, en el código).
   - **`shadows`, «Réplicas»:** de 2 a 4 copias del Núcleo, repartidas alrededor de la sonda, que no reciben daño. Disparan sus abanicos de `shots` hacia ella a la vez que el Núcleo.
   - **`cross`, «Cruz de rayos»:** de 2 a 8 rayos que giran `turn` grados mientras queman. Usan la misma quemadura que el láser.
-  - **`rain`, «Lluvia dirigida»:** `count` explosiones con aviso, una cada `step`, puestas donde estará la sonda dentro de `delay` si sigue en la misma dirección. Si te paras o giras, caen detrás.
+  - **`rain`, «Lluvia dirigida»:** `count` explosiones con aviso, una cada `step`, puestas donde estará la sonda dentro de `delay` si sigue en la misma dirección. Si te paras o cambias de rumbo al ver la marca, fallan.
 - **`combo` de una fase** (`{ every, gap }` o `null`): cada `every` ataques, el siguiente sale a los `gap` segundos, con su aviso, en vez de a los `interval` de siempre. La barra del Núcleo enseña «¡Combo!» y suena un aviso propio. Un contenido publicado antes no lo lleva y juega como antes.
 - **`DEFAULT_CONTENT`:**
   - La Madre Glaciar lleva cruz y réplicas.
