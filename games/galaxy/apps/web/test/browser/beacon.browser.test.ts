@@ -10,6 +10,15 @@ import { createStage, type Stage } from '../../src/arena/stage/stage';
 // moment at 1280, 1600, 1920 and 2560 for review.
 
 const SHOTS = Boolean(import.meta.env['VITE_ARENA_SHOTS']);
+
+/**
+ * Ticks per drawing outside the shots: every tick steps the world and its events, every third is drawn (its clock
+ * moves on as much), and the page breathes a frame after each drawing. A CI browser draws with software WebGL in one
+ * GPU process for every page of its shard: this file's 600 frames in a row at 1280×720 held that process for minutes
+ * and the pages beside it froze (trades.browser, debug-panel.browser), as core-fall.browser found.
+ */
+const EVERY = SHOTS ? 1 : 3;
+const breathe = () => new Promise<void>((r) => setTimeout(r, 16));
 const SIZES: [number, number][] = [
   [1280, 720],
   [1600, 900],
@@ -39,12 +48,13 @@ function quietContent() {
   return content;
 }
 
-async function mount(width: number, height: number): Promise<HTMLCanvasElement> {
+/** The canvas on a `width`×`height` screen: its full size for the shots or when asked, a quarter of its pixels otherwise. */
+async function mount(width: number, height: number, full = SHOTS): Promise<HTMLCanvasElement> {
   await page.viewport(width, height);
   document.body.style.margin = '0';
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = full ? width : width / 2;
+  canvas.height = full ? height : height / 2;
   canvas.style.display = 'block';
   document.body.appendChild(canvas);
   return canvas;
@@ -84,34 +94,38 @@ function changedIn(a: Uint8ClampedArray, b: Uint8ClampedArray, width: number, bo
 interface Scene {
   sim: Sim;
   canvas: HTMLCanvasElement;
-  /** Advances `seconds` of play: the world steps (while it runs) and the stage draws every frame. */
-  play(seconds: number): void;
+  /** Advances `seconds` of play: the world steps (while it runs) every tick, the stage draws every EVERY ticks and at the end. */
+  play(seconds: number): Promise<void>;
   /** Opens the beacon `dx` world units right of the probe, `age` s ago, with `held` s of its hold done. */
   open(dx: number, opts?: { age?: number; held?: number }): void;
   /** The screen box around the beacon (world units around it). */
   box(left: number, top: number, right: number, bottom: number): { x0: number; y0: number; x1: number; y1: number };
 }
 
-async function scene(width: number, height: number, reduced = false): Promise<Scene> {
+async function scene(width: number, height: number, reduced = false, full = SHOTS): Promise<Scene> {
   now = 0;
   clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
   const content = quietContent();
   const sim = createSim({ seed: '5', content, sector: 'outer-nebula', probes: [{ probe: 'lumen', relics: [] }] });
   sim.probes[0]!.hp = 1e9;
-  const canvas = await mount(width, height);
+  const canvas = await mount(width, height, full);
   stage = await createStage(canvas, content, { reduced, vision: 0, probe: 0, seed: '5', preserve: true });
-  stage.resize(width, height);
+  stage.resize(canvas.width, canvas.height);
   const s: Scene = {
     sim,
     canvas,
-    play(seconds) {
-      for (let k = 0; k < Math.round(seconds * 60); k++) {
+    async play(seconds) {
+      const n = Math.round(seconds * 60);
+      for (let k = 0; k < n; k++) {
         now += 1000 / 60;
         if (sim.status === 'running') {
           step(sim, [IDLE]);
           stage!.feed(sim.events, sim.tick);
         }
-        stage!.render(sim, 1);
+        if ((k + 1) % EVERY === 0 || k === n - 1) {
+          stage!.render(sim, 1);
+          if (!SHOTS) await breathe();
+        }
       }
     },
     open(dx, opts = {}) {
@@ -129,7 +143,7 @@ async function scene(width: number, height: number, reduced = false): Promise<Sc
       return { x0: sx(b.x + left), y0: sy(b.y + top), x1: sx(b.x + right), y1: sy(b.y + bottom) };
     },
   };
-  s.play(0.2);
+  await s.play(0.2);
   return s;
 }
 
@@ -152,36 +166,36 @@ for (const [w, h] of SHOTS ? SIZES : SIZES.slice(0, 1)) {
     // The shaft falling: the beacon arrives (its open event, as the sim sends it).
     s.open(0);
     stage!.feed([{ t: 'beaconOpen', x: s.sim.beacon!.x, y: s.sim.beacon!.y }], s.sim.tick);
-    s.play(0.2);
+    await s.play(0.2);
     const falling = pixels(s.canvas);
-    expect(changedIn(empty, falling, w, s.box(-10, -200, 10, 0))).toBeGreaterThan(0.05);
+    expect(changedIn(empty, falling, s.canvas.width, s.box(-10, -200, 10, 0))).toBeGreaterThan(0.05);
     await shot(s.canvas, `beacon-1-cae-${w}`);
     // Landed and unfolding by segments.
-    s.play(0.4);
+    await s.play(0.4);
     await shot(s.canvas, `beacon-2-despliega-${w}`);
     // Held from inside for a while: its segments fill, its column widens and motes rise.
-    s.play(3.4);
+    await s.play(3.4);
     expect(s.sim.beacon!.hold).toBeGreaterThan(ticks(3));
     expect(lit(world.getChildByLabel('beaconLight')!)).toBe(true);
     const held = pixels(s.canvas);
-    expect(changedIn(empty, held, w, s.box(-80, -160, 80, 80))).toBeGreaterThan(0.1);
+    expect(changedIn(empty, held, s.canvas.width, s.box(-80, -160, 80, 80))).toBeGreaterThan(0.1);
     await shot(s.canvas, `beacon-3-aguantas-${w}`);
     // Its last 10 s: red segments, its lights chasing, its column stuttering.
     s.sim.beacon!.t = ticks(6);
-    s.play(0.5);
+    await s.play(0.5);
     await shot(s.canvas, `beacon-4-ultimos-${w}`);
     // The lift-off: the hold completes, a white flash and the probe rises up the column.
     s.sim.beacon!.hold = s.sim.beacon!.holdNeeded - 1;
-    s.play(0.25);
+    await s.play(0.25);
     expect(s.sim.status).toBe('extracted');
     await shot(s.canvas, `beacon-5-despega-${w}`);
     const probe = world.getChildByLabel('probes')!.children.find((c) => c.visible)!;
     const before = probe.y;
-    s.play(0.6);
+    await s.play(0.6);
     expect(probe.y).toBeLessThan(before - 20);
     await shot(s.canvas, `beacon-6-sube-${w}`);
     // Gone once the show is over.
-    s.play(1.5);
+    await s.play(1.5);
     expect(lit(world.getChildByLabel('beaconLight')!)).toBe(false);
     expect(lit(world.getChildByLabel('beaconFloor')!)).toBe(false);
   }, 240_000);
@@ -193,18 +207,18 @@ test('con movimiento reducido la baliza se queda quieta: ni motas ni parpadeo, n
     // The probe stays outside: nothing fills, so only the beacon's own motion could change the picture.
     s.open(160, { age: 20 });
     s.sim.beacon!.t = ticks(6);
-    s.play(1);
+    await s.play(1);
     await shot(s.canvas, `beacon-${reduced ? 'reducido' : 'animado'}-1280`);
     // Only the beacon drawn (the sky has its own slow drift, tested apart): what changes is the beacon's own motion.
     const root = stage!.app.stage;
     const world = root.getChildByLabel('world')!;
     for (const c of root.children) c.visible = c === world;
     for (const c of world.children) c.visible = c.label === 'beaconFloor' || c.label === 'beaconLight';
-    s.play(0.1);
+    await s.play(0.1);
     const a = pixels(s.canvas);
-    s.play(0.37);
+    await s.play(0.37);
     const b = pixels(s.canvas);
-    const moved = changedIn(a, b, 1280, s.box(-90, -170, 90, 90));
+    const moved = changedIn(a, b, s.canvas.width, s.box(-90, -170, 90, 90));
     if (reduced) expect(moved).toBe(0);
     else expect(moved).toBeGreaterThan(0.002);
     stage!.destroy();
@@ -217,7 +231,8 @@ test('con movimiento reducido la baliza se queda quieta: ni motas ni parpadeo, n
 
 for (const [w, h] of SHOTS ? SIZES : SIZES.slice(0, 1)) {
   test(`los Núcleos se dibujan del tamaño de su cuerpo: con las colisiones a la vista, el dibujo llena el círculo (${w})`, async () => {
-    const s = await scene(w, h, true);
+    // One drawing: at its full size, so all 18 are on screen.
+    const s = await scene(w, h, true, true);
     const en = s.sim.enemies;
     const p = s.sim.probes[0]!;
     // The 18 Núcleos in three rows of six, the probe in the gap between the middle row's two central ones.
