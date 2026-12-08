@@ -4727,6 +4727,8 @@ export const copy = {
     decoded: 'descifrados',
     filter: 'Filtrar',
     locked: 'Sin descifrar',
+    /** A list of records where some are still locked: the open ones by name, the rest counted. */
+    whereLocked: (open: readonly string[], locked: number) => (open.length ? `${open.join(', ')} y ${locked} sin descifrar` : `${locked} sin descifrar`),
     isNew: 'Nuevo',
     // The search: only what is open.
     search: 'Buscar en lo descifrado',

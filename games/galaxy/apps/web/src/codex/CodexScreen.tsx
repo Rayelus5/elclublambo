@@ -4,7 +4,7 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCatalogAlbum } from '../api/catalog';
 import { api } from '../api/client';
-import { useLiveContent } from '../api/content';
+import { useLiveContentState } from '../api/content';
 import { useHangar } from '../api/runs';
 import { ME_KEY, errorText } from '../auth/useMe';
 import { copy } from '../copy/es';
@@ -38,7 +38,7 @@ export function CodexScreen() {
   const progress = useQuery({ queryKey: ['codex'], queryFn: () => api<CodexProgress>('/codex') });
   // What is published (2026-11-16): a sector or a Core retuned from the admin panel reads as it is now; the hangar adds
   // what the live configuration says of each sector (its pay, what opens it).
-  const content = useLiveContent();
+  const { content, settled } = useLiveContentState();
   const hangar = useHangar();
   // The hangar's probes (C2): which ones the account has, its progress towards the rest, their levels and skins.
   const liveSectors = hangar.data?.sectors;
@@ -75,7 +75,7 @@ export function CodexScreen() {
   }, [seen, account]);
   const marks: SeenMarks | null = seen?.marks ?? null;
 
-  const data = useMemo<CodexData | null>(() => {
+  const built = useMemo<CodexData | null>(() => {
     if (!p) return null;
     const isOpen = (e: { open: (x: CodexProgress) => boolean }) => e.open(p);
     const sections: SectionView[] = CODEX_SECTIONS.map((def) => {
@@ -87,9 +87,13 @@ export function CodexScreen() {
   }, [p, entries, marks, scale, content, live]);
 
   const sec = seccion ? sectionBySlug(seccion) : undefined;
-  const secView = sec ? data?.sections.find((s) => s.def.id === sec.id) : undefined;
+  const secView = sec ? built?.sections.find((s) => s.def.id === sec.id) : undefined;
   const entry = secView && id ? secView.entries.find((e) => e.slug === id) : undefined;
   const entryOpen = !!(entry && p && entry.open(p));
+  // An address the built-in content does not know waits for the published content before it is given up (a record the
+  // owner added from the panel, opened by a link or a reload): until then the Códice says it is loading.
+  const waiting = !!(built && sec && id && !entry && !settled);
+  const data = waiting ? null : built;
 
   // A record read is no longer «Nuevo» once you leave its page (it keeps the badge while you read it).
   useEffect(() => {
@@ -110,7 +114,7 @@ export function CodexScreen() {
   }, [location.pathname, q]);
 
   if (seccion && !sec) return <Navigate to="/codice" replace />;
-  if (data && sec && id && !entry) return <Navigate to={`/codice/${sec.slug}`} replace />;
+  if (built && sec && id && !entry && settled) return <Navigate to={`/codice/${sec.slug}`} replace />;
 
   const view = q ? 'search' : entry ? 'entry' : sec ? 'section' : 'home';
   const total = data ? data.sections.reduce((a, s) => a + s.open, 0) : 0;

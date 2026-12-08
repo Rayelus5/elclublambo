@@ -57,8 +57,8 @@ export const sectors: CodexSectionDef = {
       ];
       const opens = opensBy(s, card, content);
       const contents: WhereRow[] = [
-        { place: t.contentsCores, detail: cycle.map(bossName).join(', '), to: `core-${cycle[0]}` },
-        ...(s.deepBoss && deep.length ? [{ place: t.deepEvery(s.deepBoss.every), detail: deep.map(bossName).join(', '), to: `core-${deep[0]}` }] : []),
+        { place: t.contentsCores, detail: '', names: cycle.map((id) => ({ id: `core-${id}`, name: bossName(id), known: id === s.boss })), to: `core-${cycle[0]}` },
+        ...(s.deepBoss && deep.length ? [{ place: t.deepEvery(s.deepBoss.every), detail: '', names: deep.map((id) => ({ id: `core-${id}`, name: bossName(id) })), to: `core-${deep[0]}` }] : []),
         { place: t.contentsFauna, detail: t.species(fauna.length), ...(fauna[0] ? { to: `beast-${fauna[0]}` } : {}) },
         ...(opens ? [{ place: t.howOpens, detail: opens }] : []),
       ];

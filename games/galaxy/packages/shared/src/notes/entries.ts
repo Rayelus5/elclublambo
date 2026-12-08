@@ -44,8 +44,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'mejora', text: 'La baliza de extracción, rediseñada: un haz de luz cae del cielo y su plataforma se enciende mientras aguantas dentro' },
       { kind: 'mejora', text: 'El botón de habilidades de una reliquia abre su ficha completa, con la carta en 3D y los conjuntos que forma con tu equipo' },
       { kind: 'mejora', text: 'Las galaxias de una ficha del Códice se dibujan antes que las de la lista de al lado' },
-      { kind: 'arreglo', text: 'Los Núcleos se ven de su tamaño real y ya no te golpean desde fuera de su dibujo' },
       { kind: 'mejora', text: 'Las tarjetas y flechas de la baliza, los eventos y los avisos de tu grupo siguen el mundo sin tirones y apuntan a su objetivo mientras te mueves' },
+      { kind: 'arreglo', text: 'Los Núcleos se ven de su tamaño real y ya no te golpean desde fuera de su dibujo' },
     ],
   },
   {

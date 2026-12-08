@@ -84,6 +84,21 @@ test('la caída del Núcleo suena: chasquido, zumbido que sube y estallido con a
   expect(ctx.started.filter((s) => s.kind === 'buffer').length).toBeGreaterThanOrEqual(1);
 });
 
+test('el zumbido de la caída se apaga solo si deja de recibir fotogramas (la pestaña oculta)', async () => {
+  const { fallSound } = await import('../src/arena/arena-sfx');
+  const gains = ctx.gains.length;
+  fallSound(0.2);
+  (ctx as unknown as { currentTime: number }).currentTime += 1;
+  fallSound(0.5);
+  const at = (ctx as unknown as { currentTime: number }).currentTime;
+  // No more frames: what is already scheduled takes the level to silence within a second.
+  const level = ctx.gains.slice(gains).find((g) => g.gain.moves.some((m) => Math.abs(m.value - 0.07) < 1e-9))!;
+  const last = level.gain.moves.at(-1)!;
+  expect(last.value).toBeLessThan(0.01);
+  expect(last.at).toBeLessThanOrEqual(at + 1);
+  fallSound(null);
+});
+
 test('pisar el hielo de la Escarcha cruje, solo en mi pantalla', () => {
   playEvents([{ t: 'frost', probe: 1, on: true }], 0);
   expect(ctx.started).toHaveLength(0);

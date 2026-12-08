@@ -1,5 +1,5 @@
 // The decoded loops' cache (lote 1.1, PR13): a decoded layer of 90 s is some 35 MB, so they are kept up to a budget
-// (about 160 MB) and the one unused the longest goes first. What is playing or about to is pinned and never goes: the
+// (about 240 MB: a full sector, its Núcleo and the stingers) and the one unused the longest goes first. What is playing or about to is pinned and never goes: the
 // cache holds more than its budget for a moment rather than cut a piece.
 
 export function createLru<V>(max: number, sizeOf: (v: V) => number, onEvict?: (key: string, v: V) => void) {
