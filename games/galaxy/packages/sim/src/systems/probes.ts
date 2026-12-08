@@ -2,6 +2,7 @@ import { angleTo } from '../math/trig';
 import { IDLE, type ProbeInput, type ProbeState, type Sim } from '../types';
 import { ticks } from '../version';
 import { downProbe } from './coop';
+import { iceSlow } from './frost';
 import { tickDash } from './dash';
 import { onContact, rescue, tickQuirk } from './quirks';
 import { healProbe, refillHealBank } from './healing';
@@ -38,9 +39,11 @@ export function moveProbes(sim: Sim, inputs: readonly ProbeInput[]): void {
     const mx = clampAxis(input.mx);
     const my = clampAxis(input.my);
     const len = Math.sqrt(mx * mx + my * my);
+    // The Escarcha anomaly's ice slows the walk (systems/frost.ts), never the dash.
+    const slow = iceSlow(sim, p);
     if (len > 0) {
       const scale = (len > 127 ? 127 / len : 1) / 127;
-      const perTick = p.stats.speed / 60;
+      const perTick = (p.stats.speed / 60) * slow;
       p.x += mx * scale * perTick;
       p.y += my * scale * perTick;
       p.facing = angleTo(mx, my);
@@ -58,7 +61,8 @@ export function moveProbes(sim: Sim, inputs: readonly ProbeInput[]): void {
  * takes at most `1 - keep` of the life the probe has (a volatile elite's blast never kills on its own: 2026-11-14).
  */
 export function hurtProbe(sim: Sim, p: ProbeState, amount: number, opts?: { keep?: number }): void {
-  if (!p.alive || p.invulnT > 0 || amount <= 0) return;
+  // Nothing hurts while a Núcleo falls (systems/fall.ts).
+  if (!p.alive || p.invulnT > 0 || amount <= 0 || sim.phase === 'fall') return;
   // Admin debug mode (2026-11-15): an invulnerable probe takes nothing and leaves no trace (no roll, no breather).
   if (sim.debug?.god) return;
   // Fase cuántica (Nov plan B2): the hit goes through; the usual breather follows, so contact does not hit next tick.
@@ -102,7 +106,7 @@ function loseLife(sim: Sim, p: ProbeState): void {
  * no flash or sound every tick — but the shield takes it first and it holds the shield's recharge like any harm.
  */
 export function staticHurt(sim: Sim, p: ProbeState, amount: number): void {
-  if (!p.alive || !(amount > 0) || sim.debug?.god) return;
+  if (!p.alive || !(amount > 0) || sim.debug?.god || sim.phase === 'fall') return;
   const absorbed = Math.min(p.shield, amount);
   p.shield -= absorbed;
   p.hp -= amount - absorbed;
@@ -116,7 +120,7 @@ export function staticHurt(sim: Sim, p: ProbeState, amount: number): void {
  * enemy. A dash's window still dodges it, and nothing rolls to evade a cloud.
  */
 export function hazardHurt(sim: Sim, p: ProbeState, amount: number): void {
-  if (!p.alive || p.invulnT > 0 || !(amount > 0) || sim.debug?.god) return;
+  if (!p.alive || p.invulnT > 0 || !(amount > 0) || sim.debug?.god || sim.phase === 'fall') return;
   const cap = sim.content.hitCap;
   let dmg = (cap < 1 ? Math.min(amount, p.stats.maxHp * cap) : amount) * (1 - p.stats.armor);
   const absorbed = Math.min(p.shield, dmg);

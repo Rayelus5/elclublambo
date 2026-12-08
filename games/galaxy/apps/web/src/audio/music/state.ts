@@ -5,13 +5,14 @@ import type { Layer } from './styles';
 // The music of a run (plan «banda sonora», part A), from what the HUD already knows: calm in the first waves, combat
 // from the second layer or at the beacon, danger with under 30 % of life or in a Núcleo's later phases; the Núcleo
 // brings its own piece (the deep one its own, the rest alternating by layer); a level-up choice dims it and a pause
-// ducks it. Once the run is over (extracted or down for good) it says nothing: the stinger and the results' piece take
-// over. Pure, so it is tested as a table.
+// ducks it. While a Núcleo falls (lote 1.1) its piece holds, ducked under the fall's sound, until it bursts. Once the
+// run is over (extracted or down for good) it says nothing: the stinger and the results' piece take over. Pure, so it
+// is tested as a table.
 
 export interface RunMood {
   hp: number;
   maxHp: number;
-  phase: 'waves' | 'boss' | 'beacon';
+  phase: 'waves' | 'boss' | 'fall' | 'beacon';
   layer: number;
   status: 'running' | 'choosing' | 'extracted' | 'dead';
   boss: { phase: number } | null;
@@ -20,10 +21,11 @@ export interface RunMood {
 export function runScene(m: RunMood, biome: Biome, deep: boolean, paused: boolean): Extract<MusicScene, { kind: 'run' }> | null {
   if (m.status === 'dead' || m.status === 'extracted') return null;
   const low = m.maxHp > 0 && m.hp <= m.maxHp * 0.3;
-  const onBoss = m.phase === 'boss' && m.boss !== null;
+  const fall = m.phase === 'fall';
+  const onBoss = (m.phase === 'boss' && m.boss !== null) || fall;
   let intensity: Layer = 1;
   if (m.layer >= 2 || m.phase === 'beacon' || onBoss) intensity = 2;
-  if (low || (onBoss && m.boss!.phase >= 2)) intensity = 3;
+  if (!fall && (low || (onBoss && m.boss!.phase >= 2))) intensity = 3;
   return {
     kind: 'run',
     biome,
@@ -31,6 +33,7 @@ export function runScene(m: RunMood, biome: Biome, deep: boolean, paused: boolea
     intensity,
     choosing: m.status === 'choosing',
     paused,
+    fall,
   };
 }
 

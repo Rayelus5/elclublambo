@@ -24,12 +24,12 @@ export const GOLDEN_RUNS: { name: string; options: () => SimOptions; hashes: str
   {
     name: 'una sonda en el primer sector',
     options: () => ({ seed: '9001', content: C, sector: C.sectors[0]!.id, probes: [{ probe: C.probes[0]!.id, relics: [] }] }),
-    hashes: ['1200:79e101fd9d80264e', '2400:aa4bf028ddb691de', '3600:c145d009f4c4d728', '4800:71d3b58f1e5fba07', '6000:05976280a4139160', '7200:464c44405bf038f9'],
+    hashes: ['1200:4c49686fbc2c72d7', '2400:ec9389b2f96a3ae1', '3600:119b8ac3d34a8583', '4800:b5a39e7d7fbccd86', '6000:9c9c7336dcededea', '7200:99ce935e257b0811'],
   },
   {
     name: 'otra sonda en otro sector',
     options: () => ({ seed: '31337', content: C, sector: C.sectors[2]!.id, probes: [{ probe: C.probes[2]!.id, relics: [] }] }),
-    hashes: ['1200:a1c7c0dd31f99ffc', '2400:e9c2ee6344bd15cc', '3600:303abe1d5f50c80d', '4800:b3b3962abcefd1bb', '6000:38686e5bdbf6894c', '7200:71080c24a8df33e7'],
+    hashes: ['1200:322ca9dd368ab32a', '2400:5d728bdfafaa98fd', '3600:f9335155fa48315f', '4800:5a27b9069521e331', '6000:20c9da8ff5b32275', '7200:11927944425c7895'],
   },
   {
     name: 'dos sondas',
@@ -42,7 +42,13 @@ export const GOLDEN_RUNS: { name: string; options: () => SimOptions; hashes: str
         { probe: C.probes[3]!.id, relics: [] },
       ],
     }),
-    hashes: ['1200:b517e75db9d591d8', '2400:6fc886601ba66ced', '3600:a76b107264a7e12f', '4800:9a4492075b3e9e84', '6000:c6c01513b875329e', '7200:8e038d7ba49394da'],
+    hashes: ['1200:999ad90dc37a68fe', '2400:2ecfcc985dacaa5a', '3600:fc6b366297d10ae4', '4800:13903f57eca45891', '6000:dcd2872b1e063bc8', '7200:cbed35f39ea526b6'],
+  },
+  {
+    // The Escarcha anomaly (lote 1.1, SIM 1.22.0): its ice and its own random stream, the same in every engine.
+    name: 'una sonda con la Escarcha',
+    options: () => ({ seed: '1225', content: C, sector: C.sectors[1]!.id, probes: [{ probe: C.probes[1]!.id, relics: [] }], anomaly: 'frost-trail' }),
+    hashes: ['1200:4fd5efa16b63b5f8', '2400:7431f0feac006bc9', '3600:7123b0d313fd0e04', '4800:b9bd7bad6a65c5d9', '6000:c79618bd466a66e4', '7200:91136e6a02ae5e5a'],
   },
 ];
 
@@ -52,7 +58,8 @@ export const goldenSim = (run: (typeof GOLDEN_RUNS)[number]) => createSim(run.op
  * Deep golden runs (pending minor, 2026-11-16): the ones above stop at 2 minutes, before any deep layer. These play the
  * default content with 30-second layers, a 5-second beacon, a 30-enemy pool and strong probes that never extract, so in
  * 10 minutes they reach layers 5–6 with the pool full (the Núcleo's `makeRoom`), the crowd per layer, the Núcleos'
- * rise and the life per level. Checked in Node and in browsers like the others.
+ * rise and the life per level. Checked in Node and in browsers like the others. The Núcleos fall in one second (lote
+ * 1.1, SIM 1.22.0), so the layers still come as fast.
  */
 export function deepContent(): Content {
   const c = structuredClone(DEFAULT_CONTENT);
@@ -61,6 +68,7 @@ export function deepContent(): Content {
     s.beacon = { ...s.beacon, seconds: 5 };
   }
   c.limits = { ...c.limits, enemies: 30 };
+  c.coreFall = { ...c.coreFall, seconds: 1, deepSeconds: 1 };
   return c;
 }
 
@@ -81,7 +89,7 @@ export const DEEP_RUNS: { name: string; options: () => SimOptions; hashes: strin
       const c = deepContent();
       return { seed: '1618', content: c, sector: c.sectors[0]!.id, probes: [{ probe: c.probes[0]!.id, relics: [], bonuses: STRONG }] };
     },
-    hashes: ['3600:bd75547670636c3b', '7200:24b655ed2bd2c321', '10800:231adfa5edc2393c', '14400:9282ebdcc6fbc3a3', '18000:78d2c0b4dc1a9c8f', '21600:8a256b12a028a6af', '25200:4edd5544df76f2a8', '28800:722cdafbe3f7aafd', '32400:6543a6875a26ca3b', '36000:2bac19e0067e7707'],
+    hashes: ['3600:d2c81ff6ae4159a7', '7200:06fbda3bedf97b98', '10800:4d9fe33f47fdf4cc', '14400:1c8c44bf59c9623e', '18000:a816b879dacceeed', '21600:34876853990fec8e', '25200:bf4b1d6728fc13da', '28800:5e7b56bf663dbda4', '32400:3792cac4b29c2c34', '36000:2ff17e75466e14d6'],
   },
   {
     name: 'cuatro sondas en grupo hasta las capas profundas',
@@ -89,7 +97,7 @@ export const DEEP_RUNS: { name: string; options: () => SimOptions; hashes: strin
       const c = deepContent();
       return { seed: '2718', content: c, sector: c.sectors[1]!.id, coop: DEFAULT_COOP_RULES, probes: [0, 1, 2, 3].map((i) => ({ probe: c.probes[i]!.id, relics: [], bonuses: STRONG })) };
     },
-    hashes: ['3600:0d790423d51c1f6e', '7200:e24a0d8f3d410c7e', '10800:46d0f10ccf478740', '14400:8a13906d459df9a3', '18000:0afbb3ec663fa53d', '21600:89916f1a215843f3', '25200:30cf61487e302d4e', '28800:aa858ee3aa222039', '32400:d0cca71d0865a22e', '36000:a1f1331afc9109cb'],
+    hashes: ['3600:017c4e5b67105a78', '7200:f0c36d8313bb6e3a', '10800:abc5990e93ea2859', '14400:74b2d9eb6a0b1265', '18000:349d2cf7dfb08dc1', '21600:40d4ebd2993cd788', '25200:91ae645a90ee1577', '28800:324d86cfbedb2d18', '32400:cda084a09258fc36', '36000:36d4f0367c70805b'],
   },
 ];
 

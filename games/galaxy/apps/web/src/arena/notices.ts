@@ -149,7 +149,10 @@ export function radioFor(events: readonly SimEvent[], content: Content): { id: s
     if (e.t === 'bossSpawn') {
       const line = coreRadio(content, e.boss);
       out.push(line ? { id: `boss:${e.boss}`, text: line } : { id: 'boss', text: r.boss });
-    } else if (e.t === 'beaconOpen') out.push({ id: 'beacon', text: r.beacon });
+    }
+    // Lote 1.1: the Núcleo's fall ends in its burst, which opens the beacon in the same tick: he celebrates first.
+    else if (e.t === 'coreBurst') out.push({ id: 'coreDown', text: r.coreDown });
+    else if (e.t === 'beaconOpen') out.push({ id: 'beacon', text: r.beacon });
     else if (e.t === 'satellite' && e.what === 'appear') out.push({ id: 'satellite', text: r.satellite });
     else if (e.t === 'worldEvent' && e.what === 'appear') out.push({ id: `event:${e.kind}`, text: r.events[e.kind] });
     else if (e.t === 'layer') out.push({ id: 'layer', text: r.layer(e.layer) });

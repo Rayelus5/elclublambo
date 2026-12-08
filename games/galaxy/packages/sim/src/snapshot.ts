@@ -1,5 +1,6 @@
 import { dashRules } from './systems/dash';
 import { layerSeconds } from './systems/director';
+import { fallProgress } from './systems/fall';
 import type { Offer, Phase, ProbeState, Sim, SimStatus } from './types';
 import type { EventKind } from './content/types';
 
@@ -21,6 +22,8 @@ export interface HudSnapshot {
   weapons: { id: string; level: number; evolved: boolean }[];
   passives: { id: string; level: number }[];
   boss: { name: string; title: string; hp: number; maxHp: number; phase: number } | null;
+  /** The Núcleo falling (lote 1.1, SIM 1.22.0): its name and title, and how far the fall has gone (0–1). */
+  fall: { name: string; title: string; progress: number } | null;
   /** The beacon relative to the probe (dx, dy), how long it has been held and how long is left (seconds). */
   beacon: { x: number; y: number; dx: number; dy: number; hold: number; holdNeeded: number; left: number } | null;
   /** The nearest abandoned satellite drifting by, relative to the probe (SIM 1.10.0), for its arrow at the edge. */
@@ -84,6 +87,12 @@ export function hudSnapshot(sim: Sim, probe: number): HudSnapshot {
     const i = sim.boss.index;
     if (def) boss = { name: def.name, title: def.title, hp: Math.max(0, sim.enemies.hp[i]!), maxHp: sim.enemies.maxHp[i]!, phase: sim.boss.phase };
   }
+  let fall: HudSnapshot['fall'] = null;
+  if (sim.fall) {
+    const id = sim.fall.boss;
+    const def = sim.content.bosses.find((x) => x.id === id);
+    fall = { name: def?.name ?? '', title: def?.title ?? '', progress: fallProgress(sim) };
+  }
   const b = sim.beacon;
   const dash = dashRules(sim, p);
   return {
@@ -102,6 +111,7 @@ export function hudSnapshot(sim: Sim, probe: number): HudSnapshot {
     weapons: p.weapons.map((w) => ({ id: w.id, level: w.level, evolved: !!sim.content.weapons.find((d) => d.id === w.id)?.evolution })),
     passives: p.passives.map((s) => ({ id: s.id, level: s.level })),
     boss,
+    fall,
     beacon: b ? { x: b.x, y: b.y, dx: b.x - p.x, dy: b.y - p.y, hold: b.hold / 60, holdNeeded: b.holdNeeded / 60, left: b.t / 60 } : null,
     satellite: nearestSatellite(sim, p.x, p.y),
     still: stillOf(sim, p),

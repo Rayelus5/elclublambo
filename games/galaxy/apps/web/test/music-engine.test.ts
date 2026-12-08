@@ -132,6 +132,23 @@ test('los remates suenan en la tonalidad de la pieza', () => {
   expect(ctx.started.length).toBeGreaterThan(n);
 });
 
+test('lote 1.1: la caída de un Núcleo baja la música sin pausarla y tiene sus dos remates', () => {
+  const { ctx, engine, run } = setup({ ...run1('reef', 2), boss: { deep: false, form: 1 } });
+  run(1);
+  engine.setScene({ ...run1('reef', 2), boss: { deep: false, form: 1 }, fall: true });
+  run(0.5);
+  expect(engine.state()).toMatchObject({ ducked: true, playing: true });
+  for (const kind of ['coreFall', 'coreDown'] as const) {
+    const n = ctx.started.length;
+    engine.stinger(kind);
+    run(1);
+    expect(ctx.started.length, kind).toBeGreaterThan(n);
+  }
+  engine.setScene({ ...run1('reef', 2), fall: false });
+  run(0.5);
+  expect(engine.state().ducked).toBe(false);
+});
+
 test('con archivos propios, la pieza suena desde ellos (sus capas siguen la intensidad) y, si no cargan, se genera', async () => {
   const lib = musicLibrary({ '../../assets/audio/musica/propia/sector-hielo-capa0.ogg': '/a0.ogg', '../../assets/audio/musica/propia/sector-hielo-capa1.ogg': '/a1.ogg' }, 'ogg');
   const ctx = fakeContext();

@@ -497,6 +497,32 @@ export interface AnomalyDef {
   elite: number;
   xp: number;
   contagion: { radius: number; seconds: number } | null;
+  /** Escarcha (lote 1.1, SIM 1.22.0): marked fauna leaves ice that slows the probes until it melts (systems/frost.ts). */
+  frost: FrostTuning | null;
+}
+
+/**
+ * The Escarcha anomaly's ice (lote 1.1, SIM 1.22.0): each enemy that comes is frosty with `chance`; a frosty one that
+ * moves lays a patch of `radius` every `every` seconds, which melts (shrinks) over `seconds`. A probe on ice moves at
+ * × `slow` (never more than once, and the dash ignores it). At most `max` patches at once: a new one replaces the oldest.
+ */
+export interface FrostTuning {
+  chance: number;
+  every: number;
+  radius: number;
+  seconds: number;
+  slow: number;
+  max: number;
+}
+
+/**
+ * The Núcleo's fall (lote 1.1, SIM 1.22.0; systems/fall.ts): after the killing blow the fight stops for `seconds`
+ * (`deepSeconds` for a deep Núcleo) while a wave of `wave` units a second dissolves its fauna; then it bursts.
+ */
+export interface CoreFallTuning {
+  seconds: number;
+  deepSeconds: number;
+  wave: number;
 }
 
 export interface Content {
@@ -534,6 +560,8 @@ export interface Content {
   /** In-run events (2026-11-16): an abandoned ship, a supply capsule, a bounty hunter. */
   events: EventsTuning;
   dash: DashTuning;
+  /** The Núcleo's fall (lote 1.1, SIM 1.22.0). */
+  coreFall: CoreFallTuning;
 }
 
 /**

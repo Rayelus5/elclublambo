@@ -72,7 +72,9 @@ export {
 export { describeRelic, relicBonuses, relicSkill, relicVision, updateRelics, type RelicSkill } from './systems/relics';
 export { activeLaser, bossAway, bossDef, bossIdAt, coreLevelFactor, spawnBoss, updateBoss } from './systems/boss';
 export { updateBlasts } from './systems/blasts';
-export { nextLayer, onBossDown, updateLayer } from './systems/layers';
+export { nextLayer, updateLayer } from './systems/layers';
+export { burstCore, fallProgress, startFall, updateFall } from './systems/fall';
+export { createFrost, iceRadius, iceSlow, markFrost, onIce, updateFrost } from './systems/frost';
 export { hudSnapshot, type HudSnapshot } from './snapshot';
 export { createLiveReplayer, createReplayer, decodeEvents, decodeLog, encodeEvents, encodeLog, fromBase64, type LiveReplayer, logTicks, replay, type Replayer, toBase64 } from './recording';
 export { botInput, botPick } from './bot';

@@ -245,5 +245,20 @@ export const part: DescriptorPart = {
       unit: 'seconds',
       section: 'Contagio',
     },
+    'anomalies[].frost': {
+      label: 'Escarcha',
+      hint: 'Si lo rellenas, parte de la fauna llega con escarcha y deja a su paso placas de hielo que frenan a la sonda hasta que se derriten; vacío, no hay hielo',
+      section: 'Escarcha',
+    },
+    'anomalies[].frost.chance': { label: 'Fauna con escarcha', hint: 'Parte de los enemigos que llegan con escarcha, en tanto por uno; los Núcleos nunca dejan hielo', section: 'Escarcha' },
+    'anomalies[].frost.every': { label: 'Cada cuánto deja hielo', unit: 'seconds', hint: 'Tiempo entre una placa y la siguiente de un enemigo con escarcha que se mueve', section: 'Escarcha' },
+    'anomalies[].frost.radius': { label: 'Tamaño del hielo', hint: 'El radio de cada placa al formarse, en unidades del mundo; encoge mientras se derrite', section: 'Escarcha' },
+    'anomalies[].frost.seconds': { label: 'Lo que dura el hielo', unit: 'seconds', hint: 'Tiempo hasta que una placa se derrite del todo', section: 'Escarcha' },
+    'anomalies[].frost.slow': {
+      label: 'Velocidad sobre el hielo',
+      hint: 'Parte de su velocidad con la que anda la sonda sobre el hielo, en tanto por uno: 0,7 es un 30 % más lenta; el dash no se frena',
+      section: 'Escarcha',
+    },
+    'anomalies[].frost.max': { label: 'Placas a la vez', hint: 'Lo más que puede haber en el campo; una nueva ocupa el sitio de la más vieja', section: 'Escarcha', advanced: true },
   },
 };

@@ -57,7 +57,14 @@ export type SimEvent =
   | { t: 'blast'; x: number; y: number; radius: number }
   | { t: 'bossSpawn'; boss: string; layer: number }
   | { t: 'bossPhase'; phase: number }
-  | { t: 'bossDown'; x: number; y: number }
+  /** The killing blow (lote 1.1, SIM 1.22.0): the Núcleo `boss` falls at (x, y) and bursts `ticks` later. */
+  | { t: 'bossDown'; x: number; y: number; boss: string; ticks: number }
+  /** The fall's wave dissolved these enemies this tick: x, y and type (index in content.enemies) of each, in a row. */
+  | { t: 'dissolve'; x: number; y: number; enemies: number[] }
+  /** The fallen Núcleo bursts at (x, y): its loot is on the ground and the beacon opens (in the same tick). */
+  | { t: 'coreBurst'; x: number; y: number; boss: string }
+  /** The Escarcha anomaly (SIM 1.22.0): a probe stepped on ice or off it. */
+  | { t: 'frost'; probe: number; on: boolean }
   | { t: 'beaconOpen'; x: number; y: number }
   | { t: 'beaconClosed' }
   | { t: 'layer'; layer: number }

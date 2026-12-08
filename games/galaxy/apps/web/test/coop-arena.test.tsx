@@ -14,7 +14,7 @@ import { richPlain } from '../src/perkins/RichText';
 // key without pausing, and a run that is gone says so. The PixiJS stage is replaced (jsdom has no WebGL).
 
 const stageFollow = vi.hoisted(() => vi.fn());
-const sfx = vi.hoisted(() => ({ playEvents: vi.fn(), createBeaconClock: () => ({ update: vi.fn() }) }));
+const sfx = vi.hoisted(() => ({ playEvents: vi.fn(), fallSound: vi.fn(), createBeaconClock: () => ({ update: vi.fn() }) }));
 vi.mock('../src/arena/arena-sfx', () => sfx);
 vi.mock('../src/arena/stage/stage', () => ({
   TEAM_TINT: [0xffc94a, 0x45e3a6, 0xbfe3ff, 0xff6b7a],
@@ -24,6 +24,7 @@ vi.mock('../src/arena/stage/stage', () => ({
     feed: vi.fn(),
     resize: vi.fn(),
     camera: () => ({ zoom: 2, worldW: 640, worldH: 360, bars: 0, x: 0, y: 0 }),
+    aimShift: () => ({ x: 0, y: 0 }),
     view: () => ({ zoom: 2, posX: 640, posY: 360, w: 1280, h: 720, camX: 0, camY: 0, bars: 0 }),
     destroy: vi.fn(),
     follow: stageFollow,

@@ -5,7 +5,7 @@ import { ticks } from '../version';
 import { curseOf, scaleAt } from './director';
 import { ELITE_CODE, hitsFront, spawnEnemy } from './enemies';
 import { applyElement, critBonus, damageFactor, resolveElement } from './elements';
-import { onBossDown } from './layers';
+import { startFall } from './fall';
 import { bossAway } from './boss';
 import { react } from './reactions';
 import { dropPickup } from './pickups';
@@ -26,7 +26,8 @@ export const combatHooks: { afterHit: (sim: Sim, e: number, dealt: number, x: nu
 /** Deals `amount` to enemy `e`; returns the damage done (shield included). Kills it at 0 life. */
 export function dealDamage(sim: Sim, e: number, amount: number, src: HitSource): number {
   const en = sim.enemies;
-  if (!en.alive[e] || en.fuseT[e]! > 0 || !(amount > 0) || bossAway(sim, e)) return 0;
+  // Nothing is hurt while a Núcleo falls (systems/fall.ts).
+  if (!en.alive[e] || en.fuseT[e]! > 0 || !(amount > 0) || bossAway(sim, e) || sim.phase === 'fall') return 0;
   const p = sim.probes[src.probe];
   const element = resolveElement(sim, src);
   let dmg = amount;
@@ -106,11 +107,11 @@ export function dealDamage(sim: Sim, e: number, amount: number, src: HitSource):
   return real;
 }
 
-/** Death: credit, data fragments and loot; the slot is freed. */
+/** Death: credit, data fragments and loot; the slot is freed. A Núcleo's starts its fall. */
 export function killEnemy(sim: Sim, e: number, src: HitSource): void {
   const en = sim.enemies;
   if (en.boss[e]) {
-    onBossDown(sim, e, src);
+    startFall(sim, e, src);
     return;
   }
   const def = sim.content.enemies[en.type[e]!]!;

@@ -1,7 +1,8 @@
 import type { DescriptorPart } from './types';
 
 // Descriptors of the run content (the content editor, 2026-11-16, P4). See types.ts for the rules of the texts.
-// Núcleos: the bosses that close every layer (systems/boss.ts), their phases and their attack patterns.
+// Núcleos: the bosses that close every layer (systems/boss.ts), their phases and their attack patterns, and how they fall
+// (lote 1.1, systems/fall.ts).
 
 export const part: DescriptorPart = {
   fields: {
@@ -139,6 +140,16 @@ export const part: DescriptorPart = {
     'bosses[].scaling.damagePerLayer': {
       label: 'Daño extra por capa',
       hint: 'Parte de su daño base que gana por cada capa más honda, sumada capa a capa en línea recta',
+    },
+    coreFall: {
+      label: 'Caída del Núcleo',
+      hint: 'Al derribar un Núcleo la pelea se detiene: no sale fauna, nadie recibe daño, una onda deshace a los enemigos que quedan y el Núcleo se llena de luz y estalla antes de soltar su botín',
+    },
+    'coreFall.seconds': { label: 'Duración de la caída', unit: 'seconds', hint: 'Lo que tarda en estallar un Núcleo normal desde que cae' },
+    'coreFall.deepSeconds': { label: 'Duración de la caída honda', unit: 'seconds', hint: 'Lo que tarda en estallar el Núcleo profundo de un sector, el que sale cada pocas capas' },
+    'coreFall.wave': {
+      label: 'Velocidad de la onda',
+      hint: 'Cuánto avanza cada segundo la onda que deshace a los enemigos que quedan, en unidades del mundo; los que no alcanza se deshacen al estallar',
     },
   },
   vocabs: {

@@ -62,6 +62,65 @@ function hiss(a: AudioContext, t: number, from: number, to: number, dur: number,
   src.stop(t + dur + 0.02);
 }
 
+/** The Núcleo's fall drone (lote 1.1): a low saw and its sub through a low-pass, trembling, under one level. */
+let drone: { ctx: BaseAudioContext; voices: OscillatorNode[]; lfo: OscillatorNode; filter: BiquadFilterNode; level: GainNode; saw: OscillatorNode } | null = null;
+
+/**
+ * The sound of a Núcleo's fall, set every frame from how far it has gone (0–1), or null when there is none (or the game
+ * is paused): a drone that opens up (its low-pass from 200 to 4000 Hz) and trembles faster (2 to 12 Hz) as the light
+ * fills the Núcleo, until it bursts. The same drone plays the whole fall; null fades it out.
+ */
+export function fallSound(progress: number | null): void {
+  const bus = sfxOut();
+  if (progress === null) {
+    if (!drone) return;
+    const d = drone;
+    drone = null;
+    const t = d.ctx.currentTime;
+    d.level.gain.cancelScheduledValues(t);
+    d.level.gain.setValueAtTime(Math.max(0.0001, d.level.gain.value), t);
+    d.level.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    for (const o of [...d.voices, d.lfo]) o.stop(t + 0.15);
+    return;
+  }
+  if (!bus) return;
+  const k = Math.max(0, Math.min(1, progress));
+  const a = bus.ctx;
+  const t = a.currentTime;
+  if (!drone) {
+    const level = a.createGain();
+    level.gain.setValueAtTime(0.0001, t);
+    level.gain.exponentialRampToValueAtTime(0.07, t + 0.4);
+    const filter = a.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = 4;
+    filter.frequency.setValueAtTime(200, t);
+    // The tremble: an LFO on a gain between the filter and the level.
+    const trem = a.createGain();
+    trem.gain.setValueAtTime(0.7, t);
+    const lfo = a.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(2, t);
+    const depth = a.createGain();
+    depth.gain.setValueAtTime(0.3, t);
+    lfo.connect(depth).connect(trem.gain);
+    const saw = a.createOscillator();
+    saw.type = 'sawtooth';
+    saw.frequency.setValueAtTime(55, t);
+    const sub = a.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(41, t);
+    saw.connect(filter);
+    sub.connect(filter);
+    filter.connect(trem).connect(level).connect(bus.out);
+    for (const o of [saw, sub, lfo]) o.start(t);
+    drone = { ctx: a, voices: [saw, sub], lfo, filter, level, saw };
+  }
+  drone.filter.frequency.setTargetAtTime(200 + 3800 * k * k, t, 0.08);
+  drone.lfo.frequency.setTargetAtTime(2 + 10 * k, t, 0.08);
+  drone.saw.frequency.setTargetAtTime(55 + 55 * k, t, 0.08);
+}
+
 /** `me`: my probe; a teammate's hit, level-up, pickup or dash is theirs and stays silent here (Nov plan A2). */
 export function playEvents(events: readonly SimEvent[], me = 0): void {
   for (const e of events) {
@@ -143,6 +202,35 @@ export function playEvents(events: readonly SimEvent[], me = 0): void {
         break;
       case 'bossSpawn':
         tone('boss', 1, (a, t) => [0, 0.45].forEach((d) => blip(a, t + d, 110, 70, 0.4, 0.09, 'sawtooth')));
+        break;
+      case 'bossDown':
+        // Lote 1.1: the killing blow cracks and the field goes still (a bright crack over a deep thump).
+        tone('coreCrack', 0.5, (a, t) => {
+          hiss(a, t, 6800, 700, 0.3, 0.12, 0.8);
+          blip(a, t, 190, 38, 0.55, 0.14, 'sine');
+          blip(a, t, 1400, 240, 0.12, 0.03, 'sawtooth');
+        });
+        break;
+      case 'dissolve':
+        // Its fauna coming undone: a soft fizz, once for a crowd.
+        tone('dissolve', 0.14, (a, t) => hiss(a, t, 3600, 8200, 0.1, 0.025, 3));
+        break;
+      case 'coreBurst':
+        // The burst: a deep boom, its rumble, and a bright major chord shimmering over it.
+        tone('coreBurst', 0.5, (a, t) => {
+          blip(a, t, 130, 28, 1, 0.2, 'sine');
+          blip(a, t, 85, 24, 0.7, 0.06, 'sawtooth');
+          hiss(a, t, 2600, 80, 1.1, 0.16, 0.6);
+          [523, 659, 784, 1047, 1319].forEach((hz, k) => blip(a, t + 0.05 + k * 0.03, hz, hz * 1.01, 0.9, 0.03, 'triangle'));
+        });
+        break;
+      case 'frost':
+        // Stepping on the Escarcha's ice: a short crunch.
+        if (e.on)
+          tone('frost', 0.25, (a, t) => {
+            hiss(a, t, 2600, 1100, 0.09, 0.05, 2.5);
+            hiss(a, t + 0.03, 5400, 3000, 0.05, 0.03, 5);
+          });
         break;
       case 'beaconOpen':
         // The beacon falls from the sky (plan del lote 1.1; stage/beacon.ts): a whoosh that swells and a whistle that
