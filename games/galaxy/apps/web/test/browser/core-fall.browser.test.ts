@@ -203,17 +203,23 @@ for (const [w, h] of [
       { timeout: 30_000 },
     );
     expect(document.querySelector('.cine-fall-title')!.textContent).toBe(copy.arena.fall.title);
-    // Halfway through, its light half gone.
+    // Halfway through, its light half gone. The test moves the fall on itself: a CI browser draws the show slowly
+    // (software WebGL), and real time would make it wait for the frames, not for the HUD.
+    const fall = sim!.fall!;
+    const at = () => (sim!.tick - fall.start) / fall.total;
+    while (sim!.fall && at() < 0.5) step(sim!, [IDLE]);
+    const light = () => Number.parseFloat(document.querySelector<HTMLElement>('.cine-fall-bar')?.style.getPropertyValue('--p') ?? '100');
     await vi.waitFor(() => {
       unpause();
-      expect(sim!.fall && (sim!.tick - sim!.fall.start) / sim!.fall.total).toBeGreaterThan(0.45);
-    }, { timeout: 30_000 });
+      expect(light()).toBeLessThanOrEqual(55);
+    }, { timeout: 15_000 });
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
     const bar = document.querySelector('.cine-fall')!.getBoundingClientRect();
     expect(bar.left).toBeGreaterThanOrEqual(0);
     expect(bar.right).toBeLessThanOrEqual(w);
     if (SHOTS) await page.screenshot({ path: `__shots__/core-fall-hud-${w}.png` });
-    // It bursts: the bar fades out and goes, the beacon opens.
+    // It bursts: the bar fades out and goes, the beacon opens. The screen plays the last ticks itself, so it sees the burst.
+    while (sim!.fall && at() < 0.97) step(sim!, [IDLE]);
     await vi.waitFor(() => {
       unpause();
       expect(sim!.beacon).not.toBeNull();
