@@ -6,6 +6,7 @@ import { copy } from '../../copy/es';
 import { drawableId, probeFlame, probeNozzle, skinSprites } from '../sprites';
 import { probeHeading, probeView } from '../sprites/rotate';
 import { BAYER, buildAtlas, ditherTexture, fbm, maskTexture } from './atlas';
+import { bossAnchor, bossScale } from './boss-scale';
 import { createEnvironment, hashSeed, OVERLAY_MAX } from './environment';
 import { baseZoom, type Camera, cameraFor, inView, zoomSteps } from './camera';
 import { pickupAlpha } from './pickup-fade';
@@ -21,13 +22,16 @@ import { drawCoreBeam, drawCoreWarning, isCoreWarning } from './core-attacks';
 import { type HitTone, hitboxShapes } from './hitboxes';
 import { type AnomalyMark, drawAnomaly, GLITCH_CYAN, GLITCH_LILAC, GLITCH_MAGENTA, GLITCH_RED, landingAlpha, splitOffset, SPLIT_S, TEAR_GAP } from './anomaly';
 import { coneEdge, createRayTextures, rayEnvelope, rayReach } from './beams';
+import { createBeacon } from './beacon';
 import { createZaps, crowdDim, drawElectrified, drawTether, drawZap, drawZapRing, mixColor, sparkFrame, zapColor, zapTint } from './zaps';
 
 // The arena renderer (GDD §18.4, DESIGN_SYSTEM §8 quater): PixiJS only draws the simulation. It interpolates between
 // ticks, follows the probe with a pixel-snapped camera capped at 21:9, and adds the juice: hit flashes, numbers,
 // particles, shake, the Static's glitch on elites and the boss, warnings before every strike and the beacon. Under the
 // world, the environment (environment.ts) turns the sky stormy while a Núcleo is up. Lasers fade at their tip
-// (beams.ts) and every jump between enemies is a bolt with a spark on the enemy it strikes (zaps.ts).
+// (beams.ts) and every jump between enemies is a bolt with a spark on the enemy it strikes (zaps.ts). The extraction
+// beacon falls from the sky and lights up its pad and its column (beacon.ts), and a Núcleo is drawn at the size of its
+// body (boss-scale.ts).
 
 export interface StageOptions {
   reduced: boolean;
@@ -407,7 +411,10 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   // The admin debug mode's collisions (2026-11-15), over everything in the world.
   const hitboxes = new Graphics({ label: 'hitboxes' });
   let showHitboxes = false;
-  world.addChild(decor, eventFloor, propLayer, propMarks, pickups, areas, warnings, marks, stillRing, enemies, eventMarks, ghostLayer, beams, rays, zapLayer, shots, sparkLayer, particles, glitchFx, glowLayer, probes, foeShots, hitboxes);
+  // The extraction beacon (plan del lote 1.1): its pad on the ground, under the fauna; its column and motes over the
+  // fauna and the shots, under the probes (they stay readable inside its light).
+  const beacon = createBeacon(atlas.pixel, { reduced: opts.reduced, shake: (amount) => fx.shake(amount) });
+  world.addChild(decor, eventFloor, beacon.floor, propLayer, propMarks, pickups, areas, warnings, marks, stillRing, enemies, eventMarks, ghostLayer, beams, rays, zapLayer, shots, sparkLayer, particles, glitchFx, beacon.light, glowLayer, probes, foeShots, hitboxes);
   const numbers = new Container();
   // Co-op: arrows at the field's edge towards teammates off screen (Nov plan A2), under the labels.
   const mateArrows = new Graphics();
@@ -638,19 +645,6 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       if (ring.fill) areas.circle(ring.x, ring.y, ring.radius).fill({ color: ring.color, alpha: ring.alpha * 0.8 });
       else areas.circle(ring.x, ring.y, ring.radius).stroke({ width: 3, color: ring.color, alpha: ring.alpha });
     }
-    // The beacon: a Terminal ring with turning braille dots, its hold arc and a beam of light.
-    const b = sim.beacon;
-    if (b) {
-      areas.rect(b.x - 5, b.y - 150, 10, 150).fill({ color: pal.good, alpha: 0.12 });
-      areas.rect(b.x - 1, b.y - 150, 2, 150).fill({ color: 0xbfe3ff, alpha: 0.35 });
-      areas.circle(b.x, b.y, b.radius).fill({ color: pal.good, alpha: 0.07 }).stroke({ width: 2, color: pal.good, alpha: 0.85 });
-      const progress = b.hold / b.holdNeeded;
-      if (progress > 0) arcFrom(areas, b.x, b.y, b.radius + 5, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2).stroke({ width: 3, color: 0xbfe3ff, alpha: 0.95 });
-      for (let k = 0; k < 12; k++) {
-        const ang = clock * 0.8 + (k * Math.PI) / 6;
-        areas.rect(Math.round(b.x + Math.cos(ang) * (b.radius - 6)), Math.round(b.y + Math.sin(ang) * (b.radius - 6)), 1, 1).fill({ color: 0xbfe3ff, alpha: 0.9 });
-      }
-    }
   }
 
   /**
@@ -785,11 +779,18 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       const flash = en.flashT[i]! > 0;
       const fr = frameOf(id, i * 0.37);
       s.texture = (flash ? atlas.white[id] : atlas.frames[id])![fr]!;
-      s.anchor.set(0.5);
+      // A Núcleo is drawn at the size of its body (boss-scale.ts, plan del lote 1.1): its opaque box fills 2r in whole
+      // screen pixels, anchored on that box's centre. Its ring and its glitch copies follow the same scale.
+      const box = en.boss[i] ? atlas.box(id) : null;
+      const k = box ? bossScale(box, en.radius[i]!, cam?.zoom ?? 1) : 1;
+      if (box) {
+        const a = bossAnchor(atlas.defs[id]!, box);
+        s.anchor.set(a.x, a.y);
+      } else s.anchor.set(0.5);
       s.position.set(x, y);
       const def = content.enemies[en.type[i]!];
       const facingLeft = Math.cos(en.facing[i]! * STEP_RAD) < 0;
-      s.scale.set(en.boss[i] ? 1 : facingLeft ? -1 : 1, 1);
+      s.scale.set(en.boss[i] ? k : facingLeft ? -1 : 1, en.boss[i] ? k : 1);
       if (en.elite[i] && !en.boss[i]) s.scale.set((facingLeft ? -1 : 1) * 1.25, 1.25);
       // A Core away in its blink is a faint ghost until it lands (its mark is on the ground).
       const away = en.boss[i] === 1 && sim.boss?.active?.kind === 'blink';
@@ -806,7 +807,9 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         if (k > 0) s.tint = mixColor(s.tint, towardWhite(zapped.color, flash ? 0.35 : 0.5), k);
       }
       const special = en.elite[i]! > 0 || en.boss[i] === 1;
-      if (special) marks.circle(x, y + en.radius[i]! * 0.6, en.radius[i]! + 2).stroke({ width: 1, color: pal.danger, alpha: 0.55 });
+      // Its danger ring hugs what is drawn: a Núcleo's half-size is its scaled box's, an elite's its body's.
+      const half = box ? (Math.max(box.w, box.h) * k) / 2 : en.radius[i]!;
+      if (special) marks.circle(x, y + half * 0.6, half + 2).stroke({ width: 1, color: pal.danger, alpha: 0.55 });
       // Any shield shows: elites' own and the one a corruptor lends.
       if (en.shield[i]! > 0) marks.circle(x, y, en.radius[i]! + 4).stroke({ width: 1, color: 0xbfe3ff, alpha: 0.8 });
       drawStates(sim, i, x, y);
@@ -822,8 +825,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         if (special && glitchOn) {
           const g = pool.at(i);
           g.texture = atlas.white[id]![fr]!;
-          g.anchor.set(0.5);
-          g.position.set(x + dx, y);
+          g.anchor.copyFrom(s.anchor);
+          g.position.set(x + dx * k, y);
           g.scale.copyFrom(s.scale);
           g.tint = tint;
           g.alpha = 0.7;
@@ -1426,7 +1429,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       s.anchor.set(0.5);
       const at = glided(i, lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
       const x = Math.round(at.x);
-      const y = Math.round(at.y);
+      // Lifting off up the beacon's column with the extraction (beacon.ts): drawn higher and higher, only the drawing.
+      const y = Math.round(at.y) + beacon.rise(i);
       s.position.set(x, y);
       // Thrown by an anomaly: it tunes in, in steps, with its red and cyan copies coming together under it.
       const thrown = anomalyMarks.findLast((m) => m.e.probe === i && m.e.what === 'blink');
@@ -1971,6 +1975,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       drawCoreBeam(beams, sim, opts.reduced, clock);
       drawEnemies(sim, alpha);
       drawPickups(sim, alpha, c);
+      beacon.draw({ sim, alpha, cam: c, clock, dt, live: sim.status === 'running' && clock - tickAt < 0.1, good: pal.good, danger: pal.danger });
       zapLayer.clear();
       drawShots(sim, alpha);
       hideRays();
@@ -2007,6 +2012,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     setReduced(on) {
       opts.reduced = on;
       fx.setReduced(on);
+      beacon.setReduced(on);
     },
     setColorVision(mode) {
       opts.colorVision = mode;
@@ -2024,6 +2030,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       chunks.clear();
       atlas.destroy();
       rayTex.destroy();
+      beacon.destroy();
       // Fonts are global to PixiJS: a second run would otherwise warn and keep the old pages (M3a minor 4).
       BitmapFont.uninstall(FONT);
       BitmapFont.uninstall(LABEL_FONT);

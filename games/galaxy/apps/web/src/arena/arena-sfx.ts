@@ -1,4 +1,4 @@
-import { isLoot, type SimEvent } from '@galaxy/sim';
+import { type BeaconState, isLoot, type SimEvent } from '@galaxy/sim';
 import { isPersonal } from './personal';
 import { sfxOut } from '../audio/mixer';
 
@@ -34,8 +34,11 @@ function blip(a: AudioContext, t: number, from: number, to: number, dur: number,
 
 let noiseBuf: AudioBuffer | null = null;
 
-/** Filtered noise: a band that sweeps from `from` to `to` Hz (whooshes, crunches). */
-function hiss(a: AudioContext, t: number, from: number, to: number, dur: number, vol: number, q = 1.2): void {
+/**
+ * Filtered noise: a band that sweeps from `from` to `to` Hz (whooshes, crunches). `attack` is how long it takes to swell
+ * (a whoosh that grows as something falls); by default a soft breath.
+ */
+function hiss(a: AudioContext, t: number, from: number, to: number, dur: number, vol: number, q = 1.2, attack = Math.min(0.04, dur / 3)): void {
   noiseBuf ??= (() => {
     const b = a.createBuffer(1, Math.floor(a.sampleRate * 0.6), a.sampleRate);
     const d = b.getChannelData(0);
@@ -52,7 +55,7 @@ function hiss(a: AudioContext, t: number, from: number, to: number, dur: number,
   const g = a.createGain();
   // A soft attack, so a dash breathes instead of clicking.
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.04, dur / 3));
+  g.gain.exponentialRampToValueAtTime(vol, t + Math.min(attack, dur * 0.9));
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(f).connect(g).connect(out ?? a.destination);
   src.start(t);
@@ -142,10 +145,30 @@ export function playEvents(events: readonly SimEvent[], me = 0): void {
         tone('boss', 1, (a, t) => [0, 0.45].forEach((d) => blip(a, t + d, 110, 70, 0.4, 0.09, 'sawtooth')));
         break;
       case 'beaconOpen':
-        tone('beacon', 1, (a, t) => [784, 988, 1175].forEach((hz, k) => blip(a, t + k * 0.1, hz, hz, 0.2, 0.05, 'sine')));
+        // The beacon falls from the sky (plan del lote 1.1; stage/beacon.ts): a whoosh that swells and a whistle that
+        // drops as its shaft falls (0.35 s), a thump and a crunch where it lands, a tick for each segment of its pad as
+        // it unfolds, and a bright chime once it is up.
+        tone('beacon', 1, (a, t) => {
+          hiss(a, t, 500, 4200, 0.4, 0.085, 1.1, 0.3);
+          blip(a, t, 1800, 600, 0.35, 0.02, 'sine');
+          blip(a, t + 0.35, 150, 45, 0.4, 0.16, 'sine');
+          hiss(a, t + 0.35, 1400, 200, 0.28, 0.07, 0.8);
+          for (let k = 0; k < 12; k++) blip(a, t + 0.39 + k * 0.045, 880 + k * 55, 900 + k * 55, 0.05, 0.018, 'triangle');
+          blip(a, t + 0.95, 1568, 1568, 1.6, 0.055, 'sine');
+          blip(a, t + 0.96, 2349, 2349, 1.2, 0.025, 'sine');
+          blip(a, t + 0.97, 3136, 3136, 0.7, 0.012, 'sine');
+          blip(a, t + 0.95, 784, 784, 0.5, 0.03, 'triangle');
+        });
         break;
       case 'extracted':
-        tone('extract', 1, (a, t) => [523, 784, 1047, 1568].forEach((hz, k) => blip(a, t + k * 0.09, hz, hz, 0.3, 0.06, 'triangle')));
+        // The lift-off: a whoosh rising up the column and a tone sweeping up under the old bright arpeggio, then a high
+        // shimmer.
+        tone('extract', 1, (a, t) => {
+          hiss(a, t, 300, 5200, 1, 0.09, 0.9, 0.18);
+          blip(a, t, 220, 880, 0.9, 0.05, 'sine');
+          [523, 784, 1047, 1568].forEach((hz, k) => blip(a, t + 0.18 + k * 0.09, hz, hz, 0.32, 0.055, 'triangle'));
+          blip(a, t + 0.5, 2093, 2093, 1.2, 0.02, 'sine');
+        });
         break;
       case 'worldEvent':
         // In-run events (2026-11-16): a radar ping when one comes, a bright cascade when it pays, a falling tone when
@@ -160,4 +183,57 @@ export function playEvents(events: readonly SimEvent[], me = 0): void {
         break;
     }
   }
+}
+
+/** Where the beacon's hold is: seconds left (whole, rounded up) and segments filled, of the one it belongs to. */
+interface BeaconCount {
+  x: number;
+  y: number;
+  second: number;
+  segment: number;
+}
+
+/** The notes the segments ring as they fill, rising (semitones over C5: a major pentatonic over two octaves). */
+const SEGMENT_STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26] as const;
+
+/** The beacon's sounds while it is held: a chime per segment filled, and a tick per second over its last ones. */
+export interface BeaconClock {
+  /**
+   * The simulation's beacon after a step (null: none). `sound` false (co-op catching up) keeps count without sounding,
+   * so nothing is owed once it is live again.
+   */
+  update(beacon: Pick<BeaconState, 'x' | 'y' | 't' | 'hold' | 'holdNeeded'> | null, sound?: boolean): void;
+}
+
+/**
+ * The beacon's clock for one run (plan del lote 1.1, PR4; stage/beacon.ts draws the same moments): every segment of
+ * its pad that fills rings a note higher, and over its last 10 s it ticks once a second, sharper over the last 3. A
+ * beacon that just appeared starts counting from where it is, silent.
+ */
+export function createBeaconClock(): BeaconClock {
+  let last: BeaconCount | null = null;
+  return {
+    update(beacon, sound = true) {
+      if (!beacon) {
+        last = null;
+        return;
+      }
+      const second = Math.ceil(beacon.t / 60);
+      const segment = beacon.holdNeeded > 0 ? Math.min(12, Math.floor((beacon.hold / beacon.holdNeeded) * 12 + 1e-6)) : 0;
+      if (sound && last && last.x === beacon.x && last.y === beacon.y) {
+        if (second < last.second && second >= 1 && second <= 10) {
+          const sharp = second <= 3;
+          tone('beaconTick', 0.4, (a, t) => blip(a, t, sharp ? 1650 : 1250, sharp ? 1550 : 1150, 0.05, 0.028));
+        }
+        if (segment > last.segment) {
+          const hz = 523.25 * 2 ** (SEGMENT_STEPS[Math.max(0, Math.min(11, segment - 1))]! / 12);
+          tone('beaconSegment', 0.1, (a, t) => {
+            blip(a, t, hz, hz, 0.22, 0.03, 'triangle');
+            blip(a, t, hz * 2, hz * 2, 0.14, 0.012, 'sine');
+          });
+        }
+      }
+      last = { x: beacon.x, y: beacon.y, second, segment };
+    },
+  };
 }
