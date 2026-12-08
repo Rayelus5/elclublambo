@@ -250,7 +250,8 @@ export interface SeasonContext {
   limits?: MailLimits;
 }
 
-export async function seasonContext(config: ConfigService): Promise<SeasonContext> {
+/** What a record checks against, read from the live config (or, in check-config, from what a batch would leave live). */
+export async function seasonContext(config: Pick<ConfigService, 'get'>): Promise<SeasonContext> {
   const [lab, content, cosmetics, events, limits] = await Promise.all([config.get('lab'), config.get('content'), config.get('cosmetics'), config.get('events'), config.get('mailLimits')]);
   return {
     labNodes: lab.nodes,
