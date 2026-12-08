@@ -11,8 +11,9 @@ type Result = { key: string; canvas?: HTMLCanvasElement };
  * the card; `canvas` is a fresh canvas of `size` CSS pixels (× devicePixelRatio, at most 1024) once it is ready. A card
  * that scrolls away before its turn never reaches the Worker, and one that leaves the screen lets its canvas go, so a
  * collection of thousands keeps only what is near the screen in memory (the render cache makes coming back cheap).
+ * `first` asks before the cards already waiting (the image the screen is about).
  */
-export function useGalaxyImage(seed: string, columns: Lod, size: number) {
+export function useGalaxyImage(seed: string, columns: Lod, size: number, first = false) {
   const [el, setEl] = useState<Element | null>(null);
   const [visible, setVisible] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -31,7 +32,7 @@ export function useGalaxyImage(seed: string, columns: Lod, size: number) {
   useEffect(() => {
     if (!visible || settled) return;
     const controller = new AbortController();
-    loadRender(BigInt(seed), columns, controller.signal).then(
+    loadRender(BigInt(seed), columns, controller.signal, first).then(
       (render) => {
         if (controller.signal.aborted) return;
         const canvas = document.createElement('canvas');
@@ -43,7 +44,7 @@ export function useGalaxyImage(seed: string, columns: Lod, size: number) {
       },
     );
     return () => controller.abort();
-  }, [visible, settled, key, seed, columns, size]);
+  }, [visible, settled, key, seed, columns, size, first]);
 
   const state: ImageState = settled ? (result.canvas ? 'ready' : 'error') : visible ? 'loading' : 'waiting';
   return { ref, canvas: settled ? result.canvas : undefined, state };

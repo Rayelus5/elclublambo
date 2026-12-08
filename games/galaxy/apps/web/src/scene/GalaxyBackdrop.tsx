@@ -33,15 +33,16 @@ const css = (rgb: readonly number[], alpha = 1) =>
 
 /**
  * An almost invisible dust: value noise through a Bayer 4×4 threshold jittered by a hash (pure Bayer reads as a
- * halftone grid), as a tiny pixelated image.
+ * halftone grid), as a tiny pixelated image. Its canvas is only read back (`toDataURL`), so it lives in memory: on the
+ * GPU that read waited for every frame the GPU still had queued.
  */
-function dustImage(): string {
+export function dustImage(): string {
   const w = 320;
   const h = 180;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return 'none';
   const image = ctx.createImageData(w, h);
   const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];

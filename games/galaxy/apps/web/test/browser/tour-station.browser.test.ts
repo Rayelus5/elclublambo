@@ -141,8 +141,9 @@ for (const [w, h] of [
     expect(Math.round(w - docked.right)).toBe(24);
     await shot('load', w);
     (await until(() => button('Cargar 48'))).click();
-    // PERKINS speeds it up: the queue drains with the fast-forward sign, then the components are ready.
-    await until(() => document.querySelector('.panel-meter.pk-rushing .pk-ff'), 5000);
+    // PERKINS speeds it up: the queue drains with the fast-forward sign, then the components are ready. The sign comes
+    // 0.7 s after his card is typed out, and on a whole shard the typing took up to 4.1 s (measured in PERKINS's test).
+    await until(() => document.querySelector('.panel-meter.pk-rushing .pk-ff'), 10_000);
     await wait(900);
     await shot('rush', w);
     await until(() => button(copy.station.refinery.collect(48)), 6000);

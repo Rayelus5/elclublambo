@@ -190,8 +190,9 @@ test('mejorar la refinería a 1600×900: chispas y su nivel nuevo', async () => 
   await userEvent.click(page.getByRole('button', { name: /Refinería/ }));
   await wait(400);
   press(/Mejorar a nivel 3/);
+  // Its sparks come with the server's answer: on a busy machine that can take longer than a moment (as the repair's).
+  await vi.waitFor(() => expect(document.querySelector('.st-fx-pop')).not.toBeNull(), { timeout: 8000, interval: 30 });
   await wait(500);
-  expect(document.querySelector('.st-fx-pop')).not.toBeNull();
   noSideways();
   await shot('station-upgrade-1600');
 }, 60_000);

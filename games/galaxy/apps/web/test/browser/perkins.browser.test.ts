@@ -56,7 +56,8 @@ for (const [w, h] of [
     await Promise.all(cards.flatMap((c) => c.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
     const before = cards.map((c) => c.offsetHeight);
     if (import.meta.env['VITE_TOUR_SHOTS']) await page.screenshot({ path: `__shots__/perkins-typing-${w}.png` });
-    await wait(3500);
+    // On a whole shard the last letters came up to 4.1 s after the entrance (measured), past a fixed 3.5 s.
+    await expect.poll(() => cards.filter((c) => c.querySelector('.pk-caret')).length, { timeout: 10_000, interval: 50 }).toBe(0);
     // Typed out: the same size as while typing (the hidden copy of the text holds it).
     cards.forEach((c, i) => expect(Math.abs(c.offsetHeight - before[i]!)).toBeLessThan(1));
     for (const c of cards) {

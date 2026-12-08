@@ -107,11 +107,16 @@ test.each([
   button(copy.arena.debug.layer)?.click();
   button(copy.arena.debug.close)?.click();
   document.querySelector<HTMLButtonElement>('.debug-x')?.click();
-  const card = await vi.waitFor(() => {
-    const el = document.querySelector<HTMLElement>('.rn-card.t-info');
-    if (!el) throw new Error('sin aviso');
-    return el;
-  });
+  // The notice comes with the run's next frames: on a whole shard of pages with software WebGL that took up to 2.5 s
+  // (measured), past the default second.
+  const card = await vi.waitFor(
+    () => {
+      const el = document.querySelector<HTMLElement>('.rn-card.t-info');
+      if (!el) throw new Error('sin aviso');
+      return el;
+    },
+    { timeout: 10_000 },
+  );
   await new Promise((r) => setTimeout(r, 700));
   expect(card.querySelector('.rn-typed')!.textContent).toBe(richPlain(parseRich(copy.arena.notices.layer(2))));
   const box = card.getBoundingClientRect();

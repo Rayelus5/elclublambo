@@ -115,9 +115,13 @@ for (const [w, h] of [
   test(`Galaxias y Sucesos caben a ${w}×${h} en cada vista`, async () => {
     await page.viewport(w, h);
     for (const [name, path] of VIEWS) {
+      const start = performance.now();
       mount(path);
       // A section draws thirty-odd cards with software WebGL: the shot waits for them, the test does not depend on it.
       await cardsDrawn(path.split('/').length > 3 ? 8000 : 15000);
+      // The hero's own cards, which the test does check, go first but draw one after another at 192 columns: on a
+      // whole shard the three of a set took up to 7.5 s from the mount (measured; behind the list, once over 20 s).
+      while (document.querySelector('.cx-hero .gcard-wait') && performance.now() - start < 20_000) await wait(150);
       expect(document.querySelector('.cx-body'), name).not.toBeNull();
       expect(document.documentElement.scrollWidth, name).toBeLessThanOrEqual(w);
       for (const el of document.querySelectorAll<HTMLElement>('.cx-scroll, .cx-list ul, .cx-gal-tiers, .cx-suc-loot')) expect(el.scrollWidth, `${name} scroll`).toBeLessThanOrEqual(el.clientWidth + 1);

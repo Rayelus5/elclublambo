@@ -57,3 +57,36 @@ test('al terminar un trabajo se quita su escucha de la señal de aborto', async 
   await client.requestGalaxy(3n, 48, undefined, controller.signal);
   expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
 });
+
+// A Worker that answers only when told: the jobs it was handed, in order.
+const handed: { id: number; seed: string }[] = [];
+let answer: (() => void) | null = null;
+class HeldWorker {
+  onmessage: ((e: { data: unknown }) => void) | null = null;
+  onerror: ((e: { message: string }) => void) | null = null;
+  postMessage(job: { id: number; seed: string }) {
+    handed.push(job);
+    answer = () => this.onmessage?.({ data: { id: job.id, render: { text: job.seed } } });
+  }
+  terminate() {}
+}
+
+test('una galaxia que va primero pasa delante de las que esperan, detrás de la que ya se dibuja', async () => {
+  vi.stubGlobal('Worker', HeldWorker);
+  handed.length = 0;
+  const all = [
+    client.requestGalaxy(1n, 48),
+    client.requestGalaxy(2n, 48),
+    client.requestGalaxy(3n, 48),
+    client.requestGalaxy(4n, 192, undefined, undefined, true),
+    client.requestGalaxy(5n, 192, undefined, undefined, true),
+  ];
+  const seeds = () => handed.map((j) => j.seed);
+  expect(seeds()).toEqual(['1']);
+  answer!();
+  expect(seeds()).toEqual(['1', '4']);
+  for (let i = 0; i < 4; i++) answer!();
+  // The first ones in their own order, then the rest in theirs.
+  expect(seeds()).toEqual(['1', '4', '5', '2', '3']);
+  await expect(Promise.all(all)).resolves.toHaveLength(5);
+});

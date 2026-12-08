@@ -39,11 +39,17 @@ function mix(hex: string, withRgb: [number, number, number], t: number): string 
 const WHITE: [number, number, number] = [255, 255, 255];
 const BLACK: [number, number, number] = [0, 0, 0];
 
+/**
+ * A face's canvas. Nothing shows it: it is drawn once and handed to WebGL as a texture (or drawn into the scanner's
+ * card), so it lives in memory (`willReadFrequently`). On the GPU every one of its thousands of drawings went through
+ * the GPU, and a software one (a computer without acceleration, the CI) took over a second to open a card while it
+ * froze the other pages.
+ */
 function canvas(w = W, h = H): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  return [c, c.getContext('2d')!];
+  return [c, c.getContext('2d', { willReadFrequently: true })!];
 }
 
 function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {

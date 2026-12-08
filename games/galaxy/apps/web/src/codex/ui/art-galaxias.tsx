@@ -164,7 +164,7 @@ export function GalaxyHero({ art, scale, children }: { art: GalaxyArt; scale: nu
       <div className="cx-gal-hcards" aria-hidden="true">
         {art.seeds.map((s, i) => (
           <span key={`${s}-${i}`} className="cx-gal-hslot" style={{ '--i': i - (n - 1) / 2, '--n': n } as CSSProperties}>
-            <GalaxyCard galaxy={sampleGalaxy(s, art.finish)} size={size} interactive columns={192} />
+            <GalaxyCard galaxy={sampleGalaxy(s, art.finish)} size={size} interactive columns={192} first />
           </span>
         ))}
       </div>

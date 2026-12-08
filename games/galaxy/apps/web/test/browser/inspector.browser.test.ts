@@ -439,8 +439,9 @@ test('el bucle de dibujo se para con la carta quieta y vuelve con el puntero', {
   const r = canvas.getBoundingClientRect();
   canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + r.width * 0.7, clientY: r.top + r.height * 0.4 }));
   expect(s.running).toBe(true);
-  await wait(300);
-  expect(raf.mock.calls.length, 'se mueve').toBeGreaterThan(2);
+  // Over a holo card it keeps asking for frames, one after another: in the CI each took over 150 ms (at most 2 in
+  // 300 ms, measured), so it waits for the third.
+  await expect.poll(() => raf.mock.calls.length, { message: 'se mueve', timeout: 10_000, interval: 50 }).toBeGreaterThan(2);
   canvas.dispatchEvent(new PointerEvent('pointerleave', { clientX: r.left - 10, clientY: r.top }));
   await until(() => !s.running, 60_000);
 });
