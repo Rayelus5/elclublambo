@@ -1,5 +1,6 @@
 import { createBank, filesByName, pickFormat, type Bank } from '../../audio/bank';
 import { audioBus } from '../../audio/mixer';
+import { ostRevealUrls } from '../../audio/music';
 import { synthStems } from '../../audio/stems-synth';
 import { type CueOpts, PRO_SOUNDS, type ProSound } from './cues';
 import { synthMythicStem } from './mythic-stem';
@@ -55,6 +56,16 @@ export async function proStems(ctx: BaseAudioContext): Promise<AudioBuffer[] | n
   const format = pickFormat(canPlay);
   const urlOf = (name: string) => PRO_FILES[name]?.[format] ?? PRO_FILES[name]?.ogg ?? PRO_FILES[name]?.m4a ?? null;
   const decode = async (url: string) => ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+  // With the OST as the style (lote 1.1, PR13), its reveal layers come first (base, rara, épica, legendaria and the
+  // optional mítica); if they do not load, the scanner's own files or the synthesised ones play as before.
+  const ost = ostRevealUrls();
+  if (ost) {
+    try {
+      return await Promise.all(ost.map(decode));
+    } catch {
+      // The next source.
+    }
+  }
   const urls = MUSIC_FILES.map(urlOf);
   if (urls.every((u): u is string => !!u)) {
     try {

@@ -22,6 +22,7 @@ import { OffersPanel } from './OffersPanel';
 import { MyListings } from './MyListings';
 import { SellPanel } from './SellPanel';
 import { HomeLink } from '../ui/BackLink';
+import { useMusicScene } from '../audio/music';
 
 // The market (GDD §14.6, §14.7; DESIGN_SYSTEM §8 quattuordecies): Comprar, Vender, Mis anuncios and Trueques (M5c-2),
 // each its own URL (?pestana=vender|mios|trueques). Everyone sees the listings; buying and selling need the trade gates, and a notice says why.
@@ -235,6 +236,8 @@ function Shop({ gateId }: { gateId: string }) {
 }
 
 export function MarketScreen() {
+  // The market and its trades play the shop's piece in the OST (lote 1.1): walking between them never changes it.
+  useMusicScene({ kind: 'shop' });
   const [params] = useSearchParams();
   const tab = tabOf(params.get('pestana'));
   const gateId = useId();

@@ -7,7 +7,7 @@ import { announceFor } from '../arena/announce';
 import { createComms, noticesFor, radioFor, radioLine } from '../arena/notices';
 import { Comms } from '../arena/hud/Comms';
 import { createBeaconClock, fallSound, playEvents } from '../arena/arena-sfx';
-import { musicStinger, setMusicScene, startMusic } from '../audio/music';
+import { claimMusicScene, musicStinger, startMusic } from '../audio/music';
 import { deepLayer, runScene } from '../audio/music/state';
 import { BossBar, FallBar } from '../arena/hud/Overlays';
 import { createWorldPins, type PinCard, pinCards } from '../arena/hud/pins';
@@ -584,6 +584,8 @@ function CoopWorld({
 
   // The HUD a few times per second; friends see the layer.
   useEffect(() => {
+    // The run's music context, over the lobby's (lote 1.1); staff watching claim none.
+    const music = viewer ? null : claimMusicScene(null);
     const id = setInterval(() => {
       const h = hudSnapshot(sim, slot);
       hudRef.current = h;
@@ -592,7 +594,7 @@ function CoopWorld({
       if (!viewer) {
         // Once the run is over the results' piece takes over (runScene says nothing then).
         const scene = runScene({ hp: h.hp, maxHp: h.maxHp, phase: h.phase, layer: h.layer, status: h.status, boss: h.boss ? { phase: h.boss.phase } : null }, sim.sector.biome, deepLayer(sim), false);
-        if (scene) setMusicScene(scene);
+        if (scene) music?.set(scene);
       }
       // My first cards ever (M7c): PERKINS says what they are, once.
       if (h.offer) say('levelup', copy.arena.radio.levelup);
@@ -611,7 +613,7 @@ function CoopWorld({
     if (!viewer) startMusic();
     return () => {
       clearInterval(id);
-      if (!viewer) setMusicScene({ kind: 'menu' });
+      music?.release();
     };
   }, [sim, slot, watch, viewer, say, pins, showCards]);
   useEffect(() => {

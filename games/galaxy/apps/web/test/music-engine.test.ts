@@ -237,3 +237,28 @@ test('una capa que se enciende y se apaga a medio fundido sigue desde donde esta
   const holds = ctx.gains.flatMap((g) => g.gain.moves).filter((m) => m.kind === 'hold');
   expect(holds.length).toBeGreaterThan(0);
 });
+
+test('lote 1.1: las pantallas con pieza propia en la OST suenan en los estilos generados exactamente como el menú', () => {
+  const menu = setup({ kind: 'menu' });
+  menu.run(8);
+  for (const scene of [{ kind: 'shop' }, { kind: 'station' }, { kind: 'scanner' }, { kind: 'lobby', biome: 'forge' }] as MusicScene[]) {
+    const other = setup(scene);
+    other.run(8);
+    expect(other.engine.state().piece, scene.kind).toBe(menu.engine.state().piece);
+    expect(other.engine.state().intensity, scene.kind).toBe(menu.engine.state().intensity);
+    expect(other.ctx.started.map((s) => s.at), scene.kind).toEqual(menu.ctx.started.map((s) => s.at));
+  }
+  // Walking from the menu to the shop, the station or the lobby does not change the piece.
+  const walk = setup({ kind: 'menu' });
+  walk.run(3);
+  const piece = walk.engine.state().piece;
+  for (const kind of ['shop', 'station', 'scanner', 'lobby', 'menu'] as const) {
+    walk.engine.setScene({ kind });
+    walk.run(3);
+    expect(walk.engine.state().piece, kind).toBe(piece);
+  }
+  // The results keep their own piece whatever the outcome.
+  const results = setup({ kind: 'results', outcome: 'extracted' });
+  results.run(2);
+  expect(results.engine.state().piece).toBe('resultados');
+});

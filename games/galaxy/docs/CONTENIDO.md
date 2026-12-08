@@ -2,7 +2,7 @@
 
 Cómo se añade y se cambia el contenido de Galaxy Survivor sin romper nada:
 - **Contenido de incursión** (parte A): armas, pasivas, reliquias, enemigos, Núcleos, sectores, sondas y anomalías.
-- **Operación en vivo** (parte B): temporadas, eventos, escáneres, potenciadores, misiones y logros.
+- **Operación en vivo** (parte B): temporadas, eventos, escáneres, potenciadores, misiones y logros, y las pistas de la OST (B13).
 - **Entrega y publicación** (parte C).
 
 Es la referencia común de las skills `.claude/skills/galaxy-*`. Las skills dicen los pasos de cada tipo de contenido; aquí están las reglas que valen para todos. Vale igual para cualquier IA o persona: si no usas skills, sigue esta guía y las tablas de `referencia.md` de cada skill.
@@ -552,6 +552,19 @@ Las galaxias se hacen al recogerlas, cada jugador las suyas, y la misma recogida
 - **Las cuentas nuevas** también la ven mientras dure, salvo que el público sea un segmento con fechas de alta.
 - **Los resultados** se leen en su página (`/admin/encuestas/<id>/resultados`). Los textos, con el nombre de quien los escribió, solo los ven los admins. «Exportar CSV» baja una fila por respuesta.
 - **Nunca se prueba con cuentas nuevas en PRE.** Se prueba con un segmento de nombres del equipo, con el OK del propietario.
+
+### B13. La OST: añadir las pistas del compositor
+
+La banda sonora original vive en `apps/web/src/assets/audio/musica/ost/<contexto>/<nombre>.{ogg,m4a}`, con los nombres de la guía (`docs/ost/guia-compositor.html`, sección 9), y su `pistas.json` dice el tempo, el compás, los compases, el punto de bucle y un ajuste de ganancia de cada archivo. No es configuración viva: entra con un PR, como el código.
+
+1. **Comprueba los masters** (WAV, 48 kHz, 24 bits, estéreo, en una carpeta con las mismas subcarpetas): `node games/galaxy/scripts/ost-check.mjs <carpeta de masters>`. Mide la duración frente a sus compases, los límites (64 compases y 90 s por bucle, 3:30 el menú, 10 s un remate), que las capas duren lo mismo, la sonoridad de cada pieza con todas sus capas (−16 LUFS ± 1; −14 a corto plazo en el golpe de un remate) y el pico real (−1 dBTP). Necesita ffmpeg; sin él, avisa y no sigue.
+2. **Rellena `pistas.json`**, una entrada por archivo con su id (`"sectores/hielo-capa0": { "bpm": 96, "compases": 32 }`); las capas de una pieza comparten tempo, compás, compases y bucle. Sin BOM (no lo guardes desde PowerShell).
+3. **Codifica:** `node games/galaxy/scripts/ost-encode.mjs <carpeta de masters>` escribe el `.ogg` (Opus 128 kb/s) y el `.m4a` (AAC 160 kb/s) de cada uno en la carpeta del juego, y se niega si un nombre no es de la guía. Los WAV nunca entran en el repo (los ignora su `.gitignore`).
+4. **Vuelve a comprobar** lo codificado (`node games/galaxy/scripts/ost-check.mjs`, sin carpeta) y pasa `apps/web/test/ost-manifest.test.ts`, que exige que archivos y entradas casen en los dos sentidos.
+5. **Escucha** cada pieza en `/admin/musica?pestana=ost`: las capas por intensidad, cada empalme con «Saltar al empalme», los remates y la caída; mira el nivel. En cuanto esté el mínimo, Ajustes ofrece el estilo «OST».
+6. **PR** a `develop`. La primera entrega con el estilo ya disponible lleva su nota de versión.
+
+**Derechos:** el repo es público; solo entra música con los derechos cedidos por escrito.
 
 ## C. Entrega y publicación
 
