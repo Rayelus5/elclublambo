@@ -1,142 +1,13 @@
-import { AREA, createSim, DEFAULT_CONTENT, IDLE, type ProbeInput, SHOT, type Sim, spawnEnemy, step } from '@galaxy/sim';
-import { afterEach, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
-import { createStage, type Stage } from '../../src/arena/stage/stage';
-import { mount, pixels } from './arena-boot';
+import { AREA, SHOT } from '@galaxy/sim';
+import { afterEach, expect, test } from 'vitest';
+import { aliveArea, aliveShot, arena, count, destroyStage, isCyan, isGold, isOrange, isWhite, onScreen, ringOf, run, shown, stress } from './armas-kit';
 
 // Beta 1.2, V1: the player's weapons look rich and unmistakable (DESIGN_SYSTEM §8 quater, «Lenguaje visual de los
 // ataques»; weapon-fx.ts). The gravity well, the ion trail, the cluster mortar and the homing missiles, base and evolved,
 // drawn by the kit in a real browser (WebGL via SwiftShader); and four probes with every evolution at once, within the
 // particle budget and the frame. With VITE_ARENA_SHOTS=1 it saves screenshots for review.
 
-let stage: Stage | null = null;
-afterEach(() => {
-  stage?.destroy();
-  stage = null;
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
-
-const MITE = DEFAULT_CONTENT.enemies.find((e) => e.id === 'mite')!;
-const SHOTS = !!import.meta.env['VITE_ARENA_SHOTS'];
-
-/**
- * A run with `probes` probes carrying only `weapons`, untouchable, and fauna at (dx, dy) from the first (that never dies,
- * unless `mortal`).
- */
-function arena(weapons: readonly { id: string; level: number }[], fauna: readonly (readonly [number, number])[], probes = 1, mortal = false): Sim {
-  const sim = createSim({ seed: '20261209', content: DEFAULT_CONTENT, sector: 'outer-nebula', probes: Array.from({ length: probes }, () => ({ probe: 'lumen', relics: [] })) });
-  step(sim, sim.probes.map(() => IDLE));
-  sim.probes.forEach((p, k) => {
-    p.weapons = weapons.map((w) => ({ id: w.id, level: w.level, t: 0 }));
-    p.invulnT = 1e9;
-    if (k > 0) {
-      p.x = sim.probes[0]!.x + Math.cos(k * 2.1) * 90;
-      p.y = sim.probes[0]!.y + Math.sin(k * 2.1) * 90;
-    }
-  });
-  const p = sim.probes[0]!;
-  for (const [dx, dy] of fauna) {
-    const e = spawnEnemy(sim, MITE, p.x + dx, p.y + dy);
-    if (e >= 0 && !mortal) {
-      sim.enemies.hp[e] = 1e9;
-      sim.enemies.maxHp[e] = 1e9;
-    }
-  }
-  return sim;
-}
-
-/** A ring of fauna `n` strong at `r` from the probe (a little to its right). */
-const ringOf = (n: number, r: number, dx = 40) => Array.from({ length: n }, (_, k) => [dx + Math.cos((k / n) * Math.PI * 2) * r, Math.sin((k / n) * Math.PI * 2) * r] as const);
-
-/** Each probe's input at `tick`: still, or turning in a circle (a trail needs to move). */
-const drive = (sim: Sim, tick: number, move: boolean): ProbeInput[] =>
-  sim.probes.map((_, k) => (move ? { mx: Math.round(Math.cos(tick / 40 + k * 1.7) * 127), my: Math.round(Math.sin(tick / 40 + k * 1.7) * 127), aim: -1, pick: -1 } : IDLE));
-
-interface Run {
-  sim: Sim;
-  stage: Stage;
-  canvas: HTMLCanvasElement;
-  /** Plays `n` ticks, a frame each (warming up small, cheap in software WebGL). */
-  play(n: number, move?: boolean): void;
-  /** Plays until `until` holds (at most `max` ticks); whether it did. */
-  playUntil(until: () => boolean, max: number, move?: boolean): boolean;
-  /** The final frames at full size, and a screenshot named `name`. */
-  shoot(name: string, move?: boolean): Promise<void>;
-  /** The most particles the player's effects had in any frame so far. */
-  peak: number;
-  ticks: number;
-}
-
-async function run(sim: Sim, w: number, h: number, opts: { reduced?: boolean } = {}): Promise<Run> {
-  let now = 0;
-  vi.spyOn(performance, 'now').mockImplementation(() => now);
-  const canvas = await mount(w, h);
-  stage = await createStage(canvas, DEFAULT_CONTENT, { reduced: !!opts.reduced, vision: 0, probe: 0, seed: '20261209', preserve: true });
-  stage.resize(320, 180);
-  const s = stage;
-  const r: Run = {
-    sim,
-    stage: s,
-    canvas,
-    peak: 0,
-    ticks: 0,
-    play(n, move = false) {
-      for (let k = 0; k < n; k++) {
-        step(sim, drive(sim, r.ticks++, move));
-        s.feed(sim.events, sim.tick);
-        now += 1000 / 60;
-        s.render(sim, 1);
-        r.peak = Math.max(r.peak, s.playerFx().particles);
-      }
-    },
-    playUntil(until, max, move = false) {
-      for (let k = 0; k < max; k++) {
-        if (until()) return true;
-        r.play(1, move);
-      }
-      return until();
-    },
-    async shoot(name, move = false) {
-      s.resize(w, h);
-      r.play(2, move);
-      if (SHOTS) await page.screenshot({ path: `__shots__/armas-${name}-${w}.png`, element: canvas });
-    },
-  };
-  return r;
-}
-
-/** The screen point of world point (x, y) in the last frame. */
-function onScreen(s: Stage, x: number, y: number): { x: number; y: number; zoom: number } {
-  const v = s.view()!;
-  return { x: Math.round(v.posX + x * v.zoom), y: Math.round(v.posY + y * v.zoom), zoom: v.zoom };
-}
-
-/** The pixels within `half` screen pixels of (cx, cy) that pass `test`. */
-function count(canvas: HTMLCanvasElement, cx: number, cy: number, half: number, ok: (r: number, g: number, b: number) => boolean): number {
-  const data = pixels(canvas);
-  let n = 0;
-  for (let y = Math.max(0, cy - half); y < Math.min(canvas.height, cy + half); y++) {
-    for (let x = Math.max(0, cx - half); x < Math.min(canvas.width, cx + half); x++) {
-      const i = (y * canvas.width + x) * 4;
-      if (ok(data[i]!, data[i + 1]!, data[i + 2]!)) n++;
-    }
-  }
-  return n;
-}
-const isOrange = (r: number, g: number, b: number) => r > 200 && g > 110 && g < 175 && b < 90;
-const isCyan = (r: number, g: number, b: number) => b > 170 && g > 150 && r < 170;
-const isWhite = (r: number, g: number, b: number) => r > 225 && g > 225 && b > 215;
-const isGold = (r: number, g: number, b: number) => r > 220 && g > 150 && b < 140;
-const shown = (s: Stage, label: string) => s.app.stage.getChildByLabel('world')!.getChildByLabel(label)!.children.filter((c) => c.visible).length;
-const aliveArea = (sim: Sim, kind: number) => {
-  for (let i = 0; i < sim.areas.top; i++) if (sim.areas.alive[i] && sim.areas.kind[i] === kind) return i;
-  return -1;
-};
-const aliveShot = (sim: Sim, kind: number) => {
-  for (let i = 0; i < sim.shots.top; i++) if (sim.shots.alive[i] && sim.shots.kind[i] === kind) return i;
-  return -1;
-};
+afterEach(destroyStage);
 
 for (const evo of [false, true]) {
   const tag = evo ? 'evo' : 'base';
@@ -253,27 +124,9 @@ test('cuatro sondas con todas las evoluciones y mucha fauna: dentro del presupue
     { id: 'siege-mortar', level: 1 },
     { id: 'missile-swarm', level: 1 },
   ];
-  const sim = arena(weapons, [...ringOf(30, 160, 0), ...ringOf(30, 90, 0), ...ringOf(20, 220, 0)], 4);
-  const canvas = await mount(960, 540);
-  stage = await createStage(canvas, DEFAULT_CONTENT, { reduced: false, vision: 0, probe: 0, seed: '20261209', preserve: true });
-  stage.resize(960, 540);
-  const ms: number[] = [];
-  let peak = 0;
-  for (let t = 0; t < 240; t++) {
-    step(sim, drive(sim, t, true));
-    stage.feed(sim.events, sim.tick);
-    stage.render(sim, 1);
-    const fx = stage.playerFx();
-    peak = Math.max(peak, fx.particles);
-    if (t >= 60) ms.push(fx.ms);
-  }
-  if (SHOTS) await page.screenshot({ path: '__shots__/armas-estres-960.png', element: canvas });
-  ms.sort((a, b) => a - b);
-  const median = ms[Math.floor(ms.length / 2)]!;
-  const p90 = ms[Math.floor(ms.length * 0.9)]!;
-  console.info(`armas: efectos del jugador ${median.toFixed(2)} ms de mediana, ${p90.toFixed(2)} ms en el 90 %, ${peak} partículas como mucho`);
+  const { median, peak, budget } = await stress([weapons, weapons, weapons, weapons], 'estres');
   expect(peak).toBeGreaterThan(50);
-  expect(peak).toBeLessThanOrEqual(stage.playerFx().budget);
+  expect(peak).toBeLessThanOrEqual(budget);
   // The worst case (four probes, all four evolutions each, all on screen): the player's effects stay within a 60 fps
   // frame even on a busy machine (about 10 ms here at idle priority; a lone probe with them, a few). CI's shared runners
   // measured 17 to 17.4 ms, so the bar there is 20 ms: twice the cost still fails on both.

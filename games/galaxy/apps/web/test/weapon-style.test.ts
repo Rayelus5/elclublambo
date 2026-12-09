@@ -100,6 +100,44 @@ describe('weaponStyleOf', () => {
     expect(look('trail').ramp.map(([, c]) => c)).toEqual([0xffffff, 0xbfe3ff, 0x4cc6ee, 0x1b318f]);
   });
 
+  test('el resto del arsenal (V2): cada arma y su evolución con su aspecto, y solo las cuatro ya pulidas sin él', () => {
+    const look = (id: string) => {
+      const w = DEFAULT_CONTENT.weapons.find((x) => x.id === id)!;
+      return weaponStyleOf(w, !!w.evolution, w.element ?? null, 'none');
+    };
+    const pairs: [string, string, string][] = [
+      ['pulse', 'pulse-storm', 'bolt'],
+      ['nova', 'stellar-collapse', 'nova'],
+      ['lance', 'neutron-lance', 'lance'],
+      ['orbit', 'asteroid-belt', 'orbit'],
+      ['drone', 'sentinel-swarm', 'drone'],
+      ['shards', 'crystal-crown', 'shards'],
+      ['mine', 'minefield', 'mine'],
+      ['boomerang', 'reaper-disc', 'disc'],
+      ['strike', 'orbital-lance', 'strike'],
+      ['turret', 'defense-battery', 'turret'],
+      ['harpoon', 'tow-harpoon', 'harpoon'],
+      ['sling', 'singularity-catapult', 'sling'],
+      ['decoy', 'mirage-legion', 'decoy'],
+    ];
+    for (const [base, evo, l] of pairs) {
+      expect(look(base).look, base).toBe(l);
+      expect(look(evo).look, evo).toBe(l);
+      expect(look(base).evolved, base).toBe(false);
+      expect(look(evo).evolved, evo).toBe(true);
+    }
+    // Lanzallamas, Faro, Rayo continuo y Arco voltaico ya tienen el suyo en la arena: no se rehacen.
+    const polished = WEAPON_KINDS.filter((k) => LOOK_BY_KIND[k] === 'polished');
+    expect([...polished].sort()).toEqual(['beam', 'cone', 'lighthouse', 'ricochet']);
+    for (const w of DEFAULT_CONTENT.weapons) expect(LOOK_BY_KIND[w.kind], w.id).toBeDefined();
+    // Las salvas pesadas de las evoluciones: una explosión media por impacto y la grande solo para la última.
+    for (const id of ['minefield', 'orbital-lance', 'singularity-catapult', 'mirage-legion']) expect(look(id).volley, id).toBe(true);
+    for (const id of ['mine', 'strike', 'sling', 'decoy', 'neutron-lance', 'siege-mortar']) expect(look(id).volley, id).toBe(false);
+    // El disco segador roba vida: estela cian y motas de vida en el color de lo bueno.
+    expect(look('reaper-disc').tones.c).toBe(0x6fe3ff);
+    expect(look('reaper-disc').life).toBe(stagePalette('none').good);
+  });
+
   test('el elemento tiñe la luz del arma', () => {
     const pal = stagePalette('none');
     const field = DEFAULT_CONTENT.weapons.find((x) => x.id === 'field')!;

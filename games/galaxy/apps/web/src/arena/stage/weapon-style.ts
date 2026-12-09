@@ -12,11 +12,32 @@ import { mixColor } from './zaps';
 // - **Colour vision:** an element whose colour is the palette's danger or bad (burn in protan and deutan, the near-red
 //   of burn and prism elsewhere) goes towards gold, so the enemies keep their colours to themselves. Leech is the
 //   enemies' red in content: its effects stay cyan and its life motes take the palette's good.
-// Every kind of weapon declares its look in LOOK_BY_KIND: a new kind does not compile until it does ('plain' keeps
-// today's drawing until it gets its own).
+// Every kind of weapon declares its look in LOOK_BY_KIND: a new kind does not compile until it does ('polished' keeps
+// the arena's own drawing: the four that were already finished, the flamethrower, the lighthouse, the beam and the arc).
+// V2 (the demo's armas-b.js): the rest of the arsenal has its own look, and each evolution adds one flourish over its
+// base; the volleys of mines, strikes, slings and decoys, evolved, set off a medium blast per hit and the big one only
+// for the last of the volley.
 
-/** Which drawing a weapon's effects use. 'plain': the arena's older drawing (the V2 pass gives the rest their own). */
-export type WeaponLook = 'well' | 'ribbon' | 'mortar' | 'missile' | 'plain';
+/** Which drawing a weapon's effects use. 'polished': the arena's own (beams.ts, cone.ts, zaps.ts), already finished. */
+export type WeaponLook =
+  | 'well'
+  | 'ribbon'
+  | 'mortar'
+  | 'missile'
+  | 'bolt'
+  | 'nova'
+  | 'lance'
+  | 'orbit'
+  | 'drone'
+  | 'shards'
+  | 'mine'
+  | 'disc'
+  | 'strike'
+  | 'turret'
+  | 'harpoon'
+  | 'sling'
+  | 'decoy'
+  | 'polished';
 /** The shared player blast's sizes (player-fx.ts BLAST): only the big one shakes the screen, a little. */
 export type BlastSize = 's' | 'm' | 'l';
 
@@ -49,37 +70,41 @@ export interface WeaponStyle {
   life: number | null;
   /** Plasma sheds embers instead of motes. */
   embers: boolean;
+  /** Its volleys (an evolved mine, strike, sling or decoy) go off medium, the last one big. */
+  volley: boolean;
   /** Every colour it may draw (the checks in weapon-style.test.ts). */
   colors: readonly number[];
 }
 
 /** Each kind's look. Every kind must declare one (the galaxy-habilidad skill). */
 export const LOOK_BY_KIND: Record<WeaponKind, WeaponLook> = {
-  bolt: 'plain',
-  nova: 'plain',
-  lance: 'plain',
-  orbit: 'plain',
+  bolt: 'bolt',
+  nova: 'nova',
+  lance: 'lance',
+  orbit: 'orbit',
   trail: 'ribbon',
-  ricochet: 'plain',
-  drone: 'plain',
-  beam: 'plain',
-  cone: 'plain',
-  radial: 'plain',
+  ricochet: 'polished',
+  drone: 'drone',
+  beam: 'polished',
+  cone: 'polished',
+  radial: 'shards',
   homing: 'missile',
-  mine: 'plain',
-  boomerang: 'plain',
+  mine: 'mine',
+  boomerang: 'disc',
   field: 'well',
-  strike: 'plain',
-  turret: 'plain',
-  harpoon: 'plain',
-  sling: 'plain',
-  decoy: 'plain',
-  lighthouse: 'plain',
+  strike: 'strike',
+  turret: 'turret',
+  harpoon: 'harpoon',
+  sling: 'sling',
+  decoy: 'decoy',
+  lighthouse: 'polished',
   mortar: 'mortar',
 };
 
-/** The kinds whose evolution sets off the big blast (its shell, its mines, its strikes). */
-const BIG_WHEN_EVOLVED = new Set<WeaponKind>(['mortar', 'mine', 'strike']);
+/** The kind whose evolution's every blast is the big one (its shell, V1). */
+const BIG_WHEN_EVOLVED = new Set<WeaponKind>(['mortar']);
+/** The kinds whose evolution's volleys end in the big one (a medium blast per hit before it). */
+const VOLLEY_WHEN_EVOLVED = new Set<WeaponKind>(['mine', 'strike', 'sling', 'decoy']);
 
 const WHITE = 0xffffff;
 const CYAN = 0x6fe3ff;
@@ -135,6 +160,14 @@ export const VOID_DEEP = 0x010108;
 export const LENS = 0xe8ecff;
 
 const WELL_LILAC: Tones = { core: WHITE, hot: 0xddd3ff, c: 0xb39dff, lo: 0x5a43d6 };
+/** Gravity's lilac (the sling's wake and its brief well): the same light as the well's. */
+export const GRAVITY_TONES = WELL_LILAC;
+/** The sling's wake's deep violet sparks. */
+export const GRAVITY_DEEP = 0x7259ee;
+/** A harpoon chain's steel links (between the ice ones). */
+export const STEEL = 0x8890c4;
+/** The split fragments of a pulse storm: a gold streak (cream, gold, Solar, dim bronze). */
+export const SPLIT_GOLD = [WHITE, 0xfff3c4, SOLAR, 0x8a5a12] as const;
 const WELL_GOLD: Tones = { core: WHITE, hot: 0xfff1c2, c: SOLAR, lo: 0x9a6418 };
 
 const rgbOf = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255] as const;
@@ -205,7 +238,7 @@ export function rampOf(t: Tones): Ramp {
  * shot or area says) and the colour-vision palette. Pure and cheap; the stage keeps one per weapon, element and palette.
  */
 export function weaponStyleOf(weapon: Pick<WeaponDef, 'id' | 'kind'>, evolved: boolean, element: ElementId | null, mode: ColorVisionMode): WeaponStyle {
-  const look = LOOK_BY_KIND[weapon.kind] ?? 'plain';
+  const look = LOOK_BY_KIND[weapon.kind] ?? 'polished';
   const el = element ?? null;
   let tones = tonesOf(el, mode);
   let ramp: Ramp = rampOf(tones);
@@ -240,9 +273,22 @@ export function weaponStyleOf(weapon: Pick<WeaponDef, 'id' | 'kind'>, evolved: b
   } else if (look === 'missile') {
     ramp = STREAK_RAMP;
     extra.push(...MICRO_RAMP.map(([, c]) => c), ...SMOKE, FLAME, 0x3a58e0, CYAN);
+  } else if (look === 'sling' && (!el || el === 'leech')) {
+    // Gravity's lilac, like the well's.
+    tones = WELL_LILAC;
+    ramp = rampOf(tones);
+    ring = tones.hot;
+    extra.push(WHITE, ICE, GRAVITY_DEEP, VOID_DARK);
+  } else if (look !== 'polished') {
+    // The kit's ice, cyan and white over the element's light; the pulse storm's gold fragments; the harpoon's steel.
+    extra.push(WHITE, ICE, CYAN, 0x3a58e0, 0x1b318f);
+    if (look === 'bolt') extra.push(...SPLIT_GOLD);
+    if (look === 'harpoon') extra.push(STEEL);
+    if (look === 'disc' || look === 'nova' || look === 'sling') extra.push(VOID_DARK);
   }
   const blast: BlastSize = evolved && BIG_WHEN_EVOLVED.has(weapon.kind) ? 'l' : 'm';
+  const volley = evolved && VOLLEY_WHEN_EVOLVED.has(weapon.kind);
   const life = el === 'leech' ? stagePalette(mode).good : null;
   const colors = [tones.core, tones.hot, tones.c, tones.lo, ring, ...ramp.map(([, c]) => c), ...extra, ...(life === null ? [] : [life])];
-  return { look, evolved, element: el, tones, ramp, ring, blast, life, embers, colors };
+  return { look, evolved, element: el, tones, ramp, ring, blast, life, embers, volley, colors };
 }
