@@ -125,5 +125,5 @@ test('los componentes nunca llevan la llave, las señales nunca el radar y el ma
 
 test('los textos: «Te faltan recursos» en el Laboratorio y los componentes salen de la refinería y de las incursiones', () => {
   expect(copy.lab.board.short).toBe('Te faltan recursos');
-  expect(copy.guide.chapters.station.points.some((p) => p.includes('componentes de la refinería y de las incursiones'))).toBe(true);
+  expect(copy.guide.ch.loot.resources.rows.components.from).toMatch(/Refinería.*incursión/);
 });

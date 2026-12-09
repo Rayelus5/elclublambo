@@ -1,5 +1,5 @@
 import { NOTICE_MODES, type NoticeMode, TIERS } from '@galaxy/shared';
-import { type CSSProperties, useEffect, useState, useSyncExternalStore } from 'react';
+import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 import { useFriends, useSocialPrefs } from '../api/friends';
 import { useTutorialUpdate } from '../api/tutorial';
@@ -390,6 +390,11 @@ function Controls() {
   const binds = useKeybinds();
   const [capture, setCapture] = useState<{ action: Action; slot: 0 | 1 } | null>(null);
   const [said, setSaid] = useState('');
+  // The Guide's «Cambiar en Controles» opens Ajustes at the run's tab with #controles: scroll the keys into view.
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.hash === '#controles') box.current?.scrollIntoView?.({ block: 'start' });
+  }, []);
   const name = (a: Action) => t.controlActions[a];
   useEffect(() => {
     if (!capture) return;
@@ -424,7 +429,7 @@ function Controls() {
     };
   }, [capture]);
   return (
-    <section className="controls" aria-labelledby="controls-title">
+    <section ref={box} id="controles" className="controls" aria-labelledby="controls-title">
       <div className="controls-head">
         <h3 className="setting-label" id="controls-title">
           {t.controls}

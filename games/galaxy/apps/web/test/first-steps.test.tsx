@@ -4,10 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { copy } from '../src/copy/es';
 import { FirstSteps } from '../src/hub/FirstSteps';
-import { GuideScreen } from '../src/hub/GuideScreen';
 import { jsonResponse, mockApi, renderAt } from './render';
 
-// The first steps and the Guía (GDD §12.2; M7c).
+// The first steps (GDD §12.2; M7c). The Guide has its own tests (guide.test.tsx).
 afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
@@ -33,13 +32,4 @@ test('con todo hecho no se enseñan', async () => {
   renderAt('/', { '/': <FirstSteps /> });
   await vi.waitFor(() => expect(asked).toBe(1));
   expect(screen.queryByText(copy.firstSteps.title)).toBeNull();
-});
-
-test('la Guía cambia de capítulo con sus puntos', async () => {
-  renderAt('/guia', { '/guia': <GuideScreen /> });
-  expect(screen.getByRole('heading', { level: 2, name: copy.guide.chapters.run.title })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: copy.guide.chapters.station.title }));
-  expect(screen.getByRole('heading', { level: 2, name: copy.guide.chapters.station.title })).toBeInTheDocument();
-  expect(screen.getByText(copy.guide.chapters.station.points[0])).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: copy.guide.chapters.station.title })).toHaveAttribute('aria-pressed', 'true');
 });

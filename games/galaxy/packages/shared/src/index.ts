@@ -90,6 +90,7 @@ export * from './tournaments/choice';
 export * from './api/tournaments';
 export * from './popups/index';
 export * from './api/popups';
+export * from './api/guide';
 export * from './links';
 export * from './web/titles';
 export * from './web/ost-catalog';
