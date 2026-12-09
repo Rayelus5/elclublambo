@@ -1902,3 +1902,20 @@ Comprueba con `rayelus` en una incursión de prueba, después de publicar `bosse
 - en la fase 2 de la Madre Glaciar salen la cruz de rayos y las réplicas;
 - en la fase 2 de la Anémona sale el pulso, que atrae sin atraparte;
 - en la fase 3, la barra dice «¡Combo!» cuando encadena dos ataques.
+
+## Más vida según el nivel de cuenta y botín que se reduce (SIM 1.24.0)
+
+**Por qué.** Beta 1.2 (S1): un jugador de nivel alto barría los primeros sectores sin reto, y las partidas muy largas eran la mejor forma de juntar monedas. Además, los arreglos pendientes del lote 1.1 en la caída del Núcleo y en la Escarcha.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.24.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **`content.accountScaling`**, campo nuevo de la raíz, editable en Admin › Contenido › Reglas («Dificultad por nivel de cuenta»): la fauna y los Núcleos tienen × (1 + mín(`hpMax`, `hpPerLevel` × (nivel − `from`))) de vida, con el peso de cada uno. En grupo cuenta la media de quienes siguen en la partida. El servidor toma el nivel al empezar y lo guarda (`runs.upgrades.accountLevel`; en grupo, en cada jugador de `coop_runs.players`), y la repetición, «Comprobar», la vista en directo y la revisión de los torneos juegan con él. Las partidas de antes juegan como nivel 1.
+- **`content.lootDecay`**, campo nuevo de la raíz, en la misma zona («Botín que se reduce con el tiempo»): desde el minuto de cada escalón los enemigos sueltan menos monedas (o polvo). El cofre del Núcleo, los eventos y los objetos rompibles no cambian. La primera vez, PERKINS lo dice por radio y el HUD enseña cuánto menos sueltan.
+- **Los dos entran con sus valores en cuanto se despliega**, porque no están publicados en PRE: desde el nivel 5, +2 % de vida por nivel hasta +100 %; las monedas al 50 % desde el minuto 30 y al 10 % desde el 45; el polvo no cambia. Se retocan en el panel sin despliegue.
+- **Qué mató a la sonda:** cada daño dice qué lo hizo (fauna, élite, Núcleo, disparo, explosión, peligro o Estática) y de quién, y el final de una partida en solitario lo envía (`death`, opcional). **Todavía no se guarda:** las columnas `death_cause` y `death_source` llegan con el PR de los datos de equilibrio (E1), y la escritura irá con él o después.
+- **Modo depuración:** en el aviso del borrador del hangar, «Nivel de cuenta de prueba» juega la incursión de prueba con otro nivel (vacío, el tuyo). Solo vale en una incursión de prueba de un admin con doble factor.
+- **Arreglos (A1, A2, A4 del lote 1.1):** tras el golpe final nadie dispara ni usa reliquias en ese tick y lo creado después se borra; el pulso gravitatorio se limita con lo que la sonda anda de verdad ese tick sobre el hielo; la caída del Núcleo reinicia la cuenta de la Estática, quien cae sale del hielo y quien se levanta cuenta de cero.
+- **Web:** la pastilla de monedas del HUD, la línea de PERKINS, los campos nuevos del editor y la nota de versión 1.2.
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.23.0 dejan de poder comprobarse (`sim_version`). El panel lo avisa (`simChanged`) y se deciden en bloque. **Avisa al propietario y espera su OK antes de unir.**
