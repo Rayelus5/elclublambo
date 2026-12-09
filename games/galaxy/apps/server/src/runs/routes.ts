@@ -184,8 +184,9 @@ export function registerRunRoutes(
     const anomaly = activeAnomaly(season, content, now)?.id ?? null;
     const labSeason = labSeasonId(lab, season, now);
     const redshift = await deps.config.get('redshift');
+    const account = await deps.config.get('account');
     return runOperation(deps.db, s.accountId, key, 'runs.start', requestHash(body), (trx) =>
-      startRun(trx, s.accountId, body, key, { content, contentVersion, now, sectors, probes, lab, planetarium, anomaly, redshift, labSeason, test, draft: !!draft }),
+      startRun(trx, s.accountId, body, key, { content, contentVersion, now, sectors, probes, lab, planetarium, anomaly, redshift, labSeason, account, test, draft: !!draft }),
     );
   });
 

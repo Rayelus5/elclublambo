@@ -75,6 +75,7 @@ export * from './progress/events-admin';
 export * from './api/mail';
 export * from './api/referrals';
 export * from './api/stats';
+export * from './api/balance';
 export * from './api/storage';
 export * from './shop/schema';
 export * from './shop/rules';

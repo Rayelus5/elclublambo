@@ -37,6 +37,7 @@ import { registerCommunicationRoutes } from './admin/communication-routes';
 import { startMailJobs } from './mail/jobs';
 import { registerNewsRoutes } from './news/routes';
 import { registerStatsRoutes } from './admin/stats-routes';
+import { registerBalanceRoutes } from './admin/balance-routes';
 import { registerReferralRoutes } from './referrals/routes';
 import { type Disk, serverDisk } from './admin/storage';
 import { registerAdminRunRoutes } from './admin/runs-routes';
@@ -277,6 +278,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerPopupRoutes(api, { db: deps.db, config, now, trustCfIp: deps.env.TRUST_CF_IP });
     registerNewsRoutes(api, { db: deps.db, env: deps.env, now });
     registerStatsRoutes(api, { db: deps.db, config, hub: sockets, now, disk: deps.disk ?? (() => serverDisk()) });
+    // «Equilibrio» (beta 1.2, E1): real runs by sector and account level.
+    registerBalanceRoutes(api, { db: deps.db, config, now });
     registerAdminRunRoutes(api, { db: deps.db, env: deps.env });
     registerAdminProgressRoutes(api, { db: deps.db, config, env: deps.env });
     // The resource shop's routes and its admin (shop and lab plan, F4).

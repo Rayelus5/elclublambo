@@ -1136,6 +1136,11 @@ export interface RunsTable {
   sector_factor: ColumnType<number, number | undefined, never>;
   /** Phase 6c: when the player left this group run on purpose (null: stayed, or a solo run). */
   left_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  /** Beta 1.2 (E1): the player's account level at the run's start; null for runs started before it. */
+  account_level: ColumnType<number | null, number | null | undefined, never>;
+  /** Beta 1.2: what destroyed the probe (fauna, elite, core, shot, blast, hazard, static) and its content id; null until SIM 1.24.0. */
+  death_cause: ColumnType<string | null, string | null | undefined, string | null>;
+  death_source: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** Plan phase 6: a co-op run and its sealed inputs. */
