@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,11 +31,10 @@ afterAll(async () => {
   rmSync(landing, { recursive: true, force: true });
 });
 
-/** A note of the panel, above every other version so it is among the landing's three. */
-async function panelNote(date: string, title: string): Promise<string> {
+/** A note of the panel at the top versions (999.x, the highest the table takes), so it is among the landing's three. */
+async function panelNote(version: string, date: string, title: string): Promise<string> {
   const id = `portada-${randomUUID().slice(0, 8)}`;
   ids.push(id);
-  const version = `${randomInt(5000, 9000)}.${randomInt(0, 999)}`;
   await ctx.db
     .insertInto('galaxy.release_notes')
     .values({ id, version, date, title, summary: 'Lo que cambia', items: JSON.stringify([{ kind: 'nuevo', text: 'Algo' }]), hidden: false, updated_by: null, updated_at: new Date() })
@@ -50,8 +49,8 @@ const later = (ms: number) => {
 test('la portada enseña las notas visibles de cada momento: sin la que se oculta, y la de mañana desde mañana', async () => {
   const today = madrid.format(new Date());
   const tomorrow = madrid.format(new Date(Date.now() + DAY));
-  const shown = await panelNote(today, 'Nota de hoy para la portada');
-  await panelNote(tomorrow, 'Nota de mañana para la portada');
+  const shown = await panelNote('999.999', today, 'Nota de hoy para la portada');
+  await panelNote('999.998', tomorrow, 'Nota de mañana para la portada');
   const now = await home();
   expect(now).toContain('Nota de hoy para la portada');
   expect(now).not.toContain('Nota de mañana para la portada');
