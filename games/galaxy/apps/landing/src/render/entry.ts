@@ -1,4 +1,4 @@
-import { notesOut, RELEASE_NOTES, type ReleaseNote } from '@galaxy/shared';
+import { LANDING_NOTES_CLOSE, LANDING_NOTES_OPEN, notesOut, RELEASE_NOTES, type ReleaseNote } from '@galaxy/shared';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import type { LegalKey } from '../i18n/types';
 import { SITE } from '../site';
@@ -27,6 +27,11 @@ export interface SiteFile {
   role?: 'moved';
   /** Written as it is: not a page of the site that goes through Vite (the notice and its stylesheet). */
   raw?: boolean;
+  /**
+   * Strings the built file must still hold, once each (scripts/finish.mjs fails the build otherwise): the home's
+   * «Novedades» markers, between which the server fills the notes on each request (beta 1.2, L1).
+   */
+  keep?: readonly string[];
 }
 
 const LEGAL: { route: string; file: string; key: LegalKey }[] = [
@@ -67,10 +72,12 @@ function securityTxt(now: Date): string {
 
 export function renderSite({ now }: { now: Date }): SiteFile[] {
   const l = DEFAULT_LOCALE;
-  // Release notes dated ahead (lote 1.1, PR7: the 27.01 of Season 3) stay out until a build from their day in Madrid.
+  // The notes out when it is built (a note dated ahead, like the 27.01 of Season 3, stays out). The server fills the
+  // home's «Novedades» again on each request with the notes out then (beta 1.2, L1); this block is what it serves if it
+  // cannot read them. The sitemap keeps the build's date.
   const notes = notesOut(RELEASE_NOTES, now);
   return [
-    { route: '/', file: 'index.html', type: HTML, body: homePage(l, notes), indexable: true },
+    { route: '/', file: 'index.html', type: HTML, body: homePage(l, notes), indexable: true, keep: [LANDING_NOTES_OPEN, LANDING_NOTES_CLOSE] },
     ...LEGAL.map((p) => ({ route: p.route, file: p.file, type: HTML, body: legalPage(l, p.key, p.route), indexable: true })),
     { route: null, file: '404.html', type: HTML, body: notFound(l), indexable: false },
     { route: '/robots.txt', file: 'robots.txt', type: 'text/plain; charset=utf-8', body: robots(), indexable: false },

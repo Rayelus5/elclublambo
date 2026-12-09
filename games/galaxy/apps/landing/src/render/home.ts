@@ -1,4 +1,4 @@
-import type { ReleaseNote } from '@galaxy/shared';
+import { landingNotesBlock, type ReleaseNote } from '@galaxy/shared';
 import GALAXIES from '../assets/galaxies/galaxies.json';
 import { SITE } from '../site';
 import type { Locale } from '../i18n/locales';
@@ -98,22 +98,13 @@ function lore(d: Dict) {
 <div class="lip panel radio"><div class="who" aria-hidden="true">⠏</div><div><b>${esc(d.lore.who)}</b>${d.lore.lines.map((l) => `<p class="line">${esc(l)}</p>`).join('')}</div></div>`;
 }
 
-/** The newest release notes, three side by side; a lone one (the beta's 1.0, 2026-12-05) takes the row with its first changes. */
-export function noteCards(all: readonly ReleaseNote[], version: (version: string, date: string) => string): string {
-  const notes = all.slice(0, 3);
-  const lone = notes.length === 1;
-  const cards = notes
-    .map((n) => {
-      const changes = lone ? `<ul>${n.items.slice(0, 4).map((i) => `<li>${esc(i.text)}</li>`).join('')}</ul>` : '';
-      return `<article class="lip panel notecard"><small>${esc(version(n.version, n.date))}</small><h3>${esc(n.title)}</h3><p>${esc(n.summary ?? '')}</p>${changes}</article>`;
-    })
-    .join('');
-  return `<div class="notes${lone ? ' lone' : ''}">${cards}</div>`;
-}
-
-/** «Novedades»: the newest notes out when the landing is built (one dated ahead waits for a build from its day). */
+/**
+ * «Novedades»: the newest notes out when the landing is built, between their markers. The server fills that block again
+ * on each request with the notes out then (beta 1.2, L1: apps/server/src/landing.ts), drawn by the same shared function
+ * (`landingNotesBlock`), so a note dated ahead shows on its day without a deploy.
+ */
 function news(d: Dict, notes: readonly ReleaseNote[]) {
-  return `<div class="txt">${heading(d.news, 'solar')}</div>${noteCards(notes, d.news.version)}`;
+  return `<div class="txt">${heading(d.news, 'solar')}</div>${landingNotesBlock(notes)}`;
 }
 
 function faq(d: Dict) {

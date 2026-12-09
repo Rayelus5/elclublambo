@@ -16,6 +16,12 @@ for (const f of site) {
   else writeFileSync(out, f.body);
 }
 if (existsSync(dist + 'gen')) rmSync(dist + 'gen', { recursive: true });
+// What the server needs in a page as it was written (beta 1.2, L1: the home's «Novedades» markers, between which it fills
+// the notes on each request): if Vite ever dropped or repeated one, the build fails here instead of freezing the notes.
+for (const f of site) {
+  const body = f.keep?.length ? readFileSync(dist + f.file, 'utf8') : '';
+  for (const k of f.keep ?? []) if (body.split(k).length !== 2) throw new Error(`finish: ${f.file} must hold ${k} once`);
+}
 
 const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const known = new Set(site.map((f) => f.file));

@@ -1,8 +1,7 @@
-import { notesOut, RELEASE_NOTES } from '@galaxy/shared';
+import { fillLandingNotes, LANDING_NOTES_CLOSE, LANDING_NOTES_OPEN, landingNotesBlock, notesOut, RELEASE_NOTES } from '@galaxy/shared';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { LEGAL_TOKENS, PAGES, renderSite } from '../src/render/entry';
-import { noteCards } from '../src/render/home';
 
 // The landing of galaxysurvivor.es (plan «galaxysurvivor.es», PR 4; spec docs/superpowers/specs/2026-11-17-galaxy-
 // portada-design.md): every page carries its full SEO head, nothing the server's CSP would block, and the copy the
@@ -151,19 +150,20 @@ test('una nota con fecha futura no sale en la portada compilada antes de su día
   expect(later.find((x) => x.file === 'sitemap.xml')!.body).toContain(`<lastmod>${note.date}</lastmod>`);
 });
 
-// The owner, 2026-12-05: the beta's notes became a single 1.0. Three or more, the newest three side by side; a lone one
-// takes the row and tells its first changes, so the section does not stand half empty.
-test('tres notas van en fila y la cuarta no sale; una sola ocupa la fila con sus primeros cambios', () => {
-  const note = (v: string) => ({ id: `v${v.replace('.', '-')}-x`, version: v, date: '2026-12-05', title: `Título ${v}`, summary: `Resumen ${v}`, items: [1, 2, 3, 4, 5].map((i) => ({ kind: 'nuevo' as const, text: `Cambio ${v} n${i} & más` })) });
-  const many = noteCards([note('1.3'), note('1.2'), note('1.1'), note('1.0')], (v) => `v${v}`);
-  expect(many).toMatch(/^<div class="notes">/);
-  for (const v of ['1.3', '1.2', '1.1']) expect(many).toContain(`Título ${v}`);
-  expect(many).not.toContain('Título 1.0');
-  expect(many).not.toContain('<li>');
-  const lone = noteCards([note('1.0')], (v) => `v${v}`);
-  expect(lone).toMatch(/^<div class="notes lone">/);
-  expect(lone).toContain('<li>Cambio 1.0 n4 &amp; más</li>');
-  expect(lone).not.toContain('n5');
+// Beta 1.2, L1: the server fills the «Novedades» on each request (apps/server/src/landing.ts) with the notes out then.
+// The build leaves them between their markers, once, drawn by the same shared function the server uses; no other page
+// has them. The cards themselves are tested in packages/shared (landing-notes).
+test('las novedades van entre sus marcas, una vez y solo en la portada, como las pinta el servidor', () => {
+  const h = byFile('index.html').body;
+  expect(h.split(LANDING_NOTES_OPEN)).toHaveLength(2);
+  expect(h.split(LANDING_NOTES_CLOSE)).toHaveLength(2);
+  expect(h).toContain(landingNotesBlock(OUT));
+  // Filling it with the same notes gives the same page: what the server serves before anything changes.
+  expect(fillLandingNotes(h, OUT)).toBe(h);
+  for (const p of pages.filter((x) => x.file !== 'index.html')) expect(p.body, p.file).not.toContain(LANDING_NOTES_OPEN);
+  // scripts/finish.mjs fails the build if Vite dropped them.
+  expect(byFile('index.html').keep).toEqual([LANDING_NOTES_OPEN, LANDING_NOTES_CLOSE]);
+  expect(files.filter((f) => f.keep).map((f) => f.file)).toEqual(['index.html']);
 });
 
 test('el JSON-LD de la portada: juego gratis de 1 a 4, la web, la organización y las preguntas', () => {

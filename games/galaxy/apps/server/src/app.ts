@@ -51,6 +51,7 @@ import { registerOnboardingRoutes } from './onboarding/routes';
 import { registerTutorialRoutes } from './onboarding/tutorial';
 import { registerSettingsRoutes } from './settings/routes';
 import { registerNotesRoutes } from './notes/routes';
+import { releaseNotes } from './notes/service';
 import { registerSeasonRoutes } from './season/routes';
 import type { ShopGateway } from './shop/gateway';
 import { registerShopAdminRoutes } from './shop/admin-routes';
@@ -144,8 +145,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const shell = await registerStatic(app, deps.env.WEB_DIST, deps.env.GALAXY_CANONICAL_ORIGIN, deps.env.GALAXY_PWA);
   // The installable app's service worker, or its kill switch with GALAXY_PWA=off (galaxysurvivor.es plan, PR 3).
   if (shell) registerPwa(app, { enabled: deps.env.GALAXY_PWA, webDist: deps.env.WEB_DIST });
-  // The landing of galaxysurvivor.es at the site root (plan «galaxysurvivor.es», PR 4); /galaxy stays the game's.
-  landing = await registerLanding(app, deps.env.LANDING_DIST, deps.env.legal);
+  // The landing of galaxysurvivor.es at the site root (plan «galaxysurvivor.es», PR 4); /galaxy stays the game's. Its
+  // «Novedades» are the notes the players read at each moment (beta 1.2, L1), so a note dated ahead needs no deploy.
+  landing = await registerLanding(app, deps.env.LANDING_DIST, deps.env.legal, {
+    read: (at) => releaseNotes(deps.db, at),
+    ...(deps.now ? { now: deps.now } : {}),
+    onError: (err) => app.log.warn({ err: { name: (err as Error).name, code: (err as { code?: unknown }).code } }, 'landing_notes_failed'),
+  });
   app.setNotFoundHandler((req, reply) => {
     if (shell && wantsSpaShell(req)) return shell(req, reply);
     const path = req.url.split('?')[0] ?? '';
