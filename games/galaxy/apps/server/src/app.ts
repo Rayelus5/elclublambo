@@ -53,6 +53,7 @@ import { registerSettingsRoutes } from './settings/routes';
 import { registerNotesRoutes } from './notes/routes';
 import { releaseNotes } from './notes/service';
 import { registerSeasonRoutes } from './season/routes';
+import { registerGuideRoutes } from './guide/routes';
 import type { ShopGateway } from './shop/gateway';
 import { registerShopAdminRoutes } from './shop/admin-routes';
 import { registerShopRoutes } from './shop/routes';
@@ -260,6 +261,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerSettingsRoutes(api, { db: deps.db });
     registerNotesRoutes(api, { db: deps.db, env: deps.env });
     registerSeasonRoutes(api, { db: deps.db, config, now, seasons });
+    // The Guide's live numbers (beta 1.2, G1).
+    registerGuideRoutes(api, { config });
     // The panel's «Temporadas» (plan «temporadas como fichas»).
     registerSeasonAdminRoutes(api, { db: deps.db, config, env: deps.env, now, seasons });
     registerCommunicationRoutes(api, { db: deps.db, config, env: deps.env, now, live });

@@ -71,7 +71,7 @@ import { MissionsScreen } from './missions/MissionsScreen';
 import { CatalogScreen } from './collection/CatalogScreen';
 import { RevealRehearsal } from './admin/RevealRehearsal';
 import { CodexScreen } from './codex/CodexScreen';
-import { GuideScreen } from './hub/GuideScreen';
+import { GuideScreen } from './guide/GuideScreen';
 import { SeasonScreen } from './season/SeasonScreen';
 import { TrophiesScreen } from './season/TrophiesScreen';
 import { TournamentScreen } from './tournaments/TournamentScreen';
@@ -167,6 +167,8 @@ export function App() {
         <Route path="/codice/:seccion" element={<SignedIn><CodexScreen /></SignedIn>} />
         <Route path="/codice/:seccion/:id" element={<SignedIn><CodexScreen /></SignedIn>} />
         <Route path="/guia" element={<SignedIn><GuideScreen /></SignedIn>} />
+        <Route path="/guia/:capitulo" element={<SignedIn><GuideScreen /></SignedIn>} />
+        <Route path="/guia/:capitulo/:seccion" element={<SignedIn><GuideScreen /></SignedIn>} />
         <Route path="/temporada" element={<SignedIn><SeasonScreen /></SignedIn>} />
         <Route path="/trofeos" element={<SignedIn><TrophiesScreen /></SignedIn>} />
         <Route path="/ajustes" element={<SignedIn><SettingsScreen /></SignedIn>} />

@@ -33,6 +33,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     title: 'Cada sector, un reto',
     summary: 'Más reto según tu nivel de cuenta y cada sector, un laboratorio que se nota y menos monedas en las partidas largas',
     items: [
+      { kind: 'nuevo', text: 'La Guía, renovada: capítulos con imágenes, diagramas y los números reales del juego' },
       { kind: 'mejora', text: 'Los enemigos tienen más vida cuanto más alto es tu nivel de cuenta; en grupo cuenta la media del grupo' },
       { kind: 'mejora', text: 'En las partidas largas los enemigos sueltan menos monedas, y PERKINS te avisa cuando pasa' },
       { kind: 'mejora', text: 'El laboratorio pega mucho más fuerte: cada nivel de cada nodo se nota, también en el de la temporada' },
