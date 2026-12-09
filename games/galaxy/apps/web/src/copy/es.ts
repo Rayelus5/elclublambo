@@ -4931,7 +4931,7 @@ export const copy = {
       closing: { name: 'Anillo que se cierra', explain: 'Marca un anillo alrededor de la sonda que, tras el aviso, se cierra sobre ella; siempre deja una salida marcada' },
       barrage: { name: 'Bombardeo', explain: 'Marca una fila de círculos desde el Núcleo hacia la sonda que estallan uno tras otro' },
       // Lote 1.1 (SIM 1.23.0).
-      gravity: { name: 'Pulso gravitatorio', explain: 'Se para y abre un pozo a su alrededor que atrae a las sondas, más fuerte cuanto más cerca; siempre se puede salir andando. Al terminar suelta un anillo de balas' },
+      gravity: { name: 'Pulso gravitatorio', explain: 'Se para y abre un pozo a su alrededor que atrae a las sondas, más fuerte cuanto más cerca: si te pilla cerca del centro, sal con el impulso. Al terminar suelta un anillo de balas' },
       shadows: { name: 'Réplicas', explain: 'Hace aparecer copias suyas alrededor de la sonda que no reciben daño; al acabar el aviso, ellas y el Núcleo disparan a la vez un abanico hacia donde estaba' },
       cross: { name: 'Cruz de rayos', explain: 'Marca varios brazos de rayo desde el Núcleo, con la sonda entre dos de ellos, y luego queman mientras giran hacia el lado que enseña el aviso' },
       rain: { name: 'Lluvia dirigida', explain: 'Marca una explosión tras otra donde va a estar la sonda si sigue en la misma dirección; cada una estalla cuando acaba su aviso' },
@@ -5161,7 +5161,7 @@ export const copy = {
       mines: 'Los círculos marcan dónde estallará: sal de ellos antes de que acabe el aviso',
       blink: 'Reaparece donde marcó el aviso: aléjate de la marca y no te quedes quieto',
       // Lote 1.1 (SIM 1.23.0).
-      gravity: 'Te arrastra hacia el Núcleo, pero siempre puedes salir andando: camina hacia fuera y aléjate antes de que suelte el anillo',
+      gravity: 'Te arrastra hacia el Núcleo, y cerca del centro andar no basta: usa el impulso hacia fuera y aléjate antes de que suelte el anillo',
       shadows: 'Las réplicas no se pueden romper y todas apuntan adonde estabas: sal por un hueco entre ellas en cuanto aparezcan',
       cross: 'Quédate entre dos brazos y gira con ellos hacia donde marcan las puntas, o aléjate más allá de su alcance',
       rain: 'Apunta adonde vas a estar: cambia de dirección en cuanto veas la marca y estallará donde ya no estás',
@@ -6841,7 +6841,7 @@ export const copy = {
         meteors: 'PERKINS: Cae de todo del cielo. Los [[círculos rojos|nova]] dicen dónde. Tú, fuera de ellos',
         storm: 'PERKINS: Una [[tormenta de Estática|uv]] viene a por ti. Es lenta. Tú no lo eres. [[Sigue moviéndote]]',
         ambush: 'PERKINS: Te están rodeando. [[Rompe el anillo]] por un lado antes de que se cierre',
-        well: 'PERKINS: Un [[pozo de gravedad|uv]]. Tira de ti y del botín. Si te acercas al centro, sal rápido',
+        well: 'PERKINS: Un [[pozo de gravedad|uv]]. Tira de ti y del botín. Si te acercas al centro, sal con el impulso',
       },
       // Lote 1.1 (SIM 1.23.0): the first time a Núcleo uses each new attack, and the first time it chains two.
       attacks: {
