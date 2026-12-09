@@ -104,7 +104,8 @@ test('en sectores, la vida de cada sector y los Núcleos por nivel de cuenta sal
   const content = structuredClone(DEFAULT_CONTENT);
   content.sectors.find((s) => s.id === 'frost-rings')!.enemyHp = 2.5;
   // SIM 1.25.0: a sector may bring its own Núcleo scaling; the others use the global rule (life only).
-  Object.assign(content.sectors.find((s) => s.id === 'broken-forge')!, { coreAccount: { hpPerLevel: 0.03, hpMax: 0.6, damagePerLevel: 0.01, damageMax: 0.25 } });
+  content.sectors.find((s) => s.id === 'broken-forge')!.coreAccount = { hpPerLevel: 0.03, hpMax: 0.6, damagePerLevel: 0.01, damageMax: 0.25 };
+  delete content.sectors.find((s) => s.id === 'frost-rings')!.coreAccount;
   open('/guia/sectores/nivel-de-cuenta', { content });
   expect(await screen.findByRole('heading', { level: 3, name: new RegExp(`^${t.ch.sectors.level.title}`) })).toBeInTheDocument();
   expect(await screen.findAllByText(times(2.5))).not.toHaveLength(0);
