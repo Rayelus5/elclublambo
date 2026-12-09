@@ -53,7 +53,7 @@ Todo en `packages/sim/src/content/default.ts`:
   - si salta de enemigo en enemigo: el golpe del salto lleva `fx` y `fy` en su `HitSource` (y `fe`, su elemento). Es solo dibujo, no sube `SIM_VERSION`, y la arena dibuja el rayo con `stage/zaps.ts`;
   - partículas en `fx.ts`;
   - el sprite del disparo en `arena/sprites/items.ts`, sin rojo ni naranja (son de los enemigos). Añade su id a la lista del test «los sprites de las armas del jugador» de `apps/web/test/weapon-style.test.ts`;
-  - **su estilo** (beta 1.2): todo tipo nuevo declara su aspecto en `LOOK_BY_KIND` de `apps/web/src/arena/stage/weapon-style.ts` (`well`, `ribbon`, `mortar`, `missile` o `plain`; `weapon-style.test.ts` falla si falta), y `weaponStyleOf` le da sus colores, su rampa de luz y el tamaño de su explosión. Un aspecto propio se dibuja en `stage/weapon-fx.ts` con el kit de `stage/player-fx.ts` (luz que se suma, chispas, estelas, retículas que giran, la explosión compartida y el presupuesto de partículas).
+  - **su estilo** (beta 1.2): todo tipo nuevo declara su aspecto en `LOOK_BY_KIND` de `apps/web/src/arena/stage/weapon-style.ts` (uno de los de `WeaponLook`, como `well`, `bolt`, `strike` o `decoy`; `weapon-style.test.ts` falla si falta. `polished` es solo para los cuatro que ya tenían su aspecto en la arena), y `weaponStyleOf` le da sus colores, su rampa de luz y el tamaño de su explosión. Un aspecto propio se dibuja en `stage/weapon-fx.ts` y `stage/arsenal-fx.ts` con el kit de `stage/player-fx.ts` (luz que se suma, chispas, estelas, retículas que giran, la explosión compartida y el presupuesto de partículas). Un compañero lo ve más ligero: deja fuera su luz más amplia (`Paint.mine`).
 
 **Stat nueva:** está en `referencia.md`, incluida la trampa de `caps`.
 

@@ -26,6 +26,7 @@ import { createBeacon } from './beacon';
 import { createZaps, crowdDim, drawElectrified, drawTether, drawZap, drawZapRing, mixColor, sparkFrame, zapColor, zapTint } from './zaps';
 import { createCoreFall } from './core-fall';
 import { createTexelLayer } from './texel-layer';
+import { createFoeFx } from './foe-fx';
 import { createWeaponFx } from './weapon-fx';
 
 // The arena renderer (GDD §18.4, DESIGN_SYSTEM §8 quater): PixiJS only draws the simulation. It interpolates between
@@ -100,7 +101,8 @@ export interface Stage {
    * The player's weapon effects now (beta 1.2, weapon-fx.ts): their particles alive, the budget they share and the
    * milliseconds the last frame spent drawing them.
    */
-  playerFx(): { particles: number; budget: number; ms: number };
+  /** The player's effects (tests): particles and their budget, hit sparks and crit stars, the time it took; the enemies' flat blasts. */
+  playerFx(): { particles: number; budget: number; ms: number; sheets: number; stars: number; foeRings: number; foeBits: number };
   destroy(): void;
 }
 
@@ -454,7 +456,17 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   // (bolides, exhausts, blasts, sparks). Only my own probe's blasts shake the screen.
   const fxUnder = createTexelLayer('playerFxUnder');
   const fxOver = createTexelLayer('playerFxOver');
-  const weaponFx = createWeaponFx({ reduced: opts.reduced, colorVision: opts.colorVision ?? 'none', shake: (amount) => fx.shake(amount) });
+  const weaponFx = createWeaponFx({
+    reduced: opts.reduced,
+    colorVision: opts.colorVision ?? 'none',
+    shake: (amount) => fx.shake(amount),
+    probeArt: (i) => {
+      const p = lastSim?.probes[i];
+      return p ? atlas.defs[drawingOf(i, p.def)] : undefined;
+    },
+  });
+  // The enemies' blasts are flat (V2): a ring in the palette's danger and a few square texels, drawn with the light.
+  const foeFx = createFoeFx({ reduced: opts.reduced });
   let fxMs = 0;
   world.addChild(decor, fall.ice, eventFloor, beacon.floor, propLayer, propMarks, pickups, areas, fxUnder.view, warnings, marks, stillRing, enemies, eventMarks, ghostLayer, beams, rays, fxOver.view, zapLayer, shots, sparkLayer, particles, glitchFx, fall.layer, beacon.light, glowLayer, probes, foeShots, hitboxes);
   const numbers = new Container();
@@ -780,7 +792,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       // A charge and a lance warn with their line; a blink, like a blast, with the circle where it lands. A Core's laser
       // and closing ring (Nov plan B4) draw their own.
       if (isCoreWarning(wv)) {
-        drawCoreWarning(warnings, wv, k, pulse, opts.reduced ? 0 : clock);
+        drawCoreWarning(warnings, wv, k, pulse, opts.reduced ? 0 : clock, pal);
         // Lote 1.1: a replica is the Núcleo's own sprite, faint and violet, fading in where it stands.
         if (wv.kind === 'shadows' && sim.boss) {
           const id = enemySprite(sim, sim.boss.index);
@@ -1403,9 +1415,9 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       if (shotPool.list[i]) shotPool.list[i]!.visible = false;
     };
     if (kind === SHOT.harpoon) {
-      // Its magnetic line back to the probe, with beads of light running along it.
+      // Its magnetic line back to the probe, with beads of light running along it (its chain, when weapon-fx.ts draws it).
       const owner = sim.probes[s.owner[i]!];
-      if (owner) {
+      if (owner && !weaponFx.dresses(i)) {
         const ox = lerp(owner.px, owner.x, alpha);
         const oy = lerp(owner.py, owner.y, alpha);
         beams.moveTo(ox, oy).lineTo(x, y).stroke({ width: 1, color: HOLO, alpha: 0.6 });
@@ -1459,6 +1471,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       const ending = s.ttl[i]! < 30 && (opts.reduced || Math.sin(clock * 30) > 0);
       sp.tint = ending ? 0xf3f5ff : HOLO;
       sp.alpha = opts.reduced ? 0.55 : 0.42 + 0.14 * Math.sin(clock * 11 + i);
+      // Its scanlines and its lure's reach (or its projector, cone and scanline from weapon-fx.ts).
+      if (weaponFx.dresses(i)) return true;
       const half = Math.ceil((atlas.defs[view.id]?.h ?? 16) / 2);
       for (let k = 0; k < 3; k++) {
         const ly = Math.round(y - half + ((opts.reduced ? k * 5 : clock * 18 + k * 6) % (half * 2)));
@@ -1910,7 +1924,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         switch (e.t) {
           case 'hit':
             fx.number(e.x, e.y - 8, e.amount, e.crit);
-            if (e.element) fx.burst(e.x, e.y, pal.element[e.element] ?? 0xffffff, 3, 40);
+            // Every hit's spark in its weapon's light, and a gold star on a crit (V2, weapon-fx.ts).
+            weaponFx.hit(e.x, e.y, e.element, e.crit);
             // A jump from another enemy (2026-11-28): its bolt, and a spark on the one it struck. A jump in one tick grows
             // from where it jumped; an arc's bounce does not (its tether already flew it there).
             if (e.fx !== undefined && e.fy !== undefined) zaps.add(e.fx, e.fy, e.x, e.y, zapColor(pal.element, e), clock, !arcAt(e.x, e.y));
@@ -1936,15 +1951,10 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
             fx.burst(e.tx, e.ty, 0xe05cff, 12, 80);
             break;
           case 'blast':
-            // A blast going off (a Core's mine, a volatile elite: the owner, 2026-11-14, «no hay ninguna animación»): a
-            // hot flash, a shockwave out to its reach, and sparks and embers flying.
-            fx.ring(e.x, e.y, 0xffb347, { radius: e.radius * 0.85, life: 0.26, fill: true });
-            fx.ring(e.x, e.y, 0xffffff, { radius: e.radius * 0.4, life: 0.12, fill: true });
-            fx.ring(e.x, e.y, 0xffa23a, { radius: e.radius, life: 0.42 });
-            fx.burst(e.x, e.y, 0xffa23a, 24, 140);
-            fx.burst(e.x, e.y, 0xff4d6d, 14, 180);
-            fx.burst(e.x, e.y, 0xfff1b8, 10, 70);
-            fx.shake(5);
+            // An enemy blast going off (a Core's mine, a volatile elite): flat, as everything of the enemy's (beta 1.2,
+            // V2, foe-fx.ts): one ring in the palette's danger out to its reach and a few square texels. No flash, no
+            // glow, no shake: those are the player's.
+            foeFx.blast(e.x, e.y, e.radius, pal.danger, pal.bad);
             break;
           case 'bossDown':
             // Lote 1.1: the killing blow starts the Núcleo's fall (core-fall.ts); it bursts at `coreBurst`. What was
@@ -2092,6 +2102,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         over: fxOver,
         view: cam ? { x: cam.x, y: cam.y, w: cam.worldW, h: cam.worldH } : undefined,
       });
+      foeFx.frame(dt, fxOver.over);
       fxUnder.end();
       fxOver.end();
       fxMs = performance.now() - fxStart;
@@ -2143,6 +2154,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       fall.setReduced(on);
       beacon.setReduced(on);
       weaponFx.setReduced(on);
+      foeFx.setReduced(on);
     },
     setColorVision(mode) {
       opts.colorVision = mode;
@@ -2157,7 +2169,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       if (!showHitboxes) hitboxes.clear();
     },
     aimShift: () => aimShift,
-    playerFx: () => ({ particles: weaponFx.particles, budget: weaponFx.budget, ms: fxMs }),
+    playerFx: () => ({ particles: weaponFx.particles, budget: weaponFx.budget, ms: fxMs, sheets: weaponFx.sheets, stars: weaponFx.stars, foeRings: foeFx.rings, foeBits: foeFx.bits }),
     destroy() {
       for (const box of chunks.values()) box.destroy({ children: true });
       chunks.clear();
@@ -2166,6 +2178,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       fall.destroy();
       beacon.destroy();
       weaponFx.clear();
+      foeFx.clear();
       fxUnder.destroy();
       fxOver.destroy();
       // Fonts are global to PixiJS: a second run would otherwise warn and keep the old pages (M3a minor 4).
