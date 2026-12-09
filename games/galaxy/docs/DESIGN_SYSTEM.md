@@ -490,9 +490,9 @@ La pantalla del juego en sí (GDD §5, §17.2–17.3). PixiJS v8 solo dibuja la 
     - **Fotosensibilidad:** todo es pequeño y local, sin rellenos ni destellos a pantalla completa.
     - **Movimiento reducido:** rayos rectos y sin rama que se funden sin parpadear, sin microrrayos, y el tinte se apaga poco a poco.
     - **Movimiento reducido:** el rayo es recto, sin rama ni parpadeo, y el aro no gira.
-  - **Pozo gravitatorio:** disco violeta oscuro con tres arcos lila que giran hacia el centro.
-  - **Bombardeo orbital:** retícula roja que late durante el aviso y estallido Solar al acabar; minas y misiles estallan igual.
-  - **Sprites:** misil con estela, esquirla de cristal, fragmento Solar, mina con luz roja que parpadea, disco cian que gira, torreta acero que apunta, y la evolución dorada de cada icono.
+  - **Pozo gravitatorio:** desde la beta 1.2, un núcleo oscuro con su anillo de luz y un disco de acreción en espiral del color del elemento (ver «Lenguaje visual de los ataques»).
+  - **Bombardeo orbital:** durante el aviso, una retícula del jugador en el color del elemento, que gira con marcas en las esquinas y nunca se cierra (hasta la 1.2 era roja, como las de los enemigos). Al acabar, la explosión del jugador. Minas y misiles estallan igual.
+  - **Sprites:** misil con estela y punta blanca, esquirla de cristal, fragmento Solar, mina con luz cian que parpadea, disco cian que gira, torreta acero que apunta, y la evolución dorada de cada icono. Desde la 1.2 ninguno lleva rojo ni naranja, y el señuelo se apaga en blanco frío en vez de en rojo.
 - **Reacciones y estados:**
   - **Reacción:** su nombre (Fredoka 700 de 15 px con contorno oscuro) sube sobre el enemigo y se apaga en 0,9 s, con un destello. El color va por efecto: cadena cian, explosión naranja, rotura hielo, aturdimiento Solar, contagio Terminal y drenaje rojo. Nunca solo color: siempre lleva el nombre. Como mucho 6 a la vez.
   - **Marca de elemento:** una gota de 3 px del color del elemento sobre la cabeza.
@@ -500,6 +500,31 @@ La pantalla del juego en sí (GDD §5, §17.2–17.3). PixiJS v8 solo dibuja la 
   - **Roto:** cuatro grietas hielo alrededor.
   - **Evolución:** un anillo dorado que crece desde la sonda y una lluvia de chispas Solar.
 - **Movimiento reducido:** sin sacudida ni glitch (un tinte fijo marca élites y jefe), mitad de partículas, números y nombres de reacción sin desplazamiento (solo fundido), y lenguas, remolinos y discos quietos. Los láseres no parpadean ni salen disparados, y los saltos son rayos rectos sin rama.
+
+### Lenguaje visual de los ataques
+
+Desde la beta 1.2 (V1), tus ataques y los de los enemigos no se confunden ni de un vistazo. La regla la aprobó el propietario el 2026-12-09 con la demo de la versión 1.2.
+
+| | Tus ataques (y los de tu grupo) | Los de los enemigos |
+|---|---|---|
+| **Color** | Hielo, cian, blanco y oro Solar, teñidos del color del elemento. Lila en la gravedad | Rojo y magenta Nova |
+| **Luz** | Luz que se suma, con el centro blanco | Plana, sin brillo |
+| **Movimiento** | Estelas, chispas y motas | Sin estelas |
+| **Anillos** | Retículas que giran con marcas en las esquinas y nunca se cierran | Anillos que se cierran y parpadean (solo ellos) |
+| **Rojo** | Nunca | Sí |
+| **Naranja** | Solo la quemadura, siempre con el centro blanco | No |
+
+- **Con daltonismo:** un color de elemento que se acerca al de peligro o al de daño se empuja hacia el oro Solar.
+- **Drenaje:** sus estelas siguen en cian, y sus motas de vida van en el color de lo bueno.
+- **Tus compañeros:** la mitad de partículas y el 70 % de la luz. Las tuyas van primero: las suyas solo salen mientras quede más del 40 % del presupuesto, que es de 600 partículas para todos los efectos del jugador.
+- **Movimiento reducido:** la mitad de partículas, estelas más cortas, sin sacudida ni parpadeo, y las retículas no giran.
+- **La explosión del jugador**, compartida por todas tus armas: un destello blanco, el estallido de píxeles en la luz del elemento, un anillo de choque, chispas, un brillo tramado que se apaga y unas brasas. Tiene tres tamaños. Solo la grande sacude, un poco, y nunca hay más de dos grandes a la vez: las demás bajan a medianas.
+- **Las cuatro armas de la 1.2:**
+  - **Pozo gravitatorio y Horizonte de sucesos:** un núcleo oscuro con su anillo de luz y un disco de acreción en espiral, del color del elemento, que traga motas. Sin elemento es lila; la evolución, oro con cuatro brazos y una lente de luz alrededor. Dentro de su alcance el suelo se hunde en una trama oscura, con seis arcos que giran en el borde. Los enemigos atrapados dejan rayas hacia el centro, y al cerrarse colapsa con un destello.
+  - **Estela iónica y Estela de plasma:** una cinta de luz que sale de la sonda, ondula y se apaga por la cola, con chasquidos y motas que suben. La de plasma es crema y oro con un halo magenta, y suelta brasas.
+  - **Mortero de racimo y Mortero de asedio:** un bólido con estela y chispas que vuela en arco hacia una retícula que gira sobre su destino (doble en la evolución). Las bombitas saltan del impacto y brillan antes de estallar. El de asedio estalla en grande.
+  - **Misiles buscadores y Enjambre de misiles:** misiles que serpentean con una estela de fuego y humo. Los del enjambre se parten en micromisiles, cada uno con su estela fina.
+- **Cada arma declara su estilo** en `apps/web/src/arena/stage/weapon-style.ts`: `LOOK_BY_KIND` da el aspecto de cada tipo de arma y `weaponStyleOf` sus colores, su rampa de luz y el tamaño de su explosión. El kit de dibujo está en `player-fx.ts`, las armas en `weapon-fx.ts`, y los texels en `texel-layer.ts`. El resto del arsenal (Lanzallamas, Faro, Rayo continuo, Arco voltaico…) usa el aspecto `plain` y sigue como antes hasta la V2.
 
 ## 8 quinquies. HUD, mejoras, pausa y radio
 
