@@ -186,7 +186,7 @@ function phenomenonEntries(ctx: CodexCtx): CodexEntry[] {
           [g.stats.dash, g.values.dash(D.distance, D.seconds)],
           [g.stats.recharge, t.secs(D.recharge)],
         ]
-      : powerRows(raw, p === 'globular_cluster' ? { count: (v) => [g.stats.orbs, t.num(v)] } : {});
+      : powerRows(raw, p === 'globular_cluster' ? { count: (v) => [g.stats.orbs, t.num(v)] } : p === 'supernova' ? { extra: (v) => [g.stats.extra, g.values.plusPct(v)] } : {});
     if (rules.needs.length) sheet.push([g.stats.needs, rules.needs.join(', ')]);
     if (rules.never.length) sheet.push([g.stats.never, rules.never.join(', ')]);
     const dmgKey = typeof raw['damage'] === 'number' ? 'damage' : typeof raw['strikeDamage'] === 'number' ? 'strikeDamage' : null;
