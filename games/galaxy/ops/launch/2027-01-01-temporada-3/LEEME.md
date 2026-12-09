@@ -327,3 +327,18 @@ El 8/12/2026, hacia las 14:00 de Madrid, con el OK del propietario en la convers
 | 8. Avisos | El del 1/1 (`cea84433…`, desde 2026-12-31T23:00Z, 7 días) y el de Corazones gemelos (`386c27ac…`, desde 2027-01-31T23:00Z, 7 días) |
 
 Después: `season-list` con `season-3` programada, salud `{"ok":true,"db":"up"}` y ningún error en el log del contenedor.
+
+## Laboratorio reforzado (equilibrio 1.2)
+
+El 9/12/2026 el propietario pidió que el laboratorio se notara más (carpeta `2026-12-09-equilibrio-1-2`). El `temporada.json` de esta carpeta lleva el laboratorio `t3-*` con el `per` de cada nodo de estadística multiplicado como en el permanente:
+- daño ×3;
+- vida máxima ×2;
+- daño crítico y área ×2,5;
+- enfriamiento, crítico, duración, velocidad de proyectil y robo de vida ×2;
+- velocidad y recogida ×1,75;
+- blindaje, elemental y experiencia ×1,5;
+- barrera y suerte ×1,25.
+
+Los nodos de pago no cambian, y el resto de la ficha es idéntico a lo programado (v2).
+
+Se aplica con `season-patch season-3`, en el orden del `LEEME.md` de esa carpeta y con el OK del propietario.
