@@ -80,7 +80,9 @@
   .cx-son-skin[data-rarity='epic'] { --rare: #b39dff; }
   .cx-son-skin[data-rarity='legendary'] { --rare: #ffc94a; }
   .cx-son-skin.cx-son-have { background: var(--color-panel-2); }
-  .cx-son-skinart { display: block; inline-size: auto; block-size: 76px; max-inline-size: 100%; object-fit: contain; image-rendering: pixelated; margin-block-end: 2px; }
+  /* Every skin at the one scale of the probes (1.2, P1), never stretched: a drawing (24 art px) and its silhouette (one
+     outline pixel wider on each side, 26) centred in the same box, so both stay crisp and line up. */
+  .cx-son-skinart { display: block; inline-size: 78px; block-size: 78px; max-inline-size: 100%; object-fit: none; image-rendering: pixelated; margin-block-end: 2px; }
   .cx-son-skin b { font-weight: 600; font-size: 13.5px; line-height: 1.2; overflow-wrap: anywhere; }
   .cx-son-skin:not(.cx-son-have) b { color: var(--color-ink-mute); }
   .cx-son-skin small { color: var(--color-ink-mute); font-size: 12px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

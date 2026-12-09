@@ -27,6 +27,14 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     ],
   },
   {
+    id: 'v1-2-reto',
+    version: '1.2',
+    date: '2026-12-09',
+    title: 'Cada sector, un reto',
+    summary: 'Más reto según tu nivel, un laboratorio que se nota y armas con efectos nuevos',
+    items: [{ kind: 'arreglo', text: 'En el Códice todas las sondas se ven a la misma escala, y su ficha muestra tu skin equipada' }],
+  },
+  {
     id: 'v1-1-invierno',
     version: '1.1',
     date: '2026-12-08',

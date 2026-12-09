@@ -5,6 +5,7 @@ import { WEAPON_FRAMES, weaponArtUrl } from '../../hangar/weapons';
 import type { ArsenalKind } from '../arsenal-model';
 import type { CodexArt } from '../model';
 import { type Ctx, fit, fitScale, frameAt, glow, px, ring, rng } from './draw';
+import { probeScale } from './probe-scale';
 
 // The heroes of the Arsenal and the Sondas (1.1, C2; approved demo D0): a weapon's painted scene from the hangar (or its
 // icon, big, in the glow of its kind) over a field of slow rings; a probe flying through the stars and turning through
@@ -87,8 +88,9 @@ function paintProbe(x: Ctx, w: number, h: number, t: number, sprite: string): vo
   const [ox, oy] = travel(t, 70 * s);
   stars(x, w, h, ox, oy, s);
   glow(x, sx, sy, Math.min(h, 200), '#bfe3ff', 0.2);
-  // Turned on a diagonal it is taller than flying flat, its flame behind it: room for about 28 art pixels of height.
-  const sc = Math.max(1, Math.min(7, Math.floor((h * 0.7) / 28), fitScale(sprite, w * 0.28, h * 0.5)));
+  // Turned on a diagonal it is taller than flying flat, its flame behind it: room for about 28 art pixels of height. One
+  // scale for every probe and skin (1.2, P1), so the smallest drawings are not the biggest heroes.
+  const sc = Math.max(1, Math.min(7, Math.floor((h * 0.7) / 28), probeScale(w * 0.28, h * 0.5)));
   // The thruster's flame, behind it, flickering.
   const back = probeNozzle(sprite) * sc;
   const flame = ['#ffffff', '#ffc94a', '#ff9a3c', '#ff6b7a'];

@@ -7,6 +7,7 @@ import type { CodexArt } from '../model';
 import { GalaxyCards, SceneCanvas } from './art-galaxias';
 import { DOT, brailleCells, noiseCells } from './braille';
 import { fitScale, frameAt } from './draw';
+import { probeScale } from './probe-scale';
 import { onTick, useInView } from './ticker';
 
 // A record's art on its card, its row and its related tile (1.1, C1; approved demo D0): its sprite animated at a whole
@@ -98,8 +99,10 @@ export function Art({ art, locked, scale, tone, className = '' }: { art: CodexAr
   else {
     const big = art.kind === 'sector' ? false : (spriteDef(art.sprite)?.h ?? 0) > 30;
     const sprite = art.sprite;
-    // A weapon's 12 px icon stays at ×2 of the box (C2): bigger, its pixels would read as blocks.
-    const k = art.kind === 'sector' ? fitScale(sprite, 30, 26) : art.kind === 'weapon' ? fitScale(sprite, 28, 24) : fitScale(sprite, 56, big ? 42 : 36);
+    // A weapon's 12 px icon stays at ×2 of the box (C2): bigger, its pixels would read as blocks. Every probe and skin
+    // shares one scale (1.2, P1), or the smallest drawings would come out twice as big as the rest.
+    const k =
+      art.kind === 'sector' ? fitScale(sprite, 30, 26) : art.kind === 'weapon' ? fitScale(sprite, 28, 24) : art.kind === 'probe' ? probeScale(56, 36) : fitScale(sprite, 56, big ? 42 : 36);
     const s = k * scale;
     inner = locked ? (
       <img className="cx-art-sprite" alt="" draggable={false} src={spriteSilhouetteUrl(sprite, s)} />
