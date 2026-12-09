@@ -66,6 +66,8 @@ export const galaxiesText = {
     effect: 'En la reliquia',
     pull: 'Atrae durante',
     blast: 'Radio del estallido',
+    extra: 'Cada supernova más',
+    maxRadius: 'Radio máximo',
     trait: 'Rasgo',
     galaxies: 'Galaxias',
     type: 'Tipo',

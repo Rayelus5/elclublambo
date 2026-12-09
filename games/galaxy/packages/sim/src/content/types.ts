@@ -436,7 +436,12 @@ export interface FamilyTuning {
 }
 
 export interface PhenomenonTuning {
-  supernova: { cooldown: number; damage: number; radius: number };
+  /**
+   * Beta 1.2 (SIM 1.27.0): with `extra`, all of a probe's supernovas share one clock: the strongest blasts, each other
+   * copy adding `extra` × its power (without it, each on its own clock, as before). `maxRadius`: the top of its reach
+   * after every scale (none without it).
+   */
+  supernova: { cooldown: number; damage: number; radius: number; extra?: number; maxRadius?: number };
   satellite_galaxy: { cooldown: number; damage: number; range: number; speed: number };
   globular_cluster: { count: number; damage: number; radius: number; speed: number; interval: number };
   /**
