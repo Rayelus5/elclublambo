@@ -1019,7 +1019,7 @@
         "kind": "stat",
         "stat": "damage"
       },
-      "per": 0.01,
+      "per": 0.03,
       "max": 3,
       "requires": null,
       "cost": {
@@ -1038,7 +1038,7 @@
         "kind": "stat",
         "stat": "cooldown"
       },
-      "per": 0.005,
+      "per": 0.01,
       "max": 3,
       "requires": "t3-assault",
       "cost": {
@@ -1057,7 +1057,7 @@
         "kind": "stat",
         "stat": "area"
       },
-      "per": 0.01,
+      "per": 0.025,
       "max": 3,
       "requires": "t3-assault",
       "cost": {
@@ -1076,7 +1076,7 @@
         "kind": "stat",
         "stat": "critDamage"
       },
-      "per": 0.015,
+      "per": 0.0375,
       "max": 3,
       "requires": "t3-rapid",
       "cost": {
@@ -1095,7 +1095,7 @@
         "kind": "stat",
         "stat": "speed"
       },
-      "per": 0.006,
+      "per": 0.0105,
       "max": 3,
       "requires": "t3-sweep",
       "cost": {
@@ -1114,7 +1114,7 @@
         "kind": "stat",
         "stat": "velocity"
       },
-      "per": 0.012,
+      "per": 0.024,
       "max": 3,
       "requires": "t3-rapid",
       "cost": {
@@ -1133,7 +1133,7 @@
         "kind": "stat",
         "stat": "crit"
       },
-      "per": 0.005,
+      "per": 0.01,
       "max": 3,
       "requires": "t3-sweep",
       "cost": {
@@ -1152,7 +1152,7 @@
         "kind": "stat",
         "stat": "damage"
       },
-      "per": 0.008,
+      "per": 0.024,
       "max": 3,
       "requires": "t3-hunter",
       "cost": {
@@ -1171,7 +1171,7 @@
         "kind": "stat",
         "stat": "cooldown"
       },
-      "per": 0.004,
+      "per": 0.008,
       "max": 3,
       "requires": "t3-frenzy",
       "cost": {
@@ -1190,7 +1190,7 @@
         "kind": "stat",
         "stat": "duration"
       },
-      "per": 0.01,
+      "per": 0.02,
       "max": 3,
       "requires": "t3-volley",
       "cost": {
@@ -1209,7 +1209,7 @@
         "kind": "stat",
         "stat": "critDamage"
       },
-      "per": 0.012,
+      "per": 0.03,
       "max": 3,
       "requires": "t3-spark",
       "cost": {
@@ -1228,7 +1228,7 @@
         "kind": "stat",
         "stat": "area"
       },
-      "per": 0.008,
+      "per": 0.02,
       "max": 3,
       "requires": "t3-predator",
       "cost": {
@@ -1247,7 +1247,7 @@
         "kind": "stat",
         "stat": "armor"
       },
-      "per": 0.008,
+      "per": 0.012,
       "max": 3,
       "requires": null,
       "cost": {
@@ -1266,7 +1266,7 @@
         "kind": "stat",
         "stat": "maxHp"
       },
-      "per": 0.006,
+      "per": 0.012,
       "max": 3,
       "requires": "t3-shell",
       "cost": {
@@ -1285,7 +1285,7 @@
         "kind": "stat",
         "stat": "maxHp"
       },
-      "per": 0.01,
+      "per": 0.02,
       "max": 3,
       "requires": "t3-shell",
       "cost": {
@@ -1304,7 +1304,7 @@
         "kind": "stat",
         "stat": "barrier"
       },
-      "per": 0.006,
+      "per": 0.0075,
       "max": 3,
       "requires": "t3-pulse",
       "cost": {
@@ -1323,7 +1323,7 @@
         "kind": "stat",
         "stat": "maxHp"
       },
-      "per": 0.008,
+      "per": 0.016,
       "max": 3,
       "requires": "t3-wall",
       "cost": {
@@ -1342,7 +1342,7 @@
         "kind": "stat",
         "stat": "lifesteal"
       },
-      "per": 0.002,
+      "per": 0.004,
       "max": 3,
       "requires": "t3-pulse",
       "cost": {
@@ -1361,7 +1361,7 @@
         "kind": "stat",
         "stat": "armor"
       },
-      "per": 0.006,
+      "per": 0.009,
       "max": 3,
       "requires": "t3-wall",
       "cost": {
@@ -1380,7 +1380,7 @@
         "kind": "stat",
         "stat": "elemental"
       },
-      "per": 0.01,
+      "per": 0.015,
       "max": 3,
       "requires": "t3-reflex",
       "cost": {
@@ -1399,7 +1399,7 @@
         "kind": "stat",
         "stat": "armor"
       },
-      "per": 0.005,
+      "per": 0.0075,
       "max": 3,
       "requires": "t3-vigor",
       "cost": {
@@ -1418,7 +1418,7 @@
         "kind": "stat",
         "stat": "barrier"
       },
-      "per": 0.005,
+      "per": 0.00625,
       "max": 3,
       "requires": "t3-bastion",
       "cost": {
@@ -1437,7 +1437,7 @@
         "kind": "stat",
         "stat": "luck"
       },
-      "per": 0.01,
+      "per": 0.0125,
       "max": 3,
       "requires": "t3-leech",
       "cost": {
@@ -1456,7 +1456,7 @@
         "kind": "stat",
         "stat": "maxHp"
       },
-      "per": 0.006,
+      "per": 0.012,
       "max": 3,
       "requires": "t3-endure",
       "cost": {
@@ -1494,7 +1494,7 @@
         "kind": "stat",
         "stat": "pickup"
       },
-      "per": 0.015,
+      "per": 0.02625,
       "max": 3,
       "requires": "t3-harvest",
       "cost": {
@@ -1551,7 +1551,7 @@
         "kind": "stat",
         "stat": "xp"
       },
-      "per": 0.01,
+      "per": 0.015,
       "max": 3,
       "requires": "t3-gather",
       "cost": {
@@ -1570,7 +1570,7 @@
         "kind": "stat",
         "stat": "luck"
       },
-      "per": 0.008,
+      "per": 0.01,
       "max": 3,
       "requires": "t3-coins",
       "cost": {
@@ -1608,7 +1608,7 @@
         "kind": "stat",
         "stat": "pickup"
       },
-      "per": 0.012,
+      "per": 0.021,
       "max": 3,
       "requires": "t3-salvage",
       "cost": {
@@ -1627,7 +1627,7 @@
         "kind": "stat",
         "stat": "xp"
       },
-      "per": 0.008,
+      "per": 0.012,
       "max": 3,
       "requires": "t3-wisdom",
       "cost": {
