@@ -7,6 +7,13 @@ import { mount, pixels } from './arena-boot';
 // What the player's weapons' browser tests share (arena-armas.browser.test.ts for V1, arena-armas-2.browser.test.ts for
 // V2 of beta 1.2; split so CI's shards share the slow software WebGL): a run with only the weapons under test and fauna
 // placed around the probe, played a frame per tick on a real stage, its screenshots (VITE_ARENA_SHOTS=1) and pixels.
+//
+// Software WebGL (SwiftShader) fills every pixel on the CPU, in the GPU process, behind the test's back: a frame at
+// 1600 × 900 costs it about a tenth of a second, and the frames queue up until something waits for them (a screenshot,
+// reading pixels, destroying the stage). A decoy's scene played 170 frames at full size after its first look, and its
+// teardown then waited 22 s here and over a minute on CI. So a run plays small (320 × 180) and only the frames looked at
+// (`look`, `shoot`) are drawn at full size; the next `play` goes back to small. The player's effects are drawn in world
+// texels, so they do the same work at either size.
 
 let current: Stage | null = null;
 /** Destroys the stage a test made (its afterEach). */
@@ -16,11 +23,21 @@ export function destroyStage(): void {
   document.body.innerHTML = '';
   vi.restoreAllMocks();
 }
+/**
+ * On CI (its shared runners, where wall-clock times swing with the neighbours): the frame-time bars are logged, not
+ * asserted. vitest.config.ts hands CI's flag to the page as VITE_CI.
+ */
+export const ON_CI = !!import.meta.env['VITE_CI'];
+
 /** A stage on `canvas` the next destroyStage cleans up. */
 export async function stageOn(canvas: HTMLCanvasElement, opts: { reduced?: boolean } = {}): Promise<Stage> {
   current = await createStage(canvas, DEFAULT_CONTENT, { reduced: !!opts.reduced, vision: 0, probe: 0, seed: '20261209', preserve: true });
   return current;
 }
+
+/** The size a run plays at between its looks. */
+const SMALL_W = 320;
+const SMALL_H = 180;
 
 export const MITE = DEFAULT_CONTENT.enemies.find((e) => e.id === 'mite')!;
 export const SHOTS = !!import.meta.env['VITE_ARENA_SHOTS'];
@@ -62,11 +79,13 @@ export interface Run {
   sim: Sim;
   stage: Stage;
   canvas: HTMLCanvasElement;
-  /** Plays `n` ticks, a frame each (warming up small, cheap in software WebGL). */
+  /** Plays `n` ticks, a frame each, small (cheap in software WebGL). */
   play(n: number, move?: boolean): void;
   /** Plays until `until` holds (at most `max` ticks); whether it did. */
   playUntil(until: () => boolean, max: number, move?: boolean): boolean;
-  /** The final frames at full size, and a screenshot named `name`. */
+  /** Plays `n` ticks (2 by default) at full size, to read its pixels; the next `play` goes back to small. */
+  look(n?: number, move?: boolean): void;
+  /** With VITE_ARENA_SHOTS=1, a screenshot named `name` at full size (looking first if the last frame was small). */
   shoot(name: string, move?: boolean): Promise<void>;
   /** The most particles the player's effects had in any frame so far. */
   peak: number;
@@ -78,7 +97,15 @@ export async function run(sim: Sim, w: number, h: number, opts: { reduced?: bool
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   const canvas = await mount(w, h);
   const s = await stageOn(canvas, opts);
-  s.resize(320, 180);
+  s.resize(SMALL_W, SMALL_H);
+  let big = false;
+  const frame = (move: boolean) => {
+    step(sim, drive(sim, r.ticks++, move));
+    s.feed(sim.events, sim.tick);
+    now += 1000 / 60;
+    s.render(sim, 1);
+    r.peak = Math.max(r.peak, s.playerFx().particles);
+  };
   const r: Run = {
     sim,
     stage: s,
@@ -86,13 +113,11 @@ export async function run(sim: Sim, w: number, h: number, opts: { reduced?: bool
     peak: 0,
     ticks: 0,
     play(n, move = false) {
-      for (let k = 0; k < n; k++) {
-        step(sim, drive(sim, r.ticks++, move));
-        s.feed(sim.events, sim.tick);
-        now += 1000 / 60;
-        s.render(sim, 1);
-        r.peak = Math.max(r.peak, s.playerFx().particles);
+      if (big) {
+        s.resize(SMALL_W, SMALL_H);
+        big = false;
       }
+      for (let k = 0; k < n; k++) frame(move);
     },
     playUntil(until, max, move = false) {
       for (let k = 0; k < max; k++) {
@@ -101,10 +126,17 @@ export async function run(sim: Sim, w: number, h: number, opts: { reduced?: bool
       }
       return until();
     },
+    look(n = 2, move = false) {
+      if (!big) {
+        s.resize(w, h);
+        big = true;
+      }
+      for (let k = 0; k < n; k++) frame(move);
+    },
     async shoot(name, move = false) {
-      s.resize(w, h);
-      r.play(2, move);
-      if (SHOTS) await page.screenshot({ path: `__shots__/armas-${name}-${w}.png`, element: canvas });
+      if (!SHOTS) return;
+      if (!big) r.look(2, move);
+      await page.screenshot({ path: `__shots__/armas-${name}-${w}.png`, element: canvas });
     },
   };
   return r;
@@ -143,20 +175,22 @@ export const aliveShot = (sim: Sim, kind: number) => {
 };
 
 /**
- * The worst case: four probes, each with its own `loadouts[k]`, and a lot of fauna, all on screen at 960×540 for 240
- * ticks. The player's effects' median and 90th-percentile time per frame (after the first second) and their peak.
+ * The worst case: four probes, each with its own `loadouts[k]`, and a lot of fauna, all on screen (the world 960×540
+ * shows) for 180 ticks. The player's effects' median and 90th-percentile time per frame (after the first second) and
+ * their peak; the caller asserts the time only off CI (`ON_CI`).
  */
 export async function stress(loadouts: readonly (readonly { id: string; level: number }[])[], name: string): Promise<{ median: number; p90: number; peak: number; budget: number }> {
   const sim = arena(loadouts[0]!, [...ringOf(30, 160, 0), ...ringOf(30, 90, 0), ...ringOf(20, 220, 0)], loadouts.length);
   sim.probes.forEach((p, k) => {
     p.weapons = (loadouts[k] ?? loadouts[0]!).map((w) => ({ id: w.id, level: w.level, t: 0 }));
   });
+  // 480 × 270 shows the world 960 × 540 does (zoom 1 instead of 2) at a quarter of the pixels to fill in software.
   const canvas = await mount(960, 540);
   const stage = await stageOn(canvas);
-  stage.resize(960, 540);
+  stage.resize(480, 270);
   const ms: number[] = [];
   let peak = 0;
-  for (let t = 0; t < 240; t++) {
+  for (let t = 0; t < 180; t++) {
     step(sim, drive(sim, t, true));
     stage.feed(sim.events, sim.tick);
     stage.render(sim, 1);
@@ -164,10 +198,18 @@ export async function stress(loadouts: readonly (readonly { id: string; level: n
     peak = Math.max(peak, fx.particles);
     if (t >= 60) ms.push(fx.ms);
   }
-  if (SHOTS) await page.screenshot({ path: `__shots__/armas-${name}-960.png`, element: canvas });
+  if (SHOTS) {
+    stage.resize(960, 540);
+    for (let t = 180; t < 182; t++) {
+      step(sim, drive(sim, t, true));
+      stage.feed(sim.events, sim.tick);
+      stage.render(sim, 1);
+    }
+    await page.screenshot({ path: `__shots__/armas-${name}-960.png`, element: canvas });
+  }
   ms.sort((a, b) => a - b);
   const median = ms[Math.floor(ms.length / 2)]!;
   const p90 = ms[Math.floor(ms.length * 0.9)]!;
-  console.info(`armas (${name}): efectos del jugador ${median.toFixed(2)} ms de mediana, ${p90.toFixed(2)} ms en el 90 %, ${peak} partículas como mucho`);
+  console.info(`armas (${name}): efectos del jugador ${median.toFixed(2)} ms de mediana, ${p90.toFixed(2)} ms en el 90 %, ${peak} partículas como mucho${ON_CI ? ' (CI: el tiempo solo se anota)' : ''}`);
   return { median, p90, peak, budget: stage.playerFx().budget };
 }
