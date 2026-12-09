@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { createPlayerFx, disc, glowLevel, heat, MATE, MINE, type Raster, reticle, ring, track } from '../src/arena/stage/player-fx';
+import { createPlayerFx, disc, glowLevel, heat, MATE, MINE, type Raster, reticle, ring, STAR_GOLD, streak, track } from '../src/arena/stage/player-fx';
 import { colorFamily, tonesOf } from '../src/arena/stage/weapon-style';
 
 // Beta 1.2, V1: the kit of the player's effects (player-fx.ts). One budget for every player effect with your own probe
@@ -230,5 +230,68 @@ describe('los trazos en texels', () => {
     tr.push(15, 0, 0.8);
     expect(tr.points(0.8).every((p) => p.u <= 1)).toBe(true);
     expect(tr.points(0.8).length).toBeLessThan(5);
+  });
+});
+
+describe('la chispa de cada golpe y la estrella de un crítico (V2)', () => {
+  test('cada golpe enciende una chispa breve; un crítico, además, su estrella dorada que sube y se va', () => {
+    const fx = createPlayerFx({ budget: 100, seed: 4 });
+    fx.hit(10, 10, 0x6fe3ff, false, MINE);
+    expect(fx.sheets).toBe(1);
+    expect(fx.stars).toBe(0);
+    fx.hit(40, 10, 0x6fe3ff, true, MINE);
+    expect(fx.sheets).toBe(2);
+    expect(fx.stars).toBe(1);
+    fx.update(0.05);
+    const r = recorder();
+    fx.draw(r);
+    // The star: gold, over the spark, above where it was hit.
+    const gold = r.matter.filter((p) => p.c === STAR_GOLD);
+    expect(gold.length).toBeGreaterThan(3);
+    expect(Math.max(...gold.map((p) => p.y))).toBeLessThanOrEqual(10);
+    expect(r.light.length).toBeGreaterThan(0);
+    // Both pass within the second, and nothing is left.
+    for (let k = 0; k < 30; k++) fx.update(1 / 30);
+    expect(fx.sheets).toBe(0);
+    expect(fx.stars).toBe(0);
+  });
+
+  test('nunca más de 64 chispas ni 12 estrellas a la vez, ni cuentan en el presupuesto de partículas', () => {
+    const fx = createPlayerFx({ budget: 50, seed: 4 });
+    for (let k = 0; k < 200; k++) fx.hit(k, 0, 0xffffff, true, MINE);
+    expect(fx.sheets).toBe(64);
+    expect(fx.stars).toBe(12);
+    expect(fx.count).toBe(0);
+  });
+
+  test('una estela de luz: su cabeza blanca entera y su cola más tenue', () => {
+    const r = recorder();
+    streak(r.add, 0, 0, 0, 12, [0xffffff, 0x6fe3ff], 1);
+    const head = r.light.filter((p) => p.x === 0);
+    const tail = r.light.filter((p) => p.x <= -9);
+    expect(head.some((p) => p.c === 0xffffff && p.a === 1)).toBe(true);
+    expect(tail.length).toBeGreaterThan(0);
+    expect(Math.max(...tail.map((p) => p.a))).toBeLessThan(1);
+    expect(colorFamily(head[0]!.c)).toBe('other');
+  });
+
+  test('una mota de vida vuela hasta su sonda y allí se abre en un anillo', () => {
+    const fx = createPlayerFx({ budget: 100, seed: 4 });
+    const to = { x: 80, y: 0 };
+    fx.home(0, 0, to, 0x6bff9a, MINE);
+    expect(fx.count).toBe(1);
+    // It arrives well before its life runs out, and its ring opens there.
+    let t = 0;
+    while (fx.count > 0 && t < 1.2) {
+      fx.update(1 / 60);
+      t += 1 / 60;
+    }
+    expect(fx.count).toBe(0);
+    expect(t).toBeLessThan(1.2);
+    fx.update(0.05);
+    const r = recorder();
+    fx.draw(r);
+    expect(r.light.length).toBeGreaterThan(4);
+    for (const p of r.light) expect(Math.hypot(p.x - to.x, p.y - to.y)).toBeLessThan(13);
   });
 });

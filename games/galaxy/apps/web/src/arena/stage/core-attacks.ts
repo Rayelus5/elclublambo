@@ -1,12 +1,15 @@
 import { activeBeams, type Sim } from '@galaxy/sim';
 import type { Graphics } from 'pixi.js';
+import type { StagePalette } from './palette';
 import type { Warning } from './warnings';
 
 // The Cores' attacks of the November plan (B4), drawn apart from the stage so it only calls in: the warnings of a
 // laser (its line, like a lance's, and the fan it will sweep) and of a closing ring (the ring and its way out), and the
 // laser itself while it burns. Every attack shows before it hurts (GDD §17.3). Lote 1.1 (SIM 1.23.0): a gravity pulse's
 // well, a cross's arms and the way they turn, the replicas' fans (their ghosts are sprites, stage.ts) and a rain's
-// targets, and every beam of a cross.
+// targets, and every beam of a cross. Beta 1.2 (V2, «Lenguaje visual de los ataques»; the demo's lenguaje.js): the
+// gravity pulse's well is flat Static like every enemy warning, in the palette's danger (its spokes in its bad): no more
+// blue-violet, which read as the player's gravity.
 
 const STEP_RAD = (Math.PI * 2) / 4096;
 const STATIC = 0xff4d6d;
@@ -14,8 +17,6 @@ const NOVA = 0xff6b7a;
 const INK = 0xf3f5ff;
 /** The replicas' violet, the colour of a blink (DESIGN_SYSTEM §8 quater). */
 const ECHO = 0xb39dff;
-/** A gravity pulse's deep blue. */
-const WELL = 0x6f7bff;
 
 const CORE_KINDS = new Set<Warning['kind']>(['laser', 'closing', 'gravity', 'cross', 'shadows', 'rain']);
 
@@ -42,9 +43,9 @@ function lance(g: Graphics, x: number, y: number, a: number, length: number, k: 
  * One warning of a Core's attack at progress `k` (0–1); `pulse` is the stage's warning pulse and `spin` the clock in
  * seconds that turns what turns (0 with reduced motion: it stands still).
  */
-export function drawCoreWarning(g: Graphics, w: Warning, k: number, pulse: number, spin = 0): void {
+export function drawCoreWarning(g: Graphics, w: Warning, k: number, pulse: number, spin = 0, pal?: Pick<StagePalette, 'danger' | 'bad'>): void {
   const a = w.angle * STEP_RAD;
-  if (w.kind === 'gravity') return drawWell(g, w, k, spin);
+  if (w.kind === 'gravity') return drawWell(g, w, k, spin, pal?.danger ?? STATIC, pal?.bad ?? NOVA);
   if (w.kind === 'cross') return drawCross(g, w, k, pulse);
   if (w.kind === 'shadows') return drawShadows(g, w, k, pulse);
   if (w.kind === 'rain') return drawRain(g, w, k, spin);
@@ -87,38 +88,28 @@ export function drawCoreWarning(g: Graphics, w: Warning, k: number, pulse: numbe
 }
 
 /**
- * A gravity pulse: its reach, rings that slide in towards the Núcleo (slowly while it gathers, fast once it pulls; `arc`
- * is the ticks it gathers), and at the end the `count` spokes of the ring of bullets it will let go.
+ * A gravity pulse, flat like every enemy warning: its reach (a faint fill and its ring, thicker once it pulls), three
+ * rings that close in towards the Núcleo (slowly while it gathers, fast once it pulls; `arc` is the ticks it gathers),
+ * and at the end the `count` spokes of the ring of bullets it will let go, in `bad`. No arms, no glow: `danger` only.
  */
-function drawWell(g: Graphics, w: Warning, k: number, spin: number): void {
+function drawWell(g: Graphics, w: Warning, k: number, spin: number, danger: number, bad: number): void {
   const gather = w.total > 0 ? Math.min(1, w.arc / w.total) : 0;
   const pulling = k >= gather;
-  g.circle(w.x, w.y, w.radius).fill({ color: WELL, alpha: pulling ? 0.1 : 0.05 });
-  g.circle(w.x, w.y, w.radius).stroke({ width: pulling ? 2.5 : 1.5, color: WELL, alpha: 0.85 });
+  g.circle(w.x, w.y, w.radius).fill({ color: danger, alpha: pulling ? 0.08 : 0.04 });
+  g.circle(w.x, w.y, w.radius).stroke({ width: pulling ? 2 : 1, color: danger, alpha: 1 });
   const speed = pulling ? 0.9 : 0.25;
   for (let j = 0; j < 3; j++) {
     const f = 1 - ((spin * speed + j / 3) % 1);
-    g.circle(w.x, w.y, w.radius * f).stroke({ width: 1.5, color: WELL, alpha: 0.2 + 0.5 * (1 - f) });
-  }
-  // Three arms that wind in, turning.
-  for (let j = 0; j < 3; j++) {
-    const a0 = spin * (pulling ? 2.4 : 0.8) + (j * Math.PI * 2) / 3;
-    g.moveTo(w.x + Math.cos(a0) * w.radius, w.y + Math.sin(a0) * w.radius);
-    for (let q = 1; q <= 24; q++) {
-      const r = w.radius * (1 - q / 26);
-      const aq = a0 + q * 0.11;
-      g.lineTo(w.x + Math.cos(aq) * r, w.y + Math.sin(aq) * r);
-    }
-    g.stroke({ width: 2, color: WELL, alpha: pulling ? 0.6 : 0.3 });
+    g.circle(w.x, w.y, w.radius * f).stroke({ width: 1, color: danger, alpha: 0.3 + 0.6 * (1 - f) });
   }
   // The ring it lets go: its spokes grow over the last third.
   const ring = Math.max(0, (k - 0.66) / 0.34);
   if (ring > 0 && w.count > 0) {
     for (let j = 0; j < w.count; j++) {
       const aj = (j * Math.PI * 2) / w.count;
-      g.moveTo(w.x + Math.cos(aj) * 14, w.y + Math.sin(aj) * 14)
-        .lineTo(w.x + Math.cos(aj) * (14 + 26 * ring), w.y + Math.sin(aj) * (14 + 26 * ring))
-        .stroke({ width: 2, color: NOVA, alpha: 0.4 + 0.5 * ring });
+      g.moveTo(w.x + Math.cos(aj) * 16, w.y + Math.sin(aj) * 16)
+        .lineTo(w.x + Math.cos(aj) * (16 + 24 * ring), w.y + Math.sin(aj) * (16 + 24 * ring))
+        .stroke({ width: 1, color: bad, alpha: 0.5 + 0.5 * ring });
     }
   }
 }

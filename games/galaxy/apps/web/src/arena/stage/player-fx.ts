@@ -1,4 +1,4 @@
-import { FX_ART } from '../sprites/fx-art';
+import { SPRITES } from '../sprites';
 import { BAYER } from './atlas';
 import { Lru } from './lru';
 import type { BlastSize, Ramp, Tones } from './weapon-style';
@@ -16,6 +16,8 @@ import { mixColor } from './zaps';
 // - **One budget:** every player effect's particles share it, your own probe first: a teammate's only spawn while less
 //   than MATE_SHARE of it is in use, at half the particles (MATE.density) and 70 % of the light (MATE.alpha).
 // - **Reduced motion:** half the particles and half the rate, no shake, no flicker, reticles stop turning.
+// - **A teammate's look is lighter** (V2): fewer texels, not only fewer particles; their wells, ribbons, reticles and
+//   blasts leave out their widest soft light (weapon-fx.ts), so four probes stay within the frame.
 // - **The shared blast** (`blast`): a white-hot flash, the pixel blast in the element's light, a shock ring, sparks, a
 //   dithered afterglow and embers, in three sizes. Only the big one shakes, a little, and never more than two at once.
 
@@ -658,6 +660,8 @@ export interface ReticleOptions {
   /** It opens from 70 % to full size as it appears (0–1). */
   open?: number;
   reduced?: boolean;
+  /** A teammate's: without its soft glow (fewer texels, the same mark). */
+  lite?: boolean;
 }
 
 /**
@@ -674,7 +678,7 @@ export function reticle(b: Brush, x: number, y: number, r: number, t: number, o:
   const spin = o.reduced ? 0 : (o.spin ?? 1.4);
   const R = r * (0.7 + 0.3 * open);
   const a = t * spin + Math.PI / 4;
-  glow(b, x, y, R * 0.95, color, 0.16 * alpha);
+  if (!o.lite) glow(b, x, y, R * 0.95, color, 0.16 * alpha);
   const leg = Math.max(2, R * 0.42);
   for (let q = 0; q < 4; q++) {
     const ca = a + (q * Math.PI) / 2;
@@ -708,52 +712,147 @@ export function reticle(b: Brush, x: number, y: number, r: number, t: number, o:
   }
 }
 
-// ---- The pixel blast (art/fx/paint-fx.lua's fx-boom), drawn as matter on the texels ----
+// ---- The light sheets (art/fx/paint-fx.lua's fx-*: the blast, the spark, the flare, the muzzle), on the texels ----
 
-interface BoomFrame {
+interface SheetFrame {
   /** Flat [dx, dy, colour, …] of its texels from its anchor; `tint` marks the body (tinted), not the white heart. */
   at: Int32Array;
   tint: Uint8Array;
 }
-const boomFrames: BoomFrame[] = (() => {
-  const body = FX_ART['fx-boom'];
-  const heart = FX_ART['fx-boom-core'];
-  if (!body || !heart) return [];
-  return body.frames.map((rows, f) => {
-    const at: number[] = [];
-    const tint: number[] = [];
-    for (const [def, grid, tinted] of [
-      [body, rows, 1],
-      [heart, heart.frames[f] ?? [], 0],
-    ] as const) {
-      grid.forEach((row, y) => {
-        for (let x = 0; x < row.length; x++) {
-          const c = def.palette[row[x]!];
-          if (!c) continue;
-          at.push(x - Math.floor(def.w * def.anchor[0]), y - Math.floor(def.h * def.anchor[1]), Number.parseInt(c.slice(1), 16));
-          tint.push(tinted);
+/**
+ * A sprite the kit stamps on the texels: the light sheets (fx-boom, fx-spark, fx-flare, fx-muzzle, each a greyscale body
+ * and its `-core`, the white heart) and any other sprite whole (a lance's or a disc's afterimage, tinted).
+ */
+export type SheetName = string;
+const sheets = new Map<SheetName, SheetFrame[]>();
+function sheetOf(name: SheetName): SheetFrame[] {
+  let out = sheets.get(name);
+  if (out) return out;
+  const body = SPRITES[name];
+  const heart = SPRITES[`${name}-core`];
+  out = !body
+    ? []
+    : body.frames.map((rows, f) => {
+        const at: number[] = [];
+        const tint: number[] = [];
+        for (const [def, grid, tinted] of [
+          [body, rows, 1],
+          ...(heart ? ([[heart, heart.frames[f] ?? [], 0]] as const) : []),
+        ] as const) {
+          grid.forEach((row, y) => {
+            for (let x = 0; x < row.length; x++) {
+              const c = def.palette[row[x]!];
+              if (!c) continue;
+              at.push(x - Math.floor(def.w * def.anchor[0]), y - Math.floor(def.h * def.anchor[1]), Number.parseInt(c.slice(1), 16));
+              tint.push(tinted);
+            }
+          });
         }
+        return { at: Int32Array.from(at), tint: Uint8Array.from(tint) };
       });
-    }
-    return { at: Int32Array.from(at), tint: Uint8Array.from(tint) };
-  });
-})();
+  sheets.set(name, out);
+  return out;
+}
+/** How many frames a sheet has. */
+export const sheetFrames = (name: SheetName) => sheetOf(name).length;
 /** `c` multiplied by `tint` (Pixi's tint: white takes it, greys darken it). */
 const multiply = (c: number, tint: number) =>
   ((((c >> 16) & 255) * ((tint >> 16) & 255)) / 255) << 16 | ((((c >> 8) & 255) * ((tint >> 8) & 255)) / 255) << 8 | (((c & 255) * (tint & 255)) / 255);
 
-/** Frame `f` of the pixel blast at (x, y), `scale` texels a pixel, its body tinted. Matter (`b` the over brush). */
-export function boomAt(b: Brush, f: number, x: number, y: number, scale: number, tint: number, alpha: number): void {
-  const fr = boomFrames[f];
+/**
+ * Frame `f` of light sheet `name` at (x, y), `scale` texels a pixel, its body tinted, turned by `rot` (radians, to the
+ * nearest texel). Matter with the over brush (the blast), light with the add brush (a spark, a flare, a muzzle).
+ */
+export function sheetAt(b: Brush, name: SheetName, f: number, x: number, y: number, scale: number, tint: number, alpha: number, rot = 0): void {
+  const fr = sheetOf(name)[f];
   if (!fr || alpha <= 0) return;
   const cx = Math.round(x);
   const cy = Math.round(y);
   const a = Math.min(1, alpha);
+  const turn = rot !== 0;
+  const cs = Math.cos(rot);
+  const sn = Math.sin(rot);
   for (let i = 0, j = 0; i < fr.at.length; i += 3, j++) {
     const c = fr.tint[j] ? multiply(fr.at[i + 2]!, tint) | 0 : fr.at[i + 2]!;
-    const bx = cx + fr.at[i]! * scale;
-    const by = cy + fr.at[i + 1]! * scale;
+    const dx = fr.at[i]!;
+    const dy = fr.at[i + 1]!;
+    if (turn) {
+      b.put(cx + Math.round(dx * cs - dy * sn), cy + Math.round(dx * sn + dy * cs), c, a);
+      continue;
+    }
+    const bx = cx + dx * scale;
+    const by = cy + dy * scale;
     for (let v = 0; v < scale; v++) for (let u = 0; u < scale; u++) b.put(bx + u, by + v, c, a);
+  }
+}
+
+/** Frame `f` of the pixel blast at (x, y), `scale` texels a pixel, its body tinted. Matter (`b` the over brush). */
+export function boomAt(b: Brush, f: number, x: number, y: number, scale: number, tint: number, alpha: number): void {
+  sheetAt(b, 'fx-boom', f, x, y, scale, tint, alpha);
+}
+
+// ---- Streaks, dotted lines, the crit's star ----
+
+/**
+ * A streak behind (x, y) along `ang`, `len` texels: its colours from the head back to the tail, the tail's half dithered
+ * away, in three steps of light (the demo's streak). Light (`b` the add brush).
+ */
+export function streak(b: Brush, x: number, y: number, ang: number, len: number, cols: readonly number[], alpha = 1): void {
+  if (alpha <= 0 || len < 1 || cols.length === 0) return;
+  const ux = Math.cos(ang);
+  const uy = Math.sin(ang);
+  let lx = NaN;
+  let ly = NaN;
+  for (let i = 0; i <= len; i++) {
+    const qx = Math.round(x - ux * i);
+    const qy = Math.round(y - uy * i);
+    if (qx === lx && qy === ly) continue;
+    lx = qx;
+    ly = qy;
+    const f = i / len;
+    if (f > 0.5 && th(qx, qy) < (f - 0.5) * 2) continue;
+    const c = cols[Math.min(cols.length - 1, Math.floor(f * cols.length))]!;
+    b.put(qx, qy, c, Math.min(1, alpha * (f < 0.34 ? 1 : f < 0.67 ? 0.7 : 0.4)));
+  }
+}
+
+/** A dotted ring: one texel every `every` along it. */
+export function dotRing(b: Brush, x: number, y: number, r: number, color: number, alpha: number, every = 3, turn = 0): void {
+  if (alpha <= 0 || r < 1) return;
+  const n = Math.max(3, Math.floor((TAU * r) / every));
+  for (let i = 0; i < n; i++) {
+    const a = turn + (i / n) * TAU;
+    b.put(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), color, Math.min(1, alpha));
+  }
+}
+
+/** A dotted line: one texel every `every` along it. */
+export function dotLine(b: Brush, x0: number, y0: number, x1: number, y1: number, color: number, alpha: number, every = 3): void {
+  if (alpha <= 0) return;
+  const d = Math.hypot(x1 - x0, y1 - y0);
+  const n = Math.max(1, Math.floor(d / every));
+  for (let i = 0; i <= n; i++) b.put(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), color, Math.min(1, alpha));
+}
+
+/** The crit's four-point star (the demo's STAR and STAR_SMALL): s the Solar gold, w its white-hot heart. */
+const STAR = ['...s...', '...s...', '..sws..', 'sswwwss', '..sws..', '...s...', '...s...'];
+const STAR_SMALL = ['..s..', '.sws.', 'swwws', '.sws.', '..s..'];
+export const STAR_GOLD = 0xffc94a;
+export const STAR_HEART = 0xfff6d8;
+/** The crit's gold star at (x, y), the big one or the small one it shrinks to. Matter (`b` the over brush). */
+export function star(b: Brush, x: number, y: number, big: boolean, alpha = 1): void {
+  if (alpha <= 0) return;
+  const rows = big ? STAR : STAR_SMALL;
+  const h = rows.length >> 1;
+  const cx = Math.round(x);
+  const cy = Math.round(y);
+  for (let j = 0; j < rows.length; j++) {
+    const row = rows[j]!;
+    for (let i = 0; i < row.length; i++) {
+      const ch = row[i];
+      if (ch === 's') b.put(cx + i - h, cy + j - h, STAR_GOLD, Math.min(1, alpha));
+      else if (ch === 'w') b.put(cx + i - h, cy + j - h, STAR_HEART, Math.min(1, alpha));
+    }
   }
 }
 
@@ -769,7 +868,13 @@ export const BLAST: Record<BlastSize, { R: number; boom: number; w: number; spar
 const BIG_WINDOW = 0.45;
 const BIG_MAX = 2;
 
-type Kind = 'spark' | 'mote' | 'ember' | 'puff' | 'pixel' | 'orbit' | 'bolt';
+type Kind = 'spark' | 'mote' | 'ember' | 'puff' | 'pixel' | 'orbit' | 'bolt' | 'home';
+/** Light sheets and crit stars at once (the oldest goes first): a storm of hits stays within a frame. */
+const SHEET_MAX = 64;
+const STAR_MAX = 12;
+/** A hit's spark, a crit's star (seconds). */
+const HIT_LIFE = 0.28;
+const STAR_LIFE = 0.55;
 
 /** A particle (pooled): its kind decides how it moves and how it is drawn. */
 interface Particle {
@@ -805,6 +910,8 @@ interface Particle {
   under: boolean;
   /** A count of the group it belongs to (a well's motes), kept while it lives. */
   group: { n: number } | null;
+  /** A mote flying home: where to (the caller keeps it up to date). */
+  to: { x: number; y: number } | null;
 }
 
 interface Ring {
@@ -837,6 +944,24 @@ interface Boom {
   age: number;
   life: number;
   tint: number;
+  al: number;
+}
+interface Sheet {
+  name: SheetName;
+  x: number;
+  y: number;
+  age: number;
+  life: number;
+  tint: number;
+  rot: number;
+  glow: number;
+  al: number;
+}
+interface Star {
+  x: number;
+  y: number;
+  age: number;
+  life: number;
   al: number;
 }
 
@@ -918,6 +1043,9 @@ export interface PlayerFx {
   /** Particles alive now (every player effect's). */
   readonly count: number;
   readonly budget: number;
+  /** Light sheets (hits, flares, muzzles) and crit stars playing now. */
+  readonly sheets: number;
+  readonly stars: number;
   setReduced(on: boolean): void;
   sparks(x: number, y: number, o: SparkOptions, who: Who): void;
   motes(x: number, y: number, o: MoteOptions, who: Who): void;
@@ -930,6 +1058,17 @@ export interface PlayerFx {
   ring(x: number, y: number, o: { r0?: number; r1?: number; life?: number; color?: number; width?: number; delay?: number; ease?: boolean; alpha?: number }, who: Who): void;
   flash(x: number, y: number, o: { r?: number; life?: number; color?: number; delay?: number; solid?: boolean; shrink?: boolean; alpha?: number }, who: Who): void;
   boom(x: number, y: number, o: { scale?: number; life?: number; tint?: number; delay?: number; alpha?: number }, who: Who): void;
+  /**
+   * A light sheet played once at (x, y) over `life` seconds (a flare, a muzzle flash turned by `rot`), with a soft glow
+   * of radius `glow` over its first third. At most SHEET_MAX at once.
+   */
+  sheet(x: number, y: number, o: { name: SheetName; life: number; tint: number; rot?: number; glow?: number; alpha?: number }, who: Who): void;
+  /** A hit on an enemy (the demo's Sparks): the spark in the weapon's light; a crit adds the gold star that rises. */
+  hit(x: number, y: number, tint: number, crit: boolean, who: Who): void;
+  /** A square of light flying off at (vx, vy) and slowing down (a hologram's pixels as it goes off), at most `room`. */
+  dot(x: number, y: number, vx: number, vy: number, o: { color: number; life: number; s?: number; drag?: number }, who: Who): void;
+  /** A mote that flies home to `to` (the caller keeps it where its probe is) and pops there in a small ring. */
+  home(x: number, y: number, to: { x: number; y: number }, color: number, who: Who): void;
   /**
    * The shared player blast at (x, y): `size` (a third big one within BIG_WINDOW goes medium), the element's light, an
    * optional radius. Returns the size it went off at. Only the big one shakes, and only yours.
@@ -966,6 +1105,8 @@ export function createPlayerFx(opts: { budget?: number; seed?: number; shake?: (
   const rings: Ring[] = [];
   const flashes: Flash[] = [];
   const booms: Boom[] = [];
+  const sheetsOn: Sheet[] = [];
+  const stars: Star[] = [];
   const acc = new Map<number, { due: number; at: number }>();
   let frame = 0;
   let clock = 0;
@@ -1006,6 +1147,7 @@ export function createPlayerFx(opts: { budget?: number; seed?: number; shake?: (
     q.core = p.core ?? 0;
     q.under = p.under ?? false;
     q.group = p.group ?? null;
+    q.to = p.to ?? null;
     if (q.group) q.group.n++;
     list.push(q);
     return q;
@@ -1014,6 +1156,12 @@ export function createPlayerFx(opts: { budget?: number; seed?: number; shake?: (
   const sys: PlayerFx = {
     get count() {
       return list.length;
+    },
+    get sheets() {
+      return sheetsOn.length;
+    },
+    get stars() {
+      return stars.length;
     },
     budget,
     setReduced(on) {
@@ -1146,6 +1294,24 @@ export function createPlayerFx(opts: { budget?: number; seed?: number; shake?: (
     boom(x, y, o, who) {
       booms.push({ x, y, sc: Math.max(1, Math.round(o.scale ?? 2)), age: -(o.delay ?? 0), life: o.life ?? 0.36, tint: o.tint ?? 0x6fe3ff, al: (o.alpha ?? 1) * who.alpha });
     },
+    sheet(x, y, o, who) {
+      if (sheetsOn.length >= SHEET_MAX) sheetsOn.shift();
+      sheetsOn.push({ name: o.name, x, y, age: 0, life: o.life, tint: o.tint, rot: o.rot ?? 0, glow: o.glow ?? 0, al: (o.alpha ?? 1) * who.alpha });
+    },
+    hit(x, y, tint, crit, who) {
+      sys.sheet(x, y, { name: 'fx-spark', life: HIT_LIFE, tint, glow: 5 }, who);
+      if (!crit) return;
+      if (stars.length >= STAR_MAX) stars.shift();
+      stars.push({ x, y, age: 0, life: STAR_LIFE, al: who.alpha });
+    },
+    dot(x, y, vx, vy, o, who) {
+      if (room(who) <= 0) return;
+      spawn({ kind: 'mote', x, y, vx, vy, life: o.life, c: o.color, s: o.s ?? 1, drag: o.drag ?? 5, al: who.alpha });
+    },
+    home(x, y, to, color, who) {
+      if (room(who) <= 0) return;
+      spawn({ kind: 'home', x, y, vx: (rnd() - 0.5) * 60, vy: -30 - rnd() * 30, life: 1.4, c: color, drag: 3, al: who.alpha, to });
+    },
     blast(x, y, size, T, who, o = {}) {
       let at = size;
       if (at === 'l') {
@@ -1162,7 +1328,8 @@ export function createPlayerFx(opts: { budget?: number; seed?: number; shake?: (
       sys.ring(x, y, { r0: R * 0.3, r1: R * 1.12, life: b.life, color: T.c, width: b.w }, who);
       sys.ring(x, y, { r0: R * 0.2, r1: R * 0.8, life: b.life * 0.42, color: T.core, width: 1, alpha: 0.9 }, who);
       sys.sparks(x, y, { n: b.sparks, color: T.c, hot: T.core, speed: R * 7.5, len: b.len + 1, life: [0.22, 0.46], s: at === 's' ? 1 : 2 }, who);
-      sys.flash(x, y, { r: R * 0.72, life: 0.55, delay: 0.05, color: T.c, alpha: 0.42 }, who);
+      // The afterglow is yours only: a teammate's blast is the same, without its widest light.
+      if (who.mine) sys.flash(x, y, { r: R * 0.72, life: 0.55, delay: 0.05, color: T.c, alpha: 0.42 }, who);
       sys.embers(x, y, { n: b.motes, tones: T, radius: R * 0.45, rise: 12, speed: R * 0.9, life: [0.5, 0.95] }, who);
       if (at === 'l' && who.mine && !reduced) opts.shake?.(3);
       return at;
@@ -1188,7 +1355,23 @@ export function createPlayerFx(opts: { budget?: number; seed?: number; shake?: (
         const p = list[i]!;
         p.age += dt;
         let gone = p.age >= p.life;
-        if (!gone && p.kind === 'orbit') {
+        if (!gone && p.kind === 'home' && p.to) {
+          // Pulled home harder the longer it flies; it pops where its probe is.
+          const dx = p.to.x - p.x;
+          const dy = p.to.y - p.y;
+          const d = Math.hypot(dx, dy) || 1;
+          p.vx += (dx / d) * 700 * dt;
+          p.vy += (dy / d) * 700 * dt;
+          const k = Math.exp(-p.drag * dt);
+          p.vx *= k;
+          p.vy *= k;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (d < 5) {
+            gone = true;
+            rings.push({ x: p.to.x, y: p.to.y, r0: 3, r1: 11, age: 0, life: 0.18, c: p.c, w: 1, ease: true, al: p.al });
+          }
+        } else if (!gone && p.kind === 'orbit') {
           // Spiralling in, faster the closer it gets (the demo's well motes).
           p.rad -= p.sink * dt * (1 + 10 / Math.max(p.rad, 4));
           p.ang += p.spin * dt * (1 + 34 / Math.max(p.rad, 5));
@@ -1211,7 +1394,7 @@ export function createPlayerFx(opts: { budget?: number; seed?: number; shake?: (
           list.pop();
         }
       }
-      for (const arr of [rings, flashes, booms] as { age: number; life: number }[][]) {
+      for (const arr of [rings, flashes, booms, sheetsOn, stars] as { age: number; life: number }[][]) {
         for (let i = arr.length - 1; i >= 0; i--) {
           arr[i]!.age += dt;
           if (arr[i]!.age >= arr[i]!.life) arr.splice(i, 1);
@@ -1281,6 +1464,19 @@ export function createPlayerFx(opts: { budget?: number; seed?: number; shake?: (
         const rad = g.r0 + (g.r1 - g.r0) * (g.ease ? 1 - (1 - k) ** 3 : k);
         ring(r.add, g.x, g.y, rad, g.c, (1 - k * k) * g.al, Math.max(1, Math.round(g.w * (1 - k * 0.6))));
       }
+      for (const h of sheetsOn) {
+        const k = h.age / h.life;
+        const n = sheetFrames(h.name);
+        if (h.glow > 0 && k < 0.36) glow(r.add, h.x, h.y, h.glow, h.tint, 0.7 * (1 - k / 0.36) * h.al);
+        sheetAt(r.add, h.name, Math.min(n - 1, Math.floor(k * n)), h.x, h.y, 1, h.tint, h.al, h.rot);
+      }
+      for (const st of stars) {
+        // The gold star rises and shrinks in steps, over a short glow of gold.
+        const k = st.age / st.life;
+        const rise = reduced ? 0 : 7 * (1 - (1 - Math.min(1, k * 1.6)) ** 3);
+        if (st.age < 0.4) glow(r.add, st.x, st.y - 6 - (reduced ? 0 : st.age * 12), 4, STAR_GOLD, 0.6 * (1 - st.age / 0.4) * st.al);
+        star(r.over, st.x, st.y - 6 - rise, k < 0.45, (k < 0.5 ? 1 : k < 0.8 ? 0.6 : 0.3) * st.al);
+      }
       for (const p of list) if (!p.under && p.kind !== 'pixel') drawLight(r, p);
     },
     clear() {
@@ -1290,6 +1486,8 @@ export function createPlayerFx(opts: { budget?: number; seed?: number; shake?: (
       rings.length = 0;
       flashes.length = 0;
       booms.length = 0;
+      sheetsOn.length = 0;
+      stars.length = 0;
       acc.clear();
       bigs.length = 0;
     },
@@ -1319,6 +1517,9 @@ export function createPlayerFx(opts: { budget?: number; seed?: number; shake?: (
       const T = p.tones;
       const c = f < 0.15 ? T.core : f < 0.4 ? mixColor(T.hot, T.c, (f - 0.15) / 0.25) : mixColor(T.c, T.lo, (f - 0.4) / 0.6);
       px(r.add, p.x, p.y, c, f < 0.3 ? p.s : 1, a);
+    } else if (p.kind === 'home') {
+      glow(r.add, p.x, p.y, 3, p.c, 0.6 * p.al);
+      px(r.add, p.x, p.y, WHITE, 1, 0.9 * p.al);
     } else if (p.kind === 'mote') {
       const tw = reduced ? 1 : 0.55 + 0.45 * Math.sin(p.age * 26 + p.seed);
       px(r.add, p.x, p.y, p.c2 >= 0 ? mixColor(p.c, p.c2, f) : p.c, p.s, a * tw);

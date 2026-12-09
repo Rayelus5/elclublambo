@@ -524,7 +524,25 @@ Desde la beta 1.2 (V1), tus ataques y los de los enemigos no se confunden ni de 
   - **Estela iónica y Estela de plasma:** una cinta de luz que sale de la sonda, ondula y se apaga por la cola, con chasquidos y motas que suben. La de plasma es crema y oro con un halo magenta, y suelta brasas.
   - **Mortero de racimo y Mortero de asedio:** un bólido con estela y chispas que vuela en arco hacia una retícula que gira sobre su destino (doble en la evolución). Las bombitas saltan del impacto y brillan antes de estallar. El de asedio estalla en grande.
   - **Misiles buscadores y Enjambre de misiles:** misiles que serpentean con una estela de fuego y humo. Los del enjambre se parten en micromisiles, cada uno con su estela fina.
-- **Cada arma declara su estilo** en `apps/web/src/arena/stage/weapon-style.ts`: `LOOK_BY_KIND` da el aspecto de cada tipo de arma y `weaponStyleOf` sus colores, su rampa de luz y el tamaño de su explosión. El kit de dibujo está en `player-fx.ts`, las armas en `weapon-fx.ts`, y los texels en `texel-layer.ts`. El resto del arsenal (Lanzallamas, Faro, Rayo continuo, Arco voltaico…) usa el aspecto `plain` y sigue como antes hasta la V2.
+- **El resto del arsenal (V2):** cada evolución añade un detalle a su arma base.
+  - **Pulso láser y Tormenta de pulsos:** un dardo de luz con su cola; la tormenta, más largo, y sus fragmentos salen en oro con un destello en cruz.
+  - **Onda de choque y Colapso estelar:** un frente blanco sobre una banda tramada que se abre alrededor de la sonda, con destellos en cruz. El colapso, además, se cierra hacia dentro y traga motas.
+  - **Lanza de plasma y Lanza de neutrones:** la lanza con tres ecos detrás y un fogonazo en lo que atraviesa. La de neutrones dispara un raíl que se ve un instante.
+  - **Satélites y Cinturón de asteroides:** cada satélite con su arco de luz detrás. El cinturón une su órbita con puntos.
+  - **Dron centinela y Enjambre centinela:** drones con chispas de propulsor. El enjambre los une con enlaces de luz.
+  - **Esquirlas y Corona de cristal:** esquirlas con estela que salen en un anillo. La corona une sus puntas en un polígono que gira.
+  - **Minas y Campo minado:** una luz cian fija que se aviva al parpadear, y su alcance en puntos cuando está armada. El campo minado deja escarcha donde estalla.
+  - **Disco de retorno y Disco segador:** un disco con tres ecos y una estela en puntos, y un tajo en lo que golpea. El segador roba vida: estela cian y motas de vida en el color de lo bueno que vuelan a tu sonda.
+  - **Bombardeo orbital y Lanza orbital:** una mira cian y blanca con esquinas (nunca roja), un rayo de luz que cae y tu explosión. En la evolución, dos raíles se cierran sobre la marca.
+  - **Torreta y Batería defensiva:** la torreta con su fogonazo al disparar. La batería une sus torretas en un perímetro.
+  - **Arpón y Arpón de remolque:** una cadena de eslabones de hielo y acero con un destello que la recorre.
+  - **Honda y Catapulta de singularidad:** el proyectil envuelto en luz lila. La catapulta abre un pozo pequeño donde cae.
+  - **Señuelo y Legión de espejismos:** un holograma cian con su señuelo en puntos, que al estallar se deshace en píxeles. La legión une sus hologramas en una red.
+- **Cada golpe** enciende una chispa breve en la luz del arma, y un crítico, además, una estrella dorada de cuatro puntas que sube y se va.
+- **Las salvas pesadas** de las evoluciones (Campo minado, Lanza orbital, la catapulta y la legión): una explosión mediana por impacto, y la grande, con su pequeña sacudida, solo para la última de la salva. Nunca hay más de dos grandes a la vez.
+- **Tus compañeros, más ligeros:** además de la mitad de partículas, sus pozos, cintas, retículas, ondas y explosiones dejan fuera su luz más amplia, para que cuatro sondas quepan en el fotograma.
+- **Los ataques enemigos, planos:** la explosión de un enemigo es un solo anillo del color de peligro y unos pocos píxeles cuadrados, sin destello ni sacudida. El pulso de gravedad de un Núcleo son anillos planos de peligro que se cierran. Los avisos no cambian. Con protan y deutan se usa el color de peligro de su paleta.
+- **Cada arma declara su estilo** en `apps/web/src/arena/stage/weapon-style.ts`: `LOOK_BY_KIND` da el aspecto de cada tipo de arma y `weaponStyleOf` sus colores, su rampa de luz y el tamaño de su explosión. El kit de dibujo está en `player-fx.ts`, las armas en `weapon-fx.ts` y `arsenal-fx.ts`, las explosiones enemigas en `foe-fx.ts`, y los texels en `texel-layer.ts`. Lanzallamas, Faro, Rayo continuo y Arco voltaico ya tenían su aspecto en la arena y usan `polished`: siguen como estaban.
 
 ## 8 quinquies. HUD, mejoras, pausa y radio
 
