@@ -35,7 +35,8 @@ export interface RelicSkill {
 /** The mythic tier's index (RelicInput.tier). */
 const MYTHIC_TIER = 5;
 
-const TYPE_FAMILY: Record<string, FamilyId> = {
+/** The family each galaxy type gives its relic (any other type: chaos). */
+export const TYPE_FAMILY: Readonly<Record<string, FamilyId>> = {
   spiral: 'blades',
   barred_spiral: 'ray',
   elliptical: 'shield',

@@ -1,4 +1,3 @@
-import { Link } from 'react-router';
 import { copy } from '../../copy/es';
 import { type Action, type Keybinds, useKeybinds } from '../../settings/keybinds';
 import { Icon } from '../../ui/Icon';
@@ -6,6 +5,7 @@ import { KeyCapLabel } from '../../ui/KeyCap';
 import { type GuideLive, secs } from '../live';
 import type { ChapterBody } from '../model';
 import { GuideText } from '../text';
+import { GuideLink } from '../ui';
 import { codexCore, codexRecord, codexSector } from './links';
 
 // Chapter 1, «Primeros pasos» (beta 1.2, G1): the player's own keys (as they are bound now), the dash with its live
@@ -73,10 +73,10 @@ function Controls() {
           </li>
         ))}
       </ul>
-      <Link className="lip pill gd-cta gd-rebind" to={CONTROLS_HREF}>
+      <GuideLink className="lip pill gd-cta gd-rebind" to={CONTROLS_HREF}>
         <Icon name="sliders" />
         {t.controls.change}
-      </Link>
+      </GuideLink>
     </>
   );
 }

@@ -59,7 +59,8 @@ export function relicInput(g: SheetGalaxy): RelicInput {
   return { id: g.id, seed: g.seed, tier: TIERS.indexOf(g.tier), level: g.level, traits: g.traits };
 }
 
-function bonusLines(bonus: SetBonus): string[] {
+/** A set bonus in words, one line per effect (also the Guide's sets). */
+export function setBonusLines(bonus: SetBonus): string[] {
   const out = (bonus.stats ?? []).map((b) => h.setBonus.stat(b.stat, b.value));
   if (bonus.magnitude) out.push(h.setBonus.magnitude(bonus.magnitude));
   if (bonus.background) out.push(h.setBonus.background(bonus.background));
@@ -117,7 +118,7 @@ export function relicSheet(g: SheetGalaxy, content: Content, opts: { loadout?: r
     .filter((x) => x.members.includes(g.id))
     .map((x) => {
       const key = `${x.id}:${[...x.members].sort().join(',')}`;
-      return { key, name: x.name, description: x.description, bonus: bonusLines(x.bonus), fresh: placed ? !was.has(key) : false };
+      return { key, name: x.name, description: x.description, bonus: setBonusLines(x.bonus), fresh: placed ? !was.has(key) : false };
     });
 
   // Stacking: the relics of its family before it, in slot order.

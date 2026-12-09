@@ -13,6 +13,10 @@ const webReact = {
   'react-dom': dirname(fromWeb.resolve('react-dom/package.json')),
 };
 
+// CI's flag for the browser tests' pages (Vite hands them every VITE_ variable of the environment, as VITE_ARENA_SHOTS):
+// wall-clock bars such as the arena's frame time are asserted locally and only logged on CI's shared runners.
+process.env['VITE_CI'] ??= process.env['CI'] ? '1' : '';
+
 // Proyectos: unit (node), web (jsdom + React), integration (node, contra la BD local) y browser (Chromium real con
 // WebGL2, para el posprocesado del motor).
 export default defineConfig({

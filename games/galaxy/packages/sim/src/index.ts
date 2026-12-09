@@ -71,7 +71,7 @@ export {
   resolveElement,
   tickStatuses,
 } from './systems/elements';
-export { describeRelic, relicBonuses, relicSkill, relicVision, updateRelics, type RelicSkill } from './systems/relics';
+export { describeRelic, relicBonuses, relicSkill, relicVision, TYPE_FAMILY, updateRelics, type RelicSkill } from './systems/relics';
 export { activeBeams, bossAway, bossDef, bossIdAt, type CoreBeam, coreForms, coreLevelFactor, coreSpawnDamage, coreSpawnLife, GRAVITY_CAP, spawnBoss, updateBoss } from './systems/boss';
 export { type CoreAt, coreDamageAt, coreLifeAt, type Difficulty, difficultyAt, type DifficultyPoint } from './calculator';
 export { updateBlasts } from './systems/blasts';

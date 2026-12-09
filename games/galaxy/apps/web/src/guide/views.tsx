@@ -1,5 +1,5 @@
 import type { BiomeId } from '@galaxy/sim';
-import { type MouseEvent, type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { artOf } from '../codex/ui/Hero';
 import { copy } from '../copy/es';
@@ -31,20 +31,10 @@ export interface FromState {
 /** The address of a chapter (and one of its sections). */
 export const chapterHref = (c: ChapterDef, section?: string) => `/guia/${c.slug}${section ? `/${section}` : ''}`;
 
-/** The chapters around `id` that open (none past the ends). */
+/** The chapters around `id` (none past the ends). */
 export function neighbours(id: ChapterId): { prev?: ChapterDef; next?: ChapterDef } {
-  const ready = CHAPTERS.filter((c) => c.build);
-  const i = ready.findIndex((c) => c.id === id);
-  return { prev: ready[i - 1], next: ready[i + 1] };
-}
-
-/** A chapter that has not opened yet: a shake and nothing else. */
-function nope(ev: MouseEvent<HTMLElement>) {
-  ev.preventDefault();
-  const el = ev.currentTarget;
-  el.classList.remove('gd-nope');
-  void el.offsetWidth;
-  el.classList.add('gd-nope');
+  const i = CHAPTERS.findIndex((c) => c.id === id);
+  return { prev: CHAPTERS[i - 1], next: CHAPTERS[i + 1] };
 }
 
 function ChapterCard({ c, read }: { c: ChapterDef; read: boolean }) {
@@ -62,17 +52,10 @@ function ChapterCard({ c, read }: { c: ChapterDef; read: boolean }) {
           <Icon name="check" />
         </span>
       ) : null}
-      {c.since && c.build ? <span className="gd-new">{t.newIn(c.since)}</span> : null}
-      {c.build ? null : <span className="gd-soon">{t.soon}</span>}
+      {c.since ? <span className="gd-new">{t.newIn(c.since)}</span> : null}
     </>
   );
   const style = { ['--tone' as string]: c.tone };
-  if (!c.build)
-    return (
-      <button type="button" className="gd-card gd-locked" style={style} aria-disabled="true" title={t.soonNote} onClick={nope}>
-        {inner}
-      </button>
-    );
   return (
     <Link className="gd-card" style={style} to={chapterHref(c)}>
       {inner}
@@ -86,6 +69,7 @@ export function Home({ live, read }: { live: GuideLive; read: readonly string[] 
   const news = [
     { id: 'loot' as ChapterId, section: 'incursiones-largas', art: 'loot', title: t.whatsNew.long.title, text: t.whatsNew.long.text(steps.map((s) => ({ minute: num(s.minute), keep: pct(coinKeep(live.content, s.minute)) }))) },
     { id: 'sectors' as ChapterId, section: 'nivel-de-cuenta', art: 'sectors', title: t.whatsNew.level.title, text: t.whatsNew.level.text(num(a.from), pct(a.hpPerLevel * a.fauna)) },
+    { id: 'run' as ChapterId, section: 'la-pausa', art: 'layers', title: t.whatsNew.pause.title, text: t.whatsNew.pause.text },
   ];
   return (
     <>
@@ -126,7 +110,7 @@ export function Home({ live, read }: { live: GuideLive; read: readonly string[] 
       <Block title={t.all} icon="book" id="gd-all">
         <div className="gd-grid">
           {CHAPTERS.map((c) => (
-            <ChapterCard key={c.id} c={c} read={!!c.build && read.includes(c.id)} />
+            <ChapterCard key={c.id} c={c} read={read.includes(c.id)} />
           ))}
         </div>
       </Block>
@@ -147,14 +131,6 @@ export function Home({ live, read }: { live: GuideLive; read: readonly string[] 
               </Link>
             );
           })}
-          <button type="button" className="gd-newcard gd-locked" aria-disabled="true" title={t.soonNote} onClick={nope}>
-            <GuideArt tone="#ff6b7a" paint={CHAPTER_ART['layers']!} small />
-            <span>
-              <b>{t.whatsNew.pause.title}</b>
-              <small>{t.whatsNew.pause.text}</small>
-            </span>
-            <span className="gd-soonpill">{t.soon}</span>
-          </button>
         </div>
       </Block>
     </>
@@ -171,7 +147,7 @@ export function Results({ q, hits }: { q: string; hits: GuideHit[] }) {
         </span>
         <div>
           <h2>{t.results}</h2>
-          <p>{t.resultsFor(q, CHAPTERS.filter((c) => c.build).length)}</p>
+          <p>{t.resultsFor(q, CHAPTERS.length)}</p>
         </div>
         <span className="gd-secn">
           <b>{hits.length}</b> {t.hits(hits.length)} {t.hitsIn} <b>{chapters}</b> {t.inChapters(chapters)}
@@ -217,24 +193,18 @@ export function ChapterNav({ current, read }: { current: ChapterId; read: readon
         </Link>
         {CHAPTERS.map((c) => {
           const n = chapterNumber(c.id);
-          const done = !!c.build && read.includes(c.id);
+          const done = read.includes(c.id);
           const inner = (
             <>
               <span className={`gd-navn${done ? ' gd-done' : ''}`}>{done ? <Icon name="check" label={t.read} /> : n}</span>
               <b>{titleOf(c.id)}</b>
-              {c.since && c.build ? <span className="gd-dot" role="img" aria-label={t.newDot} /> : null}
-              {c.build ? null : <small>{t.soon}</small>}
+              {c.since ? <span className="gd-dot" role="img" aria-label={t.newDot} /> : null}
             </>
           );
-          const style = { ['--tone' as string]: c.tone };
-          return c.build ? (
-            <Link key={c.id} className="gd-navrow" style={style} to={chapterHref(c)} aria-current={c.id === current ? 'page' : undefined}>
+          return (
+            <Link key={c.id} className="gd-navrow" style={{ ['--tone' as string]: c.tone }} to={chapterHref(c)} aria-current={c.id === current ? 'page' : undefined}>
               {inner}
             </Link>
-          ) : (
-            <span key={c.id} className="gd-navrow gd-locked" style={style} aria-disabled="true" title={t.soonNote}>
-              {inner}
-            </span>
           );
         })}
       </div>
@@ -310,7 +280,7 @@ export function ChapterPage({ c, body, live, back }: { c: ChapterDef; body: Chap
       <span />
     );
   return (
-    <article className="gd-chapter" data-ch={c.id}>
+    <article className="gd-chapter" data-ch={c.id} style={{ ['--tone' as string]: c.tone }}>
       <div className="gd-crumbs">
         <Link className="lip pill gd-back" to={back.to}>
           <Icon name="back" />

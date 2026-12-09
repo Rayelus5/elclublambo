@@ -2,10 +2,9 @@ import type { ReactNode } from 'react';
 import type { IconName } from '../ui/Icon';
 import type { GuideLive } from './live';
 
-// The Guide's shape (beta 1.2, G1; DESIGN_SYSTEM §8 octovicies). A chapter is an entry of the registry (chapters.ts);
-// one with a `build` is ready and opens, one without shows as «Pronto». A built chapter is its hero's line, its three
-// essentials, its sections (each one deep-linkable as /guia/<capítulo>/<sección> and read by the search), PERKINS's
-// tip and its links to the Códice. G2 only adds builders.
+// The Guide's shape (beta 1.2, G1–G2; DESIGN_SYSTEM §8 octovicies). A chapter is an entry of the registry
+// (chapters.ts) with its builder. A built chapter is its hero's line, its three essentials, its sections (each one
+// deep-linkable as /guia/<capítulo>/<sección> and read by the search), PERKINS's tip and its links to the Códice.
 
 export type ChapterId = 'start' | 'run' | 'upgrades' | 'layers' | 'sectors' | 'loot' | 'scanner' | 'relics' | 'station' | 'probes' | 'group' | 'season' | 'social' | 'account';
 
@@ -51,6 +50,5 @@ export interface ChapterDef {
   icon: IconName;
   /** The version it got news in («1.2»): its card and its rail row say so. */
   since?: string;
-  /** Absent: not written yet, shown as «Pronto». */
-  build?: (live: GuideLive) => ChapterBody;
+  build: (live: GuideLive) => ChapterBody;
 }
