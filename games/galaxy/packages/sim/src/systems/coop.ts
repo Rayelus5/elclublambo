@@ -3,6 +3,7 @@ import { IDLE, type ProbeInput, type ProbeState, type Sim } from '../types';
 import { ticks } from '../version';
 import { PROBE_RADIUS } from './probes';
 import { refreshStats } from './stats';
+import { resetStill } from './stillness';
 import { applyOffer, offerFor } from './upgrades';
 
 // The co-op rules inside the run (multiplayer plan, phase 4). Nothing here runs in solo (sim.coop is null), so a solo
@@ -34,6 +35,8 @@ function stand(sim: Sim, p: ProbeState, hpFraction: number): void {
   p.reviveT = 0;
   p.hp = Math.max(1, p.stats.maxHp * hpFraction);
   p.invulnT = ticks(sim.coop!.reviveInvuln);
+  // A4 (SIM 1.24.0): back on its feet, the Static counts from where it stands (it may come back during a fall).
+  resetStill(sim, p);
 }
 
 /** At the start of a co-op tick: presence changes, then the picks that name the offer still open. */

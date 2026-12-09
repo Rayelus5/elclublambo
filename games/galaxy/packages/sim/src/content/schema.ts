@@ -32,6 +32,11 @@ const n = z.number().min(0).max(1_000_000);
 const unit = z.number().min(0).max(1);
 const pos = z.number().gt(0).max(1_000_000);
 const capValue = z.number().min(0).max(1000);
+// Loot that shrinks with time (beta 1.2, SIM 1.24.0): at most 6 steps, each from a later minute than the one before.
+const lootSteps = z
+  .array(z.object({ minute: z.number().min(0).max(360), keep: unit }).strict())
+  .max(6)
+  .refine((steps) => steps.every((s, k) => k === 0 || s.minute > steps[k - 1]!.minute), 'loot_decay_order');
 
 const weaponLevel = z
   .object({
@@ -654,6 +659,19 @@ const shape = z
       .object({ seconds: z.number().min(0.5).max(20), deepSeconds: z.number().min(0.5).max(20), wave: z.number().min(20).max(4000) })
       .strict()
       .default(D.coreFall),
+    // Beta 1.2 (SIM 1.24.0): enemy life by the account level and enemy loot that shrinks with time. Content published
+    // before them gets the code's.
+    accountScaling: z
+      .object({
+        from: z.number().int().min(1).max(99),
+        hpPerLevel: z.number().min(0).max(0.5),
+        hpMax: z.number().min(0).max(5),
+        fauna: z.number().min(0).max(2),
+        core: z.number().min(0).max(2),
+      })
+      .strict()
+      .default(D.accountScaling),
+    lootDecay: z.object({ coins: lootSteps, dust: lootSteps }).strict().default(D.lootDecay),
   })
   .strict();
 

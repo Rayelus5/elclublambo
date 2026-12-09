@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { contentSchema, dealDamage, DEFAULT_CONTENT, fireFoeBullet, gainXp, hudSnapshot, hurtProbe, IDLE, PICKUP, type Sim, spawnEnemy, step } from '../src/index';
-import { move, quietSim, run } from './fixtures';
+import { move, quietSim, run, HIT } from './fixtures';
 
 // The Núcleo's fall (lote 1.1, SIM 1.22.0): the killing blow stops the fight. For `coreFall.seconds` nothing spawns,
 // nothing hurts and nothing is hurt, a wave from the Núcleo dissolves its fauna (no loot, no split, no kill), and only
@@ -100,7 +100,7 @@ describe('la caída del Núcleo', () => {
     p.x += 61;
     run(sim, 60);
     expect(sim.enemies.count).toBe(4);
-    hurtProbe(sim, p, 50);
+    hurtProbe(sim, p, 50, HIT);
     expect(p.hp).toBe(100);
     expect(events(sim, 'hurt')).toEqual([]);
     // And nothing is hurt either.
@@ -221,5 +221,75 @@ describe('la caída del Núcleo', () => {
   test('el contenido publicado sin coreFall trae el del código', () => {
     const { coreFall: _, ...old } = structuredClone(DEFAULT_CONTENT);
     expect(contentSchema.parse(old).coreFall).toEqual({ seconds: 7, deepSeconds: 9, wave: 360 });
+  });
+});
+
+// Lote 1.1's deferred minors (A1, A4; SIM 1.24.0): the killing blow can land in the middle of a tick. Nothing fired or
+// made after it in that tick (another weapon's orbs, a nova's ring, another probe's shot) may hang frozen through the
+// fall, and the Static's count does not carry across it.
+describe('el tick del golpe final', () => {
+  const arm = (sim: Sim, p: number, ids: string[]) => {
+    sim.probes[p]!.weapons = ids.map((id) => ({ id, level: 1, t: 0 }));
+  };
+  /** The Núcleo right by the first probe, one hit from falling. */
+  const weak = (sim: Sim) => {
+    const b = sim.boss!.index;
+    sim.enemies.x[b] = sim.probes[0]!.x + 20;
+    sim.enemies.y[b] = sim.probes[0]!.y;
+    sim.enemies.hp[b] = 1;
+  };
+
+  test('lo que la sonda crea después del golpe en ese mismo tick no se queda congelado durante la caída', () => {
+    const sim = fallSim();
+    untilBoss(sim);
+    // The ring of the nova kills it; the orbs of the next weapon would come after.
+    arm(sim, 0, ['nova', 'orbit']);
+    weak(sim);
+    step(sim, [IDLE]);
+    expect(sim.phase).toBe('fall');
+    expect(sim.shots.count).toBe(0);
+    expect(sim.areas.count).toBe(0);
+    run(sim, 60);
+    expect(sim.shots.count).toBe(0);
+    expect(sim.areas.count).toBe(0);
+  });
+
+  test('después del golpe nadie más dispara en ese tick', () => {
+    const sim = quietSim(
+      (c) => {
+        c.sectors[0]!.layerSeconds = 20;
+      },
+      { probes: [0, 1].map(() => ({ probe: 'lumen', relics: [] })) },
+    );
+    for (const p of sim.probes) p.hp = 1e9;
+    for (let i = 0; i < 20 * 60 + 5 && !sim.boss; i++) step(sim, [IDLE, IDLE]);
+    arm(sim, 0, ['nova']);
+    arm(sim, 1, ['nova']);
+    sim.probes[1]!.x = sim.probes[0]!.x + 400;
+    weak(sim);
+    step(sim, [IDLE, IDLE]);
+    const down = sim.events.findIndex((e) => e.t === 'bossDown');
+    expect(down).toBeGreaterThanOrEqual(0);
+    // The killing nova's own `fire` comes after it; the second probe's never does.
+    const second = sim.probes[1]!;
+    expect(sim.events.slice(down).filter((e) => e.t === 'fire' && e.x === second.x && e.y === second.y)).toEqual([]);
+    expect(sim.areas.count).toBe(0);
+  });
+
+  test('la cuenta de la Estática vuelve a cero al empezar la caída, y su aviso se apaga', () => {
+    const sim = fallSim((c) => {
+      c.stillness = { radius: 56, warn: 8, hurt: 12, damage: 0.02, growth: 0.02, max: 0.15 };
+      c.sectors[0]!.layerSeconds = 30;
+    });
+    for (let i = 0; i < 30 * 60 + 5 && !sim.boss; i++) step(sim, [IDLE]);
+    const p = sim.probes[0]!;
+    // It stood still long enough to be warned.
+    p.still = { x: p.x, y: p.y, t: 9 * 60 };
+    killBoss(sim);
+    expect(p.still).toEqual({ x: p.x, y: p.y, t: 0 });
+    expect(events(sim, 'static')).toEqual([{ t: 'static', probe: 0, what: 'stop' }]);
+    // After the fall it counts from zero: no harm for a while.
+    run(sim, 7 * 60 + 2);
+    expect(p.still.t).toBeLessThan(60);
   });
 });

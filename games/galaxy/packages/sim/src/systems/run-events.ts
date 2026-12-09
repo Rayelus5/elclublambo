@@ -255,7 +255,7 @@ function meteor(sim: Sim, ev: ActiveEvent): void {
   const x = p.x + cosA(a) * r;
   const y = p.y + sinA(a) * r;
   const wait = ticks(T.warn);
-  sim.blasts.push({ x, y, radius: T.radius, damage: p.stats.maxHp * T.damage, at: sim.tick + wait });
+  sim.blasts.push({ x, y, radius: T.radius, damage: p.stats.maxHp * T.damage, at: sim.tick + wait, source: 'meteors' });
   sim.events.push({ t: 'telegraph', kind: 'meteor', x, y, angle: 0, ticks: wait, radius: T.radius });
 }
 
@@ -402,11 +402,11 @@ export function updateRunEvents(sim: Sim): void {
           ev.y += (dy / d) * step;
         }
       }
-      if (ev.progress % 30 === 0) hurtWithin(sim, ev.x, ev.y, T.storm.radius, T.storm.damage);
+      if (ev.progress % 30 === 0) hurtWithin(sim, ev.x, ev.y, T.storm.radius, T.storm.damage, 'storm');
     } else if (ev.kind === 'well') {
       ev.progress++;
       pull(sim, ev.x, ev.y, T.well.radius, T.well.pull);
-      if (ev.progress % 30 === 0) hurtWithin(sim, ev.x, ev.y, T.well.core, T.well.damage);
+      if (ev.progress % 30 === 0) hurtWithin(sim, ev.x, ev.y, T.well.core, T.well.damage, 'well');
     }
     ev.t--;
     // A hazard got through is done; a loot event whose time ran out is lost.
@@ -421,12 +421,12 @@ export function updateRunEvents(sim: Sim): void {
 }
 
 /** Half a second of `rate` × maximum life to the probes standing within `radius` (armour and the hit cap count, no breather). */
-function hurtWithin(sim: Sim, x: number, y: number, radius: number, rate: number): void {
+function hurtWithin(sim: Sim, x: number, y: number, radius: number, rate: number, source: EventKind): void {
   const r = radius + PROBE_RADIUS;
   for (const p of standing(sim)) {
     const dx = p.x - x;
     const dy = p.y - y;
-    if (dx * dx + dy * dy <= r * r) hazardHurt(sim, p, p.stats.maxHp * rate * 0.5);
+    if (dx * dx + dy * dy <= r * r) hazardHurt(sim, p, p.stats.maxHp * rate * 0.5, { by: 'hazard', source });
   }
 }
 

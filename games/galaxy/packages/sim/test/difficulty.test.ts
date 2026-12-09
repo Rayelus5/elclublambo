@@ -18,6 +18,8 @@ const LONG = process.env['GALAXY_CALIBRATE'] === '1';
 // { sectors: { id: {...} }, bosses: { id: {...} }, enemies: { id: {...} }, passives: { id: {...} }, enemyHpScale: n, bossHpScale: n, hitCap: n }
 // (the two scales multiply the life of every enemy and every Núcleo). GALAXY_CURVE_OUT=<file> appends every measurement as a JSON line.
 const TRY = process.env['GALAXY_CURVE_TRY'];
+// GALAXY_ACCOUNT_LEVEL=<n> plays every profile at that account level (beta 1.2, `accountScaling`).
+const ACCOUNT_LEVEL = Number(process.env['GALAXY_ACCOUNT_LEVEL'] ?? '') || null;
 const OUT = process.env['GALAXY_CURVE_OUT'];
 interface Trial {
   sectors?: Record<string, object>;
@@ -80,6 +82,12 @@ interface Profile {
   wiggle?: number;
   /** Takes these upgrades first whenever a card offers them (2026-11-16: the Sifón build). */
   prefer?: string[];
+  /**
+   * Its account level (beta 1.2, SIM 1.24.0: `accountScaling` gives the fauna and the Núcleos more life from level
+   * `from`). Missing: 1. The curve was measured before it, so every profile stays at or below `from` (the same runs as
+   * before) until the players' real levels are known.
+   */
+  accountLevel?: number;
 }
 
 /**
@@ -89,13 +97,13 @@ interface Profile {
  */
 export const PROFILES = {
   /** A new account: the starting probe, nothing equipped, no Laboratorio. */
-  novato: { relics: (_seed: string): RelicInput[] => [], bonuses: [] as StatBonus[], target: 9, band: 2 },
+  novato: { relics: (_seed: string): RelicInput[] => [], bonuses: [] as StatBonus[], target: 9, band: 2, accountLevel: 1 },
   /** A few weeks in: the welcome Legendary and an Uncommon at level 1, half the Laboratorio and probe levels. */
-  medio: { relics: (seed: string) => [relic(seed, 0, 4, 1), relic(seed, 1, 1, 1)], bonuses: VETERAN.map((b) => ({ ...b, value: b.value / 2 })), target: 23.5, band: 6 },
+  medio: { relics: (seed: string) => [relic(seed, 0, 4, 1), relic(seed, 1, 1, 1)], bonuses: VETERAN.map((b) => ({ ...b, value: b.value / 2 })), target: 23.5, band: 6, accountLevel: 5 },
   /** Months in: four levelled relics (Legendary, Epic, two Rare) and the whole Laboratorio at probe level 10. */
-  veterano: { relics: (seed: string) => [relic(seed, 0, 4, 5), relic(seed, 1, 3, 5), relic(seed, 2, 2, 4), relic(seed, 3, 2, 3)], bonuses: VETERAN, target: 38.5, band: 5 },
+  veterano: { relics: (seed: string) => [relic(seed, 0, 4, 5), relic(seed, 1, 3, 5), relic(seed, 2, 2, 4), relic(seed, 3, 2, 3)], bonuses: VETERAN, target: 38.5, band: 5, accountLevel: 5 },
   /** The strongest account: six top relics at level 10 and the whole Laboratorio. */
-  avanzado: { relics: TOP, bonuses: VETERAN, target: 42.5, band: 5 },
+  avanzado: { relics: TOP, bonuses: VETERAN, target: 42.5, band: 5, accountLevel: 5 },
   /** The same account standing still 80 % of the run (the farm the owner reported): it moves 1 second out of 5. */
   quieto: { relics: TOP, bonuses: VETERAN, still: 0.8 },
   /** «La Estática te alcanza» (2026-11-16): the same account never moving at all. */
@@ -159,7 +167,8 @@ function idles(p: Profile, tick: number): boolean {
 
 export function botOutcome(content: Content, sector: string, profile: ProfileId, seed: string, maxMinutes = 50, anomaly?: string): Outcome {
   const p: Profile = PROFILES[profile];
-  const sim = createSim({ seed, content, sector, probes: [{ probe: 'lumen', relics: p.relics(seed), bonuses: p.bonuses }], ...(anomaly ? { anomaly } : {}) });
+  const accountLevel = ACCOUNT_LEVEL ?? p.accountLevel ?? 1;
+  const sim = createSim({ seed, content, sector, probes: [{ probe: 'lumen', relics: p.relics(seed), bonuses: p.bonuses, accountLevel }], ...(anomaly ? { anomaly } : {}) });
   let sawBoss = false;
   let beatBoss = false;
   let bossAt = -1;

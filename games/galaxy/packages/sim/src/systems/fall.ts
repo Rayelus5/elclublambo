@@ -4,6 +4,7 @@ import type { HitSource, Sim } from '../types';
 import { ticks } from '../version';
 import { probesCentre } from './enemies';
 import { dropPickup } from './pickups';
+import { resetStill } from './stillness';
 
 // The Núcleo's fall (lote 1.1, SIM 1.22.0; the owner's approved demo «caída»): the killing blow does not drop the loot
 // at once any more. It starts the fall: for `coreFall.seconds` (`deepSeconds` for a deep Núcleo) the fight stops where
@@ -34,6 +35,17 @@ function clearPool(pool: { top: number; alive: Uint8Array; kill(i: number): void
   for (let i = 0; i < pool.top; i++) if (pool.alive[i]) pool.kill(i);
 }
 
+/**
+ * The shots, bullets, areas and warned blasts go: on the killing blow, and again at the end of its tick (A1, SIM 1.24.0,
+ * sim.ts) for whatever that tick made after it, which would otherwise hang frozen through the fall.
+ */
+export function clearFallLeftovers(sim: Sim): void {
+  clearPool(sim.shots);
+  clearPool(sim.foeShots);
+  clearPool(sim.areas);
+  sim.blasts.length = 0;
+}
+
 /** True when the layer's Núcleo is its sector's deep one (systems/boss.ts `bossIdAt`). */
 function deepLayer(sim: Sim): boolean {
   const deep = sim.sector.deepBoss;
@@ -55,10 +67,10 @@ export function startFall(sim: Sim, e: number, src: HitSource): void {
   if (p) p.kills++;
   en.kill(e);
   sim.boss = null;
-  clearPool(sim.shots);
-  clearPool(sim.foeShots);
-  clearPool(sim.areas);
-  sim.blasts.length = 0;
+  clearFallLeftovers(sim);
+  // A4 (SIM 1.24.0): the Static's count does not run through the fall; it starts again after it, and a warning on screen
+  // goes off now.
+  for (const q of sim.probes) resetStill(sim, q);
   const deep = deepLayer(sim);
   const C = sim.content.coreFall;
   const total = Math.max(1, ticks(deep ? C.deepSeconds : C.seconds));

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { contentSchema, DEFAULT_CONTENT, hurtProbe } from '../src/index';
-import { quietSim } from './fixtures';
+import { quietSim, HIT } from './fixtures';
 
 // Enemy life plan (2026-11-15), the owner: enemy damage may grow little by little, «pero sin llegar a ser excesivo para
 // evitar instant kill por parte de los enemigos en un solo ataque». No single hit (fauna, shots, Núcleos, blasts) takes
@@ -11,7 +11,7 @@ test('ningún golpe se lleva más de `hitCap` de la vida máxima', () => {
     c.hitCap = 0.35;
   });
   const p = sim.probes[0]!;
-  hurtProbe(sim, p, 1e6);
+  hurtProbe(sim, p, 1e6, HIT);
   expect(p.alive).toBe(true);
   expect(p.hp).toBeCloseTo(p.stats.maxHp * 0.65, 9);
 });
@@ -23,7 +23,7 @@ test('los golpes siguientes sí suman: tres seguidos, con su respiro entre ellos
   const p = sim.probes[0]!;
   for (let k = 0; k < 3; k++) {
     p.invulnT = 0;
-    hurtProbe(sim, p, 1e6);
+    hurtProbe(sim, p, 1e6, HIT);
   }
   expect(p.alive).toBe(false);
 });
@@ -33,7 +33,7 @@ test('un golpe por debajo del tope hace su daño de siempre', () => {
     c.hitCap = 0.35;
   });
   const p = sim.probes[0]!;
-  hurtProbe(sim, p, 10);
+  hurtProbe(sim, p, 10, HIT);
   expect(p.hp).toBe(p.stats.maxHp - 10);
 });
 
@@ -46,7 +46,7 @@ test('un contenido publicado antes, sin `hitCap`, toma el del código', () => {
 test('con `hitCap` 1 no hay tope: un golpe enorme mata', () => {
   const sim = quietSim();
   const p = sim.probes[0]!;
-  hurtProbe(sim, p, 1e6);
+  hurtProbe(sim, p, 1e6, HIT);
   expect(p.alive).toBe(false);
 });
 
@@ -58,7 +58,7 @@ test('el tope va antes de la armadura y el escudo: siguen protegiendo de los gol
   const p = sim.probes[0]!;
   p.stats.armor = 0.5;
   p.shield = 10;
-  hurtProbe(sim, p, 1e6);
+  hurtProbe(sim, p, 1e6, HIT);
   // 40 % of the maximum life, halved by the armour, and the shield takes 10 of it.
   expect(p.hp).toBeCloseTo(p.stats.maxHp - (p.stats.maxHp * 0.4 * 0.5 - 10), 9);
   expect(p.shield).toBe(0);

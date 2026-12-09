@@ -62,6 +62,27 @@ export function iceSlow(sim: Sim, p: ProbeState): number {
   return on ? F.slow : 1;
 }
 
+/**
+ * A probe that falls or dies leaves the ice it stood on (A4, SIM 1.24.0): its flag goes off with a `frost` event, so the
+ * arena's skid stops; back on its feet on ice, `iceSlow` says so again.
+ */
+export function leaveIce(sim: Sim, p: ProbeState): void {
+  if (p.fx['onIce'] !== 1) return;
+  p.fx['onIce'] = 0;
+  sim.events.push({ t: 'frost', probe: p.index, on: false });
+}
+
+/**
+ * The factor on a probe's walk for what pulls it this tick (A2, SIM 1.24.0; the Núcleo's gravity pulse): the slower of
+ * the walk it had this tick (`iceSlow` at its start) and the one it has where it stands now, so a pull judged after it
+ * moved never outruns a walk slowed by the ice it just left or just stepped on.
+ */
+export function walkFactor(sim: Sim, p: ProbeState): number {
+  const F = sim.anomaly?.frost;
+  if (!F || !sim.frost) return 1;
+  return p.fx['onIce'] === 1 || onIce(sim, p.x, p.y) ? F.slow : 1;
+}
+
 function lay(ice: FrostState, F: FrostTuning, x: number, y: number, tick: number): void {
   const patch: IcePatch = { x, y, radius: F.radius, born: tick };
   if (ice.patches.length < F.max) {

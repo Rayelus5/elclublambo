@@ -1,4 +1,4 @@
-import { type Content, contentSchema, createSim, DEFAULT_CONTENT, IDLE, type ProbeInput, type Sim, type SimOptions, step } from '../src/index';
+import { type Content, contentSchema, createSim, DEFAULT_CONTENT, type Harm, IDLE, type ProbeInput, type Sim, type SimOptions, step } from '../src/index';
 
 /**
  * A quiet test world: the default catalogs, but nothing spawns on its own, the layer never ends and the probe's
@@ -47,6 +47,8 @@ export function tinyContent(over?: (c: Content) => void): Content {
   c.events = { ...c.events, slots: [] };
   // Nothing on the ground expires (2026-11-22) unless a test asks: core.test.ts «objetos que caducan» turns it on.
   c.pickups = { lifeSeconds: 0, fadeSeconds: 0 };
+  // Nor does the loot shrink with time (beta 1.2) unless a test asks: loot-decay.test.ts turns it on.
+  c.lootDecay = { coins: [], dust: [] };
   c.weapons.find((w) => w.id === 'pulse')!.levels.forEach((l) => (l.cooldown = 0.9));
   over?.(c);
   return contentSchema.parse(c);
@@ -68,3 +70,6 @@ export function quietSim(over?: (c: Content) => void, opts: Partial<SimOptions> 
 
 export const move = (mx: number, my: number): ProbeInput => ({ ...IDLE, mx, my });
 export const pick = (i: number): ProbeInput => ({ ...IDLE, pick: i });
+
+/** A plain enemy hit for tests that only care how much it hurts (beta 1.2: every harm says what it is). */
+export const HIT: Harm = Object.freeze({ by: 'fauna', source: null });

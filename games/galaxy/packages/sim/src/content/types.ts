@@ -552,6 +552,34 @@ export interface CoreFallTuning {
   wave: number;
 }
 
+/**
+ * Enemy life by the players' account level (beta 1.2, SIM 1.24.0; systems/director.ts `accountFactor`): each account level
+ * past `from` adds `hpPerLevel` of life, at most `hpMax` in all, × `fauna` on the fauna and × `core` on the Núcleos (weights
+ * 0–2). In a group, the average level of the players still in the run.
+ */
+export interface AccountScalingTuning {
+  from: number;
+  hpPerLevel: number;
+  hpMax: number;
+  fauna: number;
+  core: number;
+}
+
+/** From minute `minute` of the run on, the loot keeps `keep` (0–1) of what it would drop. */
+export interface LootStep {
+  minute: number;
+  keep: number;
+}
+
+/**
+ * Loot that shrinks with the run's time (beta 1.2, SIM 1.24.0; systems/loot-decay.ts): steps in ascending minutes per
+ * resource. Only what the enemies drop; the Núcleo's chest, the in-run events and the props pay in full. Empty: no decay.
+ */
+export interface LootDecayTuning {
+  coins: LootStep[];
+  dust: LootStep[];
+}
+
 export interface Content {
   probes: ProbeDef[];
   weapons: WeaponDef[];
@@ -589,6 +617,10 @@ export interface Content {
   dash: DashTuning;
   /** The Núcleo's fall (lote 1.1, SIM 1.22.0). */
   coreFall: CoreFallTuning;
+  /** Enemy life by the players' account level (beta 1.2, SIM 1.24.0). */
+  accountScaling: AccountScalingTuning;
+  /** Enemy loot that shrinks with the run's time (beta 1.2, SIM 1.24.0). */
+  lootDecay: LootDecayTuning;
 }
 
 /**

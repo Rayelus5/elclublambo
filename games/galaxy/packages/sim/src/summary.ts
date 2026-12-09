@@ -164,5 +164,7 @@ export function runSummary(sim: Sim): RunSummary {
     level: sim.probes.reduce((m, p) => Math.max(m, p.level), 1),
     loot: sim.loot.map((l) => ({ coins: l.coins, dust: l.dust, components: l.components, signals: l.signals })),
     hash: stateHash(sim),
+    // Beta 1.2: what took the first probe's life (a solo run's; a group's referee reads each probe's own).
+    death: sim.probes[0]?.death ? { ...sim.probes[0].death } : null,
   };
 }

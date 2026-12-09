@@ -17,7 +17,7 @@ import {
   stateHash,
   step,
 } from '../src/index';
-import { options, quietSim, run, tinyContent } from './fixtures';
+import { options, quietSim, run, tinyContent, HIT } from './fixtures';
 import { createSim } from '../src/index';
 
 // The co-op mode inside the run (multiplayer plan, phase 4): the world never pauses for cards, probes fall and are
@@ -86,7 +86,7 @@ describe('caer y reanimar', () => {
     const sim = team(2);
     run(sim, 1);
     const [a, b] = sim.probes;
-    hurtProbe(sim, a!, 1e9);
+    hurtProbe(sim, a!, 1e9, HIT);
     expect(a!.life).toBe('down');
     expect(a!.alive).toBe(false);
     expect(sim.status).toBe('running');
@@ -104,7 +104,7 @@ describe('caer y reanimar', () => {
     const sim = team(2);
     run(sim, 1);
     const [a, b] = sim.probes;
-    hurtProbe(sim, a!, 1e9);
+    hurtProbe(sim, a!, 1e9, HIT);
     b!.x = a!.x + 400;
     run(sim, coop.downSeconds * 60 + 2);
     expect(a!.life).toBe('out');
@@ -116,8 +116,8 @@ describe('caer y reanimar', () => {
   test('si caen todos, la incursión se acaba', () => {
     const sim = team(2);
     run(sim, 1);
-    hurtProbe(sim, sim.probes[0]!, 1e9);
-    hurtProbe(sim, sim.probes[1]!, 1e9);
+    hurtProbe(sim, sim.probes[0]!, 1e9, HIT);
+    hurtProbe(sim, sim.probes[1]!, 1e9, HIT);
     expect(sim.status).toBe('dead');
   });
 });
@@ -139,7 +139,7 @@ describe('mientras cae un Núcleo', () => {
     const sim = falling();
     const [a, b] = sim.probes;
     a!.hp = 1;
-    hurtProbe(sim, a!, 1e9);
+    hurtProbe(sim, a!, 1e9, HIT);
     expect(a!.life).toBe('down');
     b!.x = a!.x + 400;
     run(sim, 30);
@@ -191,7 +191,7 @@ describe('presencia', () => {
     const a = sim.probes[0]!;
     expect(a.life).toBe('away');
     const hp = a.hp;
-    hurtProbe(sim, a, 1e9);
+    hurtProbe(sim, a, 1e9, HIT);
     expect(a.hp).toBe(hp);
     inputs[0] = { ...IDLE, presence: 0 };
     step(sim, inputs);

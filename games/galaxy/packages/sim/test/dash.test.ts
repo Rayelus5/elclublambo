@@ -20,7 +20,7 @@ import {
   stateHash,
   step,
 } from '../src/index';
-import { move, options, quietSim, run, tinyContent } from './fixtures';
+import { move, options, quietSim, run, tinyContent, HIT } from './fixtures';
 
 // The dash is the player's (the owner, 2026-11-13: «no sea algo que ocurre con el tiempo, sino por decisión del
 // jugador»): SHIFT, Space or the pad's A. Every probe has it; Spark's quirk and each comet relic improve it. Charges
@@ -96,10 +96,10 @@ describe('el dash lo decides tú', () => {
     const sim = quietSim();
     const p = sim.probes[0]!;
     step(sim, [dash(move(127, 0))]);
-    hurtProbe(sim, p, 20);
+    hurtProbe(sim, p, 20, HIT);
     expect(p.hp).toBe(100);
     run(sim, STEPS + Math.round(D.invuln * 60));
-    hurtProbe(sim, p, 20);
+    hurtProbe(sim, p, 20, HIT);
     expect(p.hp).toBe(80);
   });
 
@@ -133,7 +133,7 @@ describe('el dash lo decides tú', () => {
   test('Chispa: dos cargas que vuelven antes, una a una, y más invulnerabilidad; ya no esquiva sola', () => {
     const sim = spark();
     const p = sim.probes[0]!;
-    hurtProbe(sim, p, 20);
+    hurtProbe(sim, p, 20, HIT);
     expect(p.hp).toBe(80);
     step(sim, [dash(move(127, 0))]);
     run(sim, Math.round(SPARK.pause * 60));
@@ -141,7 +141,7 @@ describe('el dash lo decides tú', () => {
     expect(p.dash.charges).toBe(0);
     // Its longer invulnerability: still safe a little after the base one would have ended.
     run(sim, STEPS + Math.round(D.invuln * 60) + 2);
-    hurtProbe(sim, p, 20);
+    hurtProbe(sim, p, 20, HIT);
     expect(p.hp).toBe(80);
     run(sim, Math.round(SPARK.recharge * 60) - Math.round(SPARK.pause * 60) - STEPS - Math.round(D.invuln * 60) - 4);
     expect(p.dash.charges).toBe(0);

@@ -112,6 +112,11 @@ export const FOE_SHOT_FIELDS = {
   ttl: 'i32',
   /** Antimatter already rolled for this bullet (it is rolled once). */
   rolled: 'u8',
+  /**
+   * Who fired it (beta 1.2, the death cause): 1 + its species' index in content.enemies, −(1 + its Núcleo's index in
+   * content.bosses), or 0 when unknown. Never hashed.
+   */
+  src: 'i32',
 } as const;
 
 export const AREA_FIELDS = {

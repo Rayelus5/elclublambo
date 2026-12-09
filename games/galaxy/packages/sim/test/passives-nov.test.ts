@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { contentSchema, dealDamage, DEFAULT_CONTENT, deriveStats, hurtProbe, type Sim, spawnEnemy } from '../src/index';
-import { quietSim } from './fixtures';
+import { quietSim, HIT } from './fixtures';
 
 // The five passives of the November plan (spec §5 B2): each raises a stat no other passive touches. Fase cuántica
 // (evasion), Cazanúcleos (bossDamage), Protocolo de purga (execute), Repulsor (knockback) and Inercia (movingDamage).
@@ -51,7 +51,7 @@ describe('Fase cuántica: esquivar un golpe', () => {
     const sim = world(true);
     const p = sim.probes[0]!;
     p.stats.evasion = 0.2;
-    hurtProbe(sim, p, 30);
+    hurtProbe(sim, p, 30, HIT);
     expect(p.hp).toBe(p.stats.maxHp);
     expect(sim.events).toContainEqual({ t: 'evade', probe: 0 });
     expect(p.invulnT).toBeGreaterThan(0);
@@ -59,7 +59,7 @@ describe('Fase cuántica: esquivar un golpe', () => {
   test('sin esquiva el golpe entra', () => {
     const sim = world(true);
     const p = sim.probes[0]!;
-    hurtProbe(sim, p, 30);
+    hurtProbe(sim, p, 30, HIT);
     expect(p.hp).toBeLessThan(p.stats.maxHp);
   });
 });
