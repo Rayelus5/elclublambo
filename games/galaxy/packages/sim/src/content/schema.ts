@@ -665,9 +665,9 @@ const shape = z
       .object({
         from: z.number().int().min(1).max(99),
         hpPerLevel: z.number().min(0).max(0.5),
-        hpMax: z.number().min(0).max(5),
-        fauna: z.number().min(0).max(2),
-        core: z.number().min(0).max(2),
+        hpMax: z.number().min(0).max(3),
+        fauna: z.number().min(0).max(1),
+        core: z.number().min(0).max(1),
       })
       .strict()
       .default(D.accountScaling),

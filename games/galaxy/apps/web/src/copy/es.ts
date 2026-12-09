@@ -4727,6 +4727,9 @@ export const copy = {
       stop: 'Dejar de probar',
       editor: 'Volver al borrador',
       invalid: 'El borrador tiene problemas y no se puede probar. Revísalo en el panel',
+      // Beta 1.2 (SIM 1.24.0): the test run may play as another account level; empty, the account's own.
+      accountLevel: 'Nivel de cuenta de prueba',
+      accountLevelOwn: 'El tuyo',
     },
   },
   // The Códice wiki (1.1, C1; DESIGN_SYSTEM §8 septvicies): every number in these texts comes from the live content.
@@ -6116,6 +6119,11 @@ export const copy = {
       warn: (s: number) => `La Estática se acerca: muévete · ${s} s`,
       hurt: 'La Estática te alcanza: sin curación hasta que te muevas',
     },
+    // Beta 1.2 (SIM 1.24.0, content `lootDecay`): in long runs the enemies drop fewer coins; `keep` comes from the run.
+    coinFade: {
+      text: (keep: number) => `−${share(1 - keep)}${NB}%`,
+      label: (keep: number) => `Los enemigos sueltan un ${share(1 - keep)}${NB}% menos de monedas`,
+    },
     // The admin debug mode (2026-11-15): a side panel in solo runs, for admins with TOTP only.
     debug: {
       title: 'Depuración',
@@ -6286,6 +6294,9 @@ export const copy = {
         rain: 'PERKINS: Apunta a donde vas a estar, no a donde estás. [[Cambia de dirección|nova]] y fallará',
       } as Record<string, string>,
       combo: 'PERKINS: Ahora [[encadena dos ataques|nova]] seguidos. Cuando acabe uno, prepárate para el siguiente',
+      // Beta 1.2 (SIM 1.24.0): the first time the enemies drop fewer coins in a long run (`keep` from the run).
+      lootFade: (keep: number) =>
+        `PERKINS: Esta zona ya está muy rascada. Los enemigos sueltan un [[${share(1 - keep)}${NB}% menos de monedas|solar]]. Si lo que buscas son monedas, piensa en [[extraer|terminal]]`,
       // Said when the first cards open and heard once they close (the channel waits while you choose).
       levelup: 'PERKINS: Cada vez que subes de nivel eliges una [[mejora|solar]]. Te acompaña hasta el final de la incursión',
       layer: (n: number) => `PERKINS: [[Capa ${n}|uv]]. Aquí la [[Estática|nova]] muerde más fuerte, y el [[botín|solar]] también`,

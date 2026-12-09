@@ -16,7 +16,7 @@ export function replayOptionsOf(start: AdminRunReplay['start'], coop: AdminRunRe
     seed: start.seed,
     content: start.content,
     sector: start.sector,
-    probes: [{ probe: start.probe, relics: start.relics, bonuses: start.bonuses, variant: start.variant }],
+    probes: [{ probe: start.probe, relics: start.relics, bonuses: start.bonuses, variant: start.variant, accountLevel: start.accountLevel }],
     anomaly: start.anomaly ?? null,
     record: false,
   };

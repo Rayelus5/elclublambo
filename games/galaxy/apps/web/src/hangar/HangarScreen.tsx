@@ -1,4 +1,4 @@
-import type { FinishRunRequest, RunResult, RunStart } from '@galaxy/shared';
+import { ACCOUNT_LEVEL_MAX, type FinishRunRequest, type RunResult, type RunStart } from '@galaxy/shared';
 import { SIM_VERSION } from '@galaxy/sim';
 import { useQueryClient } from '@tanstack/react-query';
 import { Component, lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -68,6 +68,12 @@ function Splash({ label }: { label: string }) {
   );
 }
 
+/** The test run's account level (beta 1.2): a whole level the server takes, or none (the account's own). */
+function testAccountLevel(typed: string): { accountLevel?: number } {
+  const n = Number(typed);
+  return typed.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= ACCOUNT_LEVEL_MAX ? { accountLevel: n } : {};
+}
+
 /** A draft's pick: the one chosen, else the hangar's if the draft has it, else its first. */
 function draftChoice(list: readonly { id: string }[], chosen: string | null, hangar: string): string {
   if (chosen && list.some((x) => x.id === chosen)) return chosen;
@@ -95,6 +101,8 @@ export function HangarScreen() {
   const draftPlay = useMemo(() => (draftView.data ? draftContent(liveContent, draftView.data.data.content ?? {}) : null), [draftView.data, liveContent]);
   const [draftSector, setDraftSector] = useState<string | null>(null);
   const [draftProbe, setDraftProbe] = useState<string | null>(null);
+  /** The account level the test run plays as (beta 1.2, SIM 1.24.0); empty: the account's own. */
+  const [testLevel, setTestLevel] = useState('');
   /** The run on screen plays the draft (a test run from its start). */
   const [runDraft, setRunDraft] = useState(false);
   const [run, setRun] = useState<RunStart | null>(null);
@@ -156,6 +164,8 @@ export function HangarScreen() {
       inputs: end.inputs,
       // A test run gives up its rewards, also when this copy is resent after a reload.
       ...(end.test ? { test: true as const } : {}),
+      // Beta 1.2 (SIM 1.24.0): what took the probe's last life, for the balance figures.
+      ...(s.death ? { death: s.death } : {}),
     };
     const p: PendingRun = { runId: run.id, key: crypto.randomUUID(), body };
     savePending(p);
@@ -264,6 +274,19 @@ export function HangarScreen() {
                     options={draftPlay.content.probes.map((x) => ({ value: x.id, label: x.name }))}
                     onChange={setDraftProbe}
                   />
+                  <label className="lobby-draft-level">
+                    <span>{copy.hangar.draft.accountLevel}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={ACCOUNT_LEVEL_MAX}
+                      step={1}
+                      inputMode="numeric"
+                      placeholder={copy.hangar.draft.accountLevelOwn}
+                      value={testLevel}
+                      onChange={(e) => setTestLevel(e.target.value)}
+                    />
+                  </label>
                 </div>
               ) : null}
               {draftPlay && !draftPlay.ok ? <p className="field-error">{copy.hangar.draft.invalid}</p> : null}
@@ -293,6 +316,7 @@ export function HangarScreen() {
                 probe: draftChoice(draftPlay.content.probes, draftProbe, req.probe),
                 test: true,
                 draft: draftId,
+                ...testAccountLevel(testLevel),
               },
               {
                 onSuccess: (r) => {

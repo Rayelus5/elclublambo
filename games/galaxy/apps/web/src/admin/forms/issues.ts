@@ -27,6 +27,7 @@ const CODES: Record<string, string> = {
   events_slot: 'Cada hueco del calendario tiene que terminar después de empezar',
   dash_too_fast: 'El dash es demasiado rápido: recorre demasiada distancia de golpe',
   pickups_fade: 'El aviso antes de desaparecer no puede durar más que la vida de la experiencia y los kits',
+  loot_decay_order: 'Cada escalón del botín que se reduce tiene que empezar más tarde que el anterior',
   reserved_id: 'Ese identificador está reservado: elige otro',
 };
 

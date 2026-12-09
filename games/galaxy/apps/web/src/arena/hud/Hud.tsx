@@ -100,6 +100,13 @@ export function Hud({ hud, content, onPause, announce }: { hud: HudSnapshot; con
             <Icon name={resourceIcon('coins')} />
             <b aria-hidden="true">{Math.floor(hud.loot.coins)}</b>
           </span>
+          {/* Beta 1.2 (SIM 1.24.0): in a long run the enemies drop fewer coins (content `lootDecay`). */}
+          {hud.keep.coins < 1 ? (
+            <span className="hud-res coin-fade" role="img" aria-label={copy.arena.coinFade.label(hud.keep.coins)} title={copy.arena.coinFade.label(hud.keep.coins)}>
+              <Icon name={resourceIcon('coins')} />
+              <b aria-hidden="true">{copy.arena.coinFade.text(hud.keep.coins)}</b>
+            </span>
+          ) : null}
           <span className="hud-res dust" role="img" aria-label={`${Math.floor(hud.loot.dust)} de ${copy.arena.dust.toLowerCase()}`}>
             <Icon name={resourceIcon('dust')} />
             <b aria-hidden="true">{Math.floor(hud.loot.dust)}</b>

@@ -403,3 +403,16 @@ test('con movimiento reducido la tarjeta se funde antes', () => {
   q.at(ALERT_MS + 10, { reduced: true });
   expect(q.at(ALERT_MS + 260, { reduced: true }).card?.text).toBe('b');
 });
+
+// Beta 1.2 (SIM 1.24.0): in long runs the enemies drop fewer coins. PERKINS says it once (one id for every step: the
+// channel says a line once per id), with the share the simulation sends; the dust says nothing.
+test('PERKINS avisa una vez de que los enemigos sueltan menos monedas, con lo que manda la simulación', () => {
+  const first: SimEvent[] = [
+    { t: 'lootFade', res: 'coins', keep: 0.5 },
+    { t: 'lootFade', res: 'dust', keep: 0.5 },
+  ];
+  expect(radioFor(first, DEFAULT_CONTENT)).toEqual([{ id: 'lootFade', text: copy.arena.radio.lootFade(0.5) }]);
+  expect(radioFor([{ t: 'lootFade', res: 'coins', keep: 0.1 }], DEFAULT_CONTENT)).toEqual([{ id: 'lootFade', text: copy.arena.radio.lootFade(0.1) }]);
+  expect(richPlain(parseRich(copy.arena.radio.lootFade(0.1)))).toContain('90');
+  expect(richPlain(parseRich(copy.arena.radio.lootFade(0.5)))).toContain('50');
+});

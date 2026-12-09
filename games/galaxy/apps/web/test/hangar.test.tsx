@@ -227,7 +227,7 @@ test('con las incursiones cerradas no se puede lanzar y se dice por qué', async
 const started = { id: 'r1', seed: '1', sector: 'outer-nebula', probe: 'lumen', relics: [], content: DEFAULT_CONTENT, contentVersion: 0, startedAt: '2026-11-07T10:00:00Z' };
 const end: RunEnd = {
   outcome: 'died',
-  summary: { ticks: 21600, outcome: 'dead', depth: 1, kills: 640, bossKills: 0, level: 15, loot: [{ coins: 40.6, dust: 12.2, components: 0, signals: 0 }], hash: '0123456789abcdef', death: null },
+  summary: { ticks: 21600, outcome: 'dead', depth: 1, kills: 640, bossKills: 0, level: 15, loot: [{ coins: 40.6, dust: 12.2, components: 0, signals: 0 }], hash: '0123456789abcdef', death: { by: 'core', source: 'hive', tick: 21000 } },
   inputs: 'AQEA',
 };
 
@@ -242,7 +242,8 @@ test('el resultado se guarda en cuanto acaba la partida y luego se envía con es
   await screen.findByTestId('arena');
   act(() => arena.props!.onSave!(end));
   const kept = loadPending();
-  expect(kept).toMatchObject({ runId: 'r1', body: { outcome: 'died', loot: [{ coins: 40, dust: 12 }] } });
+  // Beta 1.2: what took the probe goes with it.
+  expect(kept).toMatchObject({ runId: 'r1', body: { outcome: 'died', loot: [{ coins: 40, dust: 12 }], death: { by: 'core', source: 'hive', tick: 21000 } } });
   act(() => arena.props!.onEnd(end));
   expect(await screen.findByRole('heading', { name: copy.results.died })).toBeInTheDocument();
   const keys = fetch.mock.calls.filter(([url]) => url === '/galaxy/api/runs/r1/finish').map(([, init]) => (init!.headers as Record<string, string>)['idempotency-key']);
@@ -361,6 +362,34 @@ describe('borrador de contenido', () => {
     const sent = fetch.mock.calls.find(([url, init]) => url === '/galaxy/api/runs' && init?.method === 'POST')!;
     expect(JSON.parse(String(sent[1]!.body))).toMatchObject({ test: true, draft: 'd1', sector: 'draft-sector' });
     expect(arena.props!.debug).toMatchObject({ test: true, draft: true });
+  });
+
+  // Beta 1.2 (SIM 1.24.0): the test run may play as another account level (the fauna has more life from level 5).
+  test('el nivel de cuenta de prueba va con la prueba; vacío, la cuenta juega con el suyo', async () => {
+    for (const [typed, sent] of [
+      ['20', 20],
+      ['', undefined],
+    ] as const) {
+      arena.props = null;
+      const fetch = mockApi({
+        'GET /galaxy/api/auth/me': adminMe,
+        'GET /galaxy/api/hangar': () => jsonResponse(200, view()),
+        'GET /galaxy/api/admin/config-drafts/d1': draftView,
+        'POST /galaxy/api/runs': () => jsonResponse(200, started),
+      });
+      const { unmount } = renderAt('/incursion?borrador=d1', { '/incursion': <HangarScreen /> });
+      const notice = await screen.findByRole('status', { name: copy.hangar.draft.notice });
+      const level = await within(notice).findByRole('spinbutton', { name: copy.hangar.draft.accountLevel });
+      fireEvent.change(level, { target: { value: typed } });
+      await ready();
+      fireEvent.click(screen.getByRole('button', { name: copy.hangar.launch }));
+      await screen.findByTestId('arena');
+      const req = fetch.mock.calls.find(([url, init]) => url === '/galaxy/api/runs' && init?.method === 'POST')!;
+      const body = JSON.parse(String(req[1]!.body)) as Record<string, unknown>;
+      expect(body).toMatchObject({ test: true, draft: 'd1' });
+      expect(body['accountLevel']).toBe(sent);
+      unmount();
+    }
   });
 
   test('un jugador con ?borrador juega normal: no hay aviso ni prueba', async () => {

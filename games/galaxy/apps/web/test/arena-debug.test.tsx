@@ -43,6 +43,7 @@ const run: RunStart = {
   variant: null,
   anomaly: null,
   skin: null,
+  accountLevel: 1,
   content: DEFAULT_CONTENT,
   contentVersion: 7,
   startedAt: '2026-11-15T10:00:00.000Z',

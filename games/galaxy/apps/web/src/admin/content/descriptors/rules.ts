@@ -144,6 +144,55 @@ export const part: DescriptorPart = {
       unit: 'seconds',
     },
 
+    // Beta 1.2 (SIM 1.24.0): the enemies' life grows with the account level.
+    accountScaling: {
+      label: 'Dificultad por nivel de cuenta',
+      hint: 'Los enemigos y los Núcleos tienen más vida cuanto más alto es el nivel de cuenta de quien juega; en grupo cuenta la media de los que siguen en la partida',
+    },
+    'accountScaling.from': {
+      label: 'Desde el nivel',
+      hint: 'El nivel de cuenta a partir del cual los enemigos empiezan a tener más vida; hasta él, nada cambia',
+    },
+    'accountScaling.hpPerLevel': {
+      label: 'Vida de más por nivel',
+      hint: 'Cuánta vida de más tienen los enemigos por cada nivel de cuenta por encima del de partida',
+      unit: 'percent',
+    },
+    'accountScaling.hpMax': {
+      label: 'Vida de más como mucho',
+      hint: 'Lo más que puede sumar el nivel de cuenta a la vida de los enemigos, por alto que sea, en tanto por uno: 1 es el doble de vida',
+    },
+    'accountScaling.fauna': {
+      label: 'Peso en la fauna',
+      hint: 'Qué parte de esa vida de más reciben los enemigos corrientes y los élites; 0 los deja como están',
+      unit: 'percent',
+    },
+    'accountScaling.core': {
+      label: 'Peso en los Núcleos',
+      hint: 'Qué parte de esa vida de más recibe el Núcleo de cada capa; 0 lo deja como está',
+      unit: 'percent',
+    },
+
+    // Beta 1.2 (SIM 1.24.0): long runs drop fewer coins.
+    lootDecay: {
+      label: 'Botín que se reduce con el tiempo',
+      hint: 'Pasados ciertos minutos de incursión, los enemigos sueltan menos monedas o polvo. El cofre del Núcleo, los eventos y los objetos rompibles no cambian. PERKINS avisa la primera vez',
+    },
+    'lootDecay.coins': {
+      label: 'Monedas',
+      hint: 'Los escalones de las monedas, de menos a más minutos: los enemigos corrientes las sueltan con menos probabilidad y los élites sueltan menos. Sin escalones, nunca se reducen',
+    },
+    'lootDecay.coins[]': { label: 'Escalón', hint: 'Desde qué minuto de la incursión y qué parte del botín se conserva' },
+    'lootDecay.coins[].minute': { label: 'Desde el minuto', hint: 'El minuto de la incursión en el que empieza este escalón; cada escalón, más tarde que el anterior', unit: 'minutes' },
+    'lootDecay.coins[].keep': { label: 'Se conserva', hint: 'Qué parte de las monedas se sigue soltando desde ese minuto; 100 % es como siempre', unit: 'percent' },
+    'lootDecay.dust': {
+      label: 'Polvo',
+      hint: 'Los escalones del polvo estelar, igual que los de las monedas. Sin escalones, nunca se reduce',
+    },
+    'lootDecay.dust[]': { label: 'Escalón', hint: 'Desde qué minuto de la incursión y qué parte del botín se conserva' },
+    'lootDecay.dust[].minute': { label: 'Desde el minuto', hint: 'El minuto de la incursión en el que empieza este escalón; cada escalón, más tarde que el anterior', unit: 'minutes' },
+    'lootDecay.dust[].keep': { label: 'Se conserva', hint: 'Qué parte del polvo se sigue soltando desde ese minuto; 100 % es como siempre', unit: 'percent' },
+
     // The player's dash.
     dash: {
       label: 'Dash',

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { finishRunRequestSchema, loadoutRequestSchema, startRunRequestSchema } from '../src/index';
+import { DEFAULT_CONTENT, DEFAULT_COOP_RULES } from '@galaxy/sim';
+import { coopSimOptions, finishRunRequestSchema, loadoutRequestSchema, replayOptionsOf, startRunRequestSchema } from '../src/index';
 
 // Requests of the hangar and run API: strict, bounded and well formed before the server looks at them.
 
@@ -58,5 +59,37 @@ describe('incursión de prueba (modo depuración, 2026-11-15)', () => {
     expect(finishRunRequestSchema.parse({ ...finish, test: true })).toEqual({ ...finish, test: true });
     expect(() => finishRunRequestSchema.parse({ ...finish, test: false })).toThrow();
     expect(() => finishRunRequestSchema.parse({ ...finish, test: 'si' })).toThrow();
+  });
+});
+
+// Beta 1.2 (SIM 1.24.0): the account level is part of the run's start, and its finish says what took the probe.
+describe('nivel de cuenta y causa de muerte (beta 1.2)', () => {
+  const start = { sector: 'outer-nebula', probe: 'lumen', simVersion: '1.24.0' };
+
+  test('el inicio solo acepta un nivel de cuenta de prueba en una incursión de prueba', () => {
+    expect(startRunRequestSchema.parse({ ...start, test: true, accountLevel: 20 })).toEqual({ ...start, test: true, accountLevel: 20 });
+    expect(() => startRunRequestSchema.parse({ ...start, accountLevel: 20 })).toThrow(/account_level_needs_test/);
+    for (const bad of [0, 100, 2.5, '20']) expect(() => startRunRequestSchema.parse({ ...start, test: true, accountLevel: bad })).toThrow();
+  });
+
+  test('el fin acepta qué acabó con la sonda, o nada, y rechaza lo que no lo es', () => {
+    const death = { by: 'core', source: 'hive', tick: 3500 };
+    expect(finishRunRequestSchema.parse({ ...finish, death })).toEqual({ ...finish, death });
+    expect(finishRunRequestSchema.parse({ ...finish, death: null })).toEqual({ ...finish, death: null });
+    expect(finishRunRequestSchema.parse({ ...finish, death: { by: 'static', source: null, tick: 0 } }).death).toEqual({ by: 'static', source: null, tick: 0 });
+    expect(() => finishRunRequestSchema.parse({ ...finish, death: { ...death, by: 'lava' } })).toThrow();
+    expect(() => finishRunRequestSchema.parse({ ...finish, death: { ...death, source: 'Núcleo!' } })).toThrow();
+    expect(() => finishRunRequestSchema.parse({ ...finish, death: { ...death, tick: -1 } })).toThrow();
+    expect(() => finishRunRequestSchema.parse({ ...finish, death: { ...death, extra: 1 } })).toThrow();
+  });
+
+  test('las opciones de la simulación llevan el nivel de cuenta de cada sonda (solo, en grupo y al repetir)', () => {
+    const content = DEFAULT_CONTENT;
+    const solo = { seed: '1', sector: 'outer-nebula', probe: 'lumen', relics: [], bonuses: [], variant: null, anomaly: null, content, accountLevel: 20 };
+    expect(replayOptionsOf(solo).probes[0]!.accountLevel).toBe(20);
+    expect(replayOptionsOf({ ...solo, accountLevel: undefined }).probes[0]!.accountLevel).toBeUndefined();
+    const player = (accountLevel?: number) => ({ username: 'a', probe: 'lumen', relics: [], bonuses: [], variant: null, ...(accountLevel ? { accountLevel } : {}) });
+    const group = coopSimOptions({ seed: '1', sector: 'outer-nebula', anomaly: null, content, rules: DEFAULT_COOP_RULES, players: [player(12), player()] });
+    expect(group.probes.map((p) => p.accountLevel)).toEqual([12, undefined]);
   });
 });

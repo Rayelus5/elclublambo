@@ -110,6 +110,26 @@ test('la partida guarda el nivel de cuenta con el que empieza (beta 1.2, Equilib
   expect(levelAt(later.id)).toBe(10);
 });
 
+test('una muerte guarda qué acabó con la sonda; una extracción o un cliente viejo, nada (beta 1.2, SIM 1.24.0)', async () => {
+  const { cookie } = await player();
+  const died = await played(cookie, 7);
+  const death = { by: 'core' as const, source: 'hive', tick: 6 * 3600 - 1 };
+  expect((await finish(cookie, died.id, body({ outcome: 'died', death }))).statusCode).toBe(200);
+  const out = await played(cookie, 7);
+  // A death sent with an extraction (a forged or confused client) is not kept.
+  expect((await finish(cookie, out.id, body({ death }))).statusCode).toBe(200);
+  const old = await played(cookie, 7);
+  expect((await finish(cookie, old.id, body({ outcome: 'died' }))).statusCode).toBe(200);
+  const rows = await ctx.db.selectFrom('galaxy.runs').select(['id', 'death_cause', 'death_source']).where('id', 'in', [died.id, out.id, old.id]).execute();
+  const of = (id: string) => rows.find((r) => r.id === id);
+  expect(of(died.id)).toMatchObject({ death_cause: 'core', death_source: 'hive' });
+  expect(of(out.id)).toMatchObject({ death_cause: null, death_source: null });
+  expect(of(old.id)).toMatchObject({ death_cause: null, death_source: null });
+  // An unknown cause is refused like any other bad field.
+  const bad = await played(cookie, 7);
+  expect((await finish(cookie, bad.id, { ...body({ outcome: 'died' }), death: { by: 'meteor', source: null, tick: 10 } } as unknown as FinishRunRequest)).statusCode).toBe(400);
+});
+
 test('extraer paga el botín por la profundidad de cada capa, en el libro', async () => {
   const { cookie } = await player();
   const before = await wallet(cookie);

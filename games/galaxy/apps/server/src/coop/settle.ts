@@ -86,6 +86,8 @@ export async function settleCoop(deps: SettleDeps, s: CoopSettlement): Promise<(
       level: gone ? gone.level : probe.level,
       loot: scaled(gone ? gone.loot : summary.loot, lootFactor),
       hash: summary.hash,
+      // What brought this player down the last time (beta 1.2), from the referee's simulation.
+      death: outcome === 'died' && probe.death ? { ...probe.death } : null,
     };
     const out = new Notices();
     const result = await runOperation(deps.db, who.accountId, `coop:${s.coopRunId}`, 'coop.finish', `coop:${s.coopRunId}:${slot}`, async (trx) => {

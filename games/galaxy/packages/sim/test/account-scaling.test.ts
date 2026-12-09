@@ -36,9 +36,9 @@ describe('dificultad por nivel de cuenta', () => {
 
   test('no pasa de hpMax, y el peso de la fauna y de los Núcleos multiplica el extra', () => {
     const sim = quietSim((c) => {
-      c.accountScaling = { from: 5, hpPerLevel: 0.1, hpMax: 0.6, fauna: 2, core: 0.5 };
+      c.accountScaling = { from: 5, hpPerLevel: 0.1, hpMax: 0.6, fauna: 1, core: 0.5 };
     }, levels(40));
-    expect(accountFactor(sim, 'fauna')).toBeCloseTo(1 + 0.6 * 2, 12);
+    expect(accountFactor(sim, 'fauna')).toBeCloseTo(1 + 0.6, 12);
     expect(accountFactor(sim, 'core')).toBeCloseTo(1 + 0.6 * 0.5, 12);
   });
 

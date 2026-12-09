@@ -31,8 +31,13 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     version: '1.2',
     date: '2026-12-09',
     title: 'Cada sector, un reto',
-    summary: 'Más reto según tu nivel, un laboratorio que se nota y armas con efectos nuevos',
-    items: [{ kind: 'arreglo', text: 'En el Códice todas las sondas se ven a la misma escala, y su ficha muestra tu skin equipada' }],
+    summary: 'Más reto según tu nivel de cuenta y menos monedas en las partidas largas',
+    items: [
+      { kind: 'mejora', text: 'Los enemigos tienen más vida cuanto más alto es tu nivel de cuenta; en grupo cuenta la media del grupo' },
+      { kind: 'mejora', text: 'En las partidas largas los enemigos sueltan menos monedas, y PERKINS te avisa cuando pasa' },
+      { kind: 'arreglo', text: 'Arreglos en la caída del Núcleo y en el hielo de la Escarcha' },
+      { kind: 'arreglo', text: 'En el Códice todas las sondas se ven a la misma escala, y su ficha muestra tu skin equipada' },
+    ],
   },
   {
     id: 'v1-1-invierno',

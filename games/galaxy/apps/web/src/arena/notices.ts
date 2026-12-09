@@ -159,6 +159,8 @@ export function radioFor(events: readonly SimEvent[], content: Content): { id: s
     // Lote 1.1 (SIM 1.23.0): the first time a Núcleo uses each new attack, and the first time it chains two.
     else if (e.t === 'telegraph' && r.attacks[e.kind]) out.push({ id: `attack:${e.kind}`, text: r.attacks[e.kind]! });
     else if (e.t === 'bossCombo') out.push({ id: 'combo', text: r.combo });
+    // Beta 1.2 (SIM 1.24.0): fewer coins in a long run; one id for every step, so he says it once.
+    else if (e.t === 'lootFade' && e.res === 'coins') out.push({ id: 'lootFade', text: r.lootFade(e.keep) });
   }
   return out;
 }
