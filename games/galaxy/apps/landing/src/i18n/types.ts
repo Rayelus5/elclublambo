@@ -24,7 +24,8 @@ export interface Dict {
   group: Stop & { server: string };
   community: Stop & { tiles: { title: string; text: string; alt: string }[] };
   lore: { kicker: string; title: string; who: string; lines: string[] };
-  news: Stop & { version: (version: string, date: string) => string };
+  /** Its cards (version, day, title, summary) are drawn by @galaxy/shared's landingNoteCards, the same for the build and the server (1.2, L1). */
+  news: Stop;
   faq: { kicker: string; title: string; items: { q: string; a: string }[] };
   final: { title: string; text: string; note: string };
   mobile: { badge: string; title: string; text: string; share: string; copy: string; copied: string; close: string; shareText: string };

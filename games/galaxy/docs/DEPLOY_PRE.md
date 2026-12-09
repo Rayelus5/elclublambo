@@ -1704,8 +1704,15 @@ La raíz de galaxysurvivor.es es una portada estática que sirve el mismo conten
 
 **Textos**
 - `apps/landing/src/i18n/es.ts` y `i18n/legal/es.ts`. Las condiciones de compra repiten las de la tienda (`apps/web/src/copy/es.ts`, `shop.legal`): si cambian, cambian las dos y se sube `termsVersion`.
-- **Otro idioma:** un diccionario nuevo con la misma forma y una entrada en `i18n/locales.ts`, con su prefijo (`/en`) y su hreflang.
-- **«Novedades»:** son las tres primeras notas de `RELEASE_NOTES`, al compilar.
+- **Otro idioma:** un diccionario nuevo con la misma forma y una entrada en `i18n/locales.ts`, con su prefijo (`/en`) y su hreflang. Las tarjetas de «Novedades» se pintan en `@galaxy/shared` (`landingNoteCards`, en español) para que el servidor las pinte igual: otro idioma necesita allí su etiqueta de versión.
+- **«Novedades»:** son las tres primeras notas que leen los jugadores en ese momento (beta 1.2, L1):
+  - la compilación deja el bloque entre `<!--notes-->` y `<!--/notes-->`;
+  - el servidor lo rellena en cada petición con `releaseNotes` y guarda la página un minuto, con su ETag;
+  - una nota con fecha futura, como la 27.01 del 1/1, sale a las 00:00 de su día en Madrid sin desplegar;
+  - lo que se oculta o corrige en Administración, en Notas de versión, también llega a la portada en ese minuto;
+  - si la base de datos no responde, se sirve el bloque de la compilación y el registro avisa con `landing_notes_failed`;
+  - `scripts/finish.mjs` hace fallar la compilación si Vite perdiera las marcas.
+  El `lastmod` del `sitemap.xml` sigue siendo el de la compilación.
 
 ## La vida da tregua del 8 al 30 (SIM 1.20.0)
 

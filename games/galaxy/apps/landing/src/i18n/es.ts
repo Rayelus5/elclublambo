@@ -1,16 +1,10 @@
+import { longDateEs } from '@galaxy/shared';
 import { LEGAL_ES } from './legal/es';
 import type { Dict } from './types';
 
 // The landing in Spanish (plan «galaxysurvivor.es», PR 4; the owner approved mock-up B, «Viaje de la sonda», 2026-11-17).
 // Rules (games/galaxy/AGENTS.md): «tú», no final full stop, no `· — →` in titles, and no number the admin can change
 // (prices, odds, how many probes or sectors). «Hasta 4» and «seis rarezas» are code constants.
-
-const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-/** «17 de noviembre de 2026» from an ISO date (no time zone involved). */
-export const longDateEs = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
-  return `${d} de ${MONTHS[m - 1]} de ${y}`;
-};
 
 export const ES: Dict = {
   meta: {
@@ -131,7 +125,6 @@ export const ES: Dict = {
     kicker: 'Novedades',
     title: 'Un juego vivo',
     text: 'Cada semana llegan mejoras, contenido y eventos',
-    version: (version, date) => `Versión ${version}, ${longDateEs(date)}`,
   },
   faq: {
     kicker: 'Preguntas frecuentes',
