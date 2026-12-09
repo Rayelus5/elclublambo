@@ -34,7 +34,8 @@ import {
   WAVE_LIFE,
   waveLook,
 } from './arsenal-fx';
-import { createPlayerFx, ditherAt, disc, glow, line, MATE, MINE, type PathPoint, PLAYER_FX_BUDGET, px, type Raster, reticle, ribbon, ring, heat, type Stroke, track, type Track, type Who } from './player-fx';
+import { SUPERNOVA_LIFE, supernovaLook } from './relic-fx';
+import { createPlayerFx, ditherAt, disc, glow, line, MATE, MINE, type PathPoint, PLAYER_FX_BUDGET, px, type Raster, reticle, ribbon, ring, heat, STAR_GOLD, type Stroke, track, type Track, type Who } from './player-fx';
 import { BOLIDE_RAMP, type BlastSize, FLAME, GRAVITY_DEEP, MICRO_RAMP, LENS, SMOKE, SPLIT_GOLD, STREAK_RAMP, type Tones, tonesOf, VOID_DARK, VOID_DEEP, type WeaponLook, weaponStyleOf, type WeaponStyle } from './weapon-style';
 
 // The player's weapons on screen (beta 1.2, V1; DESIGN_SYSTEM §8 quater, «Lenguaje visual de los ataques»; the demo
@@ -55,6 +56,8 @@ import { BOLIDE_RAMP, type BlastSize, FLAME, GRAVITY_DEEP, MICRO_RAMP, LENS, SMO
 // V2 (the demo's armas-b.js): the rest of the arsenal's looks (arsenal-fx.ts), every hit's spark in the weapon's light
 // and a gold star on a crit, and the volleys of the evolved mines, strikes, slings and decoys: a medium blast for each
 // and the big one (with its light shake) only for the last of the volley, never more than two big at once.
+// A supernova relic going off (AREA.supernova, a relic's phenomenon) is a star exploding (relic-fx.ts): its flash, star
+// flare, shock rings and halo follow its probe while its area lasts and fade after, with sparks and debris flung out.
 // A teammate's effects at half the particles and 70 % of the light; with reduced motion, half the particles, shorter
 // trails, nothing that wobbles, flickers or shakes.
 // Off screen (the frame's `view`) the wells, ribbons, reticles, bomblets and blasts are not drawn at all: four probes
@@ -157,7 +160,7 @@ interface Ended {
 
 /** A short effect of its own (a wave, a rail, a slash, a cross, a falling ray, a frost). */
 interface Effect {
-  kind: 'wave' | 'rail' | 'slash' | 'cross' | 'drop' | 'frost';
+  kind: 'wave' | 'rail' | 'slash' | 'cross' | 'drop' | 'frost' | 'supernova';
   x: number;
   y: number;
   ang: number;
@@ -171,6 +174,8 @@ interface Effect {
   /** A wave follows its probe. */
   owner: number;
   id: number;
+  /** A supernova's area (its key): it follows it while it lasts. */
+  area?: number;
 }
 
 /** What a weapon's shots together draw (an orbit's belt, a swarm's links, a battery's perimeter, a legion's net). */
@@ -248,6 +253,8 @@ interface Landing {
 }
 
 const CYAN_TONES = tonesOf(null, 'none');
+/** A supernova without an element: white and Solar gold. */
+const SUPERNOVA_TONES: Tones = { core: WHITE, hot: 0xfff3c4, c: STAR_GOLD, lo: 0x8a5a12 };
 
 /** A Catmull–Rom pass through `pts` (u carried along): a smooth ribbon out of puddles dropped far apart. */
 export function smoothPath(pts: readonly PathPoint[], every = 4): PathPoint[] {
@@ -373,6 +380,31 @@ export function createWeaponFx(opts: {
     ended.push({ owner, srcIdx, x, y, last: v.n <= 0 });
   };
   const effect = (e: Omit<Effect, 'age' | 'id'>) => effects.push({ ...e, age: 0, id: effectId++ });
+
+  // ---- Supernova (a relic's phenomenon) ----
+
+  /**
+   * A supernova going off (its area `key` just appeared, element code `code`): its look (relic-fx.ts) as an effect that
+   * follows the area, and sparks and debris flung out from its heart, in white and gold and its element's light. No
+   * blast, so never a shake: it goes off every few seconds.
+   */
+  function supernova(st: AreaState, key: number, code: number): void {
+    const el = code > 0 ? (ELEMENT_IDS[code - 1] ?? null) : null;
+    const T = el ? tonesOf(el, mode) : SUPERNOVA_TONES;
+    const R = st.r;
+    effect({ kind: 'supernova', x: st.x, y: st.y, ang: 0, len: R, life: SUPERNOVA_LIFE, tones: T, color: el ? T.c : STAR_GOLD, evo: false, who: st.who, owner: st.owner, area: key });
+    const speed = Math.max(140, R * 3.2);
+    sys.sparks(st.x, st.y, { n: 36, color: STAR_GOLD, hot: WHITE, speed, life: [0.3, 0.55], len: 5, drag: 3, r: R * 0.1 }, st.who);
+    if (el) sys.sparks(st.x, st.y, { n: 14, color: T.c, hot: T.hot, speed: speed * 0.8, life: [0.3, 0.5], len: 4, drag: 3, r: R * 0.1 }, st.who);
+    // Debris: square bits of the star, slower, that drift out past its reach and go dim.
+    const n = Math.round(20 * st.who.density * (reduced ? 0.5 : 1));
+    const cols = [WHITE, STAR_GOLD, el ? T.c : 0xfff3c4];
+    for (let k = 0; k < n; k++) {
+      const q = sys.rnd() * TAU;
+      const v = R * (1.4 + sys.rnd() * 1.6);
+      sys.dot(st.x, st.y, Math.cos(q) * v, Math.sin(q) * v, { color: cols[k % 3]!, life: 0.6 + sys.rnd() * 0.5, s: k % 4 === 0 ? 2 : 1, drag: 2.2 }, st.who);
+    }
+  }
 
   // ---- Pozo gravitatorio / Horizonte de sucesos ----
 
@@ -1031,7 +1063,7 @@ export function createWeaponFx(opts: {
       for (let i = 0; i < a.top; i++) {
         if (!a.alive[i]) continue;
         const kind = a.kind[i]!;
-        if (kind !== AREA.field && kind !== AREA.trail && kind !== AREA.strike && kind !== AREA.bomblet && kind !== AREA.blast && kind !== AREA.nova) continue;
+        if (kind !== AREA.field && kind !== AREA.trail && kind !== AREA.strike && kind !== AREA.bomblet && kind !== AREA.blast && kind !== AREA.nova && kind !== AREA.supernova) continue;
         const owner = a.owner[i]!;
         const style = styleOf(sim, owner, a.srcKind[i]!, a.srcIdx[i]!, a.element[i]!);
         if (kind === AREA.field && style?.look !== 'well' && style?.look !== 'sling') continue;
@@ -1053,6 +1085,7 @@ export function createWeaponFx(opts: {
               }
             }
           } else if (kind === AREA.strike) st.volley = joinVolley(owner, st.srcIdx);
+          else if (kind === AREA.supernova) supernova(st, key, a.element[i]!);
           else if (kind === AREA.nova) effect({ kind: 'wave', x: st.x, y: st.y, ang: 0, len: st.r, life: style!.evolved ? COLLAPSE_LIFE : WAVE_LIFE, tones: style!.tones, color: style!.tones.c, evo: style!.evolved, who: st.who, owner });
         }
         st.seen = frameNo;
@@ -1077,7 +1110,7 @@ export function createWeaponFx(opts: {
           if (shown) g.shown = true;
         } else if (kind === AREA.blast) {
           if (fresh) blasts.push({ i, st });
-        } else if (!shown || kind === AREA.nova) continue;
+        } else if (!shown || kind === AREA.nova || kind === AREA.supernova) continue;
         else if (kind === AREA.strike) {
           const T = tonesFor(style);
           if (style?.look === 'strike') sightLook(paint(st.who), st.x, st.y, st.r, clamp01(1 - ttl / st.ttl0), clock - st.born, (i % 7) * 0.9, T);
@@ -1108,6 +1141,13 @@ export function createWeaponFx(opts: {
             e.x = h.x;
             e.y = h.y;
           }
+        } else if (e.area !== undefined) {
+          // A supernova follows its probe while its area lasts, and fades where it went off.
+          const st = areaStates.get(e.area);
+          if (st) {
+            e.x = st.x;
+            e.y = st.y;
+          } else e.area = undefined;
         }
         if (!onScreen(e.x, e.y, e.kind === 'rail' ? e.len : e.kind === 'drop' ? 200 : e.len)) continue;
         const p = paint(e.who);
@@ -1127,6 +1167,7 @@ export function createWeaponFx(opts: {
         else if (e.kind === 'slash') slashLook(p, e.x, e.y, e.ang, e.len, k01, e.color);
         else if (e.kind === 'cross') crossLook(f.over.add, e.x, e.y, 1 + Math.round((e.len - 1) * k01), e.color, (1 - k01) * e.who.alpha);
         else if (e.kind === 'drop') dropLook(p, e.x, e.y, e.age, e.evo, e.tones);
+        else if (e.kind === 'supernova') supernovaLook(p, e.x, e.y, e.len, e.age, e.color);
         else frostLook(p, e.x, e.y, e.len, k01, e.tones);
       }
 
