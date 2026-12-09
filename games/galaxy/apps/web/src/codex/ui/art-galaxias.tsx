@@ -90,6 +90,20 @@ function silhouette(paint: (x: CanvasRenderingContext2D) => void): HTMLCanvasEle
   return out;
 }
 
+/**
+ * A locked event's silhouette, painted once per scene and actor and kept (beta 1.2, M2: every card and every visit
+ * painted it again, three canvases each). Null without a canvas (it is not kept, so a later one can still paint it).
+ */
+const silhouettes = new Map<string, HTMLCanvasElement>();
+export function lockedScene(scene: string, actor: string | undefined): HTMLCanvasElement | null {
+  const key = `${scene}|${actor ?? ''}`;
+  const kept = silhouettes.get(key);
+  if (kept) return kept;
+  const sil = silhouette((sx) => paintEventScene(sx, scene, actor, STILL_T));
+  if (sil) silhouettes.set(key, sil);
+  return sil;
+}
+
 /** An event's scene in its art box at `scale` CSS pixels per art pixel, playing while on screen. */
 export function SceneCanvas({ art, locked, scale }: { art: SceneArt; locked: boolean; scale: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -103,7 +117,7 @@ export function SceneCanvas({ art, locked, scale }: { art: SceneArt; locked: boo
     if (locked) {
       x.setTransform(1, 0, 0, 1, 0, 0);
       x.clearRect(0, 0, cv.width, cv.height);
-      const sil = silhouette((sx) => paintEventScene(sx, art.scene, art.actor, STILL_T));
+      const sil = lockedScene(art.scene, art.actor);
       if (sil) x.drawImage(sil, 0, 0, cv.width, cv.height);
       return;
     }

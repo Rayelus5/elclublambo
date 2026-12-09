@@ -165,6 +165,8 @@ test('los cuatro ataques nuevos tienen nombre, explicación, consejo y sus núme
   expect(nums('shadows')[t.nums['replicas']!]).toBe('3');
   expect(nums('gravity')[t.nums['ringBullets']!]).toBe('22');
   expect(nums('gravity')[t.nums['windup']!]).toBe('0,6 s');
+  // Beta 1.2, M2: how hard it pulls is a speed, units per second, like a turn's degrees per second.
+  expect(nums('gravity')[t.nums['pull']!]).toBe('60/s');
   expect(nums('rain')[t.nums['beat']!]).toBe('0,3 s');
 });
 

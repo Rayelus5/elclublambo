@@ -4737,7 +4737,6 @@ export const copy = {
     title: 'Códice',
     count: (n: number, total: number) => `${fmt(n)} de ${fmt(total)}`,
     countTail: 'registros descifrados',
-    countLabel: (n: number, total: number) => `${fmt(n)} de ${fmt(total)} registros descifrados`,
     nav: 'Secciones del Códice',
     home: 'Portada',
     loading: 'Abriendo el Códice',
@@ -4783,7 +4782,6 @@ export const copy = {
     resultsEmpty: 'Nada con ese nombre entre lo que has descifrado',
     // An entry: its way back, where it sits, and its blocks.
     backTo: (section: string) => `Volver a ${section}`,
-    backHome: 'Volver a la portada',
     backResults: 'Volver a los resultados',
     position: (i: number, n: number) => `${fmt(i)} de ${fmt(n)}`,
     prev: 'Registro anterior',
@@ -4837,6 +4835,8 @@ export const copy = {
     secs: (x: number) => `${fmt(Math.round(x * 100) / 100)} s`,
     deg: (x: number) => `${fmt(Math.round(x))}°`,
     num: (x: number) => fmt(Math.round(x * 100) / 100),
+    /** Something a second: a probe's regeneration, how fast a pulse pulls (world units). */
+    perSecond: (x: number) => `${fmt(Math.round(x * 100) / 100)}/s`,
     clock: (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`,
     layerEvery: (minutes: number) => `cada ${fmt(Math.round(minutes * 100) / 100)} min`,
     beaconIn: (s: number) => `${fmt(s)} s para llegar`,
@@ -5028,7 +5028,6 @@ export const copy = {
       chips: { starter: 'Iniciales', earned: 'Por desbloquear' } as Record<string, string>,
       tags: { probe: 'Sonda', starter: 'Inicial', earned: 'Desbloqueable' },
       stats: { hp: 'Vida', speed: 'Velocidad', pickup: 'Recogida', armor: 'Blindaje', regen: 'Regeneración', bonus: 'Bonos' },
-      perSecond: (x: number) => `${fmt(Math.round(x * 100) / 100)}/s`,
       and: (list: readonly string[]) => (list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} y ${list.at(-1)}`),
       // Its quirk: the same names as the content editor's.
       quirk: 'Su rasgo',

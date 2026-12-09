@@ -244,3 +244,56 @@ for (const [w, h] of [
     }
   }, 120_000);
 }
+
+// Beta 1.2, M2: below 1600 the sections are a row of tabs that scrolls sideways; at 1280 its last tabs were cut with no
+// sign. Now the edge with more beyond it fades (none from 1600, where they are a rail) and the wheel moves it. And long
+// names (Cazarrecompensas) break with a hyphen where Spanish allows.
+for (const [w, h] of [
+  [1280, 720],
+  [1600, 900],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`a ${w}×${h} las pestañas se difuminan donde hay más y los nombres largos se parten con guion`, async () => {
+    await page.viewport(w, h);
+    mount('/codice/nucleos/hive');
+    await wait(1000);
+    const tabs = document.querySelector<HTMLElement>('.cx-navscroll')!;
+    const fades = () => [tabs.classList.contains('cx-fade-start'), tabs.classList.contains('cx-fade-end')];
+    if (w < 1600) {
+      expect(tabs.scrollWidth, 'the row is wider than its place').toBeGreaterThan(tabs.clientWidth + 1);
+      expect(getComputedStyle(tabs).maskImage).toContain('linear-gradient');
+      expect(fades()).toEqual([false, true]);
+      if (import.meta.env['VITE_CODEX_SHOTS']) await page.screenshot({ path: `__shots__/codex-m2-pestanas-${w}.png` });
+      tabs.dispatchEvent(new WheelEvent('wheel', { deltaY: 240, bubbles: true, cancelable: true }));
+      await wait(150);
+      expect(tabs.scrollLeft, 'the wheel moves it').toBeGreaterThan(0);
+      tabs.scrollLeft = tabs.scrollWidth;
+      await wait(150);
+      expect(fades()).toEqual([true, false]);
+      if (import.meta.env['VITE_CODEX_SHOTS']) await page.screenshot({ path: `__shots__/codex-m2-pestanas-fin-${w}.png` });
+    } else {
+      expect(fades()).toEqual([false, false]);
+      expect(getComputedStyle(tabs).maskImage).toBe('none');
+    }
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    // «Relacionado»: the Núcleos there say no «Núcleos»; the records of other sections say theirs.
+    const related = [...document.querySelectorAll<HTMLElement>('.cx-entry .cx-mini')];
+    expect(related.length).toBeGreaterThan(0);
+    if (import.meta.env['VITE_CODEX_SHOTS']) {
+      related[0]!.scrollIntoView({ block: 'center' });
+      await wait(300);
+      await page.screenshot({ path: `__shots__/codex-m2-relacionado-${w}.png` });
+    }
+    root?.unmount();
+    document.body.innerHTML = '';
+
+    mount('/codice/sucesos/cazarrecompensas');
+    await wait(1000);
+    const title = document.querySelector<HTMLElement>('.cx-hero-txt h2')!;
+    expect(title.textContent).toBe('Cazarrecompensas');
+    for (const el of [title, ...document.querySelectorAll<HTMLElement>('.cx-li span, .cx-mini b')]) expect(getComputedStyle(el).hyphens).toBe('auto');
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    if (import.meta.env['VITE_CODEX_SHOTS']) await page.screenshot({ path: `__shots__/codex-m2-cazarrecompensas-${w}.png` });
+  }, 120_000);
+}

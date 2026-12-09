@@ -7,7 +7,8 @@ import type { AttackView, SheetRow } from './model';
 // unit depends on its kind (a spiral's `step` is degrees, a barrage's is seconds), so each kind says its own.
 
 const t = copy.codex;
-type Unit = 's' | 'deg' | 'degs' | 'pct';
+/** Seconds, degrees, degrees a second, a share, or world units a second (a speed: how hard a pulse pulls). */
+type Unit = 's' | 'deg' | 'degs' | 'pct' | 'ups';
 const PATTERN_UNITS: Record<string, Record<string, Unit>> = {
   aimed: { spread: 'deg' },
   spiral: { duration: 's', every: 's', step: 'deg' },
@@ -19,7 +20,7 @@ const PATTERN_UNITS: Record<string, Record<string, Unit>> = {
   closing: { delay: 's', gap: 'deg' },
   barrage: { delay: 's', step: 's' },
   // Lote 1.1 (SIM 1.23.0).
-  gravity: { windup: 's', duration: 's' },
+  gravity: { windup: 's', duration: 's', pull: 'ups' },
   shadows: { windup: 's', spread: 'deg' },
   cross: { windup: 's', duration: 's', turn: 'deg' },
   rain: { step: 's', delay: 's' },
@@ -74,6 +75,7 @@ function value(unit: Unit | undefined, key: string, v: unknown, content: Content
     if (unit === 'deg') return t.deg(v);
     if (unit === 'degs') return `${t.deg(v)}/s`;
     if (unit === 'pct') return t.pct(v);
+    if (unit === 'ups') return t.perSecond(v);
     return t.num(v);
   }
   if (typeof v === 'string') {

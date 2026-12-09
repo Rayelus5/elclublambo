@@ -49,8 +49,9 @@ export function Block({ title, icon, children, className = '' }: { title: string
 export function Stats({ rows }: { rows: readonly SheetRow[] }) {
   return (
     <dl className="cx-stats">
-      {rows.map(([k, v]) => (
-        <div key={k} className={`cx-stat${v.length > 10 || (v.length > 5 && /[a-záéíóúñ]{3,}/i.test(v)) ? ' cx-long' : ''}`}>
+      {rows.map(([k, v], i) => (
+        // Two figures can share a label (a charge's speed and its dash's): the row's place keeps them apart.
+        <div key={`${i}-${k}`} className={`cx-stat${v.length > 10 || (v.length > 5 && /[a-záéíóúñ]{3,}/i.test(v)) ? ' cx-long' : ''}`}>
           <dt>{k}</dt>
           <dd>{v}</dd>
         </div>
@@ -63,8 +64,8 @@ export function Stats({ rows }: { rows: readonly SheetRow[] }) {
 export function Pairs({ rows }: { rows: readonly SheetRow[] }) {
   return (
     <dl className="cx-pairs">
-      {rows.map(([k, v]) => (
-        <div key={k} className="cx-kv">
+      {rows.map(([k, v], i) => (
+        <div key={`${i}-${k}`} className="cx-kv">
           <dt>{k}</dt>
           <dd>{v}</dd>
         </div>
@@ -87,8 +88,8 @@ export function PerkinsQuote({ text, by }: { text: string; by: 'radio' | 'statio
 export function FightList({ tips }: { tips: readonly string[] }) {
   return (
     <ul className="cx-fight">
-      {tips.map((f) => (
-        <li key={f}>
+      {tips.map((f, i) => (
+        <li key={`${i}-${f}`}>
           <Icon name="check" />
           <span>{f}</span>
         </li>
@@ -109,9 +110,9 @@ export function WhereList({ rows }: { rows: readonly WhereRow[] }) {
   const d = useCodex();
   return (
     <ul className="cx-where">
-      {rows.map((r) => {
+      {rows.map((r, i) => {
         const to = r.to ? d.byId.get(r.to) : undefined;
-        const key = r.names ? r.place : `${r.place}-${r.detail}`;
+        const key = `${i}-${r.place}`;
         const detail = r.names ? namesOf(r.names, (id) => !!d.byId.get(id) && d.isOpen(d.byId.get(id)!)) : r.detail;
         if (to && d.isOpen(to))
           return (
@@ -136,8 +137,11 @@ export function WhereList({ rows }: { rows: readonly WhereRow[] }) {
   );
 }
 
-/** A record as a small tile (related records, results): locked, its silhouette and «Sin descifrar». */
-export function Mini({ e }: { e: CodexEntry }) {
+/**
+ * A record as a small tile (related records, results): locked, its silhouette and «Sin descifrar». `showSection` false
+ * leaves out its section's name, for a tile inside its own section's page (beta 1.2, M2: it said «Núcleos» on a Núcleo).
+ */
+export function Mini({ e, showSection = true }: { e: CodexEntry; showSection?: boolean }) {
   const d = useCodex();
   const sec = sectionOf(d, e);
   const open = d.isOpen(e);
@@ -145,7 +149,7 @@ export function Mini({ e }: { e: CodexEntry }) {
     <>
       <Art art={e.art} locked={!open} scale={d.scale - 1} tone={sec.def.tone} className="cx-art-s" />
       <span>
-        <small>{sec.name}</small>
+        {showSection ? <small>{sec.name}</small> : null}
         <b>{open ? e.title : t.locked}</b>
       </span>
     </>
@@ -161,8 +165,8 @@ export function Mini({ e }: { e: CodexEntry }) {
   );
 }
 
-/** «Relacionado»: the records the page leads to. */
-export function Related({ ids }: { ids: readonly string[] | undefined }) {
+/** «Relacionado»: the records the page leads to; those of the page's own section (`section`) without its name. */
+export function Related({ ids, section }: { ids: readonly string[] | undefined; section?: string }) {
   const d = useCodex();
   const list = (ids ?? []).flatMap((id) => d.byId.get(id) ?? []);
   if (list.length === 0) return null;
@@ -170,7 +174,7 @@ export function Related({ ids }: { ids: readonly string[] | undefined }) {
     <Block title={t.blocks.related} icon="list">
       <div className="cx-rel">
         {list.map((e) => (
-          <Mini key={e.id} e={e} />
+          <Mini key={e.id} e={e} showSection={e.section !== section} />
         ))}
       </div>
     </Block>

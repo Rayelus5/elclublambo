@@ -189,6 +189,31 @@ test('lo que se abre después de la primera visita sale como nuevo y en «Desblo
   expect(marks['chronicle-3']?.read).toBe(false);
 });
 
+// Beta 1.2, M2: the record kept its «Nuevo» only until something rebuilt the records (the published content arriving,
+// the hangar answering): the badge dropped while you were still reading.
+test('un registro nuevo sigue siendo nuevo mientras lo lees aunque llegue el contenido publicado, y deja de serlo al salir', async () => {
+  localStorage.setItem('galaxy.codex.seen', JSON.stringify({ 'chronicle-0': { at: 0, read: true }, 'chronicle-1': { at: 0, read: true }, 'chronicle-2': { at: 0, read: true } }));
+  const late = () => new Promise<Response>((r) => setTimeout(() => r(jsonResponse(200, { version: 9, content: structuredClone(DEFAULT_CONTENT) })), 150));
+  mockApi({
+    'GET /galaxy/api/codex': () => jsonResponse(200, { ...fresh, level: 2 }),
+    'GET /galaxy/api/content': late as unknown as () => Response,
+  });
+  renderAt('/codice/cronica/registro-4', routes);
+  const page = await screen.findByRole('article');
+  expect(within(page).getByText(t.isNew)).toBeInTheDocument();
+  // The published content arrives while the page is open: the records are built again.
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 400));
+  });
+  expect(within(screen.getByRole('article')).getByText(t.isNew)).toBeInTheDocument();
+  const marks = () => JSON.parse(localStorage.getItem('galaxy.codex.seen')!) as Record<string, { at: number; read: boolean }>;
+  expect(marks()['chronicle-3']?.read).toBe(false);
+  // Leaving the page reads it.
+  fireEvent.keyDown(screen.getByRole('article'), { key: 'Escape' });
+  expect(await screen.findByRole('heading', { name: 'Crónica' })).toBeInTheDocument();
+  expect(marks()['chronicle-3']?.read).toBe(true);
+});
+
 test('una dirección que no existe lleva a su sección o a la portada', async () => {
   open('/codice/nucleos/no-existe');
   expect(await screen.findByRole('heading', { name: 'Núcleos' })).toBeInTheDocument();

@@ -77,7 +77,7 @@ function probeEntry(p: ProbeDef, ctx: Parameters<CodexSectionDef['build']>[0]): 
     [pr.stats.pickup, t.num(p.pickup)],
     // Armour and regeneration only when it has some (1.2, P1): never «Blindaje 0 %».
     ...(p.armor > 0 ? [[pr.stats.armor, t.pct(p.armor)] as SheetRow] : []),
-    ...(p.regen > 0 ? [[pr.stats.regen, pr.perSecond(p.regen)] as SheetRow] : []),
+    ...(p.regen > 0 ? [[pr.stats.regen, t.perSecond(p.regen)] as SheetRow] : []),
     ...(bonus.length ? [[pr.stats.bonus, pr.and(bonus)] as SheetRow] : []),
   ];
 

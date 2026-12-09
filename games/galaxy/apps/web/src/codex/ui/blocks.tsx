@@ -20,8 +20,9 @@ const PHASE_TONE = ['#bfe3ff', '#ffc94a', '#ff6b7a', '#ff4fd8'];
 function Nums({ rows }: { rows: AttackView['nums'] }) {
   return (
     <dl className="cx-nums">
-      {rows.map(([k, v]) => (
-        <div key={k}>
+      {rows.map(([k, v], i) => (
+        // A label can repeat (a charge's speed and its dash's): the row's place keeps them apart.
+        <div key={`${i}-${k}`}>
           <dt>{k}</dt>
           <dd className={v.length > 8 ? 'cx-long' : ''}>{v}</dd>
         </div>
@@ -198,8 +199,8 @@ export function BlockView({ block, entry }: { block: CodexBlock; entry: CodexEnt
       return (
         <Block title={t.blocks.elites} icon="star">
           <dl className="cx-elites">
-            {block.rows.map(([k, v]) => (
-              <div key={k} className="cx-elite">
+            {block.rows.map(([k, v], i) => (
+              <div key={`${i}-${k}`} className="cx-elite">
                 <dt>{k}</dt>
                 <dd>{v}</dd>
               </div>
@@ -229,7 +230,7 @@ export function BlockView({ block, entry }: { block: CodexBlock; entry: CodexEnt
         </Block>
       ) : null;
     case 'related':
-      return <Related ids={entry.related} />;
+      return <Related ids={entry.related} section={entry.section} />;
     default:
       // The Arsenal's and the Sondas' (C2) are drawn in blocks-arsenal.tsx; Galaxias y reliquias' and Sucesos' (C3) in
       // blocks-galaxias.tsx (anything else: nothing).
