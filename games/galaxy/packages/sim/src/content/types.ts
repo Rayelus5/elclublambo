@@ -328,6 +328,13 @@ export interface SectorDef {
    * `enemyDamage`, which is tuned together with the fauna's growth by the minute. 1 for content published before.
    */
   coreDamage: number;
+  /**
+   * Its Núcleos (the deep one too) by the players' account level (beta 1.2 S2, SIM 1.25.0; systems/director.ts
+   * `coreAccountLife`, `coreAccountDamage`): each level past `accountScaling.from` adds `hpPerLevel` of life, at most
+   * `hpMax`, and `damagePerLevel` of damage, at most `damageMax`. Absent (content published before): the general rule's
+   * life (`accountScaling`, × its Núcleo weight) and no damage growth.
+   */
+  coreAccount?: CoreAccountTuning;
   layerSeconds: number;
   beacon: { seconds: number; hold: number; radius: number; distance: number };
   /** `from`: second of layer 1 from which the species appears (from layer 2 on, all appear from the start). */
@@ -563,6 +570,17 @@ export interface AccountScalingTuning {
   hpMax: number;
   fauna: number;
   core: number;
+}
+
+/**
+ * A sector's own Núcleo growth by the account level (beta 1.2 S2, SIM 1.25.0; `SectorDef.coreAccount`): shares of life
+ * and of damage per account level past `accountScaling.from`, each with its ceiling (0.5 is half as much again).
+ */
+export interface CoreAccountTuning {
+  hpPerLevel: number;
+  hpMax: number;
+  damagePerLevel: number;
+  damageMax: number;
 }
 
 /** From minute `minute` of the run on, the loot keeps `keep` (0–1) of what it would drop. */

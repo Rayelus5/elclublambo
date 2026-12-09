@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   bossIdAt,
   type Content,
+  coreDamageAt,
   coreLifeAt,
   createSim,
   dealDamage,
@@ -111,12 +112,17 @@ describe('la calculadora de dificultad', () => {
     expect(seen.fades).toBe(2);
   });
 
-  test('los Núcleos: cada uno sale con la vida que da la calculadora, con su forma, el suelo de coreRise y quien se va', () => {
+  /**
+   * A group goes seven layers deep and the calculator is asked at every Núcleo's arrival: it comes with the life and the
+   * damage the calculator gives (beta 1.2 S2: its damage too, with the sector's own `coreAccount` when it has one).
+   */
+  function coreRun(coreAccount?: NonNullable<Content['sectors'][number]['coreAccount']>): void {
     const content = tinyContent((c) => {
       fastLayers(c);
       const s = c.sectors[0]!;
       s.bossCycle = ['hive', 'hive-swarm', 'hive-queen'];
       s.deepBoss = { boss: 'echo-core', every: 3, cycle: ['echo-core', 'echo-choir'] };
+      if (coreAccount) s.coreAccount = coreAccount;
     });
     const levels = [10, 30, 50];
     const sim = createSim({ seed: '31337', content, sector: content.sectors[0]!.id, coop, probes: levels.map((accountLevel) => ({ probe: content.probes[0]!.id, relics: [], accountLevel })) });
@@ -132,18 +138,41 @@ describe('la calculadora de dificultad', () => {
       if (spawn?.t !== 'bossSpawn') continue;
       // From layer 4 on the run is scaled for the two still in, and their average.
       const still = sim.layer >= 4 ? [10, 30] : levels;
-      const d = difficultyAt(content, sim.sector.id, point(sim, still, still.length));
+      const at = point(sim, still, still.length);
+      const d = difficultyAt(content, sim.sector.id, at);
       expect(d.core).toBe(spawn.boss);
       const core = d.cores.find((c) => c.id === spawn.boss)!;
       expect(core.deep).toBe(sim.layer % 3 === 0);
       expect(sim.enemies.maxHp[sim.boss!.index]).toBeCloseTo(core.hp, 6);
-      expect(coreLifeAt(content, sim.sector.id, point(sim, still, still.length), spawn.boss)).toBe(core.hp);
+      expect(coreLifeAt(content, sim.sector.id, at, spawn.boss)).toBe(core.hp);
+      // Its damage: the contact, and every attack's own damage × the same multiplier.
+      const def = content.bosses.find((b) => b.id === spawn.boss)!;
+      expect(sim.enemies.damage[sim.boss!.index]).toBeCloseTo(def.damage * core.damage, 9);
+      expect(coreDamageAt(content, sim.sector.id, at, spawn.boss)).toBe(core.damage);
+      expect(d.coreDamage).toBe(core.damage);
       spawned.push(spawn.boss);
       dealDamage(sim, sim.boss!.index, 1e15, src);
       if (sim.layer === 3) leave = 2;
     }
     expect(spawned).toEqual(['hive', 'hive-swarm', 'echo-core', 'hive-queen', 'hive', 'echo-choir', 'hive-swarm']);
     expect(sim.players).toBe(2);
+  }
+
+  test('los Núcleos: cada uno sale con la vida y el daño que da la calculadora, con su forma, el suelo de coreRise y quien se va', () => {
+    coreRun();
+  });
+
+  test('los Núcleos de un sector con su propio nivel de cuenta: también su vida y su daño, el profundo incluido', () => {
+    coreRun({ hpPerLevel: 0.03, hpMax: 0.75, damagePerLevel: 0.02, damageMax: 0.5 });
+  });
+
+  test('el daño del Núcleo sube con el nivel de cuenta en un sector con coreAccount, y no en uno sin él', () => {
+    const at = (content: Content, level: number) => difficultyAt(content, 'signal-rift', { minute: 10, layer: 2, teamLevel: 20, accountLevels: [level], players: 1 });
+    const strict = structuredClone(DEFAULT_CONTENT);
+    strict.sectors.find((s) => s.id === 'signal-rift')!.coreAccount = { hpPerLevel: 0.03, hpMax: 0.75, damagePerLevel: 0.02, damageMax: 0.5 };
+    expect(at(strict, 30).coreDamage / at(strict, 1).coreDamage).toBeCloseTo(1.5, 12);
+    expect(at(strict, 30).cores[0]!.hp / at(strict, 1).cores[0]!.hp).toBeCloseTo(1.75, 9);
+    expect(at(DEFAULT_CONTENT, 30).coreDamage).toBe(at(DEFAULT_CONTENT, 1).coreDamage);
   });
 
   test('en solitario, también lo que ve la partida: la fauna al salir y el Núcleo', () => {
@@ -248,5 +277,6 @@ describe('la calculadora de dificultad', () => {
     expect(() => difficultyAt(DEFAULT_CONTENT, 'nowhere', p)).toThrow(RangeError);
     expect(() => difficultyAt(DEFAULT_CONTENT, 'outer-nebula', { ...p, anomaly: 'nothing' })).toThrow(RangeError);
     expect(() => coreLifeAt(DEFAULT_CONTENT, 'outer-nebula', p, 'nobody')).toThrow(RangeError);
+    expect(() => coreDamageAt(DEFAULT_CONTENT, 'outer-nebula', p, 'nobody')).toThrow(RangeError);
   });
 });

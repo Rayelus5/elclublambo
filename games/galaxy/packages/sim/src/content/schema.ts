@@ -279,6 +279,17 @@ const sector = z
     enemyHp: z.number().min(0.25).max(4).default(1),
     enemyDamage: z.number().min(0.25).max(4).default(1),
     coreDamage: z.number().min(0.25).max(4).default(1),
+    // Beta 1.2 S2 (SIM 1.25.0): the sector's own Núcleo growth by the account level. Optional, so a content published
+    // before plays as it did (the general `accountScaling` life, no damage growth). Bounds like `accountScaling`'s.
+    coreAccount: z
+      .object({
+        hpPerLevel: z.number().min(0).max(0.5),
+        hpMax: z.number().min(0).max(3),
+        damagePerLevel: z.number().min(0).max(0.5),
+        damageMax: z.number().min(0).max(2),
+      })
+      .strict()
+      .optional(),
     layerSeconds: pos,
     beacon: z.object({ seconds: pos, hold: pos, radius: pos, distance: n }).strict(),
     spawns: z
