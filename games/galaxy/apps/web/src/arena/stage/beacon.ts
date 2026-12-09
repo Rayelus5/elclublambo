@@ -3,6 +3,7 @@ import { Container, Graphics, Sprite, Texture, TextureSource } from 'pixi.js';
 import { BAYER } from './atlas';
 import { createRayTextures } from './beams';
 import type { Camera } from './camera';
+import { Lru } from './lru';
 
 // The extraction beacon, drawn (plan del lote 1.1, PR4; DESIGN_SYSTEM §8 quater). The owner: «la aparición y la base
 // deben ser más épicos (hoy es un círculo y una línea plana)», approved in the 1.1 demo («Baliza»). Only the drawing:
@@ -431,7 +432,7 @@ export function createBeacon(pixel: Texture, opts: { reduced: boolean; shake: (a
   const rays = createRayTextures(16);
   const pads = new Map<number, Texture>();
   const guides = new Map<string, { texture: Texture; m: number }>();
-  const glows = new Map<string, Texture>();
+  const glows = new Lru<string, Texture>(96, (t) => t.destroy(true));
   const guideOf = (r: number, x: number, y: number) => {
     // Its dither stands on the world's texels: one texture for each place in the 4×4 pattern.
     const key = `${r}|${x & 3}|${y & 3}`;
@@ -451,20 +452,8 @@ export function createBeacon(pixel: Texture, opts: { reduced: boolean; shake: (a
     }
     return t;
   };
-  /** A glow of a step's size `x` × `y` (glowStep), most recently used last. */
-  const glowOf = (x: number, y: number, power: number, levels = 4) => {
-    const key = `${x}|${y}|${power}|${levels}`;
-    let t = glows.get(key);
-    if (t) glows.delete(key);
-    else t = glowTexture(x, y, power, levels);
-    glows.set(key, t);
-    if (glows.size > 96) {
-      const [oldest, old] = glows.entries().next().value!;
-      glows.delete(oldest);
-      old.destroy(true);
-    }
-    return t;
-  };
+  /** A glow of a step's size `x` × `y` (glowStep), the 96 most recently used kept (lru.ts, shared with player-fx.ts). */
+  const glowOf = (x: number, y: number, power: number, levels = 4) => glows.get(`${x}|${y}|${power}|${levels}`, () => glowTexture(x, y, power, levels));
   /** Shows glow sprite `s` centred on world point (x, y), `rx` × `ry`: its step's texture, scaled to it. */
   const glow = (s: Sprite, x: number, y: number, rx: number, ry: number, color: number, alpha: number, power = 1.5, levels = 4) => {
     if (alpha <= 0.004 || rx < 1) {
@@ -813,7 +802,6 @@ export function createBeacon(pixel: Texture, opts: { reduced: boolean; shake: (a
       rays.destroy();
       for (const t of pads.values()) t.destroy(true);
       for (const g of guides.values()) g.texture.destroy(true);
-      for (const t of glows.values()) t.destroy(true);
       pads.clear();
       guides.clear();
       glows.clear();

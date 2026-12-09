@@ -36,7 +36,8 @@ Todo lo anterior, más:
 | Dibujo | `apps/web/src/arena/stage/stage.ts` › `SHOT_SPRITE` (índice = valor de `SHOT`), `ROTATES`, `drawShots`, `drawAreas`, `drawRay` (láseres, textura de `stage/beams.ts`) |
 | Saltos entre enemigos | `fx`, `fy` y `fe` en el `HitSource` del golpe (`packages/sim/src/types.ts`, solo dibujo) y `apps/web/src/arena/stage/zaps.ts` (rayo, chispa `fx-spark` de `art/fx/paint-fx.lua`, tinte) |
 | Partículas | `apps/web/src/arena/stage/fx.ts` |
-| Sprite del disparo | `apps/web/src/arena/sprites/items.ts` › `ITEMS`, más su id en la lista `engine` de `apps/web/test/sprites.test.ts` |
+| Sprite del disparo | `apps/web/src/arena/sprites/items.ts` › `ITEMS`, más su id en la lista `engine` de `apps/web/test/sprites.test.ts` y en la lista sin rojo ni naranja de `apps/web/test/weapon-style.test.ts` |
+| Estilo del arma (beta 1.2) | `apps/web/src/arena/stage/weapon-style.ts` › `LOOK_BY_KIND` (el aspecto de cada `kind`) y `weaponStyleOf` (colores, rampa, explosión); un aspecto propio se dibuja en `stage/weapon-fx.ts` con el kit de `stage/player-fx.ts` |
 | Versión | `packages/sim/src/version.ts` › `SIM_VERSION`, más una entrada en `docs/DEPLOY_PRE.md` |
 
 **Ejemplo:** cfd09edd (escenario, efectos y test de navegador).

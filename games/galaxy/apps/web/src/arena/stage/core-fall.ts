@@ -4,6 +4,7 @@ import type { SpriteDef } from '../sprites';
 import { type Atlas, BAYER } from './atlas';
 import { createRayTextures } from './beams';
 import { bossAnchor, bossScale, type OpaqueBox } from './boss-scale';
+import { glowLevel } from './player-fx';
 
 // The Núcleo's fall on screen (lote 1.1, SIM 1.22.0; the owner's approved demo «caída», DESIGN_SYSTEM §8 quater). The
 // sim stops the fight for a few seconds where the Núcleo fell (systems/fall.ts); this draws the show over it, in the
@@ -207,16 +208,12 @@ function canvasTexture(w: number, h: number, light: (x: number, y: number) => nu
   return new Texture({ source });
 }
 
-/** A dithered glow of radius `r` texels: a few levels of light, like pixel art (the demo's K.glowTex). */
+/**
+ * A dithered glow of radius `r` texels: a few levels of light, like pixel art (the demo's K.glowTex; its texels are
+ * player-fx.ts glowLevel, which the player's effects share).
+ */
 function glowTexture(r: number): Texture {
-  return canvasTexture(2 * r + 1, 2 * r + 1, (x, y) => {
-    const d = Math.hypot(x - r, y - r) / (r + 0.5);
-    if (d >= 1) return 0;
-    const v = (1 - d) ** 1.5 * 4;
-    const base = Math.floor(v);
-    const lvl = base + (threshold(x, y) < v - base ? 1 : 0);
-    return Math.min(1, lvl / 4);
-  });
+  return canvasTexture(2 * r + 1, 2 * r + 1, (x, y) => glowLevel(x, y, r));
 }
 
 interface Bit {
