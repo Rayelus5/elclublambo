@@ -102,3 +102,11 @@ test('los nombres no acaban en punto ni llevan símbolos, y los porcentajes son 
   for (const [name, vocab] of Object.entries(VOCABS)) for (const [k, term] of Object.entries(vocab ?? {})) if (/\.$/.test(term.explain) || /\.$/.test(term.label)) bad.push(`${name}.${k}: acaba en punto`);
   expect(bad).toEqual([]);
 });
+
+// Beta 1.2, M2: the share of fauna that comes frosted is a percentage, read and typed as one, like its neighbours.
+test('la fauna con escarcha se edita en porcentaje', () => {
+  const chance = DESCRIPTORS['anomalies[].frost.chance']!;
+  expect(chance.unit).toBe('percent');
+  expect(chance.hint).not.toMatch(/tanto por uno/);
+  expect(chance.hint.trim()).not.toBe('');
+});

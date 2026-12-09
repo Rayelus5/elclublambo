@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { FRAME_H, FRAME_W, frameAt, LIGHTUP, lightOnAt, lightsOf, lit, type Pixels } from './lightup';
+import { FRAME_H, FRAME_W, frameAt, lampNote, LIGHTUP, lightOnAt, lightsOf, lit, type Pixels } from './lightup';
 
 // A room repaired lighting up (lote 1.1, PR8; the approved demo): a canvas laid exactly over the room's art. The
 // broken room warms up under a faint ghost of the working one, its lamps pop on one by one (each with a stutter, a
@@ -61,7 +61,7 @@ export function RoomLightup({ box, from, to, onLight }: { box: Box; from: string
       const cw = c.width;
       const ch = c.height;
       const s = cw / FRAME_W;
-      let ticked = 0;
+      let heard = 0;
       const draw = (now: number) => {
         const t = (now - start) / 1000;
         const fr = frameAt(t);
@@ -74,13 +74,13 @@ export function RoomLightup({ box, from, to, onLight }: { box: Box; from: string
           g.drawImage(working, fr * FRAME_W, 0, FRAME_W, FRAME_H, 0, 0, cw, ch);
           g.globalAlpha = 1;
         }
-        // Light by light: each lamp of the working room pops on, glows, then settles.
+        // Light by light: each lamp of the working room pops on, glows, then settles. One note a frame at most: after a
+        // stall the lamps that came on meanwhile sound as one, never as a chord.
+        const note = lampNote(t, on, heard);
+        heard = note.heard;
+        if (note.note !== null) sound.current(note.note);
         lamps.forEach((lamp, i) => {
           if (!lit(t, on[i]!, false)) return;
-          if (i >= ticked) {
-            ticked = i + 1;
-            sound.current(i);
-          }
           for (const j of lamp.px) {
             const x = j % FRAME_W;
             const y = (j / FRAME_W) | 0;

@@ -65,7 +65,7 @@ export function GalaxiesBlock({ block, entry }: { block: CodexBlock; entry: Code
         <Block title={block.title} icon="list">
           <div className="cx-rel">
             {list.map((x) => (
-              <Mini key={x.id} e={x} />
+              <Mini key={x.id} e={x} showSection={x.section !== entry.section} />
             ))}
           </div>
         </Block>

@@ -1,6 +1,6 @@
 import type { CodexProgress, MeResponse } from '@galaxy/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCatalogAlbum } from '../api/catalog';
 import { api } from '../api/client';
@@ -9,6 +9,7 @@ import { useHangar } from '../api/runs';
 import { ME_KEY, errorText } from '../auth/useMe';
 import { copy } from '../copy/es';
 import { BackLink } from '../ui/BackLink';
+import { useEdges, useWheelSideways } from '../ui/HScroll';
 import { Icon } from '../ui/Icon';
 import { codexEntries } from './entries';
 import type { CodexLive } from './model';
@@ -26,6 +27,23 @@ import { EntryPage, type FromState, Home, ListPane, Results, SectionPage } from 
 // (and the hangar's live sectors); a locked record shows how it opens and nothing else.
 
 const t = copy.codex;
+
+/**
+ * The sections: a rail from 1600 px; below, a row of tabs that scrolls sideways, its edges faded where there is more and
+ * moved by the wheel, as every strip of the game (ui/HScroll; beta 1.2, M2: at 1280 the last tabs were cut with no sign).
+ */
+function SectionNav({ children, onKeyDown }: { children: ReactNode; onKeyDown: (ev: KeyboardEvent<HTMLElement>) => void }) {
+  const tabs = useRef<HTMLDivElement>(null);
+  const [edges] = useEdges(tabs);
+  useWheelSideways(tabs);
+  return (
+    <nav className="lip panel cx-nav" aria-label={t.nav} onKeyDown={onKeyDown}>
+      <div ref={tabs} className={`cx-navscroll${edges.start ? '' : ' cx-fade-start'}${edges.end ? '' : ' cx-fade-end'}`}>
+        {children}
+      </div>
+    </nav>
+  );
+}
 
 export function CodexScreen() {
   const { seccion, id } = useParams();
@@ -95,18 +113,21 @@ export function CodexScreen() {
   const waiting = !!(built && sec && id && !entry && !settled);
   const data = waiting ? null : built;
 
-  // A record read is no longer «Nuevo» once you leave its page (it keeps the badge while you read it).
+  // A record read is no longer «Nuevo» once you leave its page (it keeps the badge while you read it). Keyed by the
+  // record's id, not the record: the records are built again when the published content or the hangar arrives, and
+  // that rebuild is not leaving the page (beta 1.2, M2: the badge dropped mid-read).
+  const entryId = entry?.id;
   useEffect(() => {
-    if (!entry || !entryOpen) return;
+    if (!entryId || !entryOpen) return;
     return () => {
       const before = loadSeen(account);
       if (!before) return;
-      const after = noteRead(before, entry.id);
+      const after = noteRead(before, entryId);
       if (after === before) return;
       saveSeen(after, account);
       setReads((n) => n + 1);
     };
-  }, [entry, entryOpen, account]);
+  }, [entryId, entryOpen, account]);
 
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -201,7 +222,7 @@ export function CodexScreen() {
         {data ? (
           <CodexContext.Provider value={data}>
             <div className="cx-body" data-view={view}>
-              <nav className="lip panel cx-nav" aria-label={t.nav} onKeyDown={navKeys}>
+              <SectionNav onKeyDown={navKeys}>
                 <Link className="cx-navrow" to="/codice" aria-current={view === 'home' ? 'page' : undefined}>
                   <span className="cx-navico">
                     <Icon name="station" />
@@ -220,7 +241,7 @@ export function CodexScreen() {
                     {s.fresh ? <span className="cx-dot" role="img" aria-label={t.newDot} /> : null}
                   </Link>
                 ))}
-              </nav>
+              </SectionNav>
               {view === 'entry' && secView && entry ? <ListPane sec={secView} current={entry} /> : null}
               <main className="lip panel cx-main">
                 <div ref={scroll} className="cx-scroll">

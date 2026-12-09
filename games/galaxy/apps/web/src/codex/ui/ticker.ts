@@ -1,5 +1,3 @@
-import { type RefObject, useEffect, useState } from 'react';
-
 // One animation clock for the whole Códice (1.1, C1; DESIGN_SYSTEM §8 septvicies): the cards' sprites, the attack
 // diagrams and the page's hero all read the same requestAnimationFrame loop, and only while they are on screen (an
 // IntersectionObserver), so a section with dozens of cards animates the few you see. Without an observer (old engines,
@@ -31,14 +29,4 @@ export function onTick(fn: Tick): () => void {
 }
 
 /** Whether the element is on screen (false where there is no IntersectionObserver: it never animates there). */
-export function useInView(ref: RefObject<Element | null>): boolean {
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver !== 'function') return;
-    const io = new IntersectionObserver((list) => setSeen(list.some((e) => e.isIntersecting)));
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref]);
-  return seen;
-}
+export { useInView } from '../../ui/in-view';

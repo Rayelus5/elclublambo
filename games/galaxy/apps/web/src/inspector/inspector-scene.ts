@@ -16,6 +16,7 @@ import {
 import { type Bag, buildCardBody } from './card-body';
 import { buildWindow } from './card-window';
 import { foilAnimates } from './foil';
+import { keeper, type Lease } from './keeper';
 import { approach, dragSpin, type Face, faceOf, settle, toFace } from './spin';
 import { buildBackdrop, studioEnvironment, studioLights } from './studio';
 
@@ -99,18 +100,85 @@ const REST = { yaw: 0.14, pitch: -0.05 } as const;
 /** Closer than this to its pose, the card is still. */
 const STILL = 2e-4;
 
-export function createInspectorScene(canvas: HTMLCanvasElement, faces: InspectorFaces, events: InspectorEvents = {}, variant: InspectorVariant = 'pro'): InspectorScene {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, stencil: true });
+/**
+ * The renderer the inspector keeps between opens (beta 1.2, M2): its WebGL context, its compiled shaders (the last
+ * card's materials stay until the next card has drawn, so the programs they share are not built again) and the
+ * studio's light (its environment map, made once). Closing hands it back; nobody opening one for `KEEP_MS`, it goes
+ * with its context. A second inspector open at the same time gets one of its own, gone when it closes.
+ */
+interface Studio {
+  renderer: WebGLRenderer;
+  /** The studio's environment map, made the first time a pro card needs it. */
+  env: Texture | null;
+  /** The last card's materials, kept until the next card has drawn (their programs stay compiled meanwhile). */
+  warm: Bag['materials'];
+}
+/** How long the renderer is kept with nobody using it (ms). */
+const KEEP_MS = 45_000;
+const context = { antialias: true, alpha: true, preserveDrawingBuffer: true, stencil: true } as const;
+const studios = keeper<Studio>(
+  () => ({ renderer: new WebGLRenderer(context), env: null, warm: [] }),
+  (s) => {
+    for (const m of s.warm.splice(0)) m.dispose();
+    s.env?.dispose();
+    s.renderer.dispose();
+    // Give the context back now: browsers cap live WebGL contexts.
+    s.renderer.forceContextLoss();
+    s.renderer.domElement.remove();
+  },
+  KEEP_MS,
+  (s) => !s.renderer.getContext().isContextLost(),
+);
+
+/** Lets the kept renderer go now (its context with it), unless an inspector is using it: for tests. */
+export function releaseInspectorCache(): void {
+  studios.drop();
+}
+
+/**
+ * The scene, drawn into `target`: a canvas of its own (its own renderer and context, all gone on dispose), or a host
+ * element the kept renderer's canvas is put in (class `inspector-gl`), handed back on dispose.
+ */
+export function createInspectorScene(target: HTMLCanvasElement | HTMLElement, faces: InspectorFaces, events: InspectorEvents = {}, variant: InspectorVariant = 'pro'): InspectorScene {
+  if (target instanceof HTMLCanvasElement) {
+    const renderer = new WebGLRenderer({ canvas: target, ...context });
+    const own: Studio = { renderer, env: null, warm: [] };
+    try {
+      return build(own, target, faces, events, variant, () => {
+        for (const m of own.warm.splice(0)) m.dispose();
+        own.env?.dispose();
+        renderer.dispose();
+        // Give the context back now: browsers cap live WebGL contexts.
+        renderer.forceContextLoss();
+      });
+    } catch (err) {
+      // What was made goes, but the context stays: the classic view may still use this canvas.
+      own.env?.dispose();
+      renderer.dispose();
+      throw err;
+    }
+  }
+  const lease: Lease<Studio> = studios.lease();
+  const canvas = lease.value.renderer.domElement;
+  canvas.className = 'inspector-gl';
+  target.append(canvas);
+  const handBack = () => {
+    canvas.remove();
+    // A small drawing buffer while it waits: the context stays, its memory does not.
+    lease.value.renderer.setSize(1, 1, false);
+    lease.release();
+  };
   try {
-    return build(renderer, canvas, faces, events, variant);
+    return build(lease.value, canvas, faces, events, variant, handBack);
   } catch (err) {
-    // What was made goes, but the context stays: the classic view may still use this canvas.
-    renderer.dispose();
+    // What was made goes, but the renderer stays: the classic view may still use it.
+    handBack();
     throw err;
   }
 }
 
-function build(renderer: WebGLRenderer, canvas: HTMLCanvasElement, faces: InspectorFaces, events: InspectorEvents, variant: InspectorVariant): InspectorScene {
+function build(studio: Studio, canvas: HTMLCanvasElement, faces: InspectorFaces, events: InspectorEvents, variant: InspectorVariant, done: () => void): InspectorScene {
+  const { renderer } = studio;
   const pro = variant === 'pro';
   const inverted = faces.inverted ?? false;
   renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
@@ -131,7 +199,7 @@ function build(renderer: WebGLRenderer, canvas: HTMLCanvasElement, faces: Inspec
   };
 
   const scene = new Scene();
-  const env = pro ? studioEnvironment(renderer) : null;
+  const env = pro ? (studio.env ??= studioEnvironment(renderer)) : null;
   scene.environment = env;
   scene.add(studioLights(pro));
   const camera = new PerspectiveCamera(FOV, 1, 1, 80);
@@ -298,6 +366,8 @@ function build(renderer: WebGLRenderer, canvas: HTMLCanvasElement, faces: Inspec
   canvas.addEventListener('pointercancel', onUp);
 
   draw(start);
+  // Drawn: the shaders the last card used are this card's now too, so its materials can go.
+  for (const m of studio.warm.splice(0)) m.dispose();
   wake();
 
   return {
@@ -335,13 +405,13 @@ function build(renderer: WebGLRenderer, canvas: HTMLCanvasElement, faces: Inspec
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onUp);
+      canvas.classList.remove('dragging');
       for (const g of bag.geometries) g.dispose();
-      for (const m of bag.materials) m.dispose();
       for (const t of bag.textures) t.dispose();
-      env?.dispose();
-      renderer.dispose();
-      // Give the context back now: browsers cap live WebGL contexts.
-      renderer.forceContextLoss();
+      // Its materials wait for the next card (their programs stay compiled); the studio's light stays with the renderer.
+      for (const m of studio.warm.splice(0)) m.dispose();
+      studio.warm.push(...bag.materials);
+      done();
     },
   };
 }

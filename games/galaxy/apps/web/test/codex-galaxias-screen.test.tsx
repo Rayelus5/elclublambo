@@ -59,6 +59,15 @@ test('un fenómeno cerrado por su dirección no enseña ni un número, y abierto
   expect(screen.getByRole('heading', { name: galaxiesText.blocks.byTier })).toBeInTheDocument();
 });
 
+// Beta 1.2, M2: the other phenomena of a phenomenon's page are of its own section; their tiles do not repeat its name.
+test('los demás fenómenos de una ficha no repiten el nombre de su sección', async () => {
+  open('/codice/galaxias/fenomeno-supernova', { catalog: album(['supernova']) });
+  const block = (await screen.findByRole('heading', { name: galaxiesText.siblings.phenomenon })).closest('section')!;
+  const minis = [...block.querySelectorAll('.cx-mini')];
+  expect(minis.length).toBeGreaterThan(3);
+  for (const m of minis) expect(m.querySelector('small')).toBeNull();
+});
+
 test('el Códice se abre aunque el Catálogo no conteste, con los fenómenos cerrados', async () => {
   open('/codice/galaxias', { catalog: 'fail' });
   expect(await screen.findByRole('heading', { name: 'Galaxias y reliquias' })).toBeInTheDocument();

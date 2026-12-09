@@ -107,11 +107,25 @@ export function lightOnAt(i: number, n: number): number {
   return LIGHTUP.lights + (i / Math.max(1, n)) * (LIGHTUP.sweep - LIGHTUP.lights - 0.1);
 }
 
+/** How long after its moment a lamp first shows (s): its stutter starts dark. */
+const FIRST_SHOWS = 0.04;
+
 /** Whether a lamp that turns on at `on` shines at `t`: off before, a stutter off and on as it starts (none reduced). */
 export function lit(t: number, on: number, reduced: boolean): boolean {
   if (t < on) return false;
   const since = t - on;
-  return reduced || !(since < 0.04 || (since > 0.07 && since < 0.1));
+  return reduced || !(since < FIRST_SHOWS || (since > 0.07 && since < 0.1));
+}
+
+/**
+ * The note a frame at `t` plays, with the lamps that turn on at `on` (in order) of which `heard` have sounded already:
+ * the lamps that came on since then all count as heard, and only the last of them sounds. After a stall (a hidden tab,
+ * a long frame) several come on in the same frame, and each playing its note was a chord (beta 1.2, M2). Null: none.
+ */
+export function lampNote(t: number, on: readonly number[], heard: number): { heard: number; note: number | null } {
+  let n = heard;
+  while (n < on.length && t - on[n]! >= FIRST_SHOWS) n++;
+  return { heard: n, note: n > heard ? n - 1 : null };
 }
 
 /** The strip's frame on screen at `t` (four frames at 0.18 s, as the CSS plays them). */

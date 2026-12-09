@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { LIGHTUP, lightOnAt, lightsOf, lit } from '../src/station/lightup';
+import { lampNote, LIGHTUP, lightOnAt, lightsOf, lit } from '../src/station/lightup';
 
 // A room repaired lights up light by light (lote 1.1, PR8, the approved demo): its lamps are the bright pixels of the
 // working room's first frame, joined when they touch, turned on from left to right (a little scattered) before the
@@ -61,4 +61,20 @@ test('las luces se encienden una tras otra antes del barrido, con un parpadeo al
   expect(lit(at[2]! + 0.2, at[2]!, false)).toBe(true);
   // With reduced motion there is no stutter (and no light-up at all on the screen).
   expect(lit(at[2]! + 0.02, at[2]!, true)).toBe(true);
+});
+
+// Beta 1.2, M2: after a stall (a hidden tab, a long frame) every lamp that came on meanwhile played its note in the same
+// frame, a chord. They all count as on, and only the last one sounds.
+test('tras un parón, las luces que se encendieron a la vez suenan como una sola nota', () => {
+  const n = 6;
+  const on = Array.from({ length: n }, (_, i) => lightOnAt(i, n));
+  // Before the first light, nothing; as it shows (after its first stutter), its note.
+  expect(lampNote(on[0]! + 0.01, on, 0)).toEqual({ heard: 0, note: null });
+  expect(lampNote(on[0]! + 0.05, on, 0)).toEqual({ heard: 1, note: 0 });
+  // Nothing new the next frame.
+  expect(lampNote(on[0]! + 0.06, on, 1)).toEqual({ heard: 1, note: null });
+  // A stall: four more came on meanwhile; one note, the last one's.
+  expect(lampNote(on[4]! + 0.05, on, 1)).toEqual({ heard: 5, note: 4 });
+  // And after the last light, nothing more to play.
+  expect(lampNote(LIGHTUP.flash, on, 6)).toEqual({ heard: 6, note: null });
 });

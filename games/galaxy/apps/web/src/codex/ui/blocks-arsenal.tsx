@@ -1,5 +1,5 @@
 import { DEFAULT_COSMETICS, skinParts } from '@galaxy/shared';
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useRef } from 'react';
 import { Link } from 'react-router';
 import { PALETTES } from '../../a11y/color-vision';
 import { useCosmeticsView } from '../../api/cosmetics';
@@ -9,6 +9,7 @@ import { copy } from '../../copy/es';
 import { weaponArtUrl } from '../../hangar/weapons';
 import { usePrefs } from '../../settings/prefs';
 import { Icon } from '../../ui/Icon';
+import { useLoopsOn } from '../../ui/in-view';
 import type { ArsenalBlock, ArsenalTile, LevelsTable, VariantTile } from '../arsenal-model';
 import type { CodexEntry } from '../model';
 import { hrefOf, useCodex } from './context';
@@ -147,6 +148,13 @@ function Recipe({ block }: { block: Extract<ArsenalBlock, { kind: 'recipe' }> })
   );
 }
 
+/** A weapon's painted scene from the hangar, playing only while it is seen (beta 1.2, M2). */
+function Scene({ url }: { url: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const on = useLoopsOn(ref);
+  return <span ref={ref} className={`cx-ars-scene${on ? '' : ' cx-paused'}`} style={{ backgroundImage: `url(${url})` }} aria-hidden="true" />;
+}
+
 /** A variant's card: its painted scene (or its icon), its name, the level that opens it and, if known, whether it is yours. */
 function VariantCard({ v, lockText }: { v: VariantTile; lockText?: (n: number) => string }) {
   const d = useCodex();
@@ -154,7 +162,7 @@ function VariantCard({ v, lockText }: { v: VariantTile; lockText?: (n: number) =
   const scene = weaponArtUrl(v.weapon);
   const body = (
     <>
-      {scene ? <span className="cx-ars-scene" style={{ backgroundImage: `url(${scene})` }} aria-hidden="true" /> : <Ico id={v.icon} size={48} />}
+      {scene ? <Scene url={scene} /> : <Ico id={v.icon} size={48} />}
       <span className="cx-ars-vtxt">
         <small>{v.note}</small>
         <b>{v.name}</b>

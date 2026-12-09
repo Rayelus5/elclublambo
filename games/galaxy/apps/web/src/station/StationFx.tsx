@@ -179,8 +179,17 @@ export function useStationFx({ reduced, tour }: { reduced: boolean; tour: boolea
     },
     [],
   );
+  // An answer that arrives after the station is gone (the player left mid-request) plays nothing (beta 1.2, M2).
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   const repair = (before: StationRoomView, after: StationView) => {
+    if (!alive.current) return;
     settle();
     const id = before.id;
     const room = after.rooms.find((r) => r.id === id);
@@ -228,6 +237,7 @@ export function useStationFx({ reduced, tour }: { reduced: boolean; tour: boolea
   };
 
   const upgrade = (before: StationRoomView, after: StationView) => {
+    if (!alive.current) return;
     settle();
     const id = before.id;
     const level = after.rooms.find((r) => r.id === id)?.level ?? before.level + 1;
@@ -252,7 +262,7 @@ export function useStationFx({ reduced, tour }: { reduced: boolean; tour: boolea
 
   const collect = (id: 'refinery' | 'antenna', amount: number, total: number) => {
     const res = id === 'refinery' ? 'components' : 'signal';
-    if (amount <= 0) return;
+    if (amount <= 0 || !alive.current) return;
     if (reduced) {
       playPerkins('collect');
       return;

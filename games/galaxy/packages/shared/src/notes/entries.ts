@@ -38,6 +38,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'arreglo', text: 'Arreglos en la caída del Núcleo y en el hielo de la Escarcha' },
       { kind: 'arreglo', text: 'En el Códice todas las sondas se ven a la misma escala, y su ficha muestra tu skin equipada' },
       { kind: 'arreglo', text: 'Avisos de la incursión más ligeros y la Estática avisa una sola vez' },
+      { kind: 'arreglo', text: 'Pequeños arreglos en el Códice y la Estación' },
     ],
   },
   {

@@ -46,7 +46,8 @@
   /* The body: the rail, the list (on a record) and the page, each scrolling inside. */
   .cx-body { flex: 1; min-block-size: 0; display: grid; grid-template-columns: var(--cx-nav) minmax(0, 1fr); grid-template-areas: 'nav main'; gap: 16px; }
   .cx-body[data-view='entry'] { grid-template-columns: var(--cx-nav) var(--cx-listw) minmax(0, 1fr); grid-template-areas: 'nav list main'; }
-  .cx-nav { --r: 22px; --lip-h: 5px; grid-area: nav; min-block-size: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 3px; scrollbar-width: none; }
+  .cx-nav { --r: 22px; --lip-h: 5px; grid-area: nav; min-block-size: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .cx-navscroll { flex: 1; min-block-size: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 3px; scrollbar-width: none; }
   .cx-navrow { position: relative; display: flex; align-items: center; gap: 11px; min-block-size: 50px; padding: 5px 10px 5px 7px; border-radius: 14px; color: var(--color-ink); text-decoration: none; transition: background .15s ease; }
   .cx-navrow b { flex: 1; min-inline-size: 0; font-weight: 600; font-size: 16px; line-height: 1.15; }
   .cx-navrow small { color: var(--color-ink-mute); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -64,7 +65,12 @@
   @media (max-width: 1599px) {
     .cx-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: 'nav' 'main'; gap: 12px; }
     .cx-body[data-view='entry'] { grid-template-columns: var(--cx-listw) minmax(0, 1fr); grid-template-areas: 'nav nav' 'list main'; }
-    .cx-nav { --r: 999px; --lip-h: 4px; flex-direction: row; gap: 4px; padding: 5px; overflow-x: auto; overflow-y: hidden; }
+    .cx-nav { --r: 999px; --lip-h: 4px; }
+    /* The tabs scroll sideways inside the pill (beta 1.2, M2): an edge with more beyond it fades (ui/HScroll's way). */
+    .cx-navscroll { --fs: #000; --fe: #000; flex-direction: row; gap: 4px; padding: 5px; overflow-x: auto; overflow-y: hidden;
+      mask-image: linear-gradient(90deg, var(--fs), #000 44px, #000 calc(100% - 44px), var(--fe)); }
+    .cx-navscroll.cx-fade-start { --fs: transparent; }
+    .cx-navscroll.cx-fade-end { --fe: transparent; }
     .cx-navrow { flex: 1 0 auto; min-block-size: 40px; padding: 3px 12px 3px 4px; gap: 8px; border-radius: 999px; }
     .cx-navrow b { flex: none; font-size: 15px; }
     .cx-navrow .cx-ring, .cx-navico { inline-size: 32px; block-size: 32px; }
@@ -81,6 +87,9 @@
   .cx-list ul { list-style: none; margin: 0; padding: 8px; min-block-size: 0; overflow-y: auto; display: grid; align-content: start; gap: 3px; scrollbar-width: thin; scrollbar-color: #3b4182 transparent; }
   .cx-li { position: relative; display: flex; align-items: center; gap: 10px; padding: 4px 10px 4px 4px; border-radius: 12px; color: var(--color-ink); text-decoration: none; font-size: 14.5px; font-weight: 600; line-height: 1.2; }
   .cx-li span { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+  /* Long names (Cazarrecompensas) break with a hyphen where Spanish allows (the page is lang="es"); only a word with no
+     syllable to break at falls back to breaking at any letter (beta 1.2, M2). */
+  :is(.cx-hero-txt h2, .cx-cardtxt b, .cx-mini b, .cx-li span, .cx-rowtxt b, .cx-sectxt b) { hyphens: auto; }
   .cx-li:hover:not(.cx-locked) { background: rgb(255 255 255 / .05); }
   .cx-li[aria-current='page'] { background: var(--color-panel-2); box-shadow: inset 0 0 0 2px var(--color-ice); }
   .cx-li.cx-locked { color: var(--color-ink-mute); font-weight: 500; }

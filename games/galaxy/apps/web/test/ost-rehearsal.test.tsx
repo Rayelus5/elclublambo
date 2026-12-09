@@ -26,6 +26,25 @@ vi.mock('../src/audio/music/ost/found', async () => {
   return { ostFound: build, ostManifestProblems: () => lib.problems };
 });
 
+// Every engine the deck makes is counted as it is disposed (the real engine underneath).
+const engines = vi.hoisted(() => ({ disposed: 0 }));
+vi.mock('../src/audio/music/ost', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/audio/music/ost')>();
+  return {
+    ...real,
+    createOstEngine: (...args: Parameters<typeof real.createOstEngine>) => {
+      const e = real.createOstEngine(...args);
+      const dispose = e.dispose.bind(e);
+      return Object.assign(e, {
+        dispose: () => {
+          engines.disposed++;
+          dispose();
+        },
+      });
+    },
+  };
+});
+
 const t = copy.admin.music.ost;
 const both = (ids: string[]) => ids.flatMap((id) => [`${id}.ogg`, `${id}.m4a`]);
 const SECTOR = [0, 1, 2, 3].map((l) => `sectores/hielo-capa${l}`);
@@ -114,4 +133,21 @@ test('toca una pieza con sus capas por intensidad o una sola, lanza los remates 
   expect(within(deck).queryByRole('radiogroup', { name: t.intensity })).toBeNull();
   await user.click(within(deck).getByRole('button', { name: copy.admin.music.stop }));
   expect(within(deck).getByRole('status')).toHaveTextContent(t.idle);
+});
+
+// Beta 1.2, M2: stopping lets the take fade out before its engine goes, on a timer nobody kept: leaving the page with a
+// piece playing left it to fire later. Leaving disposes it at once, and only once.
+test('al salir del ensayo con una pieza sonando, su motor se libera al momento y una sola vez', async () => {
+  const user = userEvent.setup();
+  lib.files = both([...MINIMUM, ...STINGERS]);
+  lib.pistas = [...MINIMUM, ...STINGERS];
+  const view = open();
+  const deck = screen.getByRole('region', { name: t.deck });
+  await user.click(within(deck).getByRole('button', { name: copy.admin.music.play }));
+  await waitFor(() => expect(within(deck).getByRole('button', { name: copy.admin.music.stop })).toBeInTheDocument());
+  const before = engines.disposed;
+  view.unmount();
+  expect(engines.disposed).toBe(before + 1);
+  await new Promise((r) => setTimeout(r, 1400));
+  expect(engines.disposed).toBe(before + 1);
 });
