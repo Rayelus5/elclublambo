@@ -1438,6 +1438,11 @@
   .arena-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
   .arena-hud { position: absolute; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
   .arena-hud button { pointer-events: auto; }
+  /* Beta 1.2: at 2560 and up the run's HUD reads as at 1920, a quarter bigger like the other screens: its top row, the
+     coins that fade and the kit, the Núcleo's bar, PERKINS's card and the group's panels. The canvas and the world
+     cards' layer stay the screen (each card scales itself, .pin-layer). What stacks under PERKINS's card (--rn-bottom,
+     in his card's own pixels) shares the zoom, so the measures agree. */
+  @media (min-width: 2560px) { .arena-hud, .arena > :is(.hud-boss, .rn-wrap, .coop-team, .coop-life, .coop-spectate, .coop-cards) { zoom: 1.25; } }
   .hud-xp { position: absolute; inset: 0 0 auto; height: 10px; background: rgb(11 12 36 / .9); border-bottom: 2px solid var(--color-panel-lip); }
   .hud-xp i { display: block; height: 100%; width: var(--p); background: linear-gradient(90deg, var(--color-terminal-2), var(--color-terminal) 70%, var(--color-ice)); box-shadow: 0 0 10px rgb(69 227 166 / .55); transition: width .25s ease; }
   .hud-top { position: absolute; top: 22px; left: 20px; right: 20px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 12px; }
@@ -1812,27 +1817,32 @@
      and the group's marks. pins.ts places them every frame (`translate`, `--pin-a`, `--pin-s`, `data-edge`) and React
      only writes what they say. At the edge: a compact card in its target's tone and the game's arrow outside it, the
      tip on the edge and aimed at the target. On screen: a card with a bar over it, or a mark's pin. */
-  .pin-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  /* Beta 1.2: at 2560 and up each card is drawn a quarter bigger (`--pin-k`), as the HUD is: the layer stays the screen,
+     since pins.ts places every card in screen pixels and reads this to place them by the size they show. */
+  .pin-layer { --pin-k: 1; position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  @media (min-width: 2560px) { .pin-layer { --pin-k: 1.25; } }
   .pin { --tone: #6fe3ff; position: absolute; left: 0; top: 0; }
   .pin.k-beacon, .pin.k-capsule { --tone: var(--color-terminal); }
   .pin.k-wreck { --tone: var(--color-solar); }
   .pin.k-bounty, .pin.k-meteors, .pin.k-ambush { --tone: var(--color-static); }
   .pin.k-storm, .pin.k-well { --tone: #e05cff; }
+  /* Beta 1.2: a Núcleo falling, in the white light of its fall (its bar's «Núcleo purgado»). */
+  .pin.k-fall { --tone: var(--color-ice); }
   .edge-card, .edge-arrow, .pin-here, .pin-mark { position: absolute; left: 0; top: 0; will-change: translate; }
-  .pin-here, .pin-mark { width: max-content; }
-  .edge-card { display: flex; align-items: center; gap: 9px; width: max-content; max-width: 300px; padding: 6px 12px 6px 6px; border-radius: 14px; background: linear-gradient(180deg, rgb(24 26 61 / .94), rgb(11 12 36 / .94)); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--tone) 50%, transparent), 0 3px 0 rgb(0 0 0 / .45), 0 0 18px color-mix(in oklab, var(--tone) 22%, transparent); color: var(--color-ink); white-space: nowrap; opacity: 0; scale: .85; transition: opacity .14s ease, scale .18s var(--ease-bounce); }
+  .pin-here, .pin-mark { width: max-content; scale: var(--pin-k); transform-origin: 50% 100%; }
+  .edge-card { display: flex; align-items: center; gap: 9px; width: max-content; max-width: 300px; padding: 6px 12px 6px 6px; border-radius: 14px; background: linear-gradient(180deg, rgb(24 26 61 / .94), rgb(11 12 36 / .94)); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--tone) 50%, transparent), 0 3px 0 rgb(0 0 0 / .45), 0 0 18px color-mix(in oklab, var(--tone) 22%, transparent); color: var(--color-ink); white-space: nowrap; opacity: 0; scale: calc(.85 * var(--pin-k)); transition: opacity .14s ease, scale .18s var(--ease-bounce); }
   .edge-glyph { flex: none; display: grid; place-items: center; width: 36px; height: 32px; border-radius: 10px; background: radial-gradient(circle at 50% 45%, color-mix(in oklab, var(--tone) 28%, #0b0c24), #0b0c24 75%); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--tone) 40%, transparent); color: var(--tone); }
   .edge-glyph img { display: block; max-width: 34px; max-height: 30px; image-rendering: pixelated; }
   .edge-glyph .ico { width: 22px; height: 22px; stroke-width: 2.4; }
   .edge-txt { display: grid; min-width: 0; line-height: 1.15; }
   .edge-txt b { overflow: hidden; text-overflow: ellipsis; color: color-mix(in oklab, var(--tone) 80%, #fff); font-size: 15px; font-weight: 700; }
   .edge-txt small { color: var(--color-ink-soft); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .edge-arrow { width: 28px; height: 28px; rotate: var(--pin-a, 0rad); scale: var(--pin-s, 1); opacity: 0; transition: opacity .14s ease; }
+  .edge-arrow { width: 28px; height: 28px; rotate: var(--pin-a, 0rad); scale: calc(var(--pin-s, 1) * var(--pin-k)); opacity: 0; transition: opacity .14s ease; }
   .edge-arrow .ico.ico-ol { display: block; width: 28px; height: 28px; color: var(--tone); stroke-width: 3.4; filter: drop-shadow(0 0 5px color-mix(in oklab, var(--tone) 80%, transparent)); animation: edge-bob .36s ease-in-out infinite alternate; }
   .edge-arrow .ico-ol .ico-back { color: #070a1c; opacity: 1; transform: none; }
   .edge-arrow .ico-ol .ico-back > * { stroke-width: 7; }
   @keyframes edge-bob { to { translate: -4px 0; } }
-  .pin[data-edge='1'] .edge-card { opacity: 1; scale: 1; }
+  .pin[data-edge='1'] .edge-card { opacity: 1; scale: var(--pin-k); }
   .pin[data-edge='1'] .edge-arrow { opacity: 1; }
   .pin-here { display: grid; justify-items: center; gap: 4px; min-width: 160px; padding: 6px 12px 8px; border-radius: 14px; background: color-mix(in oklab, var(--tone) 14%, rgb(4 6 20 / .92)); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--tone) 62%, #000), 0 3px 0 rgb(0 0 0 / .45), 0 0 18px color-mix(in oklab, var(--tone) 25%, transparent); color: var(--color-ink); white-space: nowrap; opacity: 0; transition: opacity .14s ease; }
   .pin-here b { color: var(--tone); font-size: 15px; font-weight: 700; }
@@ -1848,10 +1858,11 @@
      the pointer. The tutorial's card language (deep blue, his face in a lit box, keywords in their tone) with each
      channel's tone: ALERTA Static red, BOTÍN Solar, AVISO ice, RADIO Terminal. In: a CRT sweep (a glitch for danger);
      out: it folds to a line. What sits under it (the Static's warning, the teammate being watched) goes below the card
-     (`--rn-bottom`, set by the channel on the arena). */
-  .rn-wrap { position: absolute; top: 92px; left: 50%; translate: -50% 0; z-index: 20; inline-size: min(560px, calc(100% - 40px)); pointer-events: none; transition: opacity .16s ease, translate .16s ease; }
-  .arena:has(> .coop-life) > .rn-wrap { top: 150px; }
-  .arena:has(> .hud-boss) > .rn-wrap { top: 162px; }
+     (`--rn-bottom`, set by the channel on the arena). The wrapper reaches from the arena's top to the card's foot, its
+     room above the card as padding: a Núcleo's bar coming or going resizes it, and the channel watches its size. */
+  .rn-wrap { position: absolute; top: 0; padding-block-start: 92px; left: 50%; translate: -50% 0; z-index: 20; inline-size: min(560px, calc(100% - 40px)); pointer-events: none; transition: opacity .16s ease, translate .16s ease; }
+  .arena:has(> .coop-life) > .rn-wrap { padding-block-start: 150px; }
+  .arena:has(> .hud-boss) > .rn-wrap { padding-block-start: 162px; }
   .rn-wrap.rn-hide { opacity: 0; translate: -50% -8px; }
   .arena .hud-static, .arena .coop-spectate { top: max(var(--rn-under, 152px), calc(var(--rn-bottom, 0px) + 12px)); transition: top .2s ease; }
   .arena .coop-spectate { --rn-under: 154px; }
@@ -1894,9 +1905,12 @@
   .rn-chips.rn-more .rn-chip b { display: inline-block; animation: rn-bump .42s var(--ease-bounce) both; }
   @keyframes rn-pop { from { opacity: 0; scale: .4; } }
   @keyframes rn-bump { 30% { scale: 1.16; } }
-  /* The time it has left: a hairline at the bottom, in its tone. */
+  /* The time it has left: a hairline at the bottom, in its tone. It runs out in CSS (beta 1.2), from what was left when
+     the card was drawn (`--rn-left`) over the time it had left (`--rn-ms`), and stands still while the channel does. */
   .rn-time { position: absolute; inset-inline: 100px 18px; inset-block-end: 7px; block-size: 3px; border-radius: 2px; background: rgb(255 255 255 / .08); overflow: hidden; }
-  .rn-time i { display: block; block-size: 100%; background: var(--c); box-shadow: 0 0 6px var(--c); transform-origin: left center; }
+  .rn-time i { display: block; block-size: 100%; background: var(--c); box-shadow: 0 0 6px var(--c); transform-origin: left center; transform: scaleX(var(--rn-left, 1)); animation: rn-time var(--rn-ms, 0ms) linear both; }
+  @keyframes rn-time { to { transform: scaleX(0); } }
+  .rn-wrap.rn-hide .rn-time i, .rn-card:is(.rn-cut, .rn-fadeout) .rn-time i { animation-play-state: paused; }
   /* In: a line that opens and a bright band running down; danger glitches on the way. */
   .rn-card.rn-in { animation: rn-crt-in .46s cubic-bezier(.2, .8, .2, 1) both; }
   .rn-card.rn-in::before { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: repeating-linear-gradient(0deg, rgb(255 255 255 / .07) 0 1px, transparent 1px 3px), linear-gradient(180deg, transparent 0 42%, color-mix(in oklab, var(--c) 55%, #fff) 49%, #fff 50%, transparent 58%); background-size: 100% 100%, 100% 260%; background-repeat: no-repeat; animation: rn-sweep .7s .1s linear both; mix-blend-mode: screen; }
@@ -4962,7 +4976,7 @@
   .mark-option.k-danger.on { border-color: var(--color-nova); box-shadow: 0 0 16px rgb(255 92 122 / .45); }
   :where(:root[data-motion='reduced']) {
     .pin.k-mark, .pin.k-mark :is(.edge-card, .pin-mark), .pin.m-help .pin-mark b, .edge-arrow .ico.ico-ol { animation: none; }
-    .edge-card { scale: 1; transition: opacity .14s ease; }
+    .edge-card { scale: var(--pin-k); transition: opacity .14s ease; }
   }
   .coop-team ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .coop-mate { --mate: var(--color-solar); display: grid; gap: 4px; inline-size: 190px; padding: 7px 10px 8px; border-radius: 12px; background: rgb(11 12 36 / .82); border-inline-start: 4px solid var(--mate); }

@@ -28,12 +28,36 @@ const SHADOW_PAST = 24;
 export function bossIdAt(sector: SectorDef, layer: number): string {
   const deep = sector.deepBoss;
   if (deep && layer % deep.every === 0) {
-    const cycle = deep.cycle?.length ? deep.cycle : [deep.boss];
+    const cycle = deepCycle(deep);
     return cycle[(layer / deep.every - 1) % cycle.length]!;
   }
-  const cycle = sector.bossCycle?.length ? sector.bossCycle : [sector.boss];
+  const cycle = coreCycle(sector);
   const skipped = deep ? Math.floor((layer - 1) / deep.every) : 0;
   return cycle[(layer - 1 - skipped) % cycle.length]!;
+}
+
+/** The sector's Núcleo forms in turn (Nov plan B4): its cycle, or only `boss` without one (content published before). */
+function coreCycle(sector: SectorDef): string[] {
+  return sector.bossCycle?.length ? sector.bossCycle : [sector.boss];
+}
+
+/** The deep Núcleo's forms in turn: its cycle, or only its `boss`. */
+function deepCycle(deep: NonNullable<SectorDef['deepBoss']>): string[] {
+  return deep.cycle?.length ? deep.cycle : [deep.boss];
+}
+
+/**
+ * Every Núcleo form a sector brings (the panel's calculator, beta 1.2 E2), in the order `bossIdAt` takes them: its
+ * forms, then its deep Núcleo's (`deep`). A form listed twice in a cycle is given once.
+ */
+export function coreForms(sector: SectorDef): { id: string; deep: boolean }[] {
+  const out: { id: string; deep: boolean }[] = [];
+  const add = (ids: string[], deep: boolean) => {
+    for (const id of ids) if (!out.some((f) => f.id === id && f.deep === deep)) out.push({ id, deep });
+  };
+  add(coreCycle(sector), false);
+  if (sector.deepBoss) add(deepCycle(sector.deepBoss), true);
+  return out;
 }
 
 /** A Núcleo's bullet `src` (beta 1.2, systems/enemies.ts `foeSource`): who fired it, for the death cause. */
@@ -88,6 +112,15 @@ function coreLife(sim: Sim, def: BossDef): number {
 }
 
 /**
+ * The life a Núcleo `def` comes with now: its own (`coreLife`, which keeps the floor for the next one in
+ * `clocks.coreHp`), then the players' account level (beta 1.2) outside that floor, the group and the anomaly. The one
+ * path for `spawnBoss` and the panel's calculator (beta 1.2 E2), so both always agree.
+ */
+export function coreSpawnLife(sim: Sim, def: BossDef): number {
+  return coreLife(sim, def) * accountFactor(sim, 'core') * coopFactor(sim, 'bossHp') * (sim.anomaly?.enemyHp ?? 1);
+}
+
+/**
  * A full enemy pool must not keep the Núcleo away: the run would stay in its phase forever, neither won nor lost. Fauna
  * leaves (no loot) and the Núcleo takes its slot (enemy life plan, 2026-11-15). Which one (2026-11-16): plain fauna
  * first — an elite or an enemy held by a harpoon only when there is no other, never a volatile with its fuse lit — and
@@ -136,8 +169,7 @@ export function spawnBoss(sim: Sim): void {
   if (i < 0) return;
   const c = probesCentre(sim);
   const a = sim.rng.spawn.int(ANGLE_STEPS);
-  // The players' account level (beta 1.2) after the Núcleo's own life, outside the floor the next one keeps (clocks.coreHp).
-  const hp = coreLife(sim, def) * accountFactor(sim, 'core') * coopFactor(sim, 'bossHp') * (sim.anomaly?.enemyHp ?? 1);
+  const hp = coreSpawnLife(sim, def);
   en.type[i] = sim.content.bosses.indexOf(def);
   en.boss[i] = 1;
   en.x[i] = c.x + cosA(a) * SPAWN_DISTANCE;

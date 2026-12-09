@@ -23,6 +23,10 @@ import type { Camera } from './camera';
 // - **Closed with nobody out:** the column thins away and the pad goes dark.
 // - **Reduced motion:** still: no shaft, no spin, no motes, no flicker, no lift-off; it fades in and out.
 // Texels are world units, so it stays crisp at the whole zoom. Its sounds are in arena-sfx.ts.
+// Beta 1.2, its cost: its glows come in steps of size and their sprites are scaled to the size asked for (one that
+// grows or stretches no longer builds a texture a frame); the braille track's guide lines, which never change, are a
+// texture; its 12 segments are drawn again only when what they show changes (a texel of their turn, their fill, their
+// blink); and its landing lights only when the chase moves. Before, each frame added some 2,000 texels to a Graphics.
 
 /** The shaft's fall and the pad's unfolding (s, the simulation's time since it opened). */
 export const DROP = 0.35;
@@ -272,6 +276,35 @@ function glowTexture(rx: number, ry: number, power: number, levels: number): Tex
   });
 }
 
+/** Past `GLOW_EXACT` texels, each glow size is about this much bigger than the one before. */
+const GLOW_RATIO = 1.25;
+const GLOW_EXACT = 8;
+
+/**
+ * The texture size for a glow of radius `r` (texels): exact up to 8, then a step about a quarter bigger each time. The
+ * sprite is scaled from it to `r`, so a glow that grows or stretches uses one texture a step, built once.
+ */
+export function glowStep(r: number): number {
+  if (r <= GLOW_EXACT) return Math.max(1, Math.round(r));
+  return Math.round(GLOW_EXACT * GLOW_RATIO ** Math.round(Math.log(r / GLOW_EXACT) / Math.log(GLOW_RATIO)));
+}
+
+/**
+ * The braille track's two guide lines round a pad of radius `r` whose centre texel is at (x, y), dithered where they
+ * stand: a texture `2m+1` square centred on that texel.
+ */
+function guideTexture(r: number, x: number, y: number): { texture: Texture; m: number } {
+  const rb = r * 0.6;
+  const m = Math.ceil(rb + 8);
+  const n = 2 * m + 1;
+  const list: number[] = [];
+  ringTexels(list, x, y, rb - 6, 1, 0.5);
+  ringTexels(list, x, y, rb + 6, 1, 0.5);
+  const on = new Set<number>();
+  for (let i = 0; i < list.length; i += 2) on.add((list[i + 1]! - y + m) * n + (list[i]! - x + m));
+  return { texture: canvasTexture(n, n, (i, j) => (on.has(j * n + i) ? 1 : 0)), m };
+}
+
 /** `c` dimmed to a share `k` of its light (the Terminal's darker tones, in light that adds up). */
 function shade(c: number, k: number): number {
   return (Math.round(((c >> 16) & 255) * k) << 16) | (Math.round(((c >> 8) & 255) * k) << 8) | Math.round((c & 255) * k);
@@ -368,9 +401,17 @@ export function createBeacon(pixel: Texture, opts: { reduced: boolean; shake: (a
   };
   const padGlow = sprite();
   const pad = sprite(0);
+  const guide = sprite(0);
+  // The floor's texels: what changes every frame, the segments (drawn again when they change) and the landing lights
+  // (when the chase moves).
   const floorG = new Graphics({ label: 'beaconFloorTexels' });
-  floorG.blendMode = 'add';
-  floor.addChild(padGlow, pad, floorG);
+  const segG = new Graphics({ label: 'beaconSegments' });
+  const lightsG = new Graphics({ label: 'beaconLights' });
+  for (const g of [floorG, segG, lightsG]) g.blendMode = 'add';
+  floor.addChild(padGlow, pad, guide, segG, lightsG, floorG);
+  /** What the segments and the lights show now: drawn again only when it changes. */
+  let segKey = '';
+  let lightsKey = '';
   const tall = sprite();
   const halo = sprite(0);
   const flare = sprite(0);
@@ -389,7 +430,18 @@ export function createBeacon(pixel: Texture, opts: { reduced: boolean; shake: (a
 
   const rays = createRayTextures(16);
   const pads = new Map<number, Texture>();
+  const guides = new Map<string, { texture: Texture; m: number }>();
   const glows = new Map<string, Texture>();
+  const guideOf = (r: number, x: number, y: number) => {
+    // Its dither stands on the world's texels: one texture for each place in the 4×4 pattern.
+    const key = `${r}|${x & 3}|${y & 3}`;
+    let g = guides.get(key);
+    if (!g) {
+      g = guideTexture(r, x, y);
+      guides.set(key, g);
+    }
+    return g;
+  };
   const padOf = (r: number) => {
     const key = Math.max(8, Math.round(r));
     let t = pads.get(key);
@@ -399,29 +451,30 @@ export function createBeacon(pixel: Texture, opts: { reduced: boolean; shake: (a
     }
     return t;
   };
-  /** A glow `rx` × `ry` (rounded to even sizes, so a growing one makes few textures), most recently used last. */
-  const glowOf = (rx: number, ry: number, power: number, levels = 4) => {
-    const x = Math.max(1, 2 * Math.round(rx / 2));
-    const y = Math.max(1, 2 * Math.round(ry / 2));
+  /** A glow of a step's size `x` × `y` (glowStep), most recently used last. */
+  const glowOf = (x: number, y: number, power: number, levels = 4) => {
     const key = `${x}|${y}|${power}|${levels}`;
     let t = glows.get(key);
     if (t) glows.delete(key);
     else t = glowTexture(x, y, power, levels);
     glows.set(key, t);
-    if (glows.size > 40) {
+    if (glows.size > 96) {
       const [oldest, old] = glows.entries().next().value!;
       glows.delete(oldest);
       old.destroy(true);
     }
     return t;
   };
-  /** Shows glow sprite `s` centred on world point (x, y). */
+  /** Shows glow sprite `s` centred on world point (x, y), `rx` × `ry`: its step's texture, scaled to it. */
   const glow = (s: Sprite, x: number, y: number, rx: number, ry: number, color: number, alpha: number, power = 1.5, levels = 4) => {
     if (alpha <= 0.004 || rx < 1) {
       s.visible = false;
       return;
     }
-    s.texture = glowOf(rx, ry, power, levels);
+    const sx = glowStep(rx);
+    const sy = glowStep(ry);
+    s.texture = glowOf(sx, sy, power, levels);
+    s.scale.set((2 * rx + 1) / (2 * sx + 1), (2 * ry + 1) / (2 * sy + 1));
     s.position.set(Math.floor(x) + 0.5, Math.floor(y) + 0.5);
     s.tint = color;
     s.alpha = Math.min(1, alpha);
@@ -581,7 +634,9 @@ export function createBeacon(pixel: Texture, opts: { reduced: boolean; shake: (a
   function hideAll(): void {
     floorG.clear();
     lightG.clear();
-    for (const s of [padGlow, pad, tall, halo, flare, core, baseGlow, baseCore, impact, tipGlow, tipCore, ...liftGlows]) s.visible = false;
+    segG.visible = false;
+    lightsG.visible = false;
+    for (const s of [padGlow, pad, guide, tall, halo, flare, core, baseGlow, baseCore, impact, tipGlow, tipCore, ...liftGlows]) s.visible = false;
     for (const s of moteSprites) s.visible = false;
   }
 
@@ -671,6 +726,9 @@ export function createBeacon(pixel: Texture, opts: { reduced: boolean; shake: (a
         ring(floorG, X, Y, R * (1.2 - 0.9 * k), 1, GOOD, 0.25 + 0.45 * k, 0.4);
         glow(padGlow, X, Y, 16 + 22 * k, 16 + 22 * k, GOOD, 0.15 + 0.35 * k, 1.4, 3);
         pad.visible = false;
+        guide.visible = false;
+        segG.visible = false;
+        lightsG.visible = false;
         const top = Math.floor(f.cam.y - f.cam.worldH / 2 - 40);
         const tip = Math.floor(top + (Y - top) * k * k);
         const h = Math.max(1, tip - top);
@@ -754,8 +812,10 @@ export function createBeacon(pixel: Texture, opts: { reduced: boolean; shake: (a
     destroy() {
       rays.destroy();
       for (const t of pads.values()) t.destroy(true);
+      for (const g of guides.values()) g.texture.destroy(true);
       for (const t of glows.values()) t.destroy(true);
       pads.clear();
+      guides.clear();
       glows.clear();
     },
   };
@@ -774,10 +834,15 @@ export function createBeacon(pixel: Texture, opts: { reduced: boolean; shake: (a
     if (u < 1 && !reduced) ring(floorG, X, Y, R * easeBack(clamp01(u / 0.4)), 2, WHITE, 0.9 * (1 - u));
     // The braille track turning backwards between its two guide lines, and the centre mark.
     const ba = look.braille;
+    guide.visible = ba > 0;
     if (ba > 0) {
       const rb = R * 0.6;
-      ring(floorG, X, Y, rb - 6, 1, c.GOOD2, 0.4 * ba, 0.5);
-      ring(floorG, X, Y, rb + 6, 1, c.GOOD2, 0.4 * ba, 0.5);
+      // Its two guide lines never change: a texture.
+      const g = guideOf(R, X, Y);
+      guide.texture = g.texture;
+      guide.position.set(X - g.m, Y - g.m);
+      guide.tint = c.GOOD2;
+      guide.alpha = Math.min(1, 0.4 * ba);
       const dots: number[] = [];
       const dotsG: number[] = [];
       for (let i = 0; i < CELLS; i++) {
@@ -801,55 +866,84 @@ export function createBeacon(pixel: Texture, opts: { reduced: boolean; shake: (a
       fill(floorG, [X, Y], WHITE, ba * 0.8);
     }
     // The 12 segments of the outer ring: they pop in as it unfolds, fill clockwise as it is held, blink red while it
-    // warns, and shut one by one, flashing white, as it lifts off.
+    // warns, and shut one by one, flashing white, as it lifts off. Their turn and their fill move a texel at a time (at
+    // the outer row), and they are drawn again only when what they show changes; with reduced motion they fade in as a
+    // whole (the Graphics' alpha).
     const r0 = R + 7;
     const gap = 0.13;
+    const perRad = r0 + 3;
+    const spin = Math.round(look.spin * perRad) / perRad;
+    const arc = Math.max(1, Math.round((TAU / SEGMENTS - gap) * perRad));
+    const red = look.closing ? (look.blink ? 2 : 1) : 0;
+    const segs: { i: number; fill: number; flash: number }[] = [];
+    let key = `${X}|${Y}|${R}|${spin}|${red}|${c.GOOD}|${c.RED}`;
     for (let i = 0; i < SEGMENTS; i++) {
       const age = reduced ? 9 : cur!.age - segmentBorn(i);
       if (age < 0) continue;
       const offAt = 0.25 + (SEGMENTS - 1 - i) * 0.045;
       if (lift !== null && lift > offAt + 0.2) continue;
-      const a0 = look.spin - Math.PI / 2 + (i / SEGMENTS) * TAU + gap / 2;
-      const a1 = a0 + TAU / SEGMENTS - gap;
-      const fillK = lift !== null ? 1 : segmentFill(p, i);
-      const segA = reduced ? look.pad : 1;
-      let base = c.GOOD3;
-      let edge = c.GOOD2;
-      let baseA = 0.95;
-      if (look.closing && fillK < 1) {
-        base = look.blink ? c.RED : c.RED2;
-        edge = look.blink ? lighten(c.RED, 0.35) : c.RED;
-        baseA = look.blink ? 0.95 : 0.7;
-      }
-      const af = a0 + (a1 - a0) * fillK;
-      // The empty part, then the filled part over it (each texel once per colour).
-      if (fillK < 1) {
-        ring(floorG, X, Y, r0 + 1, 3, base, baseA * segA, 0, af, a1);
-        ring(floorG, X, Y, r0 - 1, 1, edge, 0.85 * segA, 0, af, a1);
-      }
-      if (fillK > 0) {
-        ring(floorG, X, Y, r0 + 1, 3, c.GOOD, segA, 0, a0, af);
-        ring(floorG, X, Y, r0 - 1, 1, WHITE, 0.95 * segA, 0, a0, af);
-        ring(floorG, X, Y, r0 + 3, 1, c.MINT, 0.5 * segA, 0, a0, af);
-      }
+      const fill = lift !== null ? 1 : Math.round(segmentFill(p, i) * arc) / arc;
       const pop = reduced ? 0 : clamp01(1 - age / 0.14);
       const shutting = lift !== null && !reduced ? clamp01(1 - Math.abs(lift - offAt) / 0.1) : 0;
-      if (pop > 0 || shutting > 0) ring(floorG, X, Y, r0 + 1, 3, WHITE, Math.max(pop, shutting), 0, a0, a1);
+      const flash = Math.round(Math.max(pop, shutting) * 16) / 16;
+      segs.push({ i, fill, flash });
+      key += `|${i}:${fill}:${flash}`;
     }
-    // The 8 landing lights, a chase running round them (racing while it warns, red at its head).
+    segG.visible = segs.length > 0;
+    segG.alpha = reduced ? Math.min(1, look.pad) : 1;
+    if (key !== segKey) {
+      segKey = key;
+      segG.clear();
+      for (const { i, fill: fillK, flash } of segs) {
+        const a0 = spin - Math.PI / 2 + (i / SEGMENTS) * TAU + gap / 2;
+        const a1 = a0 + TAU / SEGMENTS - gap;
+        let base = c.GOOD3;
+        let edge = c.GOOD2;
+        let baseA = 0.95;
+        if (red > 0 && fillK < 1) {
+          base = look.blink ? c.RED : c.RED2;
+          edge = look.blink ? lighten(c.RED, 0.35) : c.RED;
+          baseA = look.blink ? 0.95 : 0.7;
+        }
+        const af = a0 + (a1 - a0) * fillK;
+        // The empty part, then the filled part over it (each texel once per colour).
+        if (fillK < 1) {
+          ring(segG, X, Y, r0 + 1, 3, base, baseA, 0, af, a1);
+          ring(segG, X, Y, r0 - 1, 1, edge, 0.85, 0, af, a1);
+        }
+        if (fillK > 0) {
+          ring(segG, X, Y, r0 + 1, 3, c.GOOD, 1, 0, a0, af);
+          ring(segG, X, Y, r0 - 1, 1, WHITE, 0.95, 0, a0, af);
+          ring(segG, X, Y, r0 + 3, 1, c.MINT, 0.5, 0, a0, af);
+        }
+        if (flash > 0) ring(segG, X, Y, r0 + 1, 3, WHITE, flash, 0, a0, a1);
+      }
+    }
+    // The 8 landing lights, a chase running round them (racing while it warns, red at its head): drawn again when the
+    // chase moves.
     const rl = R + 15;
+    const on: number[] = [];
     for (let j = 0; j < LIGHTS; j++) {
       if (!reduced && cur!.age < DROP + 0.42 + j * 0.03) continue;
       if (lift !== null && lift > 0.3 + j * 0.05) continue;
-      const a = -Math.PI / 2 + ((j + 0.5) / LIGHTS) * TAU;
-      const lx = Math.floor(X + Math.cos(a) * rl);
-      const ly = Math.floor(Y + Math.sin(a) * rl);
-      const d = look.head < 0 ? -1 : (look.head - j + LIGHTS) % LIGHTS;
-      const lv = d < 0 ? 0.7 : ([1, 0.55, 0.28][d] ?? 0.1);
-      const la = reduced ? look.pad : 1;
-      fill(floorG, [lx - 1, ly - 1, lx, ly - 1, lx + 1, ly - 1, lx - 1, ly, lx + 1, ly, lx - 1, ly + 1, lx, ly + 1, lx + 1, ly + 1], c.GOOD3, 0.9 * la);
-      fill(floorG, [lx, ly], look.closing && d >= 0 && d < 2 ? c.RED : WHITE, (0.35 + 0.65 * lv) * la);
-      if (lv > 0.5) fill(floorG, [lx - 2, ly, lx + 2, ly, lx, ly - 2, lx, ly + 2], look.closing ? c.RED : c.GOOD, lv * 0.8 * la);
+      on.push(j);
+    }
+    lightsG.visible = on.length > 0;
+    lightsG.alpha = reduced ? Math.min(1, look.pad) : 1;
+    const lk = `${X}|${Y}|${R}|${on.join(',')}|${look.head}|${red > 0 ? 1 : 0}|${c.GOOD}|${c.RED}`;
+    if (lk !== lightsKey) {
+      lightsKey = lk;
+      lightsG.clear();
+      for (const j of on) {
+        const a = -Math.PI / 2 + ((j + 0.5) / LIGHTS) * TAU;
+        const lx = Math.floor(X + Math.cos(a) * rl);
+        const ly = Math.floor(Y + Math.sin(a) * rl);
+        const d = look.head < 0 ? -1 : (look.head - j + LIGHTS) % LIGHTS;
+        const lv = d < 0 ? 0.7 : ([1, 0.55, 0.28][d] ?? 0.1);
+        fill(lightsG, [lx - 1, ly - 1, lx, ly - 1, lx + 1, ly - 1, lx - 1, ly, lx + 1, ly, lx - 1, ly + 1, lx, ly + 1, lx + 1, ly + 1], c.GOOD3, 0.9);
+        fill(lightsG, [lx, ly], red > 0 && d >= 0 && d < 2 ? c.RED : WHITE, 0.35 + 0.65 * lv);
+        if (lv > 0.5) fill(lightsG, [lx - 2, ly, lx + 2, ly, lx, ly - 2, lx, ly + 2], red > 0 ? c.RED : c.GOOD, lv * 0.8);
+      }
     }
   }
 

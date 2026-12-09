@@ -15,9 +15,12 @@ import { teamTint } from '../stage/palette';
 // - **what they say** (`pinCards`) is React, redrawn with the HUD ten times a second;
 // - **where they sit** (`createWorldPins`) is written every frame, right after the stage draws, from the stage's own
 //   view of the world (`stage.view()`: zoom, shake and the zoom's glide), straight to the CSSOM (`translate`, `--pin-a`,
-//   `--pin-s`, `data-edge`), never reading the layout: the cards' sizes come from a ResizeObserver.
-// Every target has a key both halves share. A new kind of target (the Núcleo's fall point, PR5) is one more entry in
-// `pinPoints` and in `pinCards`, its words in es.ts and its tone in app.css.
+//   `--pin-s`, `data-edge`), never reading the layout: the cards' sizes come from a ResizeObserver. At 2560 and up the
+//   cards are drawn a quarter bigger (beta 1.2: the layer's `--pin-k`, app.css, read when React draws them): each is
+//   placed by the size it shows.
+// Every target has a key both halves share. A new kind of target is one more entry in `pinPoints` and in `pinCards`,
+// its words in es.ts and its tone in app.css: the Núcleo's fall point (beta 1.2) is one, so a Núcleo that falls off
+// screen is found like everything else.
 
 /** A quick mark of the group (multiplayer plan, phase 6c), where it was placed. */
 export interface PinMark {
@@ -39,7 +42,7 @@ export interface PinPoint {
 export interface PinCard {
   key: string;
   /** Its colour and glyph (`k-<tone>` in app.css). */
-  tone: 'beacon' | 'satellite' | EventKind | 'mark';
+  tone: 'beacon' | 'satellite' | 'fall' | EventKind | 'mark';
   glyph: { sprite: string } | { icon: IconName };
   name: string;
   /** What to do, how far it is and how long it has left. */
@@ -96,6 +99,9 @@ export function pinPoints(sim: Sim, alpha: number, focus: { x: number; y: number
   const b = sim.beacon;
   // stage/beacon.ts draws it at its floored point.
   if (b) out.push({ key: 'beacon', x: Math.floor(b.x), y: Math.floor(b.y) });
+  // stage/core-fall.ts draws the falling Núcleo at its rounded point (and trembles round it).
+  const f = sim.fall;
+  if (f) out.push({ key: 'fall', x: Math.round(f.x), y: Math.round(f.y) });
   const sat = nearestSatellite(sim, focus);
   if (sat) out.push({ key: 'satellite', x: Math.round(lerp(sat.px, sat.x, alpha)), y: Math.round(lerp(sat.py, sat.y, alpha)) });
   const en = sim.enemies;
@@ -147,6 +153,12 @@ export function pinCards({ sim, focus, marks = [], players = [], me = 0, colorVi
         here: { kind: 'bar', title: holding ? P.stayInside : copy.arena.reachBeacon, progress, text: holding ? `${pct} %` : copy.arena.beaconLeft(left), lift: BEACON_LIFT },
       }),
     );
+  }
+  const f = sim.fall;
+  if (f) {
+    // Where it bursts with its loot, and how long until it does.
+    const left = Math.max(0, Math.ceil((f.start + f.total - sim.tick) / 60));
+    out.push(card({ key: 'fall', tone: 'fall', glyph: { icon: 'star' }, name: copy.arena.fall.title, line: [P.act.fall, dist(f.x, f.y), E.left(left)].join(' · ') }));
   }
   const sat = nearestSatellite(sim, focus);
   if (sat) {
@@ -226,7 +238,7 @@ interface Entry {
 /** Sizes until the ResizeObserver has measured (and in tests, where there is none). */
 const CARD = { w: 180, h: 46 };
 const HERE = { w: 160, h: 58 };
-/** Half the arrow's box (28 px). */
+/** Half the arrow's box (28 px, before its scale). */
 const ARROW_HALF = 14;
 /** How close to the screen's side a card over its target may go. */
 const KEEP = 8;
@@ -240,6 +252,8 @@ export function createWorldPins(): WorldPins {
   const insets = createInsetsGlide();
   const wasEdge = new Map<string, boolean>();
   const sizes = new WeakMap<Element, { w: number; h: number }>();
+  /** How much bigger the layer draws its cards than their boxes (--pin-k): the ResizeObserver sees the boxes. */
+  let k = 1;
   const observed = new Set<Element>();
   const written = new WeakMap<HTMLElement, Map<string, string>>();
   const ro =
@@ -291,6 +305,7 @@ export function createWorldPins(): WorldPins {
     },
     refresh() {
       if (!host) return;
+      k = Number.parseFloat(getComputedStyle(host).getPropertyValue('--pin-k')) || 1;
       const next = new Map<string, Entry>();
       const keep = new Set<Element>();
       for (const root of host.querySelectorAll<HTMLElement>('[data-pin]')) {
@@ -325,9 +340,9 @@ export function createWorldPins(): WorldPins {
         const e = entries.get(pt.key);
         if (!e) continue;
         const size = (e.card && sizes.get(e.card)) || CARD;
-        targets.push({ key: pt.key, sx: view.posX + pt.x * view.zoom, sy: view.posY + pt.y * view.zoom, dist: Math.hypot(pt.x - focus.x, pt.y - focus.y), w: size.w, h: size.h });
+        targets.push({ key: pt.key, sx: view.posX + pt.x * view.zoom, sy: view.posY + pt.y * view.zoom, dist: Math.hypot(pt.x - focus.x, pt.y - focus.y), w: size.w * k, h: size.h * k });
       }
-      const places = pinLayout({ width: view.w, height: view.h, bars: view.bars }, targets, wasEdge, insets.at(performance.now()));
+      const places = pinLayout({ width: view.w, height: view.h, bars: view.bars }, targets, wasEdge, insets.at(performance.now()), k);
       const placed = new Set<string>();
       for (const p of places) {
         placed.add(p.key);
@@ -342,11 +357,14 @@ export function createWorldPins(): WorldPins {
           show(e, '1');
         } else {
           if (e.here) {
+            // Drawn `k` times its box from its bottom centre (app.css): that point, held so the card shown fits.
             const size = sizes.get(e.here) || HERE;
             const lift = Number(e.here.dataset.lift ?? 0) * view.zoom;
-            const x = Math.min(Math.max(p.x - size.w / 2, view.bars + KEEP), view.w - view.bars - KEEP - size.w);
-            const y = Math.min(Math.max(p.y - lift - size.h, KEEP), view.h - KEEP - size.h);
-            put(e.here, 'translate', `${Math.round(x)}px ${Math.round(y)}px`);
+            const w = size.w * k;
+            const h = size.h * k;
+            const cx = Math.min(Math.max(p.x, view.bars + KEEP + w / 2), view.w - view.bars - KEEP - w / 2);
+            const bottom = Math.min(Math.max(p.y - lift, KEEP + h), view.h - KEEP);
+            put(e.here, 'translate', `${Math.round(cx - size.w / 2)}px ${Math.round(bottom - size.h)}px`);
           }
           show(e, '0');
         }

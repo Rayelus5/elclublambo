@@ -4,8 +4,9 @@ import type { Insets } from '../arena/stage/edge';
 // the left, the kit at the bottom and, while open, the cards' strip. Measured from the DOM a few times a second and
 // handed to the stage and to the world cards (plan del lote 1.1, PR2), so neither the teammates' arrows nor the cards
 // at the edge hide under a panel. 8 px of air around each. What hangs at the top centre (PR3 del lote 1.1: PERKINS's
-// card while it shows, and the Static's warning and the bar of who you watch under it) joins the top band: the cards on
-// that edge make room for it (gliding there, stage/edge.ts).
+// card while it shows, and the Static's warning and the bar of who you watch under it) is a box of its own there
+// (beta 1.2; before, it lowered the whole top band): only the cards and arrows under it make room (gliding there,
+// stage/edge.ts).
 const AIR = 8;
 
 type Box = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
@@ -13,12 +14,21 @@ type Box = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
 export function hudInsets(canvas: Box, hud: { top: Box | null; team: Box | null; kit: Box | null; cards: Box | null; boss?: Box | null; middle?: readonly (Box | null)[] }): Insets {
   const below = (b: Box | null | undefined) => (b ? Math.max(0, b.bottom - canvas.top) + AIR : 0);
   const above = (b: Box | null) => (b ? Math.max(0, canvas.bottom - b.top) + AIR : 0);
-  return {
-    top: Math.max(below(hud.top), below(hud.boss), ...(hud.middle ?? []).map(below)),
+  const insets: Insets = {
+    top: Math.max(below(hud.top), below(hud.boss)),
     right: 0,
     bottom: Math.max(above(hud.kit), above(hud.cards)),
     left: hud.team ? Math.max(0, hud.team.right - canvas.left) + AIR : 0,
   };
+  const hanging = (hud.middle ?? []).filter((b): b is Box => !!b);
+  if (hanging.length > 0) {
+    insets.notch = {
+      x0: Math.min(...hanging.map((b) => b.left)) - canvas.left - AIR,
+      x1: Math.max(...hanging.map((b) => b.right)) - canvas.left + AIR,
+      bottom: Math.max(...hanging.map(below)),
+    };
+  }
+  return insets;
 }
 
 /** The HUD's panels inside an arena's box, measured now (the HUD's ten readings a second, never every frame). */

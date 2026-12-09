@@ -194,6 +194,10 @@ Plan de vida de enemigos (2026-11-15). Todo vive en el contenido de cada sector 
   - `builds.test.ts` (`BUILD_DPS_CEILING`).
 - **Calibración larga:** `GALAXY_CALIBRATE=1`, para cambios grandes.
 - **Partida de referencia:** el bot de `packages/sim/src/bot.ts` juega las de referencia y la calibración; los ids desconocidos van al final de su orden.
+- **Calculadora del panel** (Administración, Equilibrio, pestaña «Calculadora»):
+  - para un minuto, una capa, un nivel en la partida, de 1 a 4 jugadores con su nivel de cuenta y una anomalía, da en cada sector la vida y el daño de la fauna, la vida de cada forma de Núcleo y las monedas que sueltan los enemigos, con lo que sube cada cifra respecto al sector de arriba;
+  - usa el contenido y las reglas de grupo publicados y lee la simulación con `difficultyAt` y `coreLifeAt` (`packages/sim/src/calculator.ts`) sobre una partida de usar y tirar, así que nunca se desajusta del juego (`calculator.test.ts` lo compara con partidas de verdad);
+  - si el minuto cae en la tregua de vida, supone que la partida ya iba por esa capa y ese nivel cuando empezó.
 
 ---
 

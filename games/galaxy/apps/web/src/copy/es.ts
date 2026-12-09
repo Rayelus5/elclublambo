@@ -510,7 +510,7 @@ export const copy = {
     balance: {
       intro: 'Cómo van las partidas de verdad en cada sector según el nivel de cuenta con el que empezó el jugador',
       tabsLabel: 'Partes de Equilibrio',
-      tabs: { runs: 'Partidas' },
+      tabs: { runs: 'Partidas', calc: 'Calculadora' },
       from: 'Desde',
       to: 'Hasta',
       modeLabel: 'Tipo de partida',
@@ -545,6 +545,44 @@ export const copy = {
         if (s < 60) return `${s} s`;
         if (s < 3600) return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
         return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')} min`;
+      },
+      // «Calculadora» (beta 1.2, E2): the difficulty of every sector at a point of a run, from the published content.
+      calc: {
+        intro: 'Cómo de duros son la fauna y los Núcleos de cada sector en un momento de la partida, con el contenido y las reglas de grupo publicados',
+        inputsLabel: 'Momento de la partida',
+        minute: 'Minuto',
+        layer: 'Capa',
+        teamLevel: 'Nivel en la partida',
+        teamLevelHint: 'El más alto del grupo',
+        players: 'Jugadores',
+        accountsLabel: 'Nivel de cuenta',
+        account: (n: number) => `Jugador ${n}`,
+        anomaly: 'Anomalía',
+        noAnomaly: 'Ninguna',
+        loading: 'Cargando el contenido publicado',
+        tableLabel: 'Dificultad de cada sector en ese momento',
+        cols: {
+          sector: 'Sector',
+          fauna: 'Fauna',
+          hp: 'Vida',
+          damage: 'Daño',
+          cores: 'Núcleos',
+          deep: 'Núcleo profundo',
+          form: (n: number) => `Forma ${n}`,
+          coins: 'Monedas de la fauna',
+        },
+        times: (v: string) => `×${v}`,
+        now: 'Sale en esta capa',
+        noForm: 'No tiene',
+        noDeep: 'Sin Núcleo profundo',
+        vsPrevious: (sector: string) => `respecto a ${sector}`,
+        broken: 'No se puede calcular con este contenido',
+        notes: {
+          what: 'La vida y el daño de la fauna multiplican los de cada enemigo; la de los Núcleos es la vida con la que salen. La marca de cada cifra compara con el sector de arriba',
+          group: 'Con dos o más jugadores cuentan las reglas de grupo publicadas y la media de sus niveles de cuenta',
+          truce: 'Si el minuto cae en la tregua de vida o después, la cuenta supone que ya ibas por esa capa y con ese nivel cuando empezó',
+          coins: 'Las monedas son las que sueltan los enemigos; el cofre del Núcleo y los eventos pagan enteras',
+        },
       },
     },
     communication: {
@@ -6073,8 +6111,6 @@ export const copy = {
       boss: (name: string) => `¡[[${name}|nova]] ha despertado!`,
       beacon: 'La [[baliza de extracción|terminal]] está abierta: llega antes de que cierre',
       satellite: 'Hay un [[satélite|sky]] cerca: rómpelo y llévate una señal del escáner profundo',
-      staticWarn: 'La [[Estática|nova]] se acerca: [[muévete]]',
-      staticStart: 'La [[Estática|nova]] te alcanza: no te curas hasta que te [[muevas]]',
       // In-run events (2026-11-16).
       event: {
         wreck: 'Hay una [[nave abandonada|solar]] cerca: quédate dentro para saquearla',
@@ -6256,6 +6292,8 @@ export const copy = {
       stayInside: 'Quédate dentro',
       act: {
         beacon: 'Llega a ella',
+        // Beta 1.2: a Núcleo falling off screen (its card says where it bursts with its loot).
+        fall: 'Recoge su botín',
         satellite: 'Rómpelo',
         wreck: 'Saquéala',
         capsule: 'Tócala',

@@ -59,6 +59,13 @@ describe('dónde está cada objetivo en este fotograma', () => {
     expect(p!.x).toBe(Math.round(en.x[e.enemy]! - 4));
   });
 
+  // Beta 1.2: the Núcleo's fall point is a target too, where the stage draws the falling Núcleo (rounded).
+  test('el Núcleo que cae, donde lo dibuja el escenario', () => {
+    const sim = quietSim();
+    sim.fall = { x: 410.6, y: -220.4, boss: 'glacier', deep: false, start: sim.tick, total: 420 };
+    expect(pinPoints(sim, 0.5, { x: 0, y: 0 }, [])).toEqual([{ key: 'fall', x: 411, y: -220 }]);
+  });
+
   test('los avisos del grupo, donde se marcaron', () => {
     const sim = quietSim();
     expect(pinPoints(sim, 0, { x: 0, y: 0 }, [{ id: 3, slot: 1, kind: 'here', x: 40.4, y: -9.6 }])).toEqual([{ key: 'mark:3', x: 40, y: -10 }]);
@@ -114,6 +121,15 @@ describe('qué dice cada tarjeta', () => {
     startEvent(sim, 'storm', 0);
     const [c] = pinCards({ sim, focus: { x: 0, y: 0 } });
     expect(c!.name).toBe(ev.bySector['broken-forge']!.storm);
+  });
+
+  test('el Núcleo que cae dice qué hacer, a qué distancia y cuánto le falta para estallar', () => {
+    const sim = quietSim();
+    sim.fall = { x: 0, y: -600, boss: 'glacier', deep: false, start: sim.tick - 60, total: 420 };
+    const [c] = pinCards({ sim, focus: { x: 0, y: 0 } });
+    expect(c).toMatchObject({ key: 'fall', tone: 'fall', name: copy.arena.fall.title, line: `${P.act.fall} · ${copy.arena.beaconDistance(600)} · ${ev.left(6)}` });
+    expect(c!.here).toBeUndefined();
+    expect(c!.label).toContain(copy.arena.fall.title);
   });
 
   test('un aviso del grupo lleva quién lo dio, en su color, y su distancia', () => {
@@ -201,6 +217,43 @@ describe('cada fotograma, solo el CSSOM', () => {
       }
     });
     expect(states.size).toBe(1);
+  });
+
+  test('cuando el Núcleo cae lejos, su tarjeta sale en el borde y apunta a él', () => {
+    const sim = quietSim();
+    sim.fall = { x: -1500, y: 0, boss: 'glacier', deep: false, start: sim.tick, total: 420 };
+    const { pins, root } = mount(sim);
+    act(() => pins.frame(sim, 0, view(0)));
+    expect(root('fall').dataset.edge).toBe('1');
+    const arrow = root('fall').querySelector<HTMLElement>('.edge-arrow')!;
+    expect(Number.parseFloat(arrow.style.getPropertyValue('--pin-a'))).toBeCloseTo(Math.PI, 3);
+  });
+
+  // Beta 1.2: at 2560 and up the layer says the cards are drawn a quarter bigger (--pin-k, app.css); each is placed by
+  // the size it shows, so none pokes out of the screen. Read when React draws the cards, never in a frame.
+  test('a 2560 (--pin-k) cada tarjeta se coloca por el tamaño con que se ve, dentro de la pantalla', () => {
+    const sim = quietSim();
+    // On screen, near the right side (screen x 1240): its card over it is held inside.
+    openBeacon(sim, 300, 0);
+    const { pins, root } = mount(sim);
+    const layer = root('beacon').parentElement!;
+    layer.style.setProperty('--pin-k', '1.25');
+    pins.refresh();
+    act(() => pins.frame(sim, 0, view(0)));
+    expect(root('beacon').dataset.edge).toBe('0');
+    const here = root('beacon').querySelector<HTMLElement>('.pin-here')!;
+    const [x] = here.style.translate.split(' ').map((v) => Number.parseFloat(v));
+    // Scaled from its bottom centre: 160 px wide drawn as 200, its right side 8 px in.
+    expect(x! + 80 + 100).toBeLessThanOrEqual(1280 - 8);
+    // Far up and to the right, in the corner: the edge card, scaled from its centre (180 × 46 drawn as 225 × 57.5),
+    // keeps a margin from both sides that grew with it.
+    openBeacon(sim, 4000, -4000);
+    act(() => pins.frame(sim, 0, view(0)));
+    expect(root('beacon').dataset.edge).toBe('1');
+    const card = root('beacon').querySelector<HTMLElement>('.edge-card')!;
+    const [cx, cy] = card.style.translate.split(' ').map((v) => Number.parseFloat(v));
+    expect(cx! + 90 + 225 / 2).toBeLessThanOrEqual(1280 - 10 + 0.5);
+    expect(cy! + 23 - 57.5 / 2).toBeGreaterThanOrEqual(10 - 0.5);
   });
 
   test('un objetivo que ya no está se esconde', () => {

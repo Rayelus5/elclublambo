@@ -25,7 +25,10 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const n = copy.arena.notices;
 const boss = { name: 'La Madre Glaciar', title: copy.arena.core, hp: 7200, maxHp: 9000, phase: 2, combo: true };
 
-/** An arena with the given pieces under the channel (direct children, as in the run); `at` moves the channel's clock. */
+/**
+ * An arena with the given pieces under the channel (direct children, as in the run); `at` moves the channel's clock,
+ * `set` draws other pieces under it (one leaving, as the Núcleo's bar when it falls).
+ */
 function arena(children: ReturnType<typeof createElement>[]) {
   const comms = createComms();
   let now = 0;
@@ -33,17 +36,20 @@ function arena(children: ReturnType<typeof createElement>[]) {
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
-  flushSync(() =>
-    root!.render(
-      createElement(
-        'div',
-        { className: 'arena', style: { background: 'radial-gradient(circle at 30% 20%, #1b1f55, #070a1c 70%)' } },
-        createElement(Fragment, null, ...children, createElement(Comms, { key: 'c', comms, hidden: false, alertsOff: false, clock: () => now })),
+  const draw = (pieces: ReturnType<typeof createElement>[]) =>
+    flushSync(() =>
+      root!.render(
+        createElement(
+          'div',
+          { className: 'arena', style: { background: 'radial-gradient(circle at 30% 20%, #1b1f55, #070a1c 70%)' } },
+          createElement(Fragment, null, ...pieces, createElement(Comms, { key: 'c', comms, hidden: false, alertsOff: false, clock: () => now })),
+        ),
       ),
-    ),
-  );
+    );
+  draw(children);
   return {
     comms,
+    set: draw,
     /**
      * The channel's clock forward by `ms`, in small steps (one tick of the channel never moves it more than a second),
      * then a moment of real time for it to draw (and its CSS to settle).
@@ -102,7 +108,10 @@ for (const [w, h] of [
     }
     expect(card.left).toBeGreaterThanOrEqual(0);
     expect(card.right).toBeLessThanOrEqual(w);
-    expect(card.width).toBeLessThanOrEqual(560);
+    // Beta 1.2: at 2560 and up his card and the Núcleo's bar are drawn a quarter bigger, as the rest of the HUD.
+    const big = w >= 2560 ? 1.25 : 1;
+    expect(card.width).toBeCloseTo(560 * big, 0);
+    expect(bar.width).toBeCloseTo(560 * big, 0);
     expect(Math.abs(card.left + card.width / 2 - w / 2)).toBeLessThan(2);
     // Each keyword in its place in the line, none drawn over another (the «sky» tone is also the station's backdrop).
     const kws = [...document.querySelectorAll<HTMLElement>('.rn-typed .pk-kw')].map((k) => k.getBoundingClientRect());
@@ -156,10 +165,10 @@ test('cada tipo de tarjeta a 1920×1080', async () => {
   expect(document.querySelector('.rn-card.t-info')).not.toBeNull();
   await shot('info');
   await a.at(ALERT_MS + OUT_MS);
-  // His line about a wreck, cut by the Static's alert with a notice behind it; then the line picks up again.
+  // His line about a wreck, cut by a Núcleo's alert with a notice behind it; then the line picks up again.
   a.comms.push([radioLine(copy.arena.radio.events.wreck, 'event:wreck')]);
   await a.at(900);
-  a.comms.push([{ kind: 'danger', text: n.staticWarn }, { kind: 'info', text: n.satellite }]);
+  a.comms.push([{ kind: 'danger', text: n.boss('El Yunque') }, { kind: 'info', text: n.satellite }]);
   await a.at(CUT_MS + 40);
   expect(document.querySelector('.rn-card.t-danger')).not.toBeNull();
   await a.at(ALERT_MS + OUT_MS + 40);
@@ -169,3 +178,31 @@ test('cada tipo de tarjeta a 1920×1080', async () => {
   expect(card?.querySelector('.rn-again')?.textContent).toBe(copy.arena.comms.again);
   await shot('radio');
 });
+
+// Beta 1.2: when the Núcleo's bar goes (it falls) his card moves up to where it sits without it, and what sits under
+// the card follows it up then, not at the next card (it used to stay low, the card's old foot kept).
+for (const [w, h] of [
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`a ${w}×${h}, cuando se va la barra del Núcleo, la tarjeta sube y el aviso de la Estática con ella`, async () => {
+    await page.viewport(w, h);
+    const still = createElement('div', { key: 'h', className: 'arena-hud' }, createElement('div', { className: 'hud-static level-1' }, copy.arena.still.warn(3)));
+    const a = arena([createElement(BossBar, { key: 'b', boss }), still]);
+    a.comms.push([radioLine(copy.arena.radio.levelup, 'levelup')]);
+    await a.at(4000, 900);
+    await vi.waitFor(() => expect(rect('.hud-static').top).toBeGreaterThanOrEqual(rect('.rn-card').bottom), SETTLE);
+    const low = rect('.rn-card').bottom;
+    a.set([still]);
+    // The card up (no bar over it), and the pill right under it, close: not left where the card ended before.
+    await vi.waitFor(() => {
+      const card = rect('.rn-card');
+      expect(card.bottom).toBeLessThan(low - 40);
+      const pill = rect('.hud-static');
+      expect(pill.top).toBeGreaterThanOrEqual(card.bottom);
+      expect(pill.top - card.bottom).toBeLessThan(40);
+    }, SETTLE);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/rn-boss-gone-${w}.png` });
+  });
+}
