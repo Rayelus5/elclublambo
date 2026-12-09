@@ -1,0 +1,51 @@
+/* «Equilibrio» (beta 1.2, E1): the panel's runs by sector and account level. Classes `eq-`, on top of the admin's own
+   (`.admin-page`, `.admin-table`). Dense and sober like the rest of the panel: sectors are row groups on the darker
+   panel tone, their level buckets indented under them; numbers right-aligned in tabular figures; the level column stays
+   put while the table scrolls sideways inside its own frame (the page never does). */
+@layer components {
+  .admin-page.eq-page { max-inline-size: 1480px; }
+  .eq-page > .stats-sub { margin-block-start: -8px; }
+  .eq-panel { display: grid; gap: 14px; min-inline-size: 0; }
+
+  .eq-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; }
+  .eq-filter { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--color-ink-soft); }
+  .eq-csv { margin-inline-start: auto; }
+  .eq-explain { max-inline-size: 110ch; line-height: 1.5; }
+
+  .eq-table { min-inline-size: 980px; }
+  .eq-table thead th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+  .eq-table .eq-num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .eq-table thead th.eq-num { min-inline-size: 76px; }
+  /* Everything starts on the same line (a bucket with three causes grows down); a sector's row centres its name. */
+  .admin-table.eq-table td, .admin-table.eq-table tbody th { vertical-align: top; }
+  .admin-table.eq-table .eq-sector-row > * { vertical-align: middle; }
+
+  /* The level column sticks to the left edge while the rest scrolls. */
+  .eq-table thead th:first-child { inset-inline-start: 0; z-index: 2; min-inline-size: 190px; }
+  .eq-table tbody th[scope='row'] {
+    position: sticky; inset-block-start: auto; inset-inline-start: 0; z-index: 1;
+    padding: 9px 12px; text-align: start; white-space: nowrap; background: var(--color-panel);
+    border-top: 1px solid rgb(255 255 255 / .05); font-size: 14px; font-weight: 600; color: var(--color-ink-soft);
+  }
+
+  /* A sector: its name and its total on the darker tone, a heavier rule above. */
+  .eq-sector-row > * { background: var(--color-panel-2); border-top: 2px solid rgb(255 255 255 / .08); }
+  .eq-table tbody .eq-sector-row > th[scope='row'] { background: var(--color-panel-2); border-top: 2px solid rgb(255 255 255 / .08); }
+  .eq-sector-row td { font-weight: 700; }
+  .eq-sector-name { display: block; font: 400 16px/1.2 var(--font-display); color: var(--color-ink); }
+  .eq-sector-all { display: block; margin-block-start: 2px; font-size: 12px; font-weight: 600; color: var(--color-ink-mute); }
+  .eq-table tbody .eq-bucket-row > th[scope='row'] { padding-inline-start: 28px; font-variant-numeric: tabular-nums; }
+  .eq-table tbody .eq-bucket-row[data-bucket='none'] > th[scope='row'] { color: var(--color-ink-mute); }
+  .eq-empty { color: var(--color-ink-mute); font-weight: 600; }
+
+  /* Causes: what destroyed the probe, who did it and in how many runs. */
+  .eq-causes-cell { min-inline-size: 240px; }
+  .eq-causes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .eq-causes li { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; font-size: 13px; font-weight: 500; }
+  .eq-causes b { color: var(--color-ink); font-weight: 700; }
+  .eq-source { color: var(--color-ink-soft); }
+  .eq-count { color: var(--color-ink-mute); font-variant-numeric: tabular-nums; }
+  .eq-none { color: var(--color-ink-mute); font-size: 13px; font-weight: 500; }
+
+  .eq-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--color-ink-mute); }
+}

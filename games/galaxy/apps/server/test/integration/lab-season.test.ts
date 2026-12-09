@@ -67,8 +67,8 @@ test('un nivel de temporada se compra nombrando su temporada; su bonificación v
   expect([before.dust - after.dust, before['components']! - after['components']!]).toEqual([30, 10]);
   // The run snapshots both bonuses at its start.
   const cfg = fixedConfig({ lab: { season: SEASON_NODES } });
-  const [content, probes, labCfg, planetarium, redshift] = await Promise.all([cfg.get('content'), cfg.get('probes'), cfg.get('lab'), cfg.get('planetarium'), cfg.get('redshift')]);
-  const snap = await loadoutSnapshot(ctx.db, account, 'lumen', 2, { content, probes, lab: labCfg, planetarium, redshift, labSeason: SEASON.id });
+  const [content, probes, labCfg, planetarium, redshift, accountCfg] = await Promise.all([cfg.get('content'), cfg.get('probes'), cfg.get('lab'), cfg.get('planetarium'), cfg.get('redshift'), cfg.get('account')]);
+  const snap = await loadoutSnapshot(ctx.db, account, 'lumen', 2, { content, probes, lab: labCfg, planetarium, redshift, labSeason: SEASON.id, account: accountCfg });
   expect(snap.bonuses.filter((b) => b.stat === 'damage').map((b) => b.value)).toEqual(expect.arrayContaining([0.02, 0.03]));
 });
 

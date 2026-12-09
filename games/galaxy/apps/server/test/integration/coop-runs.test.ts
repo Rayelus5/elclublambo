@@ -1,4 +1,4 @@
-import { type CoopServerMessage, type LiveEvent, PROBE_TEST, type RoomView, type RoomsView } from '@galaxy/shared';
+import { type CoopServerMessage, type LiveEvent, type MeResponse, PROBE_TEST, type RoomView, type RoomsView } from '@galaxy/shared';
 import { decodeLog, fromBase64, MOVE } from '@galaxy/sim';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -147,6 +147,25 @@ describe('despegar y jugar', () => {
     const runs = await ctx.db.selectFrom('galaxy.coop_runs').select('id').where('room_code', '=', room.code).execute();
     expect(runs).toHaveLength(1);
     await coop.abandon(runs[0]!.id);
+  });
+
+  test('cada jugador guarda en su fila el nivel de cuenta con el que despega (beta 1.2, Equilibrio)', async () => {
+    const [a, b] = await Promise.all([player(), player()]);
+    const bId = (await ctx.db.selectFrom('galaxy.accounts').select('id').where('username', '=', b.username).executeTakeFirstOrThrow()).id;
+    // Every threshold passed: the top level, whatever the live `account.levels` holds.
+    await ctx.db.insertInto('galaxy.account_xp').values({ account_id: bId, xp: 100_000_000 }).execute();
+    const room = (await act(a, '', { kind: 'private', sector: 'outer-nebula' })).json() as RoomView;
+    expect((await act(b, '/join', { code: room.code })).statusCode).toBe(200);
+    await act(b, '/ready', { ready: true });
+    const res = await act(a, '/start');
+    expect(res.statusCode, res.body).toBe(200);
+    const runId = (res.json() as RoomView).run!.id;
+    const rows = await ctx.db.selectFrom('galaxy.runs').select(['slot', 'account_level']).where('coop_run_id', '=', runId).orderBy('slot').execute();
+    const level = async (p: P) => ((await get(ctx.app, '/galaxy/api/auth/me', { cookie: p.cookie })).json() as MeResponse).level;
+    expect(rows.map((r) => r.account_level)).toEqual([await level(a), await level(b)]);
+    expect(rows[0]!.account_level).toBe(1);
+    expect(rows[1]!.account_level).toBeGreaterThan(1);
+    await coop.abandon(runId);
   });
 
   test('quien no juega en la partida no entra en su socket', async () => {

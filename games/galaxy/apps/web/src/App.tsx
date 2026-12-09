@@ -22,6 +22,7 @@ import { TrailTracker } from './ui/trail';
 import { AuditScreen } from './admin/AuditScreen';
 import { CommunicationScreen } from './admin/communication/CommunicationScreen';
 import { StatsScreen } from './admin/StatsScreen';
+import { BalanceScreen } from './admin/BalanceScreen';
 import { StorageScreen } from './admin/StorageScreen';
 import { RunsScreen } from './admin/RunsScreen';
 import { ReplayScreen } from './admin/ReplayScreen';
@@ -194,6 +195,7 @@ export function App() {
             <Route path="comunicacion" element={<CommunicationScreen />} />
             <Route path="referidos" element={<ReferralsScreen />} />
             <Route path="estadisticas" element={<StatsScreen />} />
+            <Route path="equilibrio" element={<BalanceScreen />} />
             <Route path="almacenamiento" element={<StorageScreen />} />
             <Route path="partidas" element={<RunsScreen />} />
             <Route path="partidas/:id" element={<ReplayScreen />} />

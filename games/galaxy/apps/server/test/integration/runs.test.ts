@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ENGINE_VERSION } from '@galaxy/engine';
-import { generateGalaxy, type FinishRunRequest, PROBE_TEST, type RunResult, type RunStart, type Wallet } from '@galaxy/shared';
+import { generateGalaxy, type FinishRunRequest, levelOf, parseConfig, PROBE_TEST, type RunResult, type RunStart, type Wallet } from '@galaxy/shared';
 import { DEFAULT_CONTENT, encodeLog, eventLootUpTo, SIM_VERSION, toBase64, worldSchedule } from '@galaxy/sim';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -94,6 +94,20 @@ test('empezar devuelve la semilla del servidor, el contenido y la foto de las re
   expect(run.relics[0]).toMatchObject({ tier: 4, level: 1, traits: expect.objectContaining({ galaxy_type: expect.any(String) }) });
   const again = await start(cookie);
   expect((again.json() as RunStart).seed).not.toBe(run.seed);
+});
+
+test('la partida guarda el nivel de cuenta con el que empieza (beta 1.2, Equilibrio)', async () => {
+  const { cookie, id } = await player();
+  const fresh = (await start(cookie)).json() as RunStart;
+  // The experience of level 10 with the default thresholds (this file's config is the defaults).
+  const xp = parseConfig('account', {}).levels[8]!;
+  await ctx.db.insertInto('galaxy.account_xp').values({ account_id: id, xp }).execute();
+  const later = (await start(cookie)).json() as RunStart;
+  const rows = await ctx.db.selectFrom('galaxy.runs').select(['id', 'account_level']).where('id', 'in', [fresh.id, later.id]).execute();
+  const levelAt = (runId: string) => rows.find((r) => r.id === runId)?.account_level;
+  expect(levelAt(fresh.id)).toBe(1);
+  expect(levelAt(later.id)).toBe(levelOf(xp, parseConfig('account', {})).level);
+  expect(levelAt(later.id)).toBe(10);
 });
 
 test('extraer paga el botín por la profundidad de cada capa, en el libro', async () => {

@@ -57,6 +57,9 @@ export function AdminLayout() {
                   <NavLink to="/admin/estadisticas">{t.sections.stats}</NavLink>
                 </li>
                 <li>
+                  <NavLink to="/admin/equilibrio">{t.sections.balance}</NavLink>
+                </li>
+                <li>
                   <NavLink to="/admin/almacenamiento">{t.sections.storage}</NavLink>
                 </li>
                 <li>

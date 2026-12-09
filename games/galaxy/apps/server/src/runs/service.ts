@@ -66,6 +66,8 @@ export interface StartContext {
   redshift: RedshiftConfig;
   /** The season whose Laboratorio core counts now (`labSeasonId`), or null. */
   labSeason: string | null;
+  /** The account levels' thresholds (beta 1.2, E1): the player's level is snapshotted with the run. */
+  account: AccountConfig;
   now: Date;
   /** An admin's test run (debug mode, 2026-11-15), started with a content draft: who started it, for the audit. */
   test?: AuditActor;
@@ -81,13 +83,14 @@ export function newRunSeed(): string {
   return randomBytes(8).readBigUInt64BE().toString();
 }
 
-export type LoadoutContext = Pick<StartContext, 'content' | 'probes' | 'lab' | 'planetarium' | 'redshift' | 'labSeason'>;
+export type LoadoutContext = Pick<StartContext, 'content' | 'probes' | 'lab' | 'planetarium' | 'redshift' | 'labSeason' | 'account'>;
 
 /**
  * What a run snapshots of a player at its start (solo and co-op): the equipped relics, the probe's level bonuses and
  * starting weapon (GDD §6, M4b-1: a variant its level no longer opens starts as the base), the Laboratorio's stat
  * bonuses and its push on the pay (M4b-2; both cores since the shop and lab plan, F2a: a season that ends during the
- * run changes nothing), the planetarium's experience (M4c-2) and the prestige's bonus (M7e-2).
+ * run changes nothing), the planetarium's experience (M4c-2), the prestige's bonus (M7e-2) and the account level
+ * (beta 1.2: kept with the run for «Equilibrio», and what the simulation's difficulty will follow).
  */
 export async function loadoutSnapshot(trx: Kysely<DB>, accountId: string, probe: string, slots: number, ctx: LoadoutContext) {
   const relics = await relicSnapshot(trx, accountId, slots);
@@ -99,7 +102,8 @@ export async function loadoutSnapshot(trx: Kysely<DB>, accountId: string, probe:
   const prestige = redshiftBonuses(await redshiftRank(trx, accountId), ctx.redshift);
   const bonuses = [...probeLevelBonuses(level, ctx.probes), ...lab.bonuses, ...(xp > 0 ? [{ stat: 'xp' as const, value: xp }] : []), ...prestige];
   const weapon = startingWeapon(probeDef, level, saved?.variant ?? null, ctx.content);
-  return { relics, bonuses, variant: weapon === probeDef.weapon ? null : weapon, payout: lab.payout, skin: saved?.skin ?? null };
+  const accountLevelNow = await accountLevel(trx, accountId, ctx.account);
+  return { relics, bonuses, variant: weapon === probeDef.weapon ? null : weapon, payout: lab.payout, skin: saved?.skin ?? null, accountLevel: accountLevelNow };
 }
 
 export async function startRun(trx: Kysely<DB>, accountId: string, req: StartRunRequest, key: string, ctx: StartContext): Promise<RunStart> {
@@ -115,7 +119,7 @@ export async function startRun(trx: Kysely<DB>, accountId: string, req: StartRun
     const access = await sectorAccess(trx, accountId, ctx.probes.minRunSeconds);
     if (!sectorStatus(sector, access.stats, ctx.sectors, access.totals).unlocked) throw new HttpError(409, 'sector_locked');
   }
-  const { relics, bonuses, variant, payout, skin } = await loadoutSnapshot(trx, accountId, req.probe, hangar.slots, ctx);
+  const { relics, bonuses, variant, payout, skin, accountLevel: level } = await loadoutSnapshot(trx, accountId, req.probe, hangar.slots, ctx);
   const seed = newRunSeed();
   const row = await trx
     .insertInto('galaxy.runs')
@@ -132,6 +136,8 @@ export async function startRun(trx: Kysely<DB>, accountId: string, req: StartRun
       started_at: ctx.now,
       // What its sector pays, fixed at the start (2026-11-16).
       sector_factor: sectorPay(ctx.sectors, req.sector),
+      // The account level it starts with (beta 1.2, «Equilibrio»).
+      account_level: level,
       ...(ctx.test ? { flags: [TEST_FLAG], suspicious: true } : {}),
     })
     .returning(['id', 'started_at'])

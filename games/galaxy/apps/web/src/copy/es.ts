@@ -506,6 +506,47 @@ export const copy = {
       market: { listed: 'Anuncios', sold: 'Ventas', coins: 'Monedas movidas', commission: 'Comisión', tradesDone: 'Trueques cerrados', tradesCancelled: 'Trueques cancelados' },
       csv: 'Exportar CSV',
     },
+    // «Equilibrio» (beta 1.2, E1): real runs by sector and account level, to check a difficulty change with real play.
+    balance: {
+      intro: 'Cómo van las partidas de verdad en cada sector según el nivel de cuenta con el que empezó el jugador',
+      tabsLabel: 'Partes de Equilibrio',
+      tabs: { runs: 'Partidas' },
+      from: 'Desde',
+      to: 'Hasta',
+      modeLabel: 'Tipo de partida',
+      modes: { all: 'Todas', solo: 'En solitario', coop: 'En grupo' },
+      csv: 'Exportar CSV',
+      badRange: 'La fecha de inicio va después de la de fin, o hay más de un año entre ellas',
+      explain: 'Partidas terminadas que empezaron en esas fechas (días en UTC). En grupo cuenta cada jugador y las partidas de prueba no cuentan. Tiempo y capa son la mediana: la mitad de las partidas queda por debajo',
+      tableLabel: 'Partidas por sector y nivel de cuenta',
+      cols: {
+        level: 'Nivel de cuenta',
+        runs: 'Partidas',
+        players: 'Jugadores',
+        seconds: 'Tiempo mediano',
+        depth: 'Capa mediana',
+        extracted: 'Extracción',
+        cores: 'Núcleos por partida',
+        withCore: 'Con algún Núcleo',
+        causes: 'Causas de caída',
+      },
+      allLevels: 'Todos los niveles',
+      buckets: { '1-4': '1–4', '5-9': '5–9', '10-14': '10–14', '15-19': '15–19', '20-29': '20–29', '30': '30', none: 'Sin dato' } as Record<string, string>,
+      noRuns: 'Sin partidas en estas fechas',
+      causes: { fauna: 'Fauna', elite: 'Élite', core: 'Núcleo', shot: 'Disparo', blast: 'Explosión', hazard: 'Peligro del sector', static: 'Estática' } as Record<string, string>,
+      causeRuns: (n: number) => (n === 1 ? '1 partida' : `${fmt(n)} partidas`),
+      noCauses: 'Sin registrar',
+      notes: {
+        none: '«Sin dato» reúne las partidas de antes de que se guardara el nivel de cuenta',
+        causes: 'Las causas de caída son lo que destruyó la sonda, en las partidas que lo registran',
+      },
+      duration: (seconds: number) => {
+        const s = Math.round(seconds);
+        if (s < 60) return `${s} s`;
+        if (s < 3600) return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
+        return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')} min`;
+      },
+    },
     communication: {
       composeTitle: 'Enviar un mensaje',
       fields: {
@@ -1022,7 +1063,7 @@ export const copy = {
       giftsInvalid: 'Revisa los regalos: monedas y polvo de 0 a 100.000, y señales de 0 a 100',
       levelInvalid: 'El nivel va de 1 a 100',
     },
-    sections: { players: 'Jugadores', audit: 'Auditoría', config: 'Configuración', events: 'Eventos', seasons: 'Temporadas', tournaments: 'Torneos', popups: 'Encuestas y avisos', moderation: 'Moderación', communication: 'Comunicación', news: 'Tablón', referrals: 'Referidos', stats: 'Estadísticas', storage: 'Almacenamiento', runs: 'Partidas', shop: 'Tienda', rehearsal: 'Ensayo del escáner', music: 'Ensayo de música', notes: 'Notas de versión' },
+    sections: { players: 'Jugadores', audit: 'Auditoría', config: 'Configuración', events: 'Eventos', seasons: 'Temporadas', tournaments: 'Torneos', popups: 'Encuestas y avisos', moderation: 'Moderación', communication: 'Comunicación', news: 'Tablón', referrals: 'Referidos', stats: 'Estadísticas', balance: 'Equilibrio', storage: 'Almacenamiento', runs: 'Partidas', shop: 'Tienda', rehearsal: 'Ensayo del escáner', music: 'Ensayo de música', notes: 'Notas de versión' },
     // The music Ensayo (plan «banda sonora», part A2): direct the soundtrack without playing.
     music: {
       title: 'Ensayo de música',

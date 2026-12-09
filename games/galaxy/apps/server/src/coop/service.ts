@@ -92,7 +92,7 @@ export class CoopService {
     const features = await this.deps.config.get('features');
     if (!features.coop) throw new HttpError(403, 'coop_disabled');
     if (!features.runs) throw new HttpError(503, 'runs_disabled');
-    const [{ value: content, version: contentVersion }, probes, lab, planetarium, redshift, season, coopCfg, sectorsCfg] = await Promise.all([
+    const [{ value: content, version: contentVersion }, probes, lab, planetarium, redshift, season, coopCfg, sectorsCfg, account] = await Promise.all([
       this.deps.config.getVersioned('content'),
       this.deps.config.get('probes'),
       this.deps.config.get('lab'),
@@ -101,6 +101,7 @@ export class CoopService {
       this.deps.config.get('season'),
       this.deps.config.get('coop'),
       this.deps.config.get('sectors'),
+      this.deps.config.get('account'),
     ]);
     const now = this.now();
     const anomaly = activeAnomaly(season, content, now)?.id ?? null;
@@ -112,13 +113,13 @@ export class CoopService {
     const pointsFactor = coopCfg.points[n - 1] ?? 1;
     const { id, slots, players } = await inTransaction(this.deps.db, async (trx) => {
       const players: CoopPlayer[] = [];
-      const snapshots: { accountId: string; payout: unknown }[] = [];
+      const snapshots: { accountId: string; payout: unknown; accountLevel: number }[] = [];
       for (const m of members) {
         if ((await testedProbe(trx, m.accountId)) === null) throw new HttpError(409, 'probe_test_required');
         const hangar = await ensureHangar(trx, m.accountId);
-        const snap = await loadoutSnapshot(trx, m.accountId, hangar.probe, hangar.slots, { content, probes, lab, planetarium, redshift, labSeason });
+        const snap = await loadoutSnapshot(trx, m.accountId, hangar.probe, hangar.slots, { content, probes, lab, planetarium, redshift, labSeason, account });
         players.push({ username: m.username, probe: hangar.probe, relics: snap.relics, bonuses: snap.bonuses, variant: snap.variant, skin: snap.skin });
-        snapshots.push({ accountId: m.accountId, payout: snap.payout });
+        snapshots.push({ accountId: m.accountId, payout: snap.payout, accountLevel: snap.accountLevel });
       }
       const row = await trx
         .insertInto('galaxy.coop_runs')
@@ -159,6 +160,8 @@ export class CoopService {
             points_factor: pointsFactor,
             // What its sector pays, fixed at the start (2026-11-16).
             sector_factor: sectorPay(sectorsCfg, room.sector),
+            // Each player's own account level (beta 1.2, «Equilibrio»).
+            account_level: snapshots[slot]!.accountLevel,
           })
           .returning('id')
           .executeTakeFirstOrThrow();
