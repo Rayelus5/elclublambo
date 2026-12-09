@@ -7,6 +7,9 @@ import type { ProbeCondition, RunStats } from '../probes/unlocks';
 
 export type RelicsConfig = ConfigValue<'relics'>;
 
+/** The relic slots every account has from the start (galaxy.accounts.relic_slots defaults to it). */
+export const RELIC_FIRST_SLOTS = 2;
+
 /** The dust of going from `level` to `level + 1`, or null at the top. */
 export function relicLevelCost(level: number, cfg: RelicsConfig): number | null {
   const l = Math.max(1, Math.floor(level));

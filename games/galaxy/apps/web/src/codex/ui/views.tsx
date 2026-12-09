@@ -207,6 +207,16 @@ export function Home() {
           )}
         </Block>
       </div>
+      <Link className="cx-row cx-guide" to="/guia">
+        <span className="cx-guideico">
+          <Icon name="book" />
+        </span>
+        <span className="cx-rowtxt">
+          <b>{t.guide.title}</b>
+          <small>{t.guide.text}</small>
+        </span>
+        <Icon name="next" />
+      </Link>
     </>
   );
 }

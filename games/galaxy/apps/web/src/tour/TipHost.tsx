@@ -81,8 +81,9 @@ function TipCards({ tip, onDone }: { tip: Tip; onDone: () => void }) {
       key={step.id}
       step={step}
       ctx={NO_CTX}
-      tip={{ label: t.label, name: t.name, next: last ? t.gotIt : copy.tour.next }}
+      tip={{ label: t.label, name: t.name, next: last ? t.gotIt : copy.tour.next, more: tip.guide ? { to: tip.guide, label: t.more } : undefined }}
       onNext={() => (last ? onDone() : setIndex((i) => i + 1))}
+      onMore={onDone}
       onGo={() => {}}
     />
   );

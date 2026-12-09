@@ -1,6 +1,6 @@
 import { NOTICE_MODES, type NoticeMode, TIERS } from '@galaxy/shared';
 import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useFriends, useSocialPrefs } from '../api/friends';
 import { useTutorialUpdate } from '../api/tutorial';
 import { type AudioSettings, getSettings, onSettings, setSettings } from '../audio/mixer';
@@ -497,13 +497,21 @@ function Controls() {
   );
 }
 
-/** Help from the home menu: PERKINS again, the first steps again, the tutorial again. */
+/** Help from the home menu: the Guide, PERKINS again, the first steps again, the tutorial again. */
 export function HelpSection() {
   const [done, setDone] = useState<string | null>(null);
   const restart = useTutorialUpdate();
   const navigate = useNavigate();
   return (
     <>
+      <SettingRow label={t.guideTitle} hint={t.guideHint}>
+        {() => (
+          <Link className="lip pill small setting-button" to="/guia">
+            <Icon name="book" />
+            {t.guide}
+          </Link>
+        )}
+      </SettingRow>
       <SettingRow label={t.radioTitle} hint={t.radioHint}>
         {() => (
           <button

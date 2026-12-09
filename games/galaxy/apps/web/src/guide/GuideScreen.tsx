@@ -1,21 +1,13 @@
-import type { MeResponse } from '@galaxy/shared';
-import { useQueryClient } from '@tanstack/react-query';
-import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useRef } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { useBoosts } from '../api/boosts';
-import { useLiveContentState } from '../api/content';
-import { useGacha } from '../api/economy';
-import { useGuideFacts } from '../api/guide';
-import { useHangar } from '../api/runs';
-import { ME_KEY, errorText } from '../auth/useMe';
+import { errorText } from '../auth/useMe';
 import { copy } from '../copy/es';
 import { BackLink } from '../ui/BackLink';
 import { Icon } from '../ui/Icon';
-import { CHAPTERS, chapterBySlug, readyChapters, titleOf } from './chapters';
-import { type GuideLive, guideSectors } from './live';
-import type { ChapterBody, ChapterId } from './model';
+import { CHAPTERS, chapterBySlug, titleOf } from './chapters';
 import { markRead, useRead } from './read';
 import { searchGuide } from './search';
+import { useGuideLive } from './useGuideLive';
 import { ChapterNav, ChapterPage, chapterHref, type FromState, Home, neighbours, Results } from './views';
 
 // The Guide (beta 1.2, G1; DESIGN_SYSTEM §8 octovicies; approved demo «Guía»): /guia is its home, /guia/<capítulo> a
@@ -32,31 +24,8 @@ export function GuideScreen() {
   const q = params.get('q') ?? '';
   const location = useLocation();
   const navigate = useNavigate();
-  const qc = useQueryClient();
-  const me = qc.getQueryData<MeResponse | null>(ME_KEY);
-  const account = me?.id;
-  const facts = useGuideFacts();
-  const { content } = useLiveContentState();
-  const hangar = useHangar();
-  const gacha = useGacha();
-  const boosts = useBoosts();
+  const { live, built, error, account } = useGuideLive();
   const read = useRead(account);
-
-  const cards = hangar.data?.sectors;
-  const live = useMemo<GuideLive | null>(() => {
-    if (!facts.data) return null;
-    return {
-      facts: facts.data,
-      content,
-      sectors: guideSectors(content, facts.data, cards),
-      banners: gacha.data?.banners ?? null,
-      anomaly: boosts.data ? boosts.data.anomaly : undefined,
-      level: me?.level ?? null,
-      wallet: gacha.data ? (gacha.data.wallet as Record<string, number>) : null,
-      daily: hangar.data?.daily ?? null,
-    };
-  }, [facts.data, content, cards, gacha.data, boosts.data, me?.level, hangar.data?.daily]);
-  const built = useMemo(() => (live ? new Map<ChapterId, ChapterBody>(readyChapters().map((c) => [c.id, c.build!(live)])) : null), [live]);
 
   const chapter = capitulo ? chapterBySlug(capitulo) : undefined;
   const body = chapter && built ? built.get(chapter.id) : undefined;
@@ -65,7 +34,7 @@ export function GuideScreen() {
   const from = (location.state as FromState | null) ?? {};
 
   // Opening a chapter counts it as read.
-  const readId = chapter?.build ? chapter.id : undefined;
+  const readId = chapter?.id;
   useEffect(() => {
     if (readId && built) markRead(readId, account);
   }, [readId, built, account]);
@@ -82,7 +51,7 @@ export function GuideScreen() {
     else box.scrollTo?.({ top: 0 });
   }, [location.pathname, q, ready, sectionSlug]);
 
-  if (capitulo && (!chapter || !chapter.build)) return <Navigate to="/guia" replace />;
+  if (capitulo && !chapter) return <Navigate to="/guia" replace />;
   if (chapter && built && seccion && !section) return <Navigate to={chapterHref(chapter)} replace />;
 
   const search = (value: string) => {
@@ -119,8 +88,8 @@ export function GuideScreen() {
     navigate(chapterHref(to));
   };
 
-  const readReady = CHAPTERS.filter((c) => c.build && read.includes(c.id)).length;
-  const total = readyChapters().length;
+  const readReady = CHAPTERS.filter((c) => read.includes(c.id)).length;
+  const total = CHAPTERS.length;
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the arrows and Esc move through the Guide anywhere in it.
@@ -168,9 +137,9 @@ export function GuideScreen() {
             />
           </label>
         </header>
-        {facts.error ? (
+        {error ? (
           <p className="field-error" role="alert">
-            {errorText(facts.error, copy.errors)}
+            {errorText(error, copy.errors)}
           </p>
         ) : null}
         {live && built ? (
@@ -188,7 +157,7 @@ export function GuideScreen() {
               </div>
             </main>
           </div>
-        ) : facts.error ? null : (
+        ) : error ? null : (
           <p className="gd-loading">{t.loading}</p>
         )}
       </div>

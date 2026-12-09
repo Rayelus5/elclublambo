@@ -1,4 +1,4 @@
-import { type BannerView, type GuideFacts, parseConfig, ROOM_MAX, type SectorCard, sectorPay, sectorStatus } from '@galaxy/shared';
+import { type BannerView, defaultGuideConfigs, type GuideFacts, guideFacts, type SectorCard } from '@galaxy/shared';
 import { DEFAULT_CONTENT } from '@galaxy/sim';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
@@ -11,14 +11,17 @@ import { GACHA_KEY } from '../../src/api/economy';
 import { GUIDE_KEY } from '../../src/api/guide';
 import { HANGAR_KEY } from '../../src/api/runs';
 import { ME_KEY } from '../../src/auth/useMe';
+import { PauseMenu } from '../../src/arena/hud/PauseMenu';
 import { GuideScreen } from '../../src/guide/GuideScreen';
+import { PauseReader } from '../../src/guide/PauseReader';
+import type { PauseFocus } from '../../src/guide/pause';
 import { resetReadCache } from '../../src/guide/read';
 import { resetPrefs } from '../../src/settings/prefs';
 import '../../src/styles/app.css';
 
-// The Guide in a real browser (beta 1.2, G1; DESIGN_SYSTEM §8 octovicies; approved demo «Guía»): the home, the results
-// and every chapter fit every screen with no sideways scroll; on a chapter, from 1600 px the chapters' rail sits beside
-// the page, below it they are tabs on top. VITE_GUIDE_SHOTS=1 saves screenshots.
+// The Guide in a real browser (beta 1.2, G1–G2; DESIGN_SYSTEM §8 octovicies; approved demo «Guía»): the home, the
+// results and all fourteen chapters fit every screen with no sideways scroll; on a chapter, from 1600 px the chapters'
+// rail sits beside the page, below it they are tabs on top. VITE_GUIDE_SHOTS=1 saves screenshots.
 
 let root: Root | null = null;
 afterEach(() => {
@@ -34,37 +37,7 @@ afterEach(() => {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The facts as GET /guide builds them, from the keys' defaults. */
-function facts(): GuideFacts {
-  const account = parseConfig('account', {});
-  const runs = parseConfig('runs', {});
-  const coop = parseConfig('coop', {});
-  const gacha = parseConfig('gacha', {});
-  const sectors = parseConfig('sectors', {});
-  const galaxies = parseConfig('galaxies', {});
-  const redshift = parseConfig('redshift', {});
-  const market = parseConfig('market', {});
-  return {
-    account: { xp: { ...account.xp }, minRunSeconds: account.minRunSeconds, levels: [...account.levels], maxLevel: account.levels.length + 1 },
-    runs: { deathShare: runs.deathShare, depth: { ...runs.depth }, daily: { ...runs.daily }, caps: { coins: runs.caps.runCoins, dust: runs.caps.runDust, material: runs.caps.runMaterial, components: runs.caps.runComponents }, material: { ...runs.material }, signalChancePerBoss: runs.signalChancePerBoss },
-    coop: { maxPlayers: ROOM_MAX, minLevel: coop.minLevel, reviveSeconds: coop.reviveSeconds, downSeconds: coop.downSeconds, reviveHp: coop.reviveHp, loot: [...coop.loot], points: [...coop.points], enemyHp: [...coop.enemyHp] },
-    market: { commission: market.commission, minLevel: market.minLevel, minAccountDays: market.minAccountDays },
-    social: { chatMinLevel: parseConfig('chat', {}).minLevel, clanMinLevel: parseConfig('clans', {}).minLevel, maxFriends: parseConfig('social', {}).maxFriends },
-    redshift: { minLevel: redshift.minLevel, maxRank: redshift.maxRank, labLevels: [...redshift.labLevels], bonus: { ...redshift.bonus } },
-    scanner: {
-      tiers: [...gacha.tiers.base],
-      mythic: gacha.mythic,
-      pity: { base: gacha.standard.base, softStart: gacha.standard.softStart, softStep: gacha.standard.softStep, hard: gacha.standard.hard },
-      featuredHard: gacha.featured.hard,
-      costs: { coins: gacha.costs.coins, signals: gacha.costs.signals },
-      fusion: { count: galaxies.fusion.count, dust: [...galaxies.fusion.dust] },
-    },
-    sectors: DEFAULT_CONTENT.sectors.map((s) => {
-      const season = !!s.season;
-      const status = sectorStatus({ id: s.id, season }, {}, sectors, { runs: 0 });
-      return { id: s.id, pay: sectorPay(sectors, s.id), season, live: !season || sectors.season === s.id, condition: status.condition };
-    }),
-  };
-}
+const facts = (): GuideFacts => guideFacts(defaultGuideConfigs(DEFAULT_CONTENT));
 
 // An account at level 18 with the first three sectors open, an hour and twenty minutes played today.
 const cards = DEFAULT_CONTENT.sectors.map((s, i) => ({ id: s.id, unlocked: i < 3 }) as unknown as SectorCard);
@@ -73,26 +46,34 @@ const banners = [
   { id: 'navidad', kind: 'event', name: 'Escáner de Navidad', currency: 'event', nextRates: [], sinceLegendary: 4, untilGuarantee: 76, welcome: false, untilFeatured: 54, featuredEvery: 120 },
 ] as BannerView[];
 
-function mount(path: string) {
-  vi.stubGlobal('fetch', () => new Promise(() => {}));
-  localStorage.setItem('galaxy.guide.read', JSON.stringify(['start', 'run']));
+function client() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(GUIDE_KEY, facts());
-  client.setQueryData(HANGAR_KEY, { sectors: cards, daily: { playedSeconds: 4800 } });
+  client.setQueryData(HANGAR_KEY, { sectors: cards, daily: { playedSeconds: 4800 }, probes: DEFAULT_CONTENT.probes.map((p, i) => ({ id: p.id, unlocked: i < 3 })) });
   client.setQueryData(GACHA_KEY, { banners, wallet: { coins: 12_840, dust: 2_310, signal: 14, material: 86, components: 31 } });
-  client.setQueryData(['boosts'], { anomaly: { id: 'frost-trail', name: 'Escarcha', description: 'Algunos enemigos dejan un rastro de hielo que te frena hasta que se derrite' } });
+  client.setQueryData(['boosts'], { boosts: [{ id: 'doble-polvo', name: 'Doble polvo', currency: 'dust', factor: 2, endsAt: '2026-12-14T00:00:00.000Z' }], anomaly: { id: 'frost-trail', name: 'Escarcha', description: 'Algunos enemigos dejan un rastro de hielo que te frena hasta que se derrite' } });
   client.setQueryData(ME_KEY, { level: 18 });
+  return client;
+}
+
+function host(): Root {
   document.body.classList.add('ready', 'settled');
   const host = document.createElement('div');
   host.id = 'root';
   document.body.append(host);
-  root = createRoot(host);
+  return createRoot(host);
+}
+
+function mount(path: string) {
+  vi.stubGlobal('fetch', () => new Promise(() => {}));
+  localStorage.setItem('galaxy.guide.read', JSON.stringify(['start', 'run']));
+  root = host();
   const screen = createElement(GuideScreen);
   flushSync(() =>
     root!.render(
       createElement(
         QueryClientProvider,
-        { client },
+        { client: client() },
         createElement(MemoryRouter, { initialEntries: [path] }, createElement(Routes, null, createElement(Route, { path: '/guia', element: screen }), createElement(Route, { path: '/guia/:capitulo', element: screen }), createElement(Route, { path: '/guia/:capitulo/:seccion', element: screen }))),
       ),
     ),
@@ -109,11 +90,20 @@ const VIEWS: [name: string, path: string][] = [
   ['sectores', '/guia/sectores'],
   ['botin', '/guia/botin'],
   ['escaner', '/guia/escaner'],
+  ['reliquias', '/guia/reliquias'],
+  ['estacion', '/guia/estacion'],
+  ['sondas', '/guia/sondas'],
+  ['en-grupo', '/guia/en-grupo'],
+  ['temporada', '/guia/temporada'],
+  ['social', '/guia/social'],
+  ['tu-cuenta', '/guia/tu-cuenta'],
 ];
 /** The sections worth a picture of their own: [view, section]. */
 const DEEP: [name: string, path: string][] = [
   ['sectores-nivel', '/guia/sectores/nivel-de-cuenta'],
   ['botin-largas', '/guia/botin/incursiones-largas'],
+  ['estacion-laboratorio', '/guia/estacion/laboratorio'],
+  ['sondas-niveles', '/guia/sondas/niveles'],
 ];
 
 for (const [w, h] of [
@@ -144,5 +134,51 @@ for (const [w, h] of [
       root = null;
       document.body.innerHTML = '';
     }
+  });
+}
+
+// The Guide from the run's pause (G2; approved demo «La Guía desde la pausa»): the pause menu with its «Guía» entry, and
+// the reader over the frozen run, a Núcleo in front: inside the window at every size, its index and page scrolling
+// inside it.
+const CORE: PauseFocus = { chapter: 'layers', sections: ['fases', 'baliza'], now: 'un Núcleo' };
+
+for (const [w, h] of [
+  [1280, 720],
+  [1600, 900],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`la Guía en la pausa cabe a ${w}×${h}`, async () => {
+    await page.viewport(w, h);
+    vi.stubGlobal('fetch', () => new Promise(() => {}));
+    root = host();
+    flushSync(() => root!.render(createElement(PauseMenu, { manualAim: false, onManualAim: () => {}, onResume: () => {}, onAbandon: () => {}, guide: CORE })));
+    await wait(500);
+    const menu = document.querySelector<HTMLElement>('.modal.pause')!.getBoundingClientRect();
+    expect(menu.right).toBeLessThanOrEqual(w);
+    expect(document.querySelector('.gd-pzguide em'), 'new until opened').not.toBeNull();
+    if (import.meta.env['VITE_GUIDE_SHOTS']) await page.screenshot({ path: `__shots__/guide-pausemenu-${w}.png` });
+    root.unmount();
+    document.body.innerHTML = '';
+
+    root = host();
+    flushSync(() => root!.render(createElement(QueryClientProvider, { client: client() }, createElement(PauseReader, { focus: CORE, onBack: () => {}, onResume: () => {} }))));
+    await wait(1600);
+    const box = document.querySelector<HTMLElement>('.modal.gd-reader')!.getBoundingClientRect();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(w);
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(h);
+    for (const sel of ['.gd-rscroll', '.gd-rlist']) {
+      const el = document.querySelector<HTMLElement>(sel)!;
+      expect(el.scrollWidth, sel).toBeLessThanOrEqual(el.clientWidth + 1);
+    }
+    // The page opens on what is in front, with the Núcleo's phases.
+    expect(document.querySelector('.gd-rnow')?.textContent).toContain('un Núcleo');
+    expect(document.querySelector('#gd-fases')).not.toBeNull();
+    const foot = document.querySelector<HTMLElement>('.gd-rfoot')!.getBoundingClientRect();
+    expect(foot.bottom).toBeLessThanOrEqual(box.bottom + 1);
+    if (import.meta.env['VITE_GUIDE_SHOTS']) await page.screenshot({ path: `__shots__/guide-pause-${w}.png` });
   });
 }

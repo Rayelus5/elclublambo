@@ -1485,19 +1485,32 @@ Una enciclopedia del juego (1.1, C1, C2 y C3; demo D0 aprobada). Estilos en `app
 - Cada paso lleva un compás o una marca. El siguiente va en Solar y enlaza a donde se hace; los hechos van tachados y atenuados.
 - Se puede ocultar y desaparece al completarlo todo.
 
-**La Guía** (beta 1.2, G1; demo «Guía» aprobada): un manual con el aspecto del Códice. Estilos en `apps/web/src/styles/guide.css`, todo con el prefijo `gd-`; el código, en `apps/web/src/guide/` (un archivo por capítulo en `content/`, sus dibujos en `paint/`).
+**La Guía** (beta 1.2, G1 y G2; demo «Guía» aprobada): un manual con el aspecto del Códice. Estilos en `apps/web/src/styles/guide.css`, todo con el prefijo `gd-`; el código, en `apps/web/src/guide/` (un archivo por capítulo en `content/`, sus dibujos en `paint/`).
 
 **Direcciones.** Todas se pueden abrir directamente y «Volver» dice adónde va:
 - `/guia`: la portada (PERKINS y tres capítulos para empezar, los catorce capítulos con su dibujo y su marca de leído, y lo nuevo de la versión);
-- `/guia/:capitulo`: un capítulo (`primeros-pasos`, `incursion`, `mejoras`, `capas-y-nucleos`, `sectores`, `botin`, `escaner`; los demás salen como «Pronto» y su dirección vuelve a la portada);
+- `/guia/:capitulo`: un capítulo (`primeros-pasos`, `incursion`, `mejoras`, `capas-y-nucleos`, `sectores`, `botin`, `escaner`, `reliquias`, `estacion`, `sondas`, `en-grupo`, `temporada`, `social`, `tu-cuenta`); una dirección que no existe vuelve a la portada;
 - `/guia/:capitulo/:seccion`: el capítulo abierto en una sección; vuelve al capítulo;
 - `?q=` busca en los capítulos; un resultado abre su sección y vuelve a los resultados.
 
 **Un capítulo:** migas con «Volver» y anterior y siguiente, una cabecera animada en canvas, «Lo esencial» (tres líneas; la nueva de la versión lleva su etiqueta), las secciones en dos columnas, el consejo de PERKINS, «Ver en el Códice» y anterior y siguiente al final. Las flechas del teclado pasan de capítulo y Esc vuelve a la portada.
 - **Datos en directo:** cada número de la Guía sale del juego (`GET /guide`, el contenido publicado, el hangar, el Escáner) y va en un marco discontinuo con una luz que late. Nunca se escribe un número ajustable en el texto.
-- **Leídos:** abrir un capítulo lo marca en este dispositivo («N de M capítulos leídos», solo los que ya abren).
+- **Leídos:** abrir un capítulo lo marca en este dispositivo («N de 14 capítulos leídos»).
+- **Capítulos 8 a 14** (G2), con los mismos datos en directo: familias, fenómenos, factores, conjuntos, ranuras y niveles de reliquia; las salas, la Refinería y la Antena por niveles, y los dos árboles del Laboratorio nodo a nodo (con «Para siempre» o «De temporada» y su rama); cada sonda con su arma, su rasgo, cómo se gana y «Tuya»; la tabla de cuántas sondas por vida, botín y puntos; los tramos en barras, los eventos y multiplicadores de ahora y las medidas de los torneos; el mercado y los clanes; la experiencia, los niveles en barras con el tuyo marcado y lo que abre cada nivel, en orden.
+- **Desde el resto del juego:** las noticias y los avisos enlazan a cualquier capítulo (`/guia/<capítulo>`); los consejos de PERKINS de una pantalla acaban en «Más en la Guía», que lleva a su sección y da el consejo por visto; Ajustes › Ayuda tiene «Abrir la Guía», el inicio del Códice «Las reglas, en la Guía», y en «¿Saltar el tutorial?» la palabra «Guía» es un enlace.
 - **Paneles:** desde 1600 px los capítulos van en una columna a la izquierda; por debajo, en una tira de pestañas encima. Cada panel hace scroll por dentro y la página nunca crece de lado. Desde 2560 px, zoom ×1,25.
 - Con movimiento reducido los dibujos se quedan quietos y no hay barras que crecen ni saltos.
+
+**La Guía en la pausa** (G2; demo «La Guía desde la pausa»). Solo en incursiones a solas, porque en grupo el mundo no se para.
+- **Entrada:** el menú de pausa lleva «Guía» bajo «Continuar», con un borde Ice que late y la píldora «Nuevo» hasta que se abre una vez en este navegador.
+- **El lector:** se abre en la misma capa de la pausa, sin cambiar de dirección, sobre un velo más claro que deja ver la incursión congelada.
+  - Cabecera: la etiqueta «Guía», el capítulo, «La incursión está en pausa» y cerrar.
+  - Debajo, el índice de los catorce capítulos a la izquierda y la página a la derecha, cada uno con su scroll.
+  - La página empieza por el capítulo de lo que tienes delante, con la píldora Nova «Lo que tienes delante: un Núcleo» (o la baliza, la Estática, un suceso, una incursión larga, la capa) y esas secciones abiertas. Siguen el dibujo con su frase, «Lo esencial» numerado, PERKINS y «Más en este capítulo», con el resto de secciones desplegables.
+  - Los enlaces de la Guía cambian de capítulo dentro del lector; los que saldrían de la incursión no se muestran.
+  - Pie: «Volver a la pausa», «Esc vuelve a la pausa» (oculto por debajo de 1400 px) y «Continuar» en Solar.
+- Esc y «Volver a la pausa» vuelven al menú de pausa, nunca a la incursión, y el foco vuelve a «Guía». «Continuar» reanuda. Mientras se lee, la incursión no avanza.
+- Mide como mucho 1120 × 860 px y nunca más que la ventana. Desde 2560 px, zoom ×1,25.
 
 ## 8 novovicies. Temporada: ruta y tienda
 

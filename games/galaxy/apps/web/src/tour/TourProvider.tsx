@@ -197,9 +197,28 @@ export interface CoachTip {
   next: string;
   /** The second button's label, in place of «Saltar tutorial» (the veterans' «Ahora no»). */
   alt?: string;
+  /** «Más en la Guía» (beta 1.2, G2): the Guide's section that tells the rest. */
+  more?: { to: string; label: string };
 }
 
-export function CoachMark({ step: own, onNext, onSkip, onGo, ctx, tip }: { step: TourStep; onNext: () => void; onSkip?: () => void; onGo: () => void; ctx: TourCtx; tip?: CoachTip }) {
+export function CoachMark({
+  step: own,
+  onNext,
+  onSkip,
+  onGo,
+  onMore,
+  ctx,
+  tip,
+}: {
+  step: TourStep;
+  onNext: () => void;
+  onSkip?: () => void;
+  onGo: () => void;
+  /** Following the tip's «Más en la Guía» (it counts as read). */
+  onMore?: () => void;
+  ctx: TourCtx;
+  tip?: CoachTip;
+}) {
   const otherDialog = useOtherDialog();
   // A panel's step whose panel was closed points at the room that opens it again (after a moment: opening it takes a
   // frame or two, and the step can start before its panel is drawn).
@@ -264,7 +283,19 @@ export function CoachMark({ step: own, onNext, onSkip, onGo, ctx, tip }: { step:
         size={docked ? 'compact' : step.extra ? 'wide' : 'normal'}
         chapter={tip?.label ?? t.chapters[step.chapter]}
         text={step.text(ctx)}
-        extra={step.extra === 'cycle' ? <CycleDiagram /> : step.extra === 'vs' ? <MaterialVsComponents /> : undefined}
+        extra={
+          step.extra === 'cycle' ? (
+            <CycleDiagram />
+          ) : step.extra === 'vs' ? (
+            <MaterialVsComponents />
+          ) : tip?.more ? (
+            <Link className="pk-more" to={tip.more.to} onClick={onMore}>
+              <Icon name="book" />
+              <span>{tip.more.label}</span>
+              <Icon name="next" />
+            </Link>
+          ) : undefined
+        }
         doneMood={step.mood}
         onDone={typed}
         hint={hint}
@@ -385,7 +416,17 @@ export function TourProvider() {
       {celebrate ? <PerkinsCelebration title={t.finished} text={t.finishedText} ok={t.finishedOk} onClose={() => setCelebrate(false)} /> : null}
       {asking ? (
         <Dialog title={t.skipTitle} role="alertdialog" className="tour-skip" onClose={() => setAsking(false)}>
-          <p>{t.skipText}</p>
+          <p>
+            {t.skipText}{' '}
+            {chapter === 'run' ? (
+              t.skipGuide
+            ) : (
+              <Link className="tour-skip-guide" to="/guia" onClick={() => setAsking(false)}>
+                {t.skipGuide}
+              </Link>
+            )}{' '}
+            {t.skipTextEnd}
+          </p>
           <div className="modal-actions">
             <button type="button" className="lip pill" onClick={() => setAsking(false)} data-autofocus>
               {t.keep}

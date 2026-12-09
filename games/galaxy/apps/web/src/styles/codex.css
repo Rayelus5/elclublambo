@@ -152,6 +152,11 @@
   .cx-row.cx-next .cx-when { color: var(--color-solar); }
   .cx-prog { display: block; block-size: 7px; margin-block-start: 5px; border-radius: 99px; background: rgb(255 255 255 / .08); overflow: hidden; }
   .cx-prog i { display: block; block-size: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-solar-2), var(--color-solar)); }
+  /* The Guide, from the home (beta 1.2, G2). */
+  .cx-guide { padding-block: 10px; box-shadow: inset 0 0 0 2px rgb(191 227 255 / .14); }
+  .cx-guide .cx-rowtxt small { letter-spacing: 0; font-weight: 600; font-size: 13.5px; }
+  .cx-guide > .ico { flex: none; color: var(--color-ice); font-size: 18px; }
+  .cx-guideico { flex: none; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 12px; background: rgb(191 227 255 / .12); color: var(--color-ice); font-size: 22px; }
 
   /* Art boxes: whole pixel scales on a glow of the section's tone; locked, a silhouette on a dark slab. */
   .cx-art { position: relative; flex: none; display: grid; place-items: center; inline-size: var(--cx-art-w); block-size: var(--cx-art-h); border-radius: 12px; overflow: hidden;

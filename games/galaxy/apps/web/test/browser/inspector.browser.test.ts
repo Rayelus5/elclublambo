@@ -45,6 +45,9 @@ const until = async (check: () => boolean, ms = 60_000) => {
   }
 };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// The browser keeps 250 resource entries by default, and the app's modules (served one by one in tests) already pass
+// that: without room, the scene's download would not be recorded and the check below would miss it.
+performance.setResourceTimingBufferSize(10_000);
 const sceneLoaded = () => performance.getEntriesByType('resource').some((e) => /inspector-scene|\/three\b|three\.js|three_/.test(e.name));
 
 let root: Root | null = null;

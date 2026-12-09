@@ -1,4 +1,3 @@
-import type { SectorDef } from '@galaxy/sim';
 import { useState } from 'react';
 import { PALETTES } from '../../a11y/color-vision';
 import { copy } from '../../copy/es';
@@ -28,24 +27,15 @@ export function faunaOf(live: GuideLive, s: GuideSector): string[] {
   });
 }
 
-/** A sector's own Núcleo scaling by account level (SIM 1.25.0), when its content has one. */
-interface CoreAccount {
-  hpPerLevel: number;
-  hpMax: number;
-  damagePerLevel: number;
-  damageMax: number;
-}
-function coreAccountOf(def: SectorDef): CoreAccount | null {
-  const v = (def as SectorDef & { coreAccount?: Partial<CoreAccount> | null }).coreAccount;
-  if (!v || typeof v.hpPerLevel !== 'number' || typeof v.hpMax !== 'number') return null;
-  return { hpPerLevel: v.hpPerLevel, hpMax: v.hpMax, damagePerLevel: v.damagePerLevel ?? 0, damageMax: v.damageMax ?? 0 };
-}
-
-/** The most extra life and damage a sector's Núcleo gets from the account level (damage null: none). */
+/**
+ * The most extra life and damage a sector's Núcleo gets from the account level (damage null: none), as the sim's
+ * `coreAccountLife` and `coreAccountDamage` (SIM 1.25.0): the sector's own `coreAccount`, or without it (content
+ * published before) the general rule's life and no extra damage.
+ */
 export function coreAtTop(live: GuideLive, s: GuideSector): { hp: number; damage: number | null } {
   const a = live.content.accountScaling;
   const levels = Math.max(0, live.facts.account.maxLevel - a.from);
-  const own = coreAccountOf(s.def);
+  const own = s.def.coreAccount;
   if (own) return { hp: Math.min(own.hpMax, own.hpPerLevel * levels), damage: own.damagePerLevel > 0 ? Math.min(own.damageMax, own.damagePerLevel * levels) : null };
   return { hp: Math.min(a.hpMax, a.hpPerLevel * levels) * a.core, damage: null };
 }

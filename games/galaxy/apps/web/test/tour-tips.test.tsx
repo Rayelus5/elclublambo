@@ -73,6 +73,20 @@ test('la primera vez que abres el Taller, PERKINS te da su consejo, y con «Ente
   expect(shown()).toBeNull();
 });
 
+// Beta 1.2, G2: a screen's tip ends with «Más en la Guía», straight to the section that explains it; following it
+// counts as seen.
+test('«Más en la Guía» lleva a la sección de la Guía y da el consejo por visto', async () => {
+  const puts: unknown[] = [];
+  api({}, puts);
+  at('/taller', 'workshop-upgrade');
+  const card = await tip();
+  const more = within(card).getByRole('link', { name: t.more });
+  expect(more).toHaveAttribute('href', '/guia/sondas/niveles');
+  await userEvent.click(more);
+  await vi.waitFor(() => expect(puts).toEqual([{ action: 'tip', id: 'taller' }]));
+  expect(locationOf(screen.getByTestId('location')).pathname).toBe('/guia/sondas/niveles');
+});
+
 test('un consejo ya visto no vuelve a salir', async () => {
   api({ tips: ['taller'] });
   at('/taller', 'workshop-upgrade');
