@@ -54,6 +54,7 @@ test('la pestaña Calculadora: una fila por sector con lo que da la simulación 
     expect(within(row).getByRole('rowheader')).toHaveTextContent(s.name);
     expect(cell(row, 'hp')).toHaveTextContent(times(d.hp));
     expect(cell(row, 'damage')).toHaveTextContent(times(d.damage));
+    expect(cell(row, 'coreDamage')).toHaveTextContent(times(d.coreDamage));
     expect(cell(row, 'coins')).toHaveTextContent('100 %');
     // Every form with its life and name; the one of this layer marked in words.
     for (const c of d.cores) {
@@ -83,6 +84,45 @@ test('cada cifra lleva cuánto sube respecto al sector de arriba', async () => {
   // The same form position compares with the same position above.
   const formChip = rowOf(tbl, second!.id).querySelector<HTMLElement>(`td[data-core="${b.cores[0]!.id}"] .eq-step`)!;
   expect(formChip.firstChild?.textContent).toBe(stepOf.format(Math.round((b.cores[0]!.hp / a.cores[0]!.hp - 1) * 100) / 100));
+});
+
+// Beta 1.2 S2: the Núcleo's damage, which grows with the account level in a sector with `coreAccount`, sector by sector.
+test('el daño del Núcleo de cada sector, con lo que sube respecto al de arriba y según el nivel de cuenta', async () => {
+  const content = structuredClone(DEFAULT_CONTENT);
+  const owner: [number, number, number, number][] = [
+    [0.01, 0.25, 0, 0],
+    [0.015, 0.375, 0.005, 0.125],
+    [0.02, 0.5, 0.01, 0.25],
+    [0.025, 0.625, 0.015, 0.375],
+    [0.03, 0.75, 0.02, 0.5],
+  ];
+  content.sectors.forEach((s, i) => {
+    const [hpPerLevel, hpMax, damagePerLevel, damageMax] = owner[i]!;
+    s.coreAccount = { hpPerLevel, hpMax, damagePerLevel, damageMax };
+  });
+  serve(content);
+  open('&cuentas=30');
+  const tbl = await table();
+  expect(within(tbl).getByRole('columnheader', { name: t.cols.coreDamage })).toBeInTheDocument();
+  const point = { ...DEFAULT_POINT, accountLevels: [30] };
+  const rows = content.sectors.map((s) => ({ s, d: difficultyAt(content, s.id, point) }));
+  rows.forEach(({ s, d }, i) => {
+    const td = cell(rowOf(tbl, s.id), 'coreDamage');
+    expect(td).toHaveTextContent(times(d.coreDamage));
+    const chip = td.querySelector<HTMLElement>('.eq-step');
+    if (i === 0) {
+      expect(chip).toBeNull();
+      return;
+    }
+    const above = rows[i - 1]!;
+    expect(chip!.firstChild?.textContent).toBe(stepOf.format(Math.round((d.coreDamage / above.d.coreDamage - 1) * 100) / 100));
+    expect(chip).toHaveTextContent(t.vsPrevious(above.s.name));
+  });
+  // The account level is in it: the hardest sector's Núcleo hits harder at 30 than at 1.
+  const rift = (level: number) => difficultyAt(content, 'signal-rift', { ...DEFAULT_POINT, accountLevels: [level] }).coreDamage;
+  expect(rift(30)).toBeGreaterThan(rift(1));
+  expect(cell(rowOf(tbl, 'signal-rift'), 'coreDamage')).toHaveTextContent(times(rift(30)));
+  expect(screen.getByText(t.notes.core)).toBeInTheDocument();
 });
 
 test('las entradas cambian la tabla y viven en la dirección', async () => {

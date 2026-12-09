@@ -1936,3 +1936,48 @@ Ningún error y ningún combate atascado. El jugador medio de nivel alto que se 
 **Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
 
 **Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.23.0 dejan de poder comprobarse (`sim_version`). El panel lo avisa (`simChanged`) y se deciden en bloque. **Avisa al propietario y espera su OK antes de unir.**
+
+## Los Núcleos según el nivel de cuenta de cada sector (SIM 1.25.0)
+
+**Por qué.** Beta 1.2 (S2): el propietario pidió el 9/12/2026 que la vida **y el daño** de los Núcleos dependan del nivel de cuenta, y que sea más estricto cuanto más difícil es el sector.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.25.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **`content.sectors[].coreAccount`**, campo nuevo y opcional de cada sector, editable en Admin › Contenido › Sectores › Dificultad («Núcleo según el nivel de cuenta»): `{ hpPerLevel, hpMax, damagePerLevel, damageMax }`. Los Núcleos de ese sector, también el profundo, tienen × (1 + mín(`hpMax`, `hpPerLevel` × (nivel − `accountScaling.from`))) de vida, en lugar de la de `accountScaling`, y × (1 + mín(`damageMax`, `damagePerLevel` × los mismos niveles)) de daño. El daño vale para todos sus golpes (choque, disparos, explosiones, rayos y embestidas); lo que invoca es fauna y sigue con `accountScaling`. El nivel es la media de quienes siguen en la partida, y los dos se leen al salir el Núcleo.
+- **Sin publicar nada, el juego no cambia:** ningún sector lo trae, ni en `DEFAULT_CONTENT` ni en lo publicado, y sin el campo los Núcleos juegan como en la 1.24.0. Las partidas de referencia no se mueven.
+- **Calculadora** (Admin › Equilibrio): columna «Daño del Núcleo», la del Núcleo de esa capa, con lo que sube respecto al sector de arriba.
+- **Avisos del editor:** `sector_core_account_order` si un sector normal crece menos que el anterior en alguno de los cuatro valores (solo entre dos sectores que lo tienen), y `season_not_hardest` si el de temporada crece menos que alguno.
+- **Nota de versión:** una línea más en la 1.2 «Cada sector, un reto».
+
+**Los valores del propietario** (9/12/2026), que publica él después de desplegar. Por el panel, en cada sector (Dificultad, «Núcleo según el nivel de cuenta», «Añadir»; por nivel en %, los topes en tanto por uno), o con `publish-config content` partiendo de lo vivo, con la lista `sectors` entera (nunca desde `DEFAULT_CONTENT`). En cada sector va así:
+
+```json
+"coreAccount": { "hpPerLevel": 0.03, "hpMax": 0.75, "damagePerLevel": 0.02, "damageMax": 0.5 }
+```
+
+| Sector | `hpPerLevel` | `hpMax` | `damagePerLevel` | `damageMax` |
+|---|---|---|---|---|
+| `outer-nebula` | 0.01 | 0.25 | 0 | 0 |
+| `frost-rings` | 0.015 | 0.375 | 0.005 | 0.125 |
+| `hollow-reef` | 0.02 | 0.5 | 0.01 | 0.25 |
+| `broken-forge` | 0.025 | 0.625 | 0.015 | 0.375 |
+| `signal-rift` | 0.03 | 0.75 | 0.02 | 0.5 |
+
+Con `from` 5, todos llegan a su tope en el nivel de cuenta 30. La Nebulosa da menos vida a sus Núcleos que la regla general de hoy (+25 % frente a +50 % en el nivel 30) y ningún daño de más.
+
+**Medido** (9/12/2026, solo comprobar, sin retocar). `difficulty.test.ts` con `GALAXY_CALIBRATE`, `GALAXY_ACCOUNT_LEVEL` y `GALAXY_CURVE_TRY` con los sectores y Núcleos publicados en PRE (`ops/launch/2026-12-09-equilibrio-1-2/content.json`) más los valores de arriba; el resto, `DEFAULT_CONTENT`. 16 semillas por fila, un hilo, prioridad baja. Los combates son la mediana de cada Núcleo, en segundos.
+
+| Perfil, sector, nivel | Mediana | Ven el 1.er Núcleo | Lo vencen | Combates c1 · c2 · c3 · c4 · c5 | Atascados | Al límite de 50 min |
+|---|---|---|---|---|---|---|
+| medio, `outer-nebula`, 30 | 20,0 min | 16/16 | 16/16 | 84 · 44 · 24 · 76 · 104 | 0 | 0 |
+| avanzado, `signal-rift`, 30 | 24,5 min | 16/16 | 9/16 | 99 · 113 · 72 · 135 · 231 | 0 | 1 |
+| avanzado, `signal-rift`, 50 | 21,0 min | 16/16 | 10/16 | 102 · 85 · 73 · 121 · 136 | 0 | 2 |
+| avanzado, `signal-rift`, 30, **sin `coreAccount`** (1.24.0) | 38,7 min | 16/16 | 15/16 | 87 · 99 · 58 · 95 · 189 | 0 | 2 |
+
+- Ningún combate atascado y ningún error. Las filas de la Fisura pasan sus bandas.
+- **En la Fisura, el primer Núcleo pasa a decidir la partida:** con nivel 30, 7 de 16 avanzados mueren en él (hacia el minuto 6–8), frente a 1 de 16 sin `coreAccount`, y la mediana baja de 38,7 a 24,5 min. Es lo que pide «más estricto en los sectores difíciles». Si resulta demasiado, bastan `damagePerLevel` y `damageMax` de la Fisura.
+- En la Nebulosa, el medio tarda 84 s con el primer Núcleo y la banda pide unos 45 (60 como mucho). No sale de este cambio: con estos valores su Núcleo tiene menos vida que con la regla general y ningún daño de más.
+- El perfil avanzado lleva el laboratorio de antes de la 1.2, así que estos números son una referencia, no la medida final.
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.24.0 dejan de poder comprobarse (`sim_version`): el panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio su OK a esta subida durante el torneo.

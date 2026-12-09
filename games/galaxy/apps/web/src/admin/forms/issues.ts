@@ -74,6 +74,7 @@ const PREFIXED: Record<string, (rest: string, root: unknown) => string> = {
 const WARNINGS: Record<string, (arg: string) => string> = {
   sector_hp_order: (prev) => `Sus enemigos no aguantan más que en ${prev}, el sector anterior: los sectores van de más fácil a más difícil`,
   sector_core_order: (prev) => `Su Núcleo no hace más daño que en ${prev}, el sector anterior`,
+  sector_core_account_order: (prev) => `Su Núcleo crece menos con el nivel de cuenta que en ${prev}, el sector anterior`,
   season_not_hardest: () => 'El sector de temporada debería ser el más duro de todos',
   sector_families: (n) => `Solo mezcla ${n} familias de enemigos; un sector normal debería tener al menos ${MIN_FAMILIES}`,
   weapon_no_evolution: () => 'Esta arma no evoluciona en ninguna',

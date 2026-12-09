@@ -11,7 +11,8 @@ import { Select } from '../ui/Select';
 // «Equilibrio», tab «Calculadora» (beta 1.2, E2; the owner tunes difficulty): every sector at a point of a run — its
 // minute, layer and team level, the players and their account levels, and the anomaly — read with the simulation's own
 // `difficultyAt` on the published content and the published group rules. One row per sector, each figure with how much
-// it steps up from the sector above. The point lives in the address (`?minuto=&capa=&nivel=&jugadores=&cuentas=&anomalia=`,
+// it steps up from the sector above. S2: the damage of the Núcleo of that layer too, which grows with the account level
+// in a sector with its own rule (`coreAccount`). The point lives in the address (`?minuto=&capa=&nivel=&jugadores=&cuentas=&anomalia=`,
 // replaced), so a reload or a shared link keeps it. Nothing here knows a formula or a tunable number.
 
 const t = copy.admin.balance.calc;
@@ -126,7 +127,7 @@ export function BalanceCalculator({ params, change }: { params: URLSearchParams;
       {/* Both published sources first (or their failure, then the built-in ones): never a table from the wrong rules. */}
       {settled && coop.status !== 'pending' ? <CalcTable rows={rows} width={width} names={names} /> : <p className="stats-sub">{t.loading}</p>}
       <ul className="eq-notes">
-        {(['what', 'group', 'truce', 'coins'] as const).map((k) => (
+        {(['what', 'core', 'group', 'truce', 'coins'] as const).map((k) => (
           <li key={k}>{t.notes[k]}</li>
         ))}
       </ul>
@@ -183,6 +184,9 @@ function CalcTable({ rows, width, names }: { rows: Row[]; width: { forms: number
             <th scope="colgroup" colSpan={2} className="eq-group">
               {t.cols.fauna}
             </th>
+            <th scope="col" rowSpan={2} className="eq-num">
+              {t.cols.coreDamage}
+            </th>
             <th scope="colgroup" colSpan={width.forms} className="eq-group">
               {t.cols.cores}
             </th>
@@ -230,7 +234,7 @@ function SectorRow({ row, above, width, names }: { row: Row; above: Row | null; 
     return (
       <tr data-sector={row.id}>
         <th scope="row">{row.name}</th>
-        <td colSpan={3 + width.forms + width.deep} className="eq-empty">
+        <td colSpan={4 + width.forms + width.deep} className="eq-empty">
           {t.broken}
         </td>
       </tr>
@@ -271,6 +275,10 @@ function SectorRow({ row, above, width, names }: { row: Row; above: Row | null; 
       </td>
       <td className="eq-num" data-col="damage">
         <Figure value={t.times(twoDecimals.format(d.damage))} before={prev?.damage} after={d.damage} vs={vs} />
+      </td>
+      <td className="eq-num eq-core" data-col="coreDamage">
+        <Figure value={t.times(twoDecimals.format(d.coreDamage))} before={prev?.coreDamage} after={d.coreDamage} vs={vs} />
+        <span className="eq-form">{names.get(d.core) ?? d.core}</span>
       </td>
       {cores(false, width.forms)}
       {cores(true, width.deep)}
