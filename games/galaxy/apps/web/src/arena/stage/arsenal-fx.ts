@@ -49,7 +49,7 @@ function dithered(p: Paint['over']['add'], x: number, y: number, color: number, 
 }
 
 /** A ring with `dens` of its texels lit (the dither decides which). */
-function ditherRing(b: Paint['over']['add'], x: number, y: number, r: number, color: number, a: number, dens: number): void {
+export function ditherRing(b: Paint['over']['add'], x: number, y: number, r: number, color: number, a: number, dens: number): void {
   if (a <= 0 || dens <= 0 || r < 1) return;
   const n = Math.ceil(TAU * r);
   for (let i = 0; i < n; i++) {

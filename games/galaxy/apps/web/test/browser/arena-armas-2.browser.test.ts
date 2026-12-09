@@ -215,7 +215,7 @@ for (const evo of [false, true]) {
   }
 }
 
-test('cuatro sondas con una mezcla de evoluciones y mucha fauna: dentro del presupuesto de partículas y del fotograma', async () => {
+test('cuatro sondas con una mezcla de evoluciones, supernovas y mucha fauna: dentro del presupuesto de partículas y del fotograma', async () => {
   const level = (ids: readonly string[]) => ids.map((id) => ({ id, level: 1 }));
   const { median, peak, budget } = await stress(
     [
@@ -225,6 +225,7 @@ test('cuatro sondas con una mezcla de evoluciones y mucha fauna: dentro del pres
       level(['mirage-legion', 'event-horizon', 'siege-mortar', 'missile-swarm']),
     ],
     'estres-mezcla',
+    { supernovas: true },
   );
   expect(peak).toBeGreaterThan(50);
   expect(peak).toBeLessThanOrEqual(budget);

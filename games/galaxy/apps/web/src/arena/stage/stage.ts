@@ -613,7 +613,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     areas.clear();
     beams.clear();
     for (let i = 0; i < a.top; i++) {
-      // The player's wells, ribbons, strikes, bomblets and blasts have their own look (weapon-fx.ts).
+      // The player's wells, ribbons, strikes, bomblets and blasts, and a supernova relic's, have their own look
+      // (weapon-fx.ts).
       if (!a.alive[i] || weaponFx.ownsArea(i)) continue;
       const x = a.x[i]!;
       const y = a.y[i]!;
@@ -623,10 +624,6 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       if (kind === AREA.nova) {
         const k = Math.max(0, Math.min(1, t / 18));
         areas.circle(x, y, r * (1 - k * 0.25)).stroke({ width: 2, color: 0xbfe3ff, alpha: k });
-      } else if (kind === AREA.supernova) {
-        const k = Math.max(0, Math.min(1, t / 24));
-        areas.circle(x, y, r * (1 - k * 0.2)).stroke({ width: 3, color: 0xffc94a, alpha: k });
-        areas.circle(x, y, r * (1 - k * 0.2)).fill({ color: 0xffc94a, alpha: k * 0.08 });
       } else if (kind === AREA.pulsar) {
         const k = Math.max(0, Math.min(1, t / 16));
         areas.circle(x, y, r * (1 - k * 0.3)).stroke({ width: 2, color: 0x6fe3ff, alpha: k });

@@ -41,6 +41,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'mejora', text: 'Los Núcleos de los sectores más difíciles crecen más con tu nivel de cuenta, en vida y en daño' },
       { kind: 'mejora', text: 'Tus armas lucen nuevas: pozo gravitatorio, estela iónica, mortero de racimo y misiles con efectos propios, y tus explosiones ya no se confunden con las enemigas' },
       { kind: 'mejora', text: 'Todo tu arsenal estrena efectos, y los ataques enemigos se quedan sencillos para reconocerlos al momento' },
+      { kind: 'mejora', text: 'La supernova estalla con una animación nueva' },
       { kind: 'mejora', text: 'El pozo de gravedad de los Núcleos y el suceso del pozo tiran mucho más fuerte: cerca del centro, sal con el impulso' },
       { kind: 'equilibrio', text: 'La supernova pega menos, llega menos lejos y tarda más; con varias equipadas estalla solo la más fuerte, reforzada por las demás' },
       { kind: 'arreglo', text: 'Arreglos en la caída del Núcleo y en el hielo de la Escarcha' },

@@ -1,4 +1,4 @@
-import { createSim, DEFAULT_CONTENT, IDLE, type ProbeInput, type Sim, spawnEnemy, step } from '@galaxy/sim';
+import { AREA, createSim, DEFAULT_CONTENT, type ElementId, ELEMENT_IDS, IDLE, type ProbeInput, type Sim, spawnArea, spawnEnemy, step } from '@galaxy/sim';
 import { vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { createStage, type Stage } from '../../src/arena/stage/stage';
@@ -66,6 +66,15 @@ export function arena(weapons: readonly { id: string; level: number }[], fauna: 
     }
   }
   return sim;
+}
+
+/**
+ * A supernova relic going off around probe `k`, spawned as the sim's relics do (its area, following the probe for 24
+ * ticks), of radius `r` and `element`: the look under test, whatever the relic's own rules are.
+ */
+export function supernova(sim: Sim, k: number, r: number, element: ElementId | null = null): number {
+  const p = sim.probes[k]!;
+  return spawnArea(sim, p, AREA.supernova, p.x, p.y, r, { ttl: 24, follow: true, srcKind: 1, srcIdx: 0, element: element ? ELEMENT_IDS.indexOf(element) + 1 : 0 });
 }
 
 /** A ring of fauna `n` strong at `r` from the probe (a little to its right). */
@@ -175,11 +184,15 @@ export const aliveShot = (sim: Sim, kind: number) => {
 };
 
 /**
- * The worst case: four probes, each with its own `loadouts[k]`, and a lot of fauna, all on screen (the world 960×540
- * shows) for 180 ticks. The player's effects' median and 90th-percentile time per frame (after the first second) and
+ * The worst case: four probes, each with its own `loadouts[k]` (and supernova relics going off, with `supernovas`), and a
+ * lot of fauna, all on screen (the world 960×540 shows) for 180 ticks. The player's effects' median and 90th-percentile time per frame (after the first second) and
  * their peak; the caller asserts the time only off CI (`ON_CI`).
  */
-export async function stress(loadouts: readonly (readonly { id: string; level: number }[])[], name: string): Promise<{ median: number; p90: number; peak: number; budget: number }> {
+export async function stress(
+  loadouts: readonly (readonly { id: string; level: number }[])[],
+  name: string,
+  opts: { supernovas?: boolean } = {},
+): Promise<{ median: number; p90: number; peak: number; budget: number }> {
   const sim = arena(loadouts[0]!, [...ringOf(30, 160, 0), ...ringOf(30, 90, 0), ...ringOf(20, 220, 0)], loadouts.length);
   sim.probes.forEach((p, k) => {
     p.weapons = (loadouts[k] ?? loadouts[0]!).map((w) => ({ id: w.id, level: w.level, t: 0 }));
@@ -190,7 +203,14 @@ export async function stress(loadouts: readonly (readonly { id: string; level: n
   stage.resize(480, 270);
   const ms: number[] = [];
   let peak = 0;
+  const elements: (ElementId | null)[] = [null, 'slow', 'burn', 'shock'];
   for (let t = 0; t < 180; t++) {
+    // With `supernovas`, a supernova relic going off every three quarters of a second, each probe in turn (far more often
+    // than a relic's cooldown lets it), from 60 to 140 units across.
+    if (opts.supernovas && t % 45 === 0) {
+      const k = (t / 45) % sim.probes.length;
+      supernova(sim, k, 60 + ((t / 45) % 3) * 40, elements[k % elements.length]);
+    }
     step(sim, drive(sim, t, true));
     stage.feed(sim.events, sim.tick);
     stage.render(sim, 1);
