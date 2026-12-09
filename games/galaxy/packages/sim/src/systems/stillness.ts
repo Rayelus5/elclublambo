@@ -39,6 +39,22 @@ function frozen(sim: Sim, p: ProbeState): boolean {
   return false;
 }
 
+/**
+ * The probe's count starts again where it stands (A4, SIM 1.24.0: the Núcleo's fall, a probe back on its feet), and a
+ * warning or harm it had on screen goes off.
+ */
+export function resetStill(sim: Sim, p: ProbeState): void {
+  const s = sim.content.stillness;
+  const st = p.still;
+  if (s.hurt > 0 && st.t > 0) {
+    const warn = ticks(s.warn);
+    if (warn > 0 ? st.t >= warn : st.t >= ticks(s.hurt)) sim.events.push({ t: 'static', probe: p.index, what: 'stop' });
+  }
+  st.x = p.x;
+  st.y = p.y;
+  st.t = 0;
+}
+
 export function updateStillness(sim: Sim): void {
   const s = sim.content.stillness;
   if (s.hurt <= 0) return;

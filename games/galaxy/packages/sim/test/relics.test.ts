@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { contentSchema, DEFAULT_CONTENT, hurtProbe, IDLE, refreshStats, type RelicInput, relicSkill, shieldCapacity, SHOT, type Sim, spawnEnemy, step } from '../src/index';
-import { move, quietSim, run } from './fixtures';
+import { move, quietSim, run, HIT } from './fixtures';
 
 // Galaxies as relics (GDD §8.2–8.4 bis): the galaxy type picks the family, the other traits shape it (arms → count,
 // size and core → magnitude, density → frequency, inclination → shape, palette → element, background → a bonus,
@@ -341,7 +341,7 @@ describe('barrera (Deflector) y escudo en una sola reserva', () => {
     expect(p.shield).toBeCloseTo(2, 6);
     run(sim, 600);
     expect(p.shield).toBeCloseTo(20, 6);
-    hurtProbe(sim, p, 15);
+    hurtProbe(sim, p, 15, HIT);
     expect(p.hp).toBe(100);
     expect(p.shield).toBeCloseTo(5, 6);
     run(sim, 175);

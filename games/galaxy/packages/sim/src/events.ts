@@ -90,6 +90,11 @@ export type SimEvent =
   | { t: 'quirk'; probe: number; kind: string }
   /** Fase cuántica (Nov plan B2): a hit went through the probe without harm. */
   | { t: 'evade'; probe: number }
+  /**
+   * Beta 1.2 (SIM 1.24.0): a step of the loot decay reached — the enemies' `res` drops `keep` (0–1) of what it did. Once
+   * per step, for PERKINS and the HUD; never part of the state.
+   */
+  | { t: 'lootFade'; res: 'coins' | 'dust'; keep: number }
   /** «La Estática te alcanza» (2026-11-16): the warning, the start of the harm, leaving the area; and a tick for sound. */
   | { t: 'static'; probe: number; what: 'warn' | 'start' | 'stop' }
   | { t: 'staticTick'; probe: number }

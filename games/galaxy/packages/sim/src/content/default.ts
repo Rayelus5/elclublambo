@@ -2256,6 +2256,18 @@ export const DEFAULT_CONTENT: Content = {
   dash: { charges: 1, recharge: 6, pause: 0.4, distance: 90, seconds: 0.15, invuln: 0.1, cometCharges: 1, cometMax: 2 },
   // The Núcleo's fall (lote 1.1, SIM 1.22.0): the fight stops 7 s (9 for a deep one) while its wave dissolves the fauna.
   coreFall: { seconds: 7, deepSeconds: 9, wave: 360 },
+  // Beta 1.2 (the owner, 2026-12-09; SIM 1.24.0): +2 % enemy life per account level from level 5 (level 30: +50 %), on the
+  // fauna and the Núcleos; in a group, the group's average.
+  accountScaling: { from: 5, hpPerLevel: 0.02, hpMax: 1, fauna: 1, core: 1 },
+  // Beta 1.2 (the owner, 2026-12-09): from minute 30 the enemies drop half the coins, from minute 45 a tenth. Only the
+  // enemies': the Núcleo's chest and the in-run events pay in full. Dust is ready for it, with no steps yet.
+  lootDecay: {
+    coins: [
+      { minute: 30, keep: 0.5 },
+      { minute: 45, keep: 0.1 },
+    ],
+    dust: [],
+  },
   // Season anomalies (GDD §13.1; M7d-3): the season chooses one (or none) in the live config `season`.
   anomalies: [
     { id: 'contagion', name: 'Corrosión contagiosa', description: 'Un enemigo corroído que cae corroe a los que tiene cerca', enemyHp: 1, enemyDamage: 1, enemySpeed: 1, spawn: 1, elite: 1, xp: 1, contagion: { radius: 70, seconds: 3 }, frost: null },

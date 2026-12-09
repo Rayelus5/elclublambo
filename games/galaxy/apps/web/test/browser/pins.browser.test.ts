@@ -269,6 +269,7 @@ const run: RunStart = {
   variant: null,
   anomaly: null,
   skin: null,
+  accountLevel: 1,
   content: DEFAULT_CONTENT,
   contentVersion: 0,
   startedAt: '2026-12-08T10:00:00.000Z',

@@ -68,7 +68,19 @@ export interface AdminRunReplay {
   /** The run's content version is no longer in the history (or no longer parses): `start.content` is the defaults. */
   contentFallback: boolean;
   /** The run's start as the server snapshotted it, with the content of the version it started with. */
-  start: { seed: string; sector: string; probe: string; relics: RelicInput[]; bonuses: StatBonus[]; variant: string | null; anomaly: string | null; skin?: string | null; content: Content };
+  start: {
+    seed: string;
+    sector: string;
+    probe: string;
+    relics: RelicInput[];
+    bonuses: StatBonus[];
+    variant: string | null;
+    anomaly: string | null;
+    skin?: string | null;
+    /** The account level it played as (beta 1.2, SIM 1.24.0; absent in runs from before it: 1). */
+    accountLevel?: number;
+    content: Content;
+  };
   /** The recorded inputs (packages/sim encodeLog, base64); null for a run that never finished. A group run's are the
    * whole group's, kept once for the run. */
   inputs: string | null;

@@ -1485,6 +1485,11 @@
   .hud-res.components .ico { color: var(--color-res-components); }
   .hud-res.signals .ico { color: var(--color-res-signal); }
   .hud-res.kills .ico { color: var(--color-nova); }
+  /* Beta 1.2: fewer coins in a long run. While it shows, the right panel's gaps narrow so the row still fits at 1280 px
+     with every count in five digits. */
+  .hud-right:has(.coin-fade) { gap: 10px; }
+  .hud-res.coin-fade { gap: 4px; padding: 2px 8px 2px 5px; border-radius: 999px; background: rgb(255 107 122 / .16); box-shadow: inset 0 0 0 2px rgb(255 107 122 / .45); font-size: 13px; color: var(--color-nova); }
+  .hud-res.coin-fade .ico { font-size: 16px; color: var(--color-res-coins); }
   .hud-pause.pill { --lip-h: 3px; width: 44px; height: 44px; padding: 0; justify-content: center; }
   .hud-kit { position: absolute; left: 20px; bottom: 18px; display: grid; gap: 8px; }
   .hud-kit-row { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -1986,6 +1991,8 @@
   .lobby-draft .field-error { grid-column: 1 / -1; margin: 4px 0 0; }
   .lobby-draft .lobby-draft-title { color: var(--color-ink); font-weight: 600; }
   .lobby-draft-picks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .lobby-draft-level { display: inline-flex; align-items: center; gap: 6px; color: var(--color-ink-soft); font-weight: 600; }
+  .lobby-draft-level input { inline-size: 64px; padding: 4px 8px; border-radius: 8px; border: 2px solid var(--color-panel-lip); background: var(--color-panel-2); color: var(--color-ink); font: inherit; }
   .lobby-draft-actions { grid-column: 2; grid-row: 1 / span 3; display: grid; gap: 4px; }
   .lobby-draft-actions .pill { grid-column: auto; grid-row: auto; }
   .admin-try { display: grid; gap: 8px; margin-top: 12px; }

@@ -19,6 +19,7 @@ export {
   angleDiff,
   ELITE_CODE,
   fireFoeBullet,
+  foeSource,
   hitsFront,
   nearestProbe,
   NO_SCALE,
@@ -30,15 +31,16 @@ export {
   updateEnemies,
   type Scale,
 } from './systems/enemies';
-export { aliveCap, curseOf, direct, holdLife, layerCrowd, layerSeconds, levelFactor, lifeGrowth, relocate, scaleAt, spawnRate, swarmWeight, teamLevel, truceGrowth } from './systems/director';
+export { accountFactor, aliveCap, curseOf, direct, holdLife, layerCrowd, layerSeconds, levelFactor, lifeGrowth, relocate, scaleAt, spawnRate, swarmWeight, teamAccountLevel, teamLevel, truceGrowth } from './systems/director';
 export { despawns, dropPickup, pickupLeft } from './systems/pickups';
+export { type DecayResource, lootKeep, updateLootDecay } from './systems/loot-decay';
 export { damageProp, PROP_CHUNK, propsAt, syncProps } from './systems/props';
 export { satelliteSignalsUpTo, type SatelliteState, type WorldEventPlan, type WorldState, worldSchedule } from './systems/world-events';
 export { coopFactor, playersIn } from './systems/coop';
 export { DASH, MOVE, PICK, PICK_SEQ, PRESENCE } from './log';
 export { type DashRules, dashRules } from './systems/dash';
 export { CoopFeed } from './coop-feed';
-export { hurtProbe, PROBE_RADIUS, shieldCapacity, staticHurt } from './systems/probes';
+export { bodyHarm, hazardHurt, hurtProbe, PROBE_RADIUS, shieldCapacity, staticHurt } from './systems/probes';
 export { healBlocked, healBudget, healProbe } from './systems/healing';
 export { updateStillness } from './systems/stillness';
 export { type ActiveEvent, endRunEvents, type EventPlan, eventLootUpTo, eventReward, eventsForLayer, isLoot, startEvent, updateRunEvents } from './systems/run-events';
@@ -74,7 +76,7 @@ export { activeBeams, bossAway, bossDef, bossIdAt, type CoreBeam, coreLevelFacto
 export { updateBlasts } from './systems/blasts';
 export { nextLayer, updateLayer } from './systems/layers';
 export { burstCore, fallProgress, startFall, updateFall } from './systems/fall';
-export { createFrost, iceRadius, iceSlow, markFrost, onIce, updateFrost } from './systems/frost';
+export { createFrost, iceRadius, iceSlow, leaveIce, markFrost, onIce, updateFrost, walkFactor } from './systems/frost';
 export { hudSnapshot, type HudSnapshot } from './snapshot';
 export { createLiveReplayer, createReplayer, decodeEvents, decodeLog, encodeEvents, encodeLog, fromBase64, type LiveReplayer, logTicks, replay, type Replayer, toBase64 } from './recording';
 export { botInput, botPick } from './bot';

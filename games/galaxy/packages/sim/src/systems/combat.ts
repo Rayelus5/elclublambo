@@ -12,6 +12,7 @@ import { dropPickup } from './pickups';
 import { onKill } from './quirks';
 import { enemiesNear } from './weapons';
 import { healProbe } from './healing';
+import { lootKeep } from './loot-decay';
 
 // The damage pipeline (GDD §5.3–5.5): critical hits, elite shields, life, the hit flash, lifesteal and death with its
 // drops. Elements (Task 6) and bosses (Task 8) hook in here.
@@ -136,14 +137,18 @@ export function killEnemy(sim: Sim, e: number, src: HitSource): void {
     }
   }
   const luck = (p ? p.stats.luck : 1) * (1 + curseOf(sim));
+  // Beta 1.2: what the run's time leaves of the enemies' coins and dust (1 before the first step: the same bits).
+  const coinKeep = lootKeep(sim, 'coins');
+  const dustKeep = lootKeep(sim, 'dust');
   if (elite) {
-    dropPickup(sim, PICKUP.coin, sector.elite.coins, x + 4, y);
-    dropPickup(sim, PICKUP.dust, sector.elite.dust, x - 4, y);
+    dropPickup(sim, PICKUP.coin, sector.elite.coins * coinKeep, x + 4, y);
+    dropPickup(sim, PICKUP.dust, sector.elite.dust * dustKeep, x - 4, y);
     dropPickup(sim, PICKUP.repair, 1, x, y + 4);
     if (sim.rng.loot.chance(sector.drops.eliteMagnet)) dropPickup(sim, PICKUP.magnet, 1, x, y - 4);
   } else {
-    if (sim.rng.loot.chance(sector.drops.coin * luck)) dropPickup(sim, PICKUP.coin, 1, x + 3, y);
-    if (sim.rng.loot.chance(sector.drops.dust * luck)) dropPickup(sim, PICKUP.dust, 1, x - 3, y);
+    // One float each, whatever the chance: the loot stream never shifts.
+    if (sim.rng.loot.chance(sector.drops.coin * luck * coinKeep)) dropPickup(sim, PICKUP.coin, 1, x + 3, y);
+    if (sim.rng.loot.chance(sector.drops.dust * luck * dustKeep)) dropPickup(sim, PICKUP.dust, 1, x - 3, y);
     if (sim.rng.loot.chance(sector.drops.repair * (1 + curseOf(sim)))) dropPickup(sim, PICKUP.repair, 1, x, y + 3);
     if (sim.rng.loot.chance(sector.drops.magnet)) dropPickup(sim, PICKUP.magnet, 1, x, y - 3);
   }

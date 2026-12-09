@@ -23,6 +23,31 @@ export function teamLevel(sim: Sim): number {
 }
 
 /**
+ * The account level the enemies are sized for (beta 1.2, SIM 1.24.0): the average of the players still in the run, by
+ * the same rule as `teamLevel` (a fallen probe counts, one whose player left does not).
+ */
+export function teamAccountLevel(sim: Sim): number {
+  let sum = 0;
+  let n = 0;
+  for (const p of sim.probes) {
+    if (p.life === 'left') continue;
+    sum += p.accountLevel;
+    n++;
+  }
+  return n > 0 ? sum / n : 1;
+}
+
+/**
+ * Enemy life by the players' account level (beta 1.2; the owner, 2026-12-09): 1 + min(hpMax, hpPerLevel × the levels past
+ * `from`) × the weight of the fauna or the Núcleos. Read when an enemy spawns: one already in play keeps its life.
+ */
+export function accountFactor(sim: Sim, kind: 'fauna' | 'core'): number {
+  const a = sim.content.accountScaling;
+  const extra = Math.min(a.hpMax, a.hpPerLevel * Math.max(0, teamAccountLevel(sim) - a.from));
+  return 1 + extra * a[kind];
+}
+
+/**
  * Enemy life plan (2026-11-15): enemies and Núcleos last longer as the team levels up past `levelFrom`, compounding,
  * (1 + hpPerLevel)^(level − levelFrom). The levels a new player reaches count nothing; a long run's keep the enemies
  * at its build's pace. Multiplied in a loop, not with Math.pow, so every engine gets the same bits. The Núcleos have
@@ -96,8 +121,9 @@ export function scaleAt(sim: Sim): Scale & { elite: number } {
     speed: 1 + s.speedPerLayer * deeper,
     elite,
   };
-  // The sector's own toughness (open beta): 1 for content published before.
-  scale.hp *= sim.sector.enemyHp;
+  // The sector's own toughness (open beta): 1 for content published before. The players' account level (beta 1.2)
+  // multiplies after the truce, so the truce never freezes nor clips it.
+  scale.hp *= sim.sector.enemyHp * accountFactor(sim, 'fauna');
   scale.damage *= sim.sector.enemyDamage;
   // Co-op (multiplayer plan): tougher by the players in the run; 1 in solo.
   scale.hp *= coopFactor(sim, 'enemyHp');

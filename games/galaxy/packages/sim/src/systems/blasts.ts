@@ -17,7 +17,7 @@ export function updateBlasts(sim: Sim): void {
       const r = b.radius + PROBE_RADIUS;
       const dx = p.x - b.x;
       const dy = p.y - b.y;
-      if (dx * dx + dy * dy <= r * r) hurtProbe(sim, p, b.damage);
+      if (dx * dx + dy * dy <= r * r) hurtProbe(sim, p, b.damage, { by: 'blast', source: b.source ?? null });
     }
     sim.events.push({ t: 'blast', x: b.x, y: b.y, radius: b.radius });
   }

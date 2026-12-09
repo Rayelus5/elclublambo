@@ -89,7 +89,7 @@ export const DEEP_RUNS: { name: string; options: () => SimOptions; hashes: strin
       const c = deepContent();
       return { seed: '1618', content: c, sector: c.sectors[0]!.id, probes: [{ probe: c.probes[0]!.id, relics: [], bonuses: STRONG }] };
     },
-    hashes: ['3600:d2c81ff6ae4159a7', '7200:06fbda3bedf97b98', '10800:4d9fe33f47fdf4cc', '14400:c8cb03da2a2d550c', '18000:9ca62d25ceade81f', '21600:40f296af33ee7d6b', '25200:9d61d27cd5c80f39', '28800:7e4a9f6f81ca16fa', '32400:8c97731ad657f71d', '36000:d405c60bb6ecbdb7'],
+    hashes: ['3600:d2c81ff6ae4159a7', '7200:06fbda3bedf97b98', '10800:6ec33dfb1a510265', '14400:678e0aee2afab590', '18000:9ca62d25ceade81f', '21600:40f296af33ee7d6b', '25200:9d61d27cd5c80f39', '28800:7e4a9f6f81ca16fa', '32400:8c97731ad657f71d', '36000:d405c60bb6ecbdb7'],
   },
   {
     name: 'cuatro sondas en grupo hasta las capas profundas',

@@ -29,6 +29,7 @@ test('cada código del contenido tiene su frase en español', () => {
     'events_slot',
     'dash_too_fast',
     'pickups_fade',
+    'loot_decay_order',
     'content_art:icon-zz',
   ]) {
     const text = issueText(code, DEFAULT_CONTENT);

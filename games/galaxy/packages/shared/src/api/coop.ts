@@ -35,6 +35,8 @@ export interface CoopPlayer {
   variant: string | null;
   /** The skin its probe wears (plan «skins»; absent in runs from before it: the base drawing). */
   skin?: string | null;
+  /** Its account level at launch (beta 1.2, SIM 1.24.0: `accountScaling`; absent in runs from before it: 1). */
+  accountLevel?: number;
 }
 
 /** Everything a player needs to simulate the run, and its own place in it. */
@@ -58,7 +60,7 @@ export function coopSimOptions(start: Pick<CoopRunStart, 'seed' | 'content' | 's
     seed: start.seed,
     content: start.content,
     sector: start.sector,
-    probes: start.players.map((p) => ({ probe: p.probe, relics: p.relics, bonuses: p.bonuses, variant: p.variant })),
+    probes: start.players.map((p) => ({ probe: p.probe, relics: p.relics, bonuses: p.bonuses, variant: p.variant, accountLevel: p.accountLevel })),
     anomaly: start.anomaly,
     coop: start.rules,
     record,

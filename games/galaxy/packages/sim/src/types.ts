@@ -98,9 +98,11 @@ export interface SimOptions {
   sector: string;
   /**
    * Each probe with its relics, its level's bonuses (one more stat source, GDD §6) and the starting-weapon variant it
-   * chose (null or absent: the base weapon). The server snapshots all three at the start of the run.
+   * chose (null or absent: the base weapon). The server snapshots all three at the start of the run. `accountLevel`
+   * (beta 1.2, SIM 1.24.0): the player's account level then, which makes the enemies tougher (content.accountScaling);
+   * absent, level 1.
    */
-  probes: { probe: string; relics: RelicInput[]; bonuses?: StatBonus[]; variant?: string | null }[];
+  probes: { probe: string; relics: RelicInput[]; bonuses?: StatBonus[]; variant?: string | null; accountLevel?: number }[];
   /** Keep the input log for replays (GDD §5.7). */
   record?: boolean;
   /** The season's anomaly (M7d-3): an id of `content.anomalies`, snapshotted at the start; absent or null, none. */
@@ -219,6 +221,32 @@ export interface ProbeState {
   still: { x: number; y: number; t: number };
   /** Life it may still steal now (2026-11-16): refills by the healing budget each tick. */
   healBank: number;
+  /** The player's account level at the start of the run (beta 1.2, SIM 1.24.0): 1 when the options had none. */
+  accountLevel: number;
+  /**
+   * What took its life the last time it ran out (beta 1.2): the harm's kind and source and the tick; null while it has
+   * never fallen. Only for the results and the balance page: never hashed, nothing in the run reads it.
+   */
+  death: Death | null;
+}
+
+/**
+ * What hurt a probe (beta 1.2): an ordinary enemy's or an elite's body (`fauna`, `elite`), a Núcleo's body, charge or
+ * beams (`core`), an enemy bullet (`shot`), a warned blast — a Núcleo's mines, barrage or rain, a meteor, a volatile's
+ * death — (`blast`), an in-run hazard (`hazard`) or the Static (`static`).
+ */
+export type HarmKind = 'fauna' | 'elite' | 'core' | 'shot' | 'blast' | 'hazard' | 'static';
+export const HARM_KINDS = ['fauna', 'elite', 'core', 'shot', 'blast', 'hazard', 'static'] as const satisfies readonly HarmKind[];
+
+/** A harm and its source: the content id of the enemy, Núcleo or event kind (null for the Static or when unknown). */
+export interface Harm {
+  by: HarmKind;
+  source: string | null;
+}
+
+/** A probe's death (beta 1.2): its harm and the tick it came. */
+export interface Death extends Harm {
+  tick: number;
 }
 
 /** Who dealt a hit (for statuses, lifesteal and kill credit). */
@@ -268,6 +296,8 @@ export interface Blast {
   damage: number;
   /** The tick it goes off. */
   at: number;
+  /** Whose it is (beta 1.2, the death cause): a Núcleo's id, or the event kind (`meteors`). Never hashed. */
+  source?: string | null;
 }
 
 /**
@@ -374,6 +404,8 @@ export interface RunSummary {
   level: number;
   loot: LayerLoot[];
   hash: string;
+  /** What killed the run's first probe (beta 1.2): null while it has never fallen. Not part of the hash. */
+  death: Death | null;
 }
 
 export interface LayerLoot {

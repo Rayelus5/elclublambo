@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { type Content, contentSchema, DEFAULT_CONTENT, dealDamage, iceRadius, IDLE, type Sim, spawnEnemy, step } from '../src/index';
-import { move, quietSim, run } from './fixtures';
+import { type Content, contentSchema, createSim, DEFAULT_CONTENT, DEFAULT_COOP_RULES, dealDamage, hurtProbe, iceRadius, IDLE, type Sim, spawnEnemy, step } from '../src/index';
+import { HIT, move, options, quietSim, run, tinyContent } from './fixtures';
 
 // The Escarcha anomaly (lote 1.1, SIM 1.22.0): frosty fauna leaves ice that slows the probes until it melts. Only the
 // marked enemies lay it, it melts, it never slows twice, the dash ignores it, and without the anomaly nothing changes.
@@ -137,5 +137,69 @@ describe('Escarcha', () => {
     const before = sim.frost!.patches.length;
     run(sim, 60);
     expect(sim.frost!.patches.length).toBe(before);
+  });
+});
+
+// Lote 1.1's deferred minors (A2, A4; SIM 1.24.0).
+describe('Escarcha: arreglos de la 1.2', () => {
+  test('el pulso gravitatorio nunca tira más que 0,8 veces lo que la sonda anda ese tick, aunque acabe de salir del hielo', () => {
+    const sim = frosty({ chance: 0 }, (c) => {
+      c.sectors[0]!.layerSeconds = 1;
+      const gravity = { kind: 'gravity' as const, windup: 0.2, duration: 2, radius: 200, pull: 10_000, count: 16, speed: 100, damage: 10 };
+      c.bosses[0]!.phases = [{ below: 1, interval: 1, telegraph: 0.5, speed: 0.01, patterns: [gravity] }];
+    });
+    sim.rng.combat.chance = () => false;
+    for (let i = 0; i < 70 && !sim.boss; i++) step(sim, [IDLE]);
+    for (let t = 0; t < 3 * 60 && !sim.events.some((e) => e.t === 'telegraph' && e.kind === 'gravity'); t++) step(sim, [IDLE]);
+    for (let t = 0; t < 11; t++) step(sim, [IDLE]);
+    const p = sim.probes[0]!;
+    p.stats.speed = 60;
+    const cx = sim.enemies.x[sim.boss!.index]!;
+    const cy = sim.enemies.y[sim.boss!.index]!;
+    p.x = p.px = cx + 50;
+    p.y = p.py = cy;
+    // It starts the tick on the edge of the ice (it walks at 0,8) and walks off it, straight out of the well.
+    sim.frost!.patches.push({ x: cx + 40, y: cy, radius: 10.4, born: sim.tick });
+    step(sim, [move(127, 0)]);
+    const walk = (60 / 60) * frost.slow;
+    expect(Math.hypot(p.x - cx, p.y - cy) - 50).toBeGreaterThanOrEqual(walk * 0.2 - 1e-9);
+  });
+
+  test('la sonda que cae sale del hielo: su derrape se para', () => {
+    const sim = frosty();
+    sim.frost!.patches.push({ x: 0, y: 0, radius: 30, born: 0 });
+    step(sim, [IDLE]);
+    const p = sim.probes[0]!;
+    expect(p.fx['onIce']).toBe(1);
+    hurtProbe(sim, p, p.hp * 10, HIT);
+    expect(p.alive).toBe(false);
+    expect(p.fx['onIce']).toBe(0);
+    expect(sim.events.filter((e) => e.t === 'frost').at(-1)).toEqual({ t: 'frost', probe: 0, on: false });
+    step(sim, [IDLE]);
+    expect(sim.events.filter((e) => e.t === 'frost')).toEqual([]);
+  });
+
+  test('en grupo, la sonda caída sale del hielo y, de pie otra vez, lo vuelve a pisar', () => {
+    const content = tinyContent();
+    const sim = createSim(options(content, { coop: DEFAULT_COOP_RULES, anomaly: 'frost-trail', probes: [0, 1].map(() => ({ probe: content.probes[0]!.id, relics: [] })) }));
+    sim.frost!.patches.push({ x: 0, y: 0, radius: 60, born: 0 });
+    const [a, b] = sim.probes;
+    b!.x = a!.x + 10;
+    b!.y = a!.y;
+    step(sim, [IDLE, IDLE]);
+    expect(a!.fx['onIce']).toBe(1);
+    hurtProbe(sim, a!, a!.hp * 10, HIT);
+    expect(a!.life).toBe('down');
+    expect(a!.fx['onIce']).toBe(0);
+    expect(sim.events.filter((e) => e.t === 'frost' && e.probe === 0).at(-1)).toEqual({ t: 'frost', probe: 0, on: false });
+    // Its teammate brings it back, still on the ice.
+    let n = 0;
+    while (a!.life !== 'up' && n < 60 * 20) {
+      step(sim, [IDLE, IDLE]);
+      n++;
+    }
+    expect(a!.life).toBe('up');
+    step(sim, [IDLE, IDLE]);
+    expect(a!.fx['onIce']).toBe(1);
   });
 });

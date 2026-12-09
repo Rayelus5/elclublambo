@@ -1,6 +1,7 @@
 import { dashRules } from './systems/dash';
 import { layerSeconds } from './systems/director';
 import { fallProgress } from './systems/fall';
+import { lootKeep } from './systems/loot-decay';
 import type { Offer, Phase, ProbeState, Sim, SimStatus } from './types';
 import type { EventKind } from './content/types';
 
@@ -53,6 +54,8 @@ export interface HudSnapshot {
   still: { level: 0 | 1 | 2; left: number; x: number; y: number; radius: number };
   /** In-run events going on (2026-11-16): where (from my probe), how far along (0–1) and the seconds left. */
   events: { kind: EventKind; dx: number; dy: number; progress: number; left: number; radius: number }[];
+  /** Beta 1.2: what the enemies' coins and dust keep now with the run's time (1: all of it). */
+  keep: { coins: number; dust: number };
 }
 
 function nearestSatellite(sim: Sim, x: number, y: number): HudSnapshot['satellite'] {
@@ -125,6 +128,7 @@ export function hudSnapshot(sim: Sim, probe: number): HudSnapshot {
       radius: ev.kind === 'storm' ? sim.content.events.storm.radius : ev.kind === 'well' ? sim.content.events.well.radius : ev.kind === 'ambush' ? sim.content.events.ambush.distance : 0,
       left: ev.t / 60,
     })),
+    keep: { coins: lootKeep(sim, 'coins'), dust: lootKeep(sim, 'dust') },
     offer: p.offer,
     status: sim.status,
     dash: {

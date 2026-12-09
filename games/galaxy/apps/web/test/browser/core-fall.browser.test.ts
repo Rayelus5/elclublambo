@@ -200,6 +200,7 @@ test('la barra del Núcleo se vuelve «Núcleo purgado» y se vacía de luz a 12
     variant: null,
     anomaly: null,
     skin: null,
+    accountLevel: 1,
     content,
     contentVersion: 0,
     startedAt: '2026-12-08T10:00:00.000Z',

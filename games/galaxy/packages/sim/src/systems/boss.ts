@@ -2,11 +2,11 @@ import type { BossDef, BossPattern, SectorDef } from '../content/types';
 import { angleTo, ANGLE_STEPS, cosA, degToSteps, sinA } from '../math/trig';
 import type { BossState, Sim } from '../types';
 import { ticks } from '../version';
-import { scaleAt, teamLevel } from './director';
+import { accountFactor, scaleAt, teamLevel } from './director';
 import { angleDiff, fireFoeBullet, nearestProbe, probesCentre, spawnEnemy } from './enemies';
 import { hurtProbe, PROBE_RADIUS } from './probes';
 import { coopFactor } from './coop';
-import { onIce } from './frost';
+import { walkFactor } from './frost';
 
 // The Static Core (GDD §5.5): a boss with phases that change with its life, and a cycle of patterns that are always
 // announced before they hit (a burst warning, the wind-up of a charge, the line of a laser, the marks on the ground).
@@ -34,6 +34,11 @@ export function bossIdAt(sector: SectorDef, layer: number): string {
   const cycle = sector.bossCycle?.length ? sector.bossCycle : [sector.boss];
   const skipped = deep ? Math.floor((layer - 1) / deep.every) : 0;
   return cycle[(layer - 1 - skipped) % cycle.length]!;
+}
+
+/** A Núcleo's bullet `src` (beta 1.2, systems/enemies.ts `foeSource`): who fired it, for the death cause. */
+function coreShot(sim: Sim, def: BossDef): number {
+  return -(sim.content.bosses.indexOf(def) + 1);
 }
 
 /** The Core of the current layer (`bossIdAt`). */
@@ -131,7 +136,8 @@ export function spawnBoss(sim: Sim): void {
   if (i < 0) return;
   const c = probesCentre(sim);
   const a = sim.rng.spawn.int(ANGLE_STEPS);
-  const hp = coreLife(sim, def) * coopFactor(sim, 'bossHp') * (sim.anomaly?.enemyHp ?? 1);
+  // The players' account level (beta 1.2) after the Núcleo's own life, outside the floor the next one keeps (clocks.coreHp).
+  const hp = coreLife(sim, def) * accountFactor(sim, 'core') * coopFactor(sim, 'bossHp') * (sim.anomaly?.enemyHp ?? 1);
   en.type[i] = sim.content.bosses.indexOf(def);
   en.boss[i] = 1;
   en.x[i] = c.x + cosA(a) * SPAWN_DISTANCE;
@@ -163,13 +169,13 @@ function fire(sim: Sim, def: BossDef, p: BossPattern): void {
   const aim = target ? angleTo(target.x - x, target.y - y) : en.facing[b.index]!;
   switch (p.kind) {
     case 'radial':
-      for (let k = 0; k < p.count; k++) fireFoeBullet(sim, x, y, aim + Math.round((k * ANGLE_STEPS) / p.count), p.speed, p.damage * dmg);
+      for (let k = 0; k < p.count; k++) fireFoeBullet(sim, x, y, aim + Math.round((k * ANGLE_STEPS) / p.count), p.speed, p.damage * dmg, coreShot(sim, def));
       return;
     case 'aimed': {
       const spread = degToSteps(p.spread);
       for (let k = 0; k < p.count; k++) {
         const off = p.count > 1 ? Math.round((k - (p.count - 1) / 2) * (spread / (p.count - 1))) : 0;
-        fireFoeBullet(sim, x, y, aim + off, p.speed, p.damage * dmg);
+        fireFoeBullet(sim, x, y, aim + off, p.speed, p.damage * dmg, coreShot(sim, def));
       }
       return;
     }
@@ -197,7 +203,7 @@ function fire(sim: Sim, def: BossDef, p: BossPattern): void {
       for (let k = 0; k < p.count; k++) {
         const a = aim + Math.round((k * ANGLE_STEPS) / p.count);
         if (Math.abs(angleDiff(a, hole)) <= half) continue;
-        fireFoeBullet(sim, x, y, a, p.speed, p.damage * dmg);
+        fireFoeBullet(sim, x, y, a, p.speed, p.damage * dmg, coreShot(sim, def));
       }
       return;
     }
@@ -210,7 +216,7 @@ function fire(sim: Sim, def: BossDef, p: BossPattern): void {
         const r = p.spread * Math.sqrt(sim.rng.ai.float());
         const mx = target.x + cosA(a) * r;
         const my = target.y + sinA(a) * r;
-        sim.blasts.push({ x: mx, y: my, radius: p.radius, damage: p.damage * dmg, at });
+        sim.blasts.push({ x: mx, y: my, radius: p.radius, damage: p.damage * dmg, at, source: def.id });
         sim.events.push({ t: 'telegraph', kind: 'explode', x: mx, y: my, angle: 0, ticks: ticks(p.delay), radius: p.radius });
       }
       return;
@@ -246,7 +252,7 @@ function fire(sim: Sim, def: BossDef, p: BossPattern): void {
         const mx = x + cosA(aim) * d;
         const my = y + sinA(aim) * d;
         const wait = ticks(p.delay) + k * ticks(p.step);
-        sim.blasts.push({ x: mx, y: my, radius: p.radius, damage: p.damage * dmg, at: sim.tick + wait });
+        sim.blasts.push({ x: mx, y: my, radius: p.radius, damage: p.damage * dmg, at: sim.tick + wait, source: def.id });
         sim.events.push({ t: 'telegraph', kind: 'explode', x: mx, y: my, angle: 0, ticks: wait, radius: p.radius });
       }
       return;
@@ -291,7 +297,7 @@ function dropRain(sim: Sim, def: BossDef, p: Extract<BossPattern, { kind: 'rain'
   // This tick's walk (systems/probes.ts `moveProbes` ran before the boss; `settle` set px, py at its start).
   const x = target.x + (target.x - target.px) * lead;
   const y = target.y + (target.y - target.py) * lead;
-  sim.blasts.push({ x, y, radius: p.radius, damage: p.damage * layerDamage(sim, def), at: sim.tick + lead });
+  sim.blasts.push({ x, y, radius: p.radius, damage: p.damage * layerDamage(sim, def), at: sim.tick + lead, source: def.id });
   sim.events.push({ t: 'telegraph', kind: 'rain', x, y, angle: 0, ticks: lead, radius: p.radius });
 }
 
@@ -307,9 +313,9 @@ function standing(sim: Sim) {
 function pullProbes(sim: Sim, x: number, y: number, p: Extract<BossPattern, { kind: 'gravity' }>): void {
   const who = standing(sim);
   if (who.length === 0) return;
-  const F = sim.anomaly?.frost;
+  // A2 (SIM 1.24.0): the walk the probe really has this tick, the slower of where it started and where it stands.
   let slowest = Infinity;
-  for (const q of who) slowest = Math.min(slowest, q.stats.speed * (F && onIce(sim, q.x, q.y) ? F.slow : 1));
+  for (const q of who) slowest = Math.min(slowest, q.stats.speed * walkFactor(sim, q));
   const cap = GRAVITY_CAP * Math.max(0, slowest);
   for (const q of who) {
     const dx = x - q.x;
@@ -337,7 +343,7 @@ function fireShadows(sim: Sim, def: BossDef, p: Extract<BossPattern, { kind: 'sh
     const life = Math.max(1, ticks((Math.sqrt(dx * dx + dy * dy) + SHADOW_PAST) / p.speed));
     for (let k = 0; k < p.shots; k++) {
       const off = p.shots > 1 ? Math.round((k - (p.shots - 1) / 2) * (width / (p.shots - 1))) : 0;
-      const i = fireFoeBullet(sim, sx, sy, aim + off, p.speed, dmg);
+      const i = fireFoeBullet(sim, sx, sy, aim + off, p.speed, dmg, coreShot(sim, def));
       if (i >= 0) sim.foeShots.ttl[i] = life;
     }
   };
@@ -379,7 +385,7 @@ function burnBeam(sim: Sim, def: BossDef, p: { length: number; width: number; da
     const along = Math.min(p.length, Math.max(0, dx * cx + dy * cy));
     const ox = dx - cx * along;
     const oy = dy - cy * along;
-    if (ox * ox + oy * oy <= r * r) hurtProbe(sim, probe, p.damage * layerDamage(sim, def));
+    if (ox * ox + oy * oy <= r * r) hurtProbe(sim, probe, p.damage * layerDamage(sim, def), { by: 'core', source: def.id });
   }
 }
 
@@ -420,7 +426,7 @@ function runActive(sim: Sim, def: BossDef): boolean {
     const every = Math.max(1, ticks(p.every));
     const elapsed = ticks(p.duration) - act.t - 1;
     if (elapsed % every === 0) {
-      fireFoeBullet(sim, en.x[e]!, en.y[e]!, act.a, p.speed, p.damage * layerDamage(sim, def));
+      fireFoeBullet(sim, en.x[e]!, en.y[e]!, act.a, p.speed, p.damage * layerDamage(sim, def), coreShot(sim, def));
       act.a = (act.a + degToSteps(p.step)) % ANGLE_STEPS;
     }
     if (act.t <= 0) b.active = null;
@@ -437,7 +443,7 @@ function runActive(sim: Sim, def: BossDef): boolean {
     b.active = null;
     sim.events.push({ t: 'blink', fx, fy, tx: en.x[e]!, ty: en.y[e]! });
     const dmg = layerDamage(sim, def);
-    for (let k = 0; k < p.count; k++) fireFoeBullet(sim, en.x[e]!, en.y[e]!, act.a + Math.round((k * ANGLE_STEPS) / p.count), p.speed, p.damage * dmg);
+    for (let k = 0; k < p.count; k++) fireFoeBullet(sim, en.x[e]!, en.y[e]!, act.a + Math.round((k * ANGLE_STEPS) / p.count), p.speed, p.damage * dmg, coreShot(sim, def));
     return true;
   }
   if (act.kind === 'windup' && p.kind === 'charge') {
@@ -452,7 +458,7 @@ function runActive(sim: Sim, def: BossDef): boolean {
       const r = PROBE_RADIUS + en.radius[e]!;
       const dx = probe.x - en.x[e]!;
       const dy = probe.y - en.y[e]!;
-      if (dx * dx + dy * dy <= r * r) hurtProbe(sim, probe, p.damage * layerDamage(sim, def));
+      if (dx * dx + dy * dy <= r * r) hurtProbe(sim, probe, p.damage * layerDamage(sim, def), { by: 'core', source: def.id });
     }
     if (act.t <= 0) b.active = null;
     return true;
@@ -495,7 +501,7 @@ function runActive(sim: Sim, def: BossDef): boolean {
     const target = nearestProbe(sim, en.x[e]!, en.y[e]!);
     const aim = target ? angleTo(target.x - en.x[e]!, target.y - en.y[e]!) : en.facing[e]!;
     const dmg = p.damage * layerDamage(sim, def);
-    for (let k = 0; k < p.count; k++) fireFoeBullet(sim, en.x[e]!, en.y[e]!, aim + Math.round((k * ANGLE_STEPS) / p.count), p.speed, dmg);
+    for (let k = 0; k < p.count; k++) fireFoeBullet(sim, en.x[e]!, en.y[e]!, aim + Math.round((k * ANGLE_STEPS) / p.count), p.speed, dmg, coreShot(sim, def));
     return true;
   }
   // Replicas: the Núcleo stands still while they take aim.
@@ -523,7 +529,7 @@ function runActive(sim: Sim, def: BossDef): boolean {
     for (let k = 0; k < p.count; k++) {
       const a = act.a + Math.round(((k + 0.5) * ANGLE_STEPS) / p.count);
       if (Math.abs(angleDiff(act.a, a)) <= half) continue;
-      const i = fireFoeBullet(sim, act.x! + cosA(a) * p.radius, act.y! + sinA(a) * p.radius, a + ANGLE_STEPS / 2, p.speed, dmg);
+      const i = fireFoeBullet(sim, act.x! + cosA(a) * p.radius, act.y! + sinA(a) * p.radius, a + ANGLE_STEPS / 2, p.speed, dmg, coreShot(sim, def));
       if (i >= 0) sim.foeShots.ttl[i] = life;
     }
     return false;

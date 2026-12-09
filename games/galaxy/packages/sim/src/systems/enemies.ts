@@ -127,8 +127,11 @@ function coopSpawnPoint(sim: Sim, rng: Rng): { x: number; y: number } {
   return point;
 }
 
-/** Fires one enemy bullet (speed in units per second); its slot, or −1 when the pool is full. */
-export function fireFoeBullet(sim: Sim, x: number, y: number, angle: number, speed: number, damage: number): number {
+/**
+ * Fires one enemy bullet (speed in units per second); its slot, or −1 when the pool is full. `src` says who fired it
+ * (`foeSource`, beta 1.2: the death cause only).
+ */
+export function fireFoeBullet(sim: Sim, x: number, y: number, angle: number, speed: number, damage: number, src = 0): number {
   const fs = sim.foeShots;
   const i = fs.spawn();
   if (i < 0) return -1;
@@ -141,7 +144,20 @@ export function fireFoeBullet(sim: Sim, x: number, y: number, angle: number, spe
   fs.damage[i] = damage;
   fs.radius[i] = FOE_BULLET_RADIUS;
   fs.ttl[i] = ticks(FOE_BULLET_SECONDS);
+  fs.src[i] = src;
   return i;
+}
+
+/** A bullet's `src` for enemy `e` (beta 1.2): its species, or its Núcleo. */
+export function foeSource(sim: Sim, e: number): number {
+  return sim.enemies.boss[e] ? -(sim.enemies.type[e]! + 1) : sim.enemies.type[e]! + 1;
+}
+
+/** Whose bullet it is (beta 1.2): the content id behind a bullet's `src`, or null when unknown. */
+function shotSource(sim: Sim, src: number): string | null {
+  if (src > 0) return sim.content.enemies[src - 1]?.id ?? null;
+  if (src < 0) return sim.content.bosses[-src - 1]?.id ?? null;
+  return null;
 }
 
 /** Smallest signed difference b − a between two angle steps, in (−2048, 2048]. */
@@ -226,7 +242,7 @@ function explode(sim: Sim, e: number): void {
       const r = blast.radius + PROBE_RADIUS;
       const dx = p.x - en.x[e]!;
       const dy = p.y - en.y[e]!;
-      if (dx * dx + dy * dy <= r * r) hurtProbe(sim, p, blast.damage * damageScale(sim, e), { keep: blast.keep });
+      if (dx * dx + dy * dy <= r * r) hurtProbe(sim, p, blast.damage * damageScale(sim, e), { by: 'blast', source: sim.content.enemies[en.type[e]!]?.id ?? null }, { keep: blast.keep });
     }
   }
   en.kill(e);
@@ -323,7 +339,7 @@ function behave(sim: Sim, e: number, def: EnemyDef, target: { x: number; y: numb
         const bulletDamage = b.bulletDamage * damageScale(sim, e);
         for (let k = 0; k < b.count; k++) {
           const a = centre + Math.round((k - (b.count - 1) / 2) * step);
-          fireFoeBullet(sim, en.x[e]!, en.y[e]!, a, b.bulletSpeed, bulletDamage);
+          fireFoeBullet(sim, en.x[e]!, en.y[e]!, a, b.bulletSpeed, bulletDamage, foeSource(sim, e));
         }
       }
       return;
@@ -420,7 +436,7 @@ function behave(sim: Sim, e: number, def: EnemyDef, target: { x: number; y: numb
     case 'lancer': {
       if (en.state[e] === STATE.aim) {
         if (en.timer[e] === 0) {
-          fireFoeBullet(sim, en.x[e]!, en.y[e]!, en.angle[e]!, b.bulletSpeed, b.bulletDamage * damageScale(sim, e));
+          fireFoeBullet(sim, en.x[e]!, en.y[e]!, en.angle[e]!, b.bulletSpeed, b.bulletDamage * damageScale(sim, e), foeSource(sim, e));
           en.state[e] = STATE.move;
           en.timer[e] = ticks(b.cooldown);
         }
@@ -544,7 +560,7 @@ export function updateFoeShots(sim: Sim): void {
       const dx = p.x - fs.x[i]!;
       const dy = p.y - fs.y[i]!;
       if (dx * dx + dy * dy <= r * r) {
-        hurtProbe(sim, p, fs.damage[i]!);
+        hurtProbe(sim, p, fs.damage[i]!, { by: 'shot', source: shotSource(sim, fs.src[i]!) });
         fs.kill(i);
         break;
       }

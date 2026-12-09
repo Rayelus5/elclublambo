@@ -48,6 +48,7 @@ import { creditRunProgress } from '../social/progress';
 import { grantPortraits } from '../cosmetics/service';
 import { type AuditActor, writeAudit } from '../audit';
 import { accountLevel } from '../social/progress';
+import { deathColumns } from './death';
 
 // Starting and finishing runs (GDD §5.1, §11.3 bis, §14.7). The server seeds the run and snapshots the equipped
 // relics; the result comes back once, with the recorded inputs, and is checked, paid and kept. Both run inside an
@@ -119,7 +120,10 @@ export async function startRun(trx: Kysely<DB>, accountId: string, req: StartRun
     const access = await sectorAccess(trx, accountId, ctx.probes.minRunSeconds);
     if (!sectorStatus(sector, access.stats, ctx.sectors, access.totals).unlocked) throw new HttpError(409, 'sector_locked');
   }
-  const { relics, bonuses, variant, payout, skin, accountLevel: level } = await loadoutSnapshot(trx, accountId, req.probe, hangar.slots, ctx);
+  const { relics, bonuses, variant, payout, skin, accountLevel: ownLevel } = await loadoutSnapshot(trx, accountId, req.probe, hangar.slots, ctx);
+  // An admin's test run may play as another account level (beta 1.2, the debug mode): the run plays and replays with
+  // it (`upgrades.accountLevel`), and `account_level` keeps the account's own.
+  const level = ctx.test && req.accountLevel !== undefined ? req.accountLevel : ownLevel;
   const seed = newRunSeed();
   const row = await trx
     .insertInto('galaxy.runs')
@@ -129,7 +133,7 @@ export async function startRun(trx: Kysely<DB>, accountId: string, req: StartRun
       sector: req.sector,
       probe: req.probe,
       relics: JSON.stringify(relics),
-      upgrades: JSON.stringify({ bonuses, variant, payout, anomaly: ctx.anomaly, skin }),
+      upgrades: JSON.stringify({ bonuses, variant, payout, anomaly: ctx.anomaly, skin, accountLevel: level }),
       content_version: ctx.contentVersion,
       sim_version: req.simVersion,
       start_key: key,
@@ -137,7 +141,7 @@ export async function startRun(trx: Kysely<DB>, accountId: string, req: StartRun
       // What its sector pays, fixed at the start (2026-11-16).
       sector_factor: sectorPay(ctx.sectors, req.sector),
       // The account level it starts with (beta 1.2, «Equilibrio»).
-      account_level: level,
+      account_level: ownLevel,
       ...(ctx.test ? { flags: [TEST_FLAG], suspicious: true } : {}),
     })
     .returning(['id', 'started_at'])
@@ -153,6 +157,7 @@ export async function startRun(trx: Kysely<DB>, accountId: string, req: StartRun
     variant,
     anomaly: ctx.anomaly,
     skin,
+    accountLevel: level,
     content: ctx.content,
     contentVersion: ctx.contentVersion,
     startedAt: new Date(row.started_at).toISOString(),
@@ -414,6 +419,7 @@ export async function settleRun(trx: Kysely<DB>, accountId: string, s: SettleInp
       suspicious: flags.length > 0,
       // What the client sent, next to what was kept: the replayer plays to these ticks and compares against them.
       claim: JSON.stringify({ ticks: claimed.ticks, depth: claimed.depth, kills: claimed.kills, bossKills: claimed.bossKills, level: claimed.level }),
+      ...deathColumns(claim.outcome, claimed.death),
     })
     .where('id', '=', run.id)
     .execute();

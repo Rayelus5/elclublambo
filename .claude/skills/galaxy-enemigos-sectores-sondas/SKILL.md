@@ -64,6 +64,7 @@ Después, con AskUserQuestion (o preguntando con opciones, si no eres Claude):
    - `enemyHp` tiene que crecer en el orden de la lista; el de temporada es el más duro, con ×1,35 como mucho.
    - `coreDamage` (el daño de sus Núcleos) también crece en el orden de la lista y el de temporada es el mayor. `enemyDamage` es solo de la fauna y se ajusta junto con su `scaling`.
    - Mide la curva con el bot: `GALAXY_CALIBRATE=1 GALAXY_SECTOR=<id> pnpm -C games/galaxy exec vitest run --project unit packages/sim/test/difficulty.test.ts`. Cada sector dura entre un 2 % y un 30 % menos que el anterior.
+   - **Encima de todo eso** (beta 1.2, SIM 1.24.0) van dos reglas de la raíz de `content`, iguales para todos los sectores (CONTENIDO A8 bis): `accountScaling` da más vida a la fauna y a los Núcleos según el nivel de cuenta (la media del grupo), y `lootDecay` reduce las monedas que sueltan los enemigos en las partidas largas. Un sector no las cambia: se tocan en Admin › Contenido › Reglas. Para ver un sector con jugadores de nivel alto, `GALAXY_ACCOUNT_LEVEL=<n>` en la calibración.
 2. Clave viva `sectors` (`packages/shared/src/config/registry.ts`): condición en `unlocks` (o `season`, para el sector de temporada).
 3. Su texto del Códice, la frase de PERKINS y los nombres de sus peligros: en el propio contenido (`lore`, `radio` y `hazardNames` del sector, CONTENIDO A7), o en código como respaldo (`SECTOR_TEXT` en `codex/texts.ts`, `copy.arena.radio.sectors[id]` y `copy.arena.events.bySector` en `es.ts`).
 

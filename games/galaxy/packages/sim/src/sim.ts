@@ -24,8 +24,9 @@ import { createPools } from './world/pools';
 import { healBudget } from './systems/healing';
 import { updateStillness } from './systems/stillness';
 import { updateRunEvents } from './systems/run-events';
-import { updateFall } from './systems/fall';
+import { clearFallLeftovers, updateFall } from './systems/fall';
 import { createFrost, updateFrost } from './systems/frost';
+import { updateLootDecay } from './systems/loot-decay';
 
 // The run simulation (GDD §5, §5.7, §18.4): a fixed 60 Hz step fed with one input per probe per tick. Same options and
 // same inputs → the same run, on every machine. While a level-up choice is open the world is frozen: only choices
@@ -33,6 +34,16 @@ import { createFrost, updateFrost } from './systems/frost';
 // probes move, dash, pick up and revive, its wave dissolves the fauna, and the cards wait until it bursts.
 
 const SPACING = 24;
+
+/** A probe's account level from its options (beta 1.2): a whole number in 1–99, level 1 when absent or not a number. */
+/** Whether a Núcleo is falling now (a call, so a check after a system that may start the fall is never narrowed away). */
+function falling(sim: Sim): boolean {
+  return sim.phase === 'fall';
+}
+
+function accountLevelOf(level: number | undefined): number {
+  return typeof level === 'number' && Number.isFinite(level) ? Math.max(1, Math.min(99, Math.floor(level))) : 1;
+}
 
 export function createSim(opts: SimOptions): Sim {
   const content = opts.content;
@@ -135,6 +146,8 @@ export function createSim(opts: SimOptions): Sim {
       fx: {},
       still: { x, y: 0, t: 0 },
       healBank: 0,
+      accountLevel: accountLevelOf(setup.accountLevel),
+      death: null,
     };
     return p;
   });
@@ -221,6 +234,8 @@ export function step(sim: Sim, inputs: readonly ProbeInput[]): void {
     applyCoopInputs(sim, inputs);
     if (sim.status !== 'running') return;
   }
+  // Beta 1.2: a step of the loot decay reached is announced (an event only, outside the state).
+  updateLootDecay(sim);
   tickProbes(sim);
   moveProbes(sim, inputs);
   recordMoves(sim, inputs);
@@ -245,14 +260,18 @@ export function step(sim: Sim, inputs: readonly ProbeInput[]): void {
   updateRunEvents(sim);
   for (const p of sim.probes) {
     moveDash(sim, p);
-    if (fall) continue;
+    // A1 (SIM 1.24.0): the killing blow can land in this very loop; from it on nobody fires or uses a relic.
+    if (falling(sim)) continue;
     fireWeapons(sim, p);
+    if (falling(sim)) continue;
     updateRelics(sim, p);
   }
   if (!fall) {
     updateShots(sim);
     updateAreas(sim);
     contactDamage(sim, maxEnemyRadius(sim));
+    // What was made after the killing blow in this tick (orbs, rings, split shots) would hang frozen through the fall.
+    if (falling(sim)) clearFallLeftovers(sim);
   }
   updatePickups(sim);
   updateDowned(sim);

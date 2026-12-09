@@ -118,7 +118,8 @@ export class CoopService {
         if ((await testedProbe(trx, m.accountId)) === null) throw new HttpError(409, 'probe_test_required');
         const hangar = await ensureHangar(trx, m.accountId);
         const snap = await loadoutSnapshot(trx, m.accountId, hangar.probe, hangar.slots, { content, probes, lab, planetarium, redshift, labSeason, account });
-        players.push({ username: m.username, probe: hangar.probe, relics: snap.relics, bonuses: snap.bonuses, variant: snap.variant, skin: snap.skin });
+        // Its account level at launch (beta 1.2, SIM 1.24.0): the group's average gives the fauna more life.
+        players.push({ username: m.username, probe: hangar.probe, relics: snap.relics, bonuses: snap.bonuses, variant: snap.variant, skin: snap.skin, accountLevel: snap.accountLevel });
         snapshots.push({ accountId: m.accountId, payout: snap.payout, accountLevel: snap.accountLevel });
       }
       const row = await trx
@@ -149,7 +150,7 @@ export class CoopService {
             sector: room.sector,
             probe: p.probe,
             relics: JSON.stringify(p.relics),
-            upgrades: JSON.stringify({ bonuses: p.bonuses, variant: p.variant, payout: snapshots[slot]!.payout, anomaly, skin: p.skin ?? null }),
+            upgrades: JSON.stringify({ bonuses: p.bonuses, variant: p.variant, payout: snapshots[slot]!.payout, anomaly, skin: p.skin ?? null, accountLevel: p.accountLevel ?? 1 }),
             content_version: contentVersion,
             sim_version: SIM_VERSION,
             start_key: `coop:${row.id}`,

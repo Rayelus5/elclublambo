@@ -20,7 +20,7 @@ import {
   step,
   ticks,
 } from '../src/index';
-import { options, quietSim, run, tinyContent } from './fixtures';
+import { options, quietSim, run, tinyContent, HIT } from './fixtures';
 
 // Plan «rareza Mítica» M2 (the owner's ruling): a mythic galaxy equipped as a relic has its own power, «Singularidad».
 // Every so often a small black hole opens on the densest group of fauna near the probe, pulls it in for a moment and
@@ -257,7 +257,7 @@ describe('Singularidad: el poder propio de las míticas (M2)', () => {
     step(sim, [IDLE, IDLE]);
     expect(holes(sim)).toHaveLength(1);
     run(sim, 20);
-    hurtProbe(sim, me!, 1e6);
+    hurtProbe(sim, me!, 1e6, HIT);
     expect(me!.life).toBe('down');
     let collapsed = false;
     step(sim, [IDLE, IDLE]);

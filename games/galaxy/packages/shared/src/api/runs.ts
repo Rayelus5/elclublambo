@@ -1,5 +1,5 @@
 import type { NextSlot } from '../relics/progress';
-import type { Content, Quirk, RelicInput, StatBonus } from '@galaxy/sim';
+import { type Content, HARM_KINDS, type Quirk, type RelicInput, type StatBonus } from '@galaxy/sim';
 import { z } from 'zod';
 import type { GalaxySummary } from './economy';
 import type { ProbeCondition } from '../probes/unlocks';
@@ -40,6 +40,9 @@ export interface LiveContentView {
   content: Content;
 }
 
+/** The account levels a run can start with (beta 1.2, SIM 1.24.0: the sim clamps to the same). */
+export const ACCOUNT_LEVEL_MAX = 99;
+
 /**
  * `test`: an admin's test run (debug mode, 2026-11-15), started with a content draft; it pays and counts for nothing.
  * Only an admin with TOTP may send it.
@@ -52,9 +55,12 @@ export const startRunRequestSchema = z
     test: z.literal(true).optional(),
     /** A config draft to play (the content editor, 2026-11-16): only in a test run. */
     draft: z.uuid().optional(),
+    /** The account level to play as (beta 1.2, the debug mode): only in a test run; else the account's own. */
+    accountLevel: z.number().int().min(1).max(ACCOUNT_LEVEL_MAX).optional(),
   })
   .strict()
-  .refine((r) => !r.draft || r.test, 'draft_needs_test');
+  .refine((r) => !r.draft || r.test, 'draft_needs_test')
+  .refine((r) => r.accountLevel === undefined || r.test, 'account_level_needs_test');
 export type StartRunRequest = z.infer<typeof startRunRequestSchema>;
 
 const count = (max: number) => z.number().int().min(0).max(max);
@@ -82,6 +88,11 @@ export const finishRunRequestSchema = z
      * finish resent after the admin's TOTP session lapsed still closes the run.
      */
     test: z.literal(true).optional(),
+    /**
+     * What took the probe's last life (beta 1.2, SIM 1.24.0 `RunSummary.death`): the kind of harm, the content id behind
+     * it (null for the Static) and its tick; null or absent when nothing did (or the client is older).
+     */
+    death: z.object({ by: z.enum(HARM_KINDS), source: contentId.nullable(), tick: count(1_296_000) }).strict().nullable().optional(),
   })
   .strict()
   .refine((r) => r.loot.length === r.depth, 'loot_depth');
@@ -212,6 +223,8 @@ export interface RunStart {
   anomaly: string | null;
   /** The skin its probe wears (only drawing: the simulation never sees it; null: the base drawing). */
   skin: string | null;
+  /** The account level the run plays as (beta 1.2, SIM 1.24.0: `accountScaling`), taken at the start. */
+  accountLevel: number;
   content: Content;
   contentVersion: number;
   startedAt: string;
