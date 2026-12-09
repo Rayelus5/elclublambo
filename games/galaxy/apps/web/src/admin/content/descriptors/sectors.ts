@@ -91,6 +91,30 @@ export const part: DescriptorPart = {
       unit: 'factor',
       hint: 'Multiplica el daño de sus Núcleos; cada sector de la lista debe ir por encima del anterior',
     },
+    // Beta 1.2 S2 (SIM 1.25.0): its Núcleos by the account level, stricter in the harder sectors.
+    'sectors[].coreAccount': {
+      label: 'Núcleo según el nivel de cuenta',
+      section: 'Dificultad',
+      hint: 'Cuánta vida y cuánto daño de más tienen sus Núcleos, también el profundo, según el nivel de cuenta de quien juega, contado desde el nivel de «Dificultad por nivel de cuenta» en Reglas; en grupo, la media de los que siguen. Cada sector debe ir igual o por encima del anterior. Vacío, usa la regla general: solo vida, sin daño de más',
+    },
+    'sectors[].coreAccount.hpPerLevel': {
+      label: 'Vida por nivel de cuenta',
+      unit: 'percent',
+      hint: 'Cuánta vida de más tiene el Núcleo por cada nivel de cuenta por encima del de la regla general',
+    },
+    'sectors[].coreAccount.hpMax': {
+      label: 'Vida de más como mucho',
+      hint: 'Lo más que puede sumar el nivel de cuenta a la vida del Núcleo, por alto que sea, en tanto por uno: 0,5 es la mitad más de vida',
+    },
+    'sectors[].coreAccount.damagePerLevel': {
+      label: 'Daño por nivel de cuenta',
+      unit: 'percent',
+      hint: 'Cuánto daño de más hace el Núcleo por cada nivel de cuenta por encima del de la regla general: el choque, los disparos, las explosiones y los rayos, no lo que invoca',
+    },
+    'sectors[].coreAccount.damageMax': {
+      label: 'Daño de más como mucho',
+      hint: 'Lo más que puede sumar el nivel de cuenta al daño del Núcleo, por alto que sea, en tanto por uno: 0,5 es la mitad más de daño',
+    },
     'sectors[].scaling': {
       label: 'Crecimiento de la dificultad',
       section: 'Dificultad',

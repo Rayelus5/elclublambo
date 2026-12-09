@@ -38,6 +38,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'mejora', text: 'En las partidas largas los enemigos sueltan menos monedas, y PERKINS te avisa cuando pasa' },
       { kind: 'mejora', text: 'El laboratorio pega mucho más fuerte: cada nivel de cada nodo se nota, también en el de la temporada' },
       { kind: 'mejora', text: 'Cada sector es claramente más duro que el anterior, y la Fisura de la Señal es el verdadero reto' },
+      { kind: 'mejora', text: 'Los Núcleos de los sectores más difíciles crecen más con tu nivel de cuenta, en vida y en daño' },
       { kind: 'mejora', text: 'Tus armas lucen nuevas: pozo gravitatorio, estela iónica, mortero de racimo y misiles con efectos propios, y tus explosiones ya no se confunden con las enemigas' },
       { kind: 'mejora', text: 'Todo tu arsenal estrena efectos, y los ataques enemigos se quedan sencillos para reconocerlos al momento' },
       { kind: 'arreglo', text: 'Arreglos en la caída del Núcleo y en el hielo de la Escarcha' },

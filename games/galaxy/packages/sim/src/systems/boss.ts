@@ -2,7 +2,7 @@ import type { BossDef, BossPattern, SectorDef } from '../content/types';
 import { angleTo, ANGLE_STEPS, cosA, degToSteps, sinA } from '../math/trig';
 import type { BossState, Sim } from '../types';
 import { ticks } from '../version';
-import { accountFactor, scaleAt, teamLevel } from './director';
+import { coreAccountDamage, coreAccountLife, scaleAt, teamLevel } from './director';
 import { angleDiff, fireFoeBullet, nearestProbe, probesCentre, spawnEnemy } from './enemies';
 import { hurtProbe, PROBE_RADIUS } from './probes';
 import { coopFactor } from './coop';
@@ -78,10 +78,26 @@ export function bossAway(sim: Sim, e: number): boolean {
 
 /**
  * Damage multiplier of the boss: its layer, the sector's Núcleo toughness (`coreDamage`, rising sector by sector), the
- * group and the season's anomaly (Nov plan B1: before, a Núcleo hit as hard in the hardest sector as in the first).
+ * group and the season's anomaly (Nov plan B1: before, a Núcleo hit as hard in the hardest sector as in the first), and
+ * `harm`, the players' account level in this sector (beta 1.2 S2, SIM 1.25.0; 1 without `coreAccount`, which leaves
+ * every product bit for bit as before). Every hurt a Núcleo deals goes through it: contact, bullets, blasts, beams and
+ * dashes. What it summons is fauna, scaled like fauna.
  */
-function layerDamage(sim: Sim, def: BossDef): number {
-  return (1 + def.scaling.damagePerLayer * (sim.layer - 1)) * sim.sector.coreDamage * coopFactor(sim, 'enemyDamage') * (sim.anomaly?.enemyDamage ?? 1);
+function layerDamage(sim: Sim, def: BossDef, harm: number): number {
+  return (1 + def.scaling.damagePerLayer * (sim.layer - 1)) * sim.sector.coreDamage * coopFactor(sim, 'enemyDamage') * (sim.anomaly?.enemyDamage ?? 1) * harm;
+}
+
+/** The damage multiplier of the Núcleo in play: its layer's, with the account factor it spawned with (`BossState.harm`). */
+function fightDamage(sim: Sim, def: BossDef): number {
+  return layerDamage(sim, def, sim.boss!.harm);
+}
+
+/**
+ * The damage multiplier a Núcleo `def` comes with now (× its own damage and each attack's): its layer's, with the
+ * players' account level in this sector read now. The one path for `spawnBoss` and the panel's calculator (beta 1.2 S2).
+ */
+export function coreSpawnDamage(sim: Sim, def: BossDef): number {
+  return layerDamage(sim, def, coreAccountDamage(sim));
 }
 
 /**
@@ -113,11 +129,12 @@ function coreLife(sim: Sim, def: BossDef): number {
 
 /**
  * The life a Núcleo `def` comes with now: its own (`coreLife`, which keeps the floor for the next one in
- * `clocks.coreHp`), then the players' account level (beta 1.2) outside that floor, the group and the anomaly. The one
- * path for `spawnBoss` and the panel's calculator (beta 1.2 E2), so both always agree.
+ * `clocks.coreHp`), then the players' account level (beta 1.2; S2: the sector's own `coreAccountLife`) outside that
+ * floor, the group and the anomaly. The one path for `spawnBoss` and the panel's calculator (beta 1.2 E2), so both
+ * always agree.
  */
 export function coreSpawnLife(sim: Sim, def: BossDef): number {
-  return coreLife(sim, def) * accountFactor(sim, 'core') * coopFactor(sim, 'bossHp') * (sim.anomaly?.enemyHp ?? 1);
+  return coreLife(sim, def) * coreAccountLife(sim) * coopFactor(sim, 'bossHp') * (sim.anomaly?.enemyHp ?? 1);
 }
 
 /**
@@ -170,6 +187,8 @@ export function spawnBoss(sim: Sim): void {
   const c = probesCentre(sim);
   const a = sim.rng.spawn.int(ANGLE_STEPS);
   const hp = coreSpawnLife(sim, def);
+  // Beta 1.2 S2: its damage by the account level, read now like its life and kept for the fight.
+  const harm = coreAccountDamage(sim);
   en.type[i] = sim.content.bosses.indexOf(def);
   en.boss[i] = 1;
   en.x[i] = c.x + cosA(a) * SPAWN_DISTANCE;
@@ -180,9 +199,9 @@ export function spawnBoss(sim: Sim): void {
   en.maxHp[i] = hp;
   en.radius[i] = def.radius;
   en.speed[i] = def.speed;
-  en.damage[i] = def.damage * layerDamage(sim, def);
+  en.damage[i] = def.damage * layerDamage(sim, def, harm);
   en.facing[i] = angleTo(c.x - en.x[i]!, c.y - en.y[i]!);
-  sim.boss = { index: i, def: def.id, phase: 0, t: ticks(def.phases[0]!.interval), cursor: 0, active: null, chain: false };
+  sim.boss = { index: i, def: def.id, phase: 0, t: ticks(def.phases[0]!.interval), cursor: 0, active: null, chain: false, harm };
   sim.events.push({ t: 'bossSpawn', boss: def.id, layer: sim.layer });
 }
 
@@ -196,7 +215,7 @@ function fire(sim: Sim, def: BossDef, p: BossPattern): void {
   const en = sim.enemies;
   const x = en.x[b.index]!;
   const y = en.y[b.index]!;
-  const dmg = layerDamage(sim, def);
+  const dmg = fightDamage(sim, def);
   const target = nearestProbe(sim, x, y);
   const aim = target ? angleTo(target.x - x, target.y - y) : en.facing[b.index]!;
   switch (p.kind) {
@@ -329,7 +348,7 @@ function dropRain(sim: Sim, def: BossDef, p: Extract<BossPattern, { kind: 'rain'
   // This tick's walk (systems/probes.ts `moveProbes` ran before the boss; `settle` set px, py at its start).
   const x = target.x + (target.x - target.px) * lead;
   const y = target.y + (target.y - target.py) * lead;
-  sim.blasts.push({ x, y, radius: p.radius, damage: p.damage * layerDamage(sim, def), at: sim.tick + lead, source: def.id });
+  sim.blasts.push({ x, y, radius: p.radius, damage: p.damage * fightDamage(sim, def), at: sim.tick + lead, source: def.id });
   sim.events.push({ t: 'telegraph', kind: 'rain', x, y, angle: 0, ticks: lead, radius: p.radius });
 }
 
@@ -366,7 +385,7 @@ function fireShadows(sim: Sim, def: BossDef, p: Extract<BossPattern, { kind: 'sh
   const b = sim.boss!;
   const cx = act.x!;
   const cy = act.y!;
-  const dmg = p.damage * layerDamage(sim, def);
+  const dmg = p.damage * fightDamage(sim, def);
   const spread = degToSteps(p.spread);
   const fan = (sx: number, sy: number, width: number) => {
     const dx = cx - sx;
@@ -417,7 +436,7 @@ function burnBeam(sim: Sim, def: BossDef, p: { length: number; width: number; da
     const along = Math.min(p.length, Math.max(0, dx * cx + dy * cy));
     const ox = dx - cx * along;
     const oy = dy - cy * along;
-    if (ox * ox + oy * oy <= r * r) hurtProbe(sim, probe, p.damage * layerDamage(sim, def), { by: 'core', source: def.id });
+    if (ox * ox + oy * oy <= r * r) hurtProbe(sim, probe, p.damage * fightDamage(sim, def), { by: 'core', source: def.id });
   }
 }
 
@@ -458,7 +477,7 @@ function runActive(sim: Sim, def: BossDef): boolean {
     const every = Math.max(1, ticks(p.every));
     const elapsed = ticks(p.duration) - act.t - 1;
     if (elapsed % every === 0) {
-      fireFoeBullet(sim, en.x[e]!, en.y[e]!, act.a, p.speed, p.damage * layerDamage(sim, def), coreShot(sim, def));
+      fireFoeBullet(sim, en.x[e]!, en.y[e]!, act.a, p.speed, p.damage * fightDamage(sim, def), coreShot(sim, def));
       act.a = (act.a + degToSteps(p.step)) % ANGLE_STEPS;
     }
     if (act.t <= 0) b.active = null;
@@ -474,7 +493,7 @@ function runActive(sim: Sim, def: BossDef): boolean {
     en.py[e] = en.y[e]!;
     b.active = null;
     sim.events.push({ t: 'blink', fx, fy, tx: en.x[e]!, ty: en.y[e]! });
-    const dmg = layerDamage(sim, def);
+    const dmg = fightDamage(sim, def);
     for (let k = 0; k < p.count; k++) fireFoeBullet(sim, en.x[e]!, en.y[e]!, act.a + Math.round((k * ANGLE_STEPS) / p.count), p.speed, p.damage * dmg, coreShot(sim, def));
     return true;
   }
@@ -490,7 +509,7 @@ function runActive(sim: Sim, def: BossDef): boolean {
       const r = PROBE_RADIUS + en.radius[e]!;
       const dx = probe.x - en.x[e]!;
       const dy = probe.y - en.y[e]!;
-      if (dx * dx + dy * dy <= r * r) hurtProbe(sim, probe, p.damage * layerDamage(sim, def), { by: 'core', source: def.id });
+      if (dx * dx + dy * dy <= r * r) hurtProbe(sim, probe, p.damage * fightDamage(sim, def), { by: 'core', source: def.id });
     }
     if (act.t <= 0) b.active = null;
     return true;
@@ -532,7 +551,7 @@ function runActive(sim: Sim, def: BossDef): boolean {
     b.active = null;
     const target = nearestProbe(sim, en.x[e]!, en.y[e]!);
     const aim = target ? angleTo(target.x - en.x[e]!, target.y - en.y[e]!) : en.facing[e]!;
-    const dmg = p.damage * layerDamage(sim, def);
+    const dmg = p.damage * fightDamage(sim, def);
     for (let k = 0; k < p.count; k++) fireFoeBullet(sim, en.x[e]!, en.y[e]!, aim + Math.round((k * ANGLE_STEPS) / p.count), p.speed, dmg, coreShot(sim, def));
     return true;
   }
@@ -557,7 +576,7 @@ function runActive(sim: Sim, def: BossDef): boolean {
     const half = degToSteps(p.gap) / 2;
     // They die at the centre, so the ring never opens out again on the far side.
     const life = Math.max(1, ticks(p.radius / p.speed));
-    const dmg = p.damage * layerDamage(sim, def);
+    const dmg = p.damage * fightDamage(sim, def);
     for (let k = 0; k < p.count; k++) {
       const a = act.a + Math.round(((k + 0.5) * ANGLE_STEPS) / p.count);
       if (Math.abs(angleDiff(act.a, a)) <= half) continue;

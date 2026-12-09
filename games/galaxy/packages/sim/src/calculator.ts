@@ -1,5 +1,5 @@
 import { createSim } from './sim';
-import { bossDef, bossIdAt, coreForms, coreSpawnLife } from './systems/boss';
+import { bossDef, bossIdAt, coreForms, coreSpawnDamage, coreSpawnLife } from './systems/boss';
 import { holdLife, scaleAt } from './systems/director';
 import { lootKeep } from './systems/loot-decay';
 import type { Content } from './content/types';
@@ -8,7 +8,8 @@ import { type CoopRules, DEFAULT_COOP_RULES, type Sim } from './types';
 // The panel's difficulty calculator (beta 1.2, E2; «Equilibrio»): how tough a sector's fauna and Núcleos are at a point
 // of a run. Nothing is computed here: a throwaway sim is built with the real constructor, set to that point as the run
 // would have it (its tick, layer, team level and truce), and read with the run's own functions (`scaleAt`, the Núcleo's
-// `coreSpawnLife`, `lootKeep`). A change in the director or in the content shows here with no change to this file.
+// `coreSpawnLife` and `coreSpawnDamage`, `lootKeep`). A change in the director or in the content shows here with no change
+// to this file.
 // Pure: it never touches the content it is given, and nothing it builds outlives the call.
 
 /** A point of a run to read: its minute, layer and team level, and who plays it. */
@@ -29,12 +30,17 @@ export interface DifficultyPoint {
   coop?: CoopRules;
 }
 
-/** One Núcleo form of the sector, with the life it would come with at that point. */
+/** One Núcleo form of the sector, with the life and the damage multiplier it would come with at that point. */
 export interface CoreAt {
   id: string;
   /** One of the deep Núcleo's forms. */
   deep: boolean;
   hp: number;
+  /**
+   * Its damage multiplier (beta 1.2 S2; × its contact damage and each attack's own): its layer, the sector, the group,
+   * the anomaly and, in a sector with `coreAccount`, the players' account level.
+   */
+  damage: number;
 }
 
 /** What the calculator reads at a point of a run in one sector. */
@@ -44,8 +50,10 @@ export interface Difficulty {
   damage: number;
   /** The Núcleo that comes at that layer (`bossIdAt`). */
   core: string;
-  /** Every form of the sector (`coreForms`), each with its life there. */
+  /** Every form of the sector (`coreForms`), each with its life and its damage multiplier there. */
   cores: CoreAt[];
+  /** The damage multiplier of the Núcleo that comes at that layer (`core`), as `cores` gives it. */
+  coreDamage: number;
   /** Share of their coins the enemies drop at that minute (0–1, `lootKeep`). */
   coinKeep: number;
 }
@@ -98,18 +106,28 @@ function coreLifeOn(sim: Sim, bossId: string): number {
   return coreSpawnLife(sim, def);
 }
 
+/** The damage multiplier `bossId` would come with on the sim's layer (beta 1.2 S2), through `spawnBoss`'s own path. */
+function coreDamageOn(sim: Sim, bossId: string): number {
+  const def = sim.content.bosses.find((b) => b.id === bossId);
+  if (!def) throw new RangeError('unknown_boss:' + bossId);
+  return coreSpawnDamage(sim, def);
+}
+
 /**
  * How tough sector `sectorId` is at a point of a run: the fauna's life and damage multipliers, every Núcleo form's life
- * and the coins the enemies keep dropping. Throws a RangeError for a sector or an anomaly the content does not have.
+ * and damage multiplier, and the coins the enemies keep dropping. Throws a RangeError for a sector or an anomaly the
+ * content does not have.
  */
 export function difficultyAt(content: Content, sectorId: string, at: DifficultyPoint): Difficulty {
   const sim = simAt(content, sectorId, at);
   const scale = scaleAt(sim);
+  const core = bossIdAt(sim.sector, sim.layer);
   return {
     hp: scale.hp,
     damage: scale.damage,
-    core: bossIdAt(sim.sector, sim.layer),
-    cores: coreForms(sim.sector).map((f) => ({ ...f, hp: coreLifeOn(sim, f.id) })),
+    core,
+    cores: coreForms(sim.sector).map((f) => ({ ...f, hp: coreLifeOn(sim, f.id), damage: coreDamageOn(sim, f.id) })),
+    coreDamage: coreDamageOn(sim, core),
     coinKeep: lootKeep(sim, 'coins'),
   };
 }
@@ -117,4 +135,9 @@ export function difficultyAt(content: Content, sectorId: string, at: DifficultyP
 /** The life the Núcleo `bossId` would come with at that point of a run in sector `sectorId` (as in `difficultyAt`). */
 export function coreLifeAt(content: Content, sectorId: string, at: DifficultyPoint, bossId: string): number {
   return coreLifeOn(simAt(content, sectorId, at), bossId);
+}
+
+/** The damage multiplier the Núcleo `bossId` would come with at that point of a run in sector `sectorId` (beta 1.2 S2). */
+export function coreDamageAt(content: Content, sectorId: string, at: DifficultyPoint, bossId: string): number {
+  return coreDamageOn(simAt(content, sectorId, at), bossId);
 }

@@ -569,6 +569,7 @@ export const copy = {
           cores: 'Núcleos',
           deep: 'Núcleo profundo',
           form: (n: number) => `Forma ${n}`,
+          coreDamage: 'Daño del Núcleo',
           coins: 'Monedas de la fauna',
         },
         times: (v: string) => `×${v}`,
@@ -579,6 +580,7 @@ export const copy = {
         broken: 'No se puede calcular con este contenido',
         notes: {
           what: 'La vida y el daño de la fauna multiplican los de cada enemigo; la de los Núcleos es la vida con la que salen. La marca de cada cifra compara con el sector de arriba',
+          core: 'El daño del Núcleo es el del que sale en esa capa y multiplica todos sus golpes: el choque, los disparos, las explosiones y los rayos. Lo que invoca pega como la fauna. En un sector con su propia regla de nivel de cuenta, también crece con él',
           group: 'Con dos o más jugadores cuentan las reglas de grupo publicadas y la media de sus niveles de cuenta',
           truce: 'Si el minuto cae en la tregua de vida o después, la cuenta supone que ya ibas por esa capa y con ese nivel cuando empezó',
           coins: 'Las monedas son las que sueltan los enemigos; el cofre del Núcleo y los eventos pagan enteras',

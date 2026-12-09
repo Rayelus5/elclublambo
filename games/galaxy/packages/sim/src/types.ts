@@ -286,6 +286,11 @@ export interface BossState {
   active: { kind: string; t: number; a: number; arc?: number; x?: number; y?: number } | null;
   /** Lote 1.1 (SIM 1.23.0): true from a combo's first attack until the one it chains into is fired (the HUD's chip). */
   chain: boolean;
+  /**
+   * Beta 1.2 S2 (SIM 1.25.0): its damage factor by the players' account level (`coreAccountDamage`), read when it spawned
+   * and kept for the whole fight, like its life. 1 in a sector without `coreAccount`.
+   */
+  harm: number;
 }
 
 /** A warned blast waiting to go off (systems/blasts.ts). */
