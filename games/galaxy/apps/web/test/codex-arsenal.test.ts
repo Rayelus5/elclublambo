@@ -249,6 +249,39 @@ test('la ficha de una sonda, su rasgo y su arma salen del contenido publicado', 
   expect(block(blind, 'skins')!.owned).toBeNull();
 });
 
+test('una sonda sin blindaje no enseña «Blindaje 0 %», igual que la regeneración', () => {
+  const live = structuredClone(DEFAULT_CONTENT);
+  live.probes.find((p) => p.id === 'lumen')!.armor = 0;
+  live.probes.find((p) => p.id === 'bastion')!.armor = 0.1;
+  const s = t.probes.stats;
+  const all = codexEntries(live);
+  expect(rows(byId(all, 'probe-lumen'))).not.toHaveProperty(s.armor);
+  expect(rows(byId(all, 'probe-lumen'))).not.toHaveProperty(s.regen);
+  expect(rows(byId(all, 'probe-bastion'))[s.armor]).toBe(t.pct(0.1));
+  // Its other numbers stay.
+  expect(rows(byId(all, 'probe-lumen'))[s.hp]).toBe(fmt(live.probes.find((p) => p.id === 'lumen')!.hp));
+});
+
+test('una sonda tuya se ve con la skin que lleva equipada, y su bloque de skins sigue empezando por su dibujo', () => {
+  const probes = [
+    card('lumen', { unlocked: true, skin: 'skin-lumen-aurora', skins: ['skin-lumen-aurora'] }),
+    card('comet', { unlocked: true, skin: null }),
+    // A skin the client has no drawing of (retired, or newer than this build): its own drawing.
+    card('spark', { unlocked: true, skin: 'skin-spark-futura', skins: ['skin-spark-futura'] }),
+    // Locked, it shows its silhouette: never a skin.
+    card('anchor', { unlocked: false, skin: 'skin-anchor-aurora', skins: ['skin-anchor-aurora'] }),
+  ];
+  const all = codexEntries(DEFAULT_CONTENT, { probes });
+  const lumen = byId(all, 'probe-lumen');
+  expect(lumen.art).toEqual({ kind: 'probe', sprite: 'skin-lumen-aurora' });
+  expect(block(lumen, 'skins')).toMatchObject({ base: 'probe-lumen' });
+  expect(byId(all, 'probe-comet').art).toEqual({ kind: 'probe', sprite: 'probe-comet' });
+  expect(byId(all, 'probe-spark').art).toEqual({ kind: 'probe', sprite: 'probe-spark' });
+  expect(byId(all, 'probe-anchor').art).toEqual({ kind: 'probe', sprite: 'probe-anchor' });
+  // Without the hangar, its own drawing.
+  expect(byId(codexEntries(), 'probe-lumen').art).toEqual({ kind: 'probe', sprite: 'probe-lumen' });
+});
+
 test('un rasgo que el Códice no conoce se enseña con un texto genérico y sus números', () => {
   const live = structuredClone(DEFAULT_CONTENT);
   (live.probes[0] as { quirk: unknown }).quirk = { kind: 'rasgo-nuevo', fuerza: 3 };

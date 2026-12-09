@@ -10,6 +10,7 @@ import { page } from 'vitest/browser';
 import { HANGAR_KEY } from '../../src/api/runs';
 import { CodexScreen } from '../../src/codex/CodexScreen';
 import { codexEntries } from '../../src/codex/entries';
+import { probeScale } from '../../src/codex/ui/probe-scale';
 import { resetPrefs } from '../../src/settings/prefs';
 import '../../src/styles/app.css';
 
@@ -49,12 +50,17 @@ const progress: CodexProgress = {
   ],
 };
 const cards = DEFAULT_CONTENT.sectors.map((s, i) => ({ id: s.id, pay: 1 + i * 0.25, condition: i === 0 ? null : { sector: DEFAULT_CONTENT.sectors[i - 1]!.id, stat: 'bossKills', value: 3 }, season: !!s.season }) as unknown as SectorCard);
-// The hangar's probes (C2): Lumen, Chispa and Cometa are yours (Cometa at level 5, with two skins); the rest on their way.
-const OWNED: Record<string, { level: number; skins: string[] }> = { lumen: { level: 9, skins: ['skin-lumen-aurora'] }, spark: { level: 2, skins: [] }, comet: { level: 5, skins: ['skin-comet-chatarra', 'skin-comet-navidad'] } };
+// The hangar's probes (C2): Lumen, Chispa and Cometa are yours (Cometa at level 5, with two skins, wearing Navidad);
+// the rest on their way.
+const OWNED: Record<string, { level: number; skins: string[]; skin?: string }> = {
+  lumen: { level: 9, skins: ['skin-lumen-aurora'] },
+  spark: { level: 2, skins: [] },
+  comet: { level: 5, skins: ['skin-comet-chatarra', 'skin-comet-navidad'], skin: 'skin-comet-navidad' },
+};
 const probeCards = DEFAULT_CONTENT.probes.map((p, i) => {
   const own = OWNED[p.id];
   const variants = DEFAULT_CONTENT.weapons.filter((w) => w.variant?.of === p.weapon).map((w) => ({ id: w.id, name: w.name, description: w.description, icon: w.icon, unlockAt: w.variant!.unlockAt, unlocked: !!own && own.level >= w.variant!.unlockAt, element: w.element ?? null }));
-  return { id: p.id, name: p.name, sprite: p.sprite, unlocked: !!own, level: own?.level ?? 1, maxLevel: 10, skins: own?.skins ?? [], skin: null, variants, condition: own ? null : { stat: (['runs', 'maxDepth', 'kills', 'bossKills', 'extractions'] as const)[i % 5], value: 10 * (i + 1) }, progress: 0.2 + (i % 4) * 0.2 } as unknown as ProbeCard;
+  return { id: p.id, name: p.name, sprite: p.sprite, unlocked: !!own, level: own?.level ?? 1, maxLevel: 10, skins: own?.skins ?? [], skin: own?.skin ?? null, variants, condition: own ? null : { stat: (['runs', 'maxDepth', 'kills', 'bossKills', 'extractions'] as const)[i % 5], value: 10 * (i + 1) }, progress: 0.2 + (i % 4) * 0.2 } as unknown as ProbeCard;
 });
 
 function mount(path: string) {
@@ -193,3 +199,48 @@ test('una sonda cerrada no enseña su nombre ni sus números, y una tuya sí', a
   expect(article.querySelectorAll('.cx-son-skin').length).toBeGreaterThan(2);
   expect(article.querySelectorAll('.cx-son-skin.cx-son-have')).toHaveLength(3);
 });
+
+/** The scales the probe images were drawn at: natural width over the drawing's 24 px (a silhouette's outline adds 2). */
+async function scales(imgs: HTMLImageElement[], locked: (img: HTMLImageElement) => boolean): Promise<number[]> {
+  await Promise.all(imgs.map((i) => i.decode().catch(() => {})));
+  return [...new Set(imgs.map((i) => i.naturalWidth / (locked(i) ? 26 : 24)))];
+}
+
+// Beta 1.2, P1: Chispa and Cometa, the smallest drawings, used to come out twice as big as the other probes.
+for (const [w, h] of [
+  [1280, 720],
+  [1600, 900],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`todas las sondas del Códice van a la misma escala a ${w}×${h}, y Cometa lleva su skin equipada`, async () => {
+    await page.viewport(w, h);
+    mount('/codice/sondas');
+    await wait(900);
+    const cards = [...document.querySelectorAll<HTMLImageElement>('.cx-main .cx-art img.cx-art-sprite')];
+    expect(cards).toHaveLength(DEFAULT_CONTENT.probes.length);
+    const grid = await scales(cards, (i) => !!i.closest('.cx-locked'));
+    expect(grid).toHaveLength(1);
+    expect(grid[0]).toBeGreaterThanOrEqual(2);
+    if (import.meta.env['VITE_CODEX_SHOTS']) await page.screenshot({ path: `__shots__/codex-p1-sondas-${w}.png` });
+    root?.unmount();
+    document.body.innerHTML = '';
+
+    mount('/codice/sondas/comet');
+    await wait(1400);
+    // The list beside the page, one scale for all; the skins block, one scale for the drawings and the silhouettes.
+    const rows = [...document.querySelectorAll<HTMLImageElement>('.cx-list .cx-art img.cx-art-sprite')];
+    expect(rows).toHaveLength(DEFAULT_CONTENT.probes.length);
+    expect(await scales(rows, (i) => !!i.closest('.cx-locked'))).toHaveLength(1);
+    const skins = [...document.querySelectorAll<HTMLImageElement>('.cx-son-skins img')];
+    expect(skins.length).toBeGreaterThan(3);
+    expect(await scales(skins, (i) => !i.closest('.cx-son-have'))).toEqual([probeScale(72, 72)]);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    if (import.meta.env['VITE_CODEX_SHOTS']) {
+      await page.screenshot({ path: `__shots__/codex-p1-sonda-${w}.png` });
+      document.querySelector<HTMLElement>('.cx-son-skins')!.scrollIntoView({ block: 'center' });
+      await wait(400);
+      await page.screenshot({ path: `__shots__/codex-p1-sonda-skins-${w}.png` });
+    }
+  }, 120_000);
+}

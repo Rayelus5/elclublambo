@@ -14,6 +14,7 @@ import type { CodexEntry } from '../model';
 import { hrefOf, useCodex } from './context';
 import { fitScale } from './draw';
 import { Block, FightList } from './parts';
+import { probeScale } from './probe-scale';
 
 // The Arsenal's and the Sondas' blocks (1.1, C2; approved demo D0; DESIGN_SYSTEM §8 septvicies): a weapon's level table,
 // a passive's steps, an evolution's recipe, the variants a probe's level opens, how to use it, a probe's quirk, its
@@ -219,7 +220,8 @@ function Skins({ block, entry }: { block: Extract<ArsenalBlock, { kind: 'skins' 
   const list = [...mine.filter((k) => owned.has(k.id)), ...mine.filter((k) => !owned.has(k.id))];
   const art = (id: string, have: boolean) => {
     if (!spriteDef(id)) return <span className="cx-son-skinart" aria-hidden="true" />;
-    const s = fitScale(id, 72, 72);
+    // One scale for the probe's own drawing and every skin, of every probe (1.2, P1).
+    const s = probeScale(72, 72);
     return <img className="cx-son-skinart" src={have ? spriteDataUrl(id, s) : spriteSilhouetteUrl(id, s)} alt="" draggable={false} />;
   };
   return (

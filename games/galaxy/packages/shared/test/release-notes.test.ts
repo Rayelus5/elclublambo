@@ -79,8 +79,9 @@ describe('las notas con fecha futura', () => {
     expect(notesOut(list, new Date('2026-12-06T12:00:00.000Z')).map((n) => n.id)).toEqual(['v1-0-x']);
   });
 
+  // Against today, not a fixed day: every 1.x written after that day would otherwise count as scheduled (1.2, P1).
   test('las del código con fecha futura nunca son de la beta', () => {
-    const ahead = RELEASE_NOTES.filter((n) => !noteOut(n, new Date('2026-12-08T12:00:00.000Z')));
+    const ahead = RELEASE_NOTES.filter((n) => !noteOut(n, new Date()));
     for (const n of ahead) expect(noteShelf(n).kind, n.id).toBe('month');
   });
 

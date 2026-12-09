@@ -96,9 +96,15 @@ export function probeNozzle(sprite: string): number {
   return PROBE_NOZZLE[sprite] ?? 8;
 }
 
-/** A drawing of the arena or a skin by id (undefined: none). */
+/**
+ * A drawing of the arena or a skin by id (undefined: none), also a skin's turned drawings (`skin-…@n`), turned on first
+ * use: the Códice's hero turns the skin a probe wears through its eight headings (1.2, P1).
+ */
 export function spriteDef(id: string): SpriteDef | undefined {
-  return SPRITES[id] ?? SKIN_ART[id];
+  const def = SPRITES[id] ?? SKIN_ART[id];
+  if (def) return def;
+  const at = id.lastIndexOf('@');
+  return at > 0 ? skinSprites([id.slice(0, at)])[id] : undefined;
 }
 
 /**
