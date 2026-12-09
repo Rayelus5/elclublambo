@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { getPrefs, subscribePrefs } from '../settings/prefs';
 import { pickFormat } from './bank';
 import { audioBus, getSettings, onSettings } from './mixer';
@@ -173,12 +173,28 @@ export function claimMusicScene(initial: MusicScene | null): MusicClaim {
   };
 }
 
-/** The music's context while this screen is mounted (lote 1.1: the shop, the station, the scanner, the lobby, the results). */
+/**
+ * The music's context while this screen is mounted (lote 1.1: the shop, the station, the scanner, the lobby, the
+ * results). Its claim is made once, when it mounts, and a change of context updates it in its place (beta 1.2: made
+ * anew, it went on top of a screen mounted inside it).
+ */
 export function useMusicScene(next: MusicScene): void {
   const key = JSON.stringify(next);
+  const live = useRef<{ key: string; claim: MusicClaim | null }>({ key, claim: null });
   useEffect(() => {
-    const claim = claimMusicScene(JSON.parse(key) as MusicScene);
-    return () => claim.release();
+    const box = live.current;
+    const claim = claimMusicScene(JSON.parse(box.key) as MusicScene);
+    box.claim = claim;
+    return () => {
+      claim.release();
+      box.claim = null;
+    };
+  }, []);
+  useEffect(() => {
+    const box = live.current;
+    if (box.key === key) return;
+    box.key = key;
+    box.claim?.set(JSON.parse(key) as MusicScene);
   }, [key]);
 }
 

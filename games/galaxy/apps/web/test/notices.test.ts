@@ -22,8 +22,8 @@ import { richPlain } from '../src/perkins/RichText';
 // PERKINS's channel in a run (lote 1.1, the owner's demo «perkins»): what happens in the run, said by him one card at a
 // time under the HUD. Alerts (ALERTA, BOTÍN, AVISO) and his radio share one queue: an alert cuts the radio and the radio
 // picks up after it, loot within 1.5 s joins one card, the radio never cuts an alert, the channel's clock stops while
-// the cards or the pause are open, and with the alerts off the radio still talks. Only my own pickups and my own Static
-// speak (in a group, the others' are theirs).
+// the cards or the pause are open, and with the alerts off the radio still talks. Only my own pickups speak (in a group,
+// the others' are theirs); the Static's warning is the HUD's pill alone.
 
 const t = copy.arena.notices;
 const boss = DEFAULT_CONTENT.bosses[0]!;
@@ -36,8 +36,6 @@ test('cada suceso de la partida tiene su aviso, en texto rico y con su canal', (
     { t: 'beaconOpen', x: 0, y: 0 } as SimEvent,
     { t: 'satellite', what: 'appear', x: 0, y: 0 },
     { t: 'pickup', probe: 0, kind: 'signal', value: 2 },
-    { t: 'static', probe: 0, what: 'warn' },
-    { t: 'static', probe: 0, what: 'start' },
   ];
   expect(noticesFor(events, 0, DEFAULT_CONTENT)).toEqual([
     { kind: 'info', text: t.layer(3) },
@@ -45,8 +43,6 @@ test('cada suceso de la partida tiene su aviso, en texto rico y con su canal', (
     { kind: 'info', text: t.beacon },
     { kind: 'info', text: t.satellite },
     { kind: 'loot', text: t.loot.signal.title, tail: t.loot.signal.tail, loot: { signal: 2 } },
-    { kind: 'danger', text: t.staticWarn },
-    { kind: 'danger', text: t.staticStart },
   ]);
   // Rich: the Núcleo's name is a keyword in its tone, and nothing of the markup is left in what is read.
   expect(parseRich(t.boss(boss.name)).some((p) => p.t === 'kw' && p.v === boss.name)).toBe(true);
@@ -61,11 +57,21 @@ test('un nombre del contenido nunca rompe el texto rico', () => {
   expect(parts.some((p) => p.t === 'kw' && p.v === 'El Raro uv res:coins:9')).toBe(true);
 });
 
-test('en grupo, solo mi señal y mi Estática', () => {
+test('en grupo, solo mi señal', () => {
   const events: SimEvent[] = [
     { t: 'pickup', probe: 1, kind: 'signal', value: 1 },
-    { t: 'static', probe: 1, what: 'warn' },
     { t: 'pickup', probe: 0, kind: 'coin', value: 1 },
+  ];
+  expect(noticesFor(events, 0, DEFAULT_CONTENT)).toEqual([]);
+});
+
+// Beta 1.2: the Static's warning was said twice, by the HUD's pill and by an alert on the channel. Only the pill says it
+// now (arena/hud/Hud.tsx), mine or a teammate's.
+test('la Estática no sale en el canal: la avisa solo la pastilla del HUD', () => {
+  const events: SimEvent[] = [
+    { t: 'static', probe: 0, what: 'warn' },
+    { t: 'static', probe: 0, what: 'start' },
+    { t: 'static', probe: 1, what: 'warn' },
   ];
   expect(noticesFor(events, 0, DEFAULT_CONTENT)).toEqual([]);
 });

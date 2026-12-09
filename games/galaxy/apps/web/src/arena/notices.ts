@@ -11,9 +11,10 @@ import { eventName } from './event-names';
 //   - his radio lines, 7 s while they type themselves out.
 // The queue ranks them: an alert cuts the radio and the radio picks up where it was after it; loot within 1.5 s joins one
 // card; the radio never cuts an alert. Its clock stops while the level-up cards or the pause are open. The run's
-// settings turn the alerts off (`runNotices`); the radio still talks. Only my own pickups and my own Static speak (in a
-// group, the others' are theirs). Pure: the screen drives it (arena/hud/Comms.tsx) and the screen reader's live region
-// reads the same moments (announce.ts).
+// settings turn the alerts off (`runNotices`); the radio still talks. Only my own pickups speak (in a group, the others'
+// are theirs). The Static's warning is not said here (beta 1.2: it was said twice): the HUD's pill says it alone
+// (hud/Hud.tsx). Pure: the screen drives it (arena/hud/Comms.tsx) and the screen reader's live region reads the same
+// moments (announce.ts).
 
 export type CommsKind = 'danger' | 'loot' | 'info' | 'radio';
 export type LootResource = 'coins' | 'dust' | 'components' | 'signal';
@@ -119,7 +120,7 @@ function lootOf(r: { coins?: number; dust?: number; components?: number }): Loot
   return out;
 }
 
-/** The alerts of a step. `me`: my probe (my pickups, my Static). `sector`: the run's, for the hazards' own names. */
+/** The alerts of a step. `me`: my probe (my pickups). `sector`: the run's, for the hazards' own names. */
 export function noticesFor(events: readonly SimEvent[], me: number, content: Content, sector = ''): CommsLine[] {
   const out: CommsLine[] = [];
   for (const e of events) {
@@ -128,8 +129,6 @@ export function noticesFor(events: readonly SimEvent[], me: number, content: Con
     else if (e.t === 'beaconOpen') out.push({ kind: 'info', text: t.beacon });
     else if (e.t === 'satellite' && e.what === 'appear') out.push({ kind: 'info', text: t.satellite });
     else if (e.t === 'pickup' && e.probe === me && e.kind === 'signal') out.push({ kind: 'loot', text: t.loot.signal.title, tail: t.loot.signal.tail, loot: { signal: e.value } });
-    else if (e.t === 'static' && e.probe === me && e.what === 'warn') out.push({ kind: 'danger', text: t.staticWarn });
-    else if (e.t === 'static' && e.probe === me && e.what === 'start') out.push({ kind: 'danger', text: t.staticStart });
     // In-run events (2026-11-16): one comes, what it dropped, or that it was lost. The group shares them.
     else if (e.t === 'worldEvent' && e.what === 'appear') {
       if (isLoot(e.kind)) out.push({ kind: 'info', text: t.event[e.kind] });
@@ -300,7 +299,7 @@ export function createComms(): Comms {
             continue;
           }
         } else {
-          // The same alert again within its time is dropped (the Static warns again only after a while).
+          // The same alert again within its time is dropped.
           if (line.text === lastText && clock - lastAt < ALERT_MS) continue;
           lastText = line.text;
           lastAt = clock;

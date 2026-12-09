@@ -26,6 +26,9 @@ class FakeMedia implements MediaLike {
   paused = true;
   preload = '';
   error: unknown = null;
+  /** What let go of its file: the attributes taken away and the reloads asked for. */
+  removed: string[] = [];
+  loads = 0;
   constructor(readonly src: string) {}
   play() {
     this.paused = false;
@@ -33,6 +36,12 @@ class FakeMedia implements MediaLike {
   }
   pause() {
     this.paused = true;
+  }
+  removeAttribute(name: string) {
+    this.removed.push(name);
+  }
+  load() {
+    this.loads++;
   }
 }
 
@@ -101,6 +110,46 @@ test('el menú suena en streaming desde su principio, y al acabar una pieza entr
   expect(media).toHaveLength(2);
   expect(media[1]!.src).not.toBe(first);
   expect(media[1]!.paused).toBe(false);
+});
+
+// Beta 1.2: a menu piece that has played out lets go of its file (its element kept it, buffered, for as long as the
+// page lived).
+test('una pieza del menú que acaba suelta su archivo', async () => {
+  const { run: tick, media } = setup();
+  await tick(0.2);
+  media[0]!.ended = true;
+  await tick(0.5);
+  expect(media[0]!.paused).toBe(true);
+  expect(media[0]!.removed).toContain('src');
+  expect(media[0]!.loads).toBe(1);
+  expect(media[1]!.removed).toEqual([]);
+});
+
+// Beta 1.2: a streamed piece that cannot start leaves nothing held for the piece that was loading before it.
+test('si el menú no puede sonar, lo que se estaba cargando no se queda retenido', async () => {
+  const ctx = fakeContext();
+  const engine = createOstEngine(ctx, ctx.createGain() as unknown as AudioNode, {
+    library: library(['menu/menu-1', ...SECTOR('hielo')]),
+    seed: 3,
+    // The sector never finishes loading; the menu's element cannot be made.
+    load: () => new Promise<AudioBuffer>(() => {}),
+    media: () => null,
+    fallback: () => ({ setScene: vi.fn(), start: vi.fn(), stop: vi.fn(), tick: vi.fn(), setLookahead: vi.fn() }),
+  });
+  engine.setScene(run({ biome: 'ice' }));
+  engine.start();
+  const tick = async (seconds: number) => {
+    for (let t = 0; t < seconds; t += 0.025) {
+      ctx.currentTime = Math.round((ctx.currentTime + 0.025) * 1e6) / 1e6;
+      engine.tick();
+      await Promise.resolve();
+    }
+  };
+  await tick(0.6);
+  expect(engine.state().loading).toBe(true);
+  engine.setScene({ kind: 'menu' });
+  await tick(0.6);
+  expect(engine.state().loading).toBe(false);
 });
 
 test('los bucles: todas sus capas arrancan a la vez, en bucle, y con sus puntos de bucle si los tiene', async () => {

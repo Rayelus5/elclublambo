@@ -10,11 +10,22 @@
 
 /** The screen: its size and the side bars of an ultrawide (the field is the part between them). */
 export type Field = { width: number; height: number; bars: number };
-/** Bands of the screen covered by the HUD, in pixels from each edge. */
-export type Insets = { top: number; right: number; bottom: number; left: number };
+/**
+ * A box hanging from the top edge at the top centre (beta 1.2: PERKINS's card and what hangs under it), in screen
+ * pixels: its sides and its foot. Only what falls under it makes room; the rest of the top edge keeps its band.
+ */
+export type Notch = { x0: number; x1: number; bottom: number };
+/** Bands of the screen covered by the HUD, in pixels from each edge, and the box at the top centre while there is one. */
+export type Insets = { top: number; right: number; bottom: number; left: number; notch?: Notch | null };
 export type EdgePoint = { x: number; y: number; angle: number; inside: boolean };
 
 export const NO_INSETS: Insets = Object.freeze({ top: 0, right: 0, bottom: 0, left: 0 });
+
+/** Whether (x, y) is under the top centre's box, `pad` around it (its foot lower than the top band). */
+function underNotch(insets: Insets, x: number, y: number, pad: number): boolean {
+  const n = insets.notch;
+  return !!n && n.bottom > insets.top && x > n.x0 - pad && x < n.x1 + pad && y < n.bottom + pad;
+}
 
 /** The HUD's bands as the cards and arrows at the edge see them: the first ones at once, then each change glides there. */
 export interface InsetsGlide {
@@ -43,10 +54,21 @@ export function createInsetsGlide(ms = 140): InsetsGlide {
       last = now;
       if (!cur) return want;
       const k = 1 - Math.exp(-dt / ms);
-      const next = { ...cur };
+      const next: Insets = { ...cur };
       for (const s of sides) {
         const v = cur[s] + (want[s] - cur[s]) * k;
         next[s] = Math.abs(want[s] - v) < 0.5 ? want[s] : v;
+      }
+      // The box at the top centre: its sides are where they are, its foot glides down from the top band when it comes
+      // and back up into it when it goes.
+      const wn = want.notch ?? null;
+      const cn = cur.notch ?? null;
+      if (wn || cn) {
+        const to = wn ?? { ...cn!, bottom: next.top };
+        const from = cn ? cn.bottom : cur.top;
+        const v = from + (to.bottom - from) * k;
+        const bottom = Math.abs(to.bottom - v) < 0.5 ? to.bottom : v;
+        next.notch = !wn && bottom === to.bottom ? null : { x0: to.x0, x1: to.x1, bottom };
       }
       cur = next;
       return cur;
@@ -66,20 +88,37 @@ export function freeBox(field: Field, pad: number, insets: Insets = NO_INSETS): 
 
 /** `dx`, `dy`: where the target is, in screen pixels from the field's centre. */
 export function edgePoint(field: Field, dx: number, dy: number, pad: number, insets: Insets = NO_INSETS): EdgePoint {
+  return edgeHit(field, dx, dy, pad, insets).point;
+}
+
+/** `edgePoint`, and whether it stopped under the top centre's box. */
+function edgeHit(field: Field, dx: number, dy: number, pad: number, insets: Insets): { point: EdgePoint; notch: boolean } {
   const cx = field.bars + (field.width - field.bars * 2) / 2;
   const cy = field.height / 2;
   const b = freeBox(field, pad, insets);
   const sx = cx + dx;
   const sy = cy + dy;
-  if (sx > b.x0 && sx < b.x1 && sy > b.y0 && sy < b.y1) return { x: sx, y: sy, angle: 0, inside: true };
+  if (sx > b.x0 && sx < b.x1 && sy > b.y0 && sy < b.y1 && !underNotch(insets, sx, sy, pad)) return { point: { x: sx, y: sy, angle: 0, inside: true }, notch: false };
   const angle = Math.atan2(dy, dx);
   const c = Math.cos(angle);
   const s = Math.sin(angle);
   // Along the ray from the centre, the first side of the box it crosses (the box need not be centred).
   const kx = c > 1e-9 ? (b.x1 - cx) / c : c < -1e-9 ? (b.x0 - cx) / c : Infinity;
   const ky = s > 1e-9 ? (b.y1 - cy) / s : s < -1e-9 ? (b.y0 - cy) / s : Infinity;
-  const k = Math.max(0, Math.min(kx, ky));
-  return { x: cx + c * k, y: cy + s * k, angle, inside: false };
+  let k = Math.max(0, Math.min(kx, ky));
+  // Going up, the foot of the box at the top centre comes first when the ray passes under it.
+  const n = insets.notch;
+  let hit = false;
+  if (n && s < -1e-9 && n.bottom > insets.top) {
+    const foot = n.bottom + pad;
+    const kn = (foot - cy) / s;
+    const x = cx + c * kn;
+    if (kn >= 0 && kn < k && x > n.x0 - pad && x < n.x1 + pad) {
+      k = kn;
+      hit = true;
+    }
+  }
+  return { point: { x: cx + c * k, y: cy + s * k, angle, inside: false }, notch: hit };
 }
 
 /**
@@ -135,12 +174,23 @@ export interface PinPlace {
 
 type Side = 'left' | 'right' | 'top' | 'bottom';
 
+type PinLayout = Record<keyof typeof PIN_LAYOUT, number>;
+
+/** `PIN_LAYOUT` for cards drawn `k` times their size: its room, margins and arrow in pixels grow with them. */
+function layoutAt(k: number): PinLayout {
+  if (k === 1) return PIN_LAYOUT;
+  const L = PIN_LAYOUT;
+  return { ...L, pad: L.pad * k, tip: L.tip * k, tail: L.tail * k, gap: L.gap * k, margin: L.margin * k, onScreen: L.onScreen * k, hysteresis: L.hysteresis * k, space: L.space * k };
+}
+
 /**
  * Lays out the world cards for one frame. `wasEdge` is each target's state last frame (hysteresis); a target it does
- * not know is judged by the plain `onScreen` rule. Pure: the same input, the same layout.
+ * not know is judged by the plain `onScreen` rule. `k`: how much bigger the cards and arrows are drawn (beta 1.2: a
+ * quarter at 2560 and up); the targets' sizes come in at that size, and the arrow's `scale` stays its own (its CSS
+ * multiplies it). Pure: the same input, the same layout.
  */
-export function pinLayout(field: Field, targets: readonly PinTarget[], wasEdge: ReadonlyMap<string, boolean>, insets: Insets = NO_INSETS): PinPlace[] {
-  const L = PIN_LAYOUT;
+export function pinLayout(field: Field, targets: readonly PinTarget[], wasEdge: ReadonlyMap<string, boolean>, insets: Insets = NO_INSETS, k = 1): PinPlace[] {
+  const L = layoutAt(k);
   const cx = field.bars + (field.width - field.bars * 2) / 2;
   const cy = field.height / 2;
   const room = freeBox(field, L.margin, insets);
@@ -148,8 +198,9 @@ export function pinLayout(field: Field, targets: readonly PinTarget[], wasEdge: 
   const edges: { p: PinPlace; w: number; h: number; side: Side }[] = [];
   for (const t of targets) {
     const was = wasEdge.get(t.key);
-    const b = freeBox(field, was === undefined ? L.onScreen : was ? L.onScreen + L.hysteresis : L.onScreen - L.hysteresis, insets);
-    const onScreen = t.sx > b.x0 && t.sx < b.x1 && t.sy > b.y0 && t.sy < b.y1;
+    const m = was === undefined ? L.onScreen : was ? L.onScreen + L.hysteresis : L.onScreen - L.hysteresis;
+    const b = freeBox(field, m, insets);
+    const onScreen = t.sx > b.x0 && t.sx < b.x1 && t.sy > b.y0 && t.sy < b.y1 && !underNotch(insets, t.sx, t.sy, m);
     if (onScreen) {
       out.push({ key: t.key, edge: false, x: t.sx, y: t.sy, ax: t.sx, ay: t.sy, angle: 0, scale: 1 });
       continue;
@@ -160,7 +211,8 @@ export function pinLayout(field: Field, targets: readonly PinTarget[], wasEdge: 
     const co = Math.cos(angle);
     const si = Math.sin(angle);
     // In the hysteresis band the target may be inside the arrow's line: the tip then sits on the target itself.
-    const at = edgePoint(field, dx, dy, L.pad, insets);
+    const hit = edgeHit(field, dx, dy, L.pad, insets);
+    const at = hit.point;
     const near = Math.min(1, Math.max(0, (L.far - t.dist) / (L.far - L.near)));
     const scale = 1 + L.grow * near;
     // The card's half-extent along the arrow's line, so its border (not its centre) keeps the distance.
@@ -177,8 +229,18 @@ export function pinLayout(field: Field, targets: readonly PinTarget[], wasEdge: 
       scale,
     };
     out.push(p);
-    edges.push({ p, w: t.w, h: t.h, side: sideOf(at.x, at.y, freeBox(field, L.pad, insets)) });
+    edges.push({ p, w: t.w, h: t.h, side: hit.notch ? 'top' : sideOf(at.x, at.y, freeBox(field, L.pad, insets)) });
   }
+  // A card under the box at the top centre goes below it; the others stay where they are.
+  const clearNotch = () => {
+    const n = insets.notch;
+    if (!n || n.bottom <= insets.top) return;
+    for (const e of edges) {
+      const under = e.p.x + e.w / 2 > n.x0 - L.margin && e.p.x - e.w / 2 < n.x1 + L.margin && e.p.y - e.h / 2 < n.bottom + L.margin;
+      if (under) e.p.y = Math.min(n.bottom + L.margin + e.h / 2, room.y1 - e.h / 2);
+    }
+  };
+  clearNotch();
   if (edges.length > 1) {
     // Along each side, cards that would touch are spread apart (the group centred where they wanted to be).
     for (const side of ['left', 'right', 'top', 'bottom'] as const) {
@@ -216,6 +278,7 @@ export function pinLayout(field: Field, targets: readonly PinTarget[], wasEdge: 
       }
       if (!moved) break;
     }
+    clearNotch();
   }
   return out;
 }

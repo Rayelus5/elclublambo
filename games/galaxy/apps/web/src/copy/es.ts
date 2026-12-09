@@ -6112,8 +6112,6 @@ export const copy = {
       boss: (name: string) => `¡[[${name}|nova]] ha despertado!`,
       beacon: 'La [[baliza de extracción|terminal]] está abierta: llega antes de que cierre',
       satellite: 'Hay un [[satélite|sky]] cerca: rómpelo y llévate una señal del escáner profundo',
-      staticWarn: 'La [[Estática|nova]] se acerca: [[muévete]]',
-      staticStart: 'La [[Estática|nova]] te alcanza: no te curas hasta que te [[muevas]]',
       // In-run events (2026-11-16).
       event: {
         wreck: 'Hay una [[nave abandonada|solar]] cerca: quédate dentro para saquearla',
@@ -6295,6 +6293,8 @@ export const copy = {
       stayInside: 'Quédate dentro',
       act: {
         beacon: 'Llega a ella',
+        // Beta 1.2: a Núcleo falling off screen (its card says where it bursts with its loot).
+        fall: 'Recoge su botín',
         satellite: 'Rómpelo',
         wreck: 'Saquéala',
         capsule: 'Tócala',
