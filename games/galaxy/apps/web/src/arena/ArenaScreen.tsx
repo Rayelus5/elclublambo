@@ -43,6 +43,7 @@ import { measureHud } from '../coop/hud-insets';
 import { Hud } from './hud/Hud';
 import { LevelUp } from './hud/LevelUp';
 import { PauseMenu } from './hud/PauseMenu';
+import { pauseFocus } from '../guide/pause';
 import { DASH_BUTTONS, dashWaits, emptyInput, mouseCode, pointerAngle, readInput } from './input';
 import { actionOf, isAction, keyLabels } from '../settings/keybinds';
 import { createLoop, type Loop } from './loop';
@@ -747,6 +748,7 @@ export function ArenaScreen({
       )}
       {paused && !over && !ending && !debugOpen && !asking && (
         <PauseMenu
+          guide={pauseFocus(hud)}
           onDebug={debug ? () => setDebugOpen(true) : undefined}
           manualAim={manualAim}
           onManualAim={(on) => {

@@ -3542,6 +3542,12 @@
   .pk-hand { display: grid; place-items: center; inline-size: 26px; block-size: 26px; border-radius: 50%; background: rgb(255 201 74 / .18); animation: pk-tap 1.2s ease-in-out infinite; }
   .pk-hand .ico { font-size: 16px; }
   @keyframes pk-tap { 40% { scale: .82; } 60% { scale: 1.1; } }
+  /* «Más en la Guía» under a screen's tip (beta 1.2, G2). */
+  .pk-more { display: flex; align-items: center; gap: 8px; align-self: flex-start; min-block-size: 34px; padding: 0 12px 0 10px; border-radius: 99px; background: rgb(191 227 255 / .1); box-shadow: inset 0 0 0 2px rgb(191 227 255 / .25); color: var(--color-ice); font-size: 14px; font-weight: 700; text-decoration: none; }
+  .pk-more:hover { background: rgb(191 227 255 / .18); }
+  .pk-more .ico { font-size: 16px; }
+  .pk-more:focus-visible { outline: 3px solid var(--color-ice); outline-offset: 2px; }
+  .tour-skip-guide { color: var(--color-ice); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
   .pk-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-block-start: 2px; }
   .pk-actions .lip.pill.small { height: 38px; padding: 0 14px 0 16px; font-size: 14px; font-weight: 700; }
   .pk-actions .pk-next .ico { font-size: 18px; }

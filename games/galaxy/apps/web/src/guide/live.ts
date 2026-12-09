@@ -1,4 +1,4 @@
-import type { BannerView, DailyView, GuideFacts, GuideSectorCondition, SectorCard } from '@galaxy/shared';
+import type { BannerView, BoostsView, DailyView, GuideFacts, GuideSectorCondition, ProbeCard, SectorCard } from '@galaxy/shared';
 import type { BiomeId, Content, SectorDef } from '@galaxy/sim';
 import { copy, fmt } from '../copy/es';
 
@@ -33,6 +33,10 @@ export interface GuideLive {
   wallet: Record<string, number> | null;
   /** Today's play for the day's yield (null until the hangar answers). */
   daily: DailyView | null;
+  /** The account's probes as the hangar tells them (G2: which are its own; null until it answers). */
+  probes: ProbeCard[] | null;
+  /** The multipliers on now (G2; null until they arrive). */
+  boosts: BoostsView['boosts'] | null;
 }
 
 /** The tone each biome is drawn in. */
@@ -82,6 +86,8 @@ export const times = (k: number) => `×${fmt(round(k))}`;
 export const secs = (s: number) => `${fmt(round(s, 1))}${NB}s`;
 /** Minutes: «5 min». */
 export const mins = (m: number) => `${fmt(round(m, 1))}${NB}min`;
+/** Hours: «8 h». */
+export const hrs = (h: number) => `${fmt(round(h, 1))}${NB}h`;
 /** A plain number. */
 export const num = (n: number) => fmt(round(n));
 

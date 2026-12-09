@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { PALETTES } from '../a11y/color-vision';
 import { useArtScale } from '../codex/ui/Art';
@@ -206,17 +206,40 @@ export function PerkinsTip({ text }: { text: string }) {
   );
 }
 
+/**
+ * The pause's reader (G2): there a Guide address opens in the reader itself (the run's route never changes), and a link
+ * to the rest of the game is left out. Null on the Guide's own page.
+ */
+export const ReaderNav = createContext<((href: string) => void) | null>(null);
+
+/** A link of the Guide: a route on its page; in the pause's reader, a Guide address opens there and any other is left out. */
+export function GuideLink({ to, className, children }: { to: string; className: string; children: ReactNode }) {
+  const nav = useContext(ReaderNav);
+  if (!nav)
+    return (
+      <Link className={className} to={to}>
+        {children}
+      </Link>
+    );
+  if (to !== '/guia' && !to.startsWith('/guia/')) return null;
+  return (
+    <button type="button" className={className} onClick={() => nav(to)}>
+      {children}
+    </button>
+  );
+}
+
 /** «Ver en el Códice»: rows that open its pages. */
 export function CodexLinks({ links }: { links: CodexLink[] }) {
   return (
     <ul className="gd-where">
       {links.map((l) => (
         <li key={l.to + l.name}>
-          <Link className="gd-link" to={l.to}>
+          <GuideLink className="gd-link" to={l.to}>
             <b>{l.name}</b>
             <span>{l.where}</span>
             <Icon name="next" />
-          </Link>
+          </GuideLink>
         </li>
       ))}
     </ul>

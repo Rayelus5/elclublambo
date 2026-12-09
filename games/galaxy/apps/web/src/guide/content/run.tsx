@@ -1,5 +1,4 @@
 import type { WeaponDef } from '@galaxy/sim';
-import { Link } from 'react-router';
 import { spriteDataUrl } from '../../arena/sprites';
 import { copy } from '../../copy/es';
 import { useKeybinds } from '../../settings/keybinds';
@@ -10,7 +9,7 @@ import type { ChapterBody } from '../model';
 import { CHAPTER_ART } from '../paint/art';
 import { paintGenericHero } from '../paint/heroes';
 import { GuideText } from '../text';
-import { GuideCanvas } from '../ui';
+import { GuideCanvas, GuideLink } from '../ui';
 import { codexRecord, codexSection } from './links';
 
 // Chapter 2, «La incursión» (beta 1.2, G1): moving while the probe shoots, levelling up (with the player's own keys
@@ -79,6 +78,7 @@ export function buildRun(live: GuideLive): ChapterBody {
         ),
       },
       { slug: 'capas', title: t.layers.title, icon: 'list', place: 'main', find: [t.layers.lead(len)], render: () => <p className="gd-lead"><GuideText text={t.layers.lead(len)} /></p> },
+      { slug: 'la-pausa', title: t.pause.title, icon: 'pause', place: 'main', isNew: true, find: [t.pause.lead], render: () => <p className="gd-lead"><GuideText text={t.pause.lead} /></p> },
       {
         slug: 'al-terminar',
         title: t.end.title,
@@ -90,11 +90,11 @@ export function buildRun(live: GuideLive): ChapterBody {
             <p className="gd-text">
               <GuideText text={t.end.lead} />
             </p>
-            <Link className="gd-link" to="/guia/botin">
+            <GuideLink className="gd-link" to="/guia/botin">
               <b>{t.end.link}</b>
               <span />
               <Icon name="next" />
-            </Link>
+            </GuideLink>
           </>
         ),
       },

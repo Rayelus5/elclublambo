@@ -1,11 +1,12 @@
-import { type GuideFacts, guideFactsSchema } from '@galaxy/shared';
+import { defaultGuideConfigs, type GuideFacts, guideFacts, guideFactsSchema } from '@galaxy/shared';
 import { type Content, DEFAULT_CONTENT } from '@galaxy/sim';
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { copy } from '../src/copy/es';
 import { GuideScreen } from '../src/guide/GuideScreen';
-import { pct, times } from '../src/guide/live';
+import { dayOf } from '../src/guide/content/season';
+import { hrs, mins, num, pct, secs, times } from '../src/guide/live';
 import { resetReadCache } from '../src/guide/read';
 import { jsonResponse, LocationProbe, locationOf, mockApi, renderAt } from './render';
 
@@ -22,8 +23,11 @@ const screenAt = (
 );
 const routes = { '/guia': screenAt, '/guia/:capitulo': screenAt, '/guia/:capitulo/:seccion': screenAt };
 
+/** The facts the server builds from the defaults (mid-season), with the numbers the G1 tests read retuned. */
+const BASE = guideFacts(defaultGuideConfigs(DEFAULT_CONTENT), new Date('2026-11-20T12:00:00.000Z'));
 const FACTS: GuideFacts = {
-  account: { xp: { perMinute: 10, perLayer: 30, perCore: 50, extraction: 40, capPerMinute: 30 }, minRunSeconds: 60, levels: Array.from({ length: 29 }, (_, i) => 100 * (i + 1)), maxLevel: 30 },
+  ...BASE,
+  account: { ...BASE.account, xp: { perMinute: 10, perLayer: 30, perCore: 50, extraction: 40, capPerMinute: 30 }, minRunSeconds: 60, levels: Array.from({ length: 29 }, (_, i) => 100 * (i + 1)), maxLevel: 30 },
   runs: {
     deathShare: 0.5,
     depth: { table: [1, 1.25, 1.5, 1.8, 2.1], step: 0.3 },
@@ -32,9 +36,9 @@ const FACTS: GuideFacts = {
     material: { perLayer: 2, perBoss: 5, perHundredKills: 1 },
     signalChancePerBoss: 0.2,
   },
-  coop: { maxPlayers: 4, minLevel: 3, reviveSeconds: 4, downSeconds: 20, reviveHp: 0.3, loot: [1, 0.9, 0.85, 0.8], points: [1, 1, 1, 1], enemyHp: [1, 1.6, 2.2, 2.8] },
-  market: { commission: 0.1, minLevel: 8, minAccountDays: 3 },
-  social: { chatMinLevel: 2, clanMinLevel: 5, maxFriends: 100 },
+  coop: { ...BASE.coop, maxPlayers: 4, minLevel: 3, reviveSeconds: 4, downSeconds: 20, reviveHp: 0.3, loot: [1, 0.9, 0.85, 0.8], points: [1, 1, 1, 1], enemyHp: [1, 1.6, 2.2, 2.8] },
+  market: { ...BASE.market, commission: 0.1, minLevel: 8, minAccountDays: 3 },
+  social: { ...BASE.social, chatMinLevel: 2, clanMinLevel: 5, maxFriends: 100 },
   redshift: { minLevel: 30, maxRank: 10, labLevels: [1, 2, 3], bonus: { xp: 0.02, luck: 0.01 } },
   scanner: { tiers: [0.6, 0.25, 0.1, 0.04, 0.01], mythic: 0.001, pity: { base: 0.01, softStart: 60, softStep: 0.06, hard: 80 }, featuredHard: 120, costs: { coins: 100, signals: 1 }, fusion: { count: 5, dust: [10, 30, 90, 270] } },
   sectors: [
@@ -52,13 +56,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function open(path: string, { facts = FACTS, content, state }: { facts?: GuideFacts; content?: Content; state?: unknown } = {}) {
+function open(path: string, { facts = FACTS, content, state, boosts = { boosts: [], anomaly: null } }: { facts?: GuideFacts; content?: Content; state?: unknown; boosts?: unknown } = {}) {
   mockApi({
     'GET /galaxy/api/guide': () => jsonResponse(200, guideFactsSchema.parse(facts)),
     'GET /galaxy/api/content': () => (content ? jsonResponse(200, { version: 9, content }) : jsonResponse(404, { error: 'none' })),
     'GET /galaxy/api/hangar': () => jsonResponse(500, { error: 'x' }),
     'GET /galaxy/api/gacha': () => jsonResponse(500, { error: 'x' }),
-    'GET /galaxy/api/boosts': () => jsonResponse(200, { anomaly: null }),
+    'GET /galaxy/api/boosts': () => jsonResponse(200, boosts),
   });
   return renderAt(path, routes, state);
 }
@@ -71,17 +75,17 @@ test('la portada enseña a PERKINS, los catorce capítulos y lo nuevo de la 1.2'
   open('/guia');
   expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument();
   expect(await screen.findByText(t.hello)).toBeInTheDocument();
-  // Seven chapters open (links) and seven say «Pronto».
+  // All fourteen chapters open: no «Pronto» left.
   const all = screen.getByRole('region', { name: t.all });
-  expect(within(all).getAllByRole('link')).toHaveLength(7);
-  const soon = within(all).getAllByRole('button');
-  expect(soon).toHaveLength(7);
-  for (const b of soon) expect(b).toHaveAttribute('aria-disabled', 'true');
+  expect(within(all).getAllByRole('link')).toHaveLength(14);
+  expect(within(all).queryAllByRole('button')).toHaveLength(0);
   expect(within(all).getByRole('link', { name: /Botín y pago/ })).toHaveAttribute('href', '/guia/botin');
-  // «Lo nuevo»: straight to the sections.
+  expect(within(all).getByRole('link', { name: /Tu cuenta/ })).toHaveAttribute('href', '/guia/tu-cuenta');
+  // «Lo nuevo»: straight to the sections, the Guide in the pause too.
   expect(screen.getByRole('link', { name: new RegExp(t.whatsNew.long.title) })).toHaveAttribute('href', '/guia/botin/incursiones-largas');
   expect(screen.getByRole('link', { name: new RegExp(t.whatsNew.level.title) })).toHaveAttribute('href', '/guia/sectores/nivel-de-cuenta');
-  expect(screen.getByText(t.count(0, 7))).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: new RegExp(t.whatsNew.pause.title) })).toHaveAttribute('href', '/guia/incursion/la-pausa');
+  expect(screen.getByText(t.count(0, 14))).toBeInTheDocument();
 });
 
 test('los números salen del juego en directo: si cambian los datos o el contenido, cambia la Guía', async () => {
@@ -127,11 +131,7 @@ test('un capítulo dice adónde vuelve: al inicio, al capítulo desde una secci�
   expect(await screen.findByRole('link', { name: t.backResults })).toHaveAttribute('href', '/guia?q=monedas');
 });
 
-test('un capítulo que aún no está, o una dirección que no existe, vuelve a la Guía o al capítulo', async () => {
-  const soon = open('/guia/reliquias');
-  await vi.waitFor(() => expect(where().pathname).toBe('/guia'));
-  soon.unmount();
-  vi.unstubAllGlobals();
+test('una dirección que no existe vuelve a la Guía o al capítulo', async () => {
   const unknown = open('/guia/nada');
   await vi.waitFor(() => expect(where().pathname).toBe('/guia'));
   unknown.unmount();
@@ -158,7 +158,7 @@ test('abrir un capítulo lo marca como leído', async () => {
   view.unmount();
   vi.unstubAllGlobals();
   open('/guia');
-  expect(await screen.findByText(t.count(1, 7))).toBeInTheDocument();
+  expect(await screen.findByText(t.count(1, 14))).toBeInTheDocument();
   expect(within(screen.getByRole('link', { name: /Escáner/ })).getByRole('img', { name: t.read })).toBeInTheDocument();
 });
 
@@ -181,4 +181,101 @@ test('las flechas pasan de capítulo y Esc vuelve al inicio de la Guía', async 
 test('primeros pasos enseña las teclas de cada uno y lleva a Controles', async () => {
   open('/guia/primeros-pasos');
   expect(await screen.findByRole('link', { name: t.ch.start.controls.change })).toHaveAttribute('href', '/ajustes?seccion=incursion#controles');
+});
+
+// Chapters 8 to 14 (G2): each one is written from the facts and the content it is given, so a retuned number in the
+// panel is a different number in the Guide.
+
+const h = copy.hangar;
+/** A heading of a section, its title first. */
+const section = (title: string) => screen.findByRole('heading', { level: 3, name: new RegExp(`^${title}`) });
+const chip = (v: string) => screen.findAllByText(sp(v));
+
+test('Reliquias: niveles, ranuras y el eco salen de los datos y del contenido', async () => {
+  const content = structuredClone(DEFAULT_CONTENT);
+  content.relics.families.echo.share = 0.41;
+  open('/guia/reliquias', { content, facts: { ...FACTS, relics: { ...FACTS.relics, levels: [11, 22, 3333], refund: 0.33, slots: { start: 2, next: [{ stat: 'runs', value: 7, dust: 777 }] } } } });
+  expect(await screen.findByRole('heading', { level: 2, name: t.chapters['relics']!.title })).toBeInTheDocument();
+  expect(await chip(pct(0.41))).not.toHaveLength(0);
+  expect(await chip(pct(0.33))).not.toHaveLength(0);
+  const slots = (await section(t.ch.relics.slots.title)).closest('section')!;
+  expect(within(slots).getByText(h.unlock.runs(7))).toBeInTheDocument();
+  expect(within(slots).getByText('777')).toBeInTheDocument();
+  expect(within(slots).getByText(t.ch.relics.slots.slot(3))).toBeInTheDocument();
+  const levels = (await section(t.ch.relics.levels.title)).closest('section')!;
+  expect(within(levels).getByText(num(3333))).toBeInTheDocument();
+  expect(within(levels).getByText(t.ch.relics.levels.to(4))).toBeInTheDocument();
+  // Every set of the content, by name.
+  for (const set of content.relics.sets) expect(screen.getByText(set.name)).toBeInTheDocument();
+});
+
+test('Estación: la Refinería y el Laboratorio, nodo a nodo, y el árbol de temporada cuando no hay', async () => {
+  const node = { ...FACTS.lab.nodes[0]!, branch: 'probe' as const, name: 'Nodo de prueba', max: 9, growth: 1.5, cost: { dust: 123, components: 4 } };
+  open('/guia/estacion/laboratorio', { facts: { ...FACTS, station: { ...FACTS.station, refinery: [{ ...FACTS.station.refinery[0]!, rate: 37 }, ...FACTS.station.refinery.slice(1)] }, lab: { nodes: [node], season: [] } } });
+  // The deep link opens the chapter on its section, and says where «Volver» goes.
+  expect(await section(t.ch.station.lab.title)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: t.backTo(t.chapters['station']!.title) })).toHaveAttribute('href', '/guia/estacion');
+  expect(screen.getByText('Nodo de prueba')).toBeInTheDocument();
+  expect(screen.getByText(t.ch.station.lab.levels(9))).toBeInTheDocument();
+  expect(await chip(times(1.5))).not.toHaveLength(0);
+  expect((await chip('37')).length).toBeGreaterThan(1);
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${t.ch.station.lab.season}`) }));
+  expect(screen.getByText(t.ch.station.lab.seasonNone)).toBeInTheDocument();
+  expect(screen.queryByText('Nodo de prueba')).toBeNull();
+});
+
+test('Sondas: cómo se gana cada una y lo que cuesta cada nivel', async () => {
+  const first = FACTS.probes.unlocks[0]!;
+  const levels = FACTS.probes.levels.map((l, i) => (i === 0 ? { components: 9, coins: 54_321 } : l));
+  open('/guia/sondas', { facts: { ...FACTS, probes: { ...FACTS.probes, unlocks: [{ ...first, value: 13 }, ...FACTS.probes.unlocks.slice(1)], levels } } });
+  expect(await screen.findByRole('heading', { level: 2, name: t.chapters['probes']!.title })).toBeInTheDocument();
+  for (const p of DEFAULT_CONTENT.probes) expect(screen.getAllByText(p.name).length).toBeGreaterThan(0);
+  expect(screen.getByText(h.unlock[first.stat](13))).toBeInTheDocument();
+  const starter = FACTS.probes.starter;
+  expect(screen.getAllByText(t.ch.probes.all.starter(h.unlock[starter.stat](starter.value))).length).toBe(3);
+  expect(screen.getByText(num(54_321))).toBeInTheDocument();
+});
+
+test('En grupo: la vida por número de sondas, levantarse y dejar incursiones salen de la configuración', async () => {
+  open('/guia/en-grupo', { facts: { ...FACTS, coop: { ...FACTS.coop, pickSeconds: 13, enemyHp: [1, 1.7, 2.4, 3.1], abandon: { limit: 3, windowMinutes: 30, waitMinutes: 15 } } } });
+  expect(await screen.findByRole('heading', { level: 2, name: t.chapters['group']!.title })).toBeInTheDocument();
+  const table = screen.getByRole('table', { name: t.ch.group.size.title });
+  expect(within(table).getAllByRole('columnheader')).toHaveLength(FACTS.coop.maxPlayers + 1);
+  expect(within(table).getByText(times(3.1))).toBeInTheDocument();
+  expect(await chip(secs(13))).not.toHaveLength(0);
+  expect(await chip(mins(15))).not.toHaveLength(0);
+  expect(screen.getByRole('link', { name: new RegExp(t.ch.group.level.more) })).toHaveAttribute('href', '/guia/sectores/nivel-de-cuenta');
+});
+
+test('Temporada: los puntos, la temporada abierta, los eventos de ahora, los multiplicadores y la anomalía', async () => {
+  const season = { ...FACTS.season, name: 'Temporada de prueba', open: true, endsAt: '2026-12-13T00:00:00.000Z', points: { ...FACTS.season.points, layer: 77 } };
+  const events = { ...FACTS.events, live: [{ name: 'Fiesta de prueba', endsAt: '2026-11-25T00:00:00.000Z', goals: 3, clanGoals: 1 }] };
+  const boosts = { boosts: [{ id: 'doble', name: 'Doble polvo', currency: 'dust', factor: 2, endsAt: '2026-11-22T00:00:00.000Z' }], anomaly: { id: 'frost', name: 'Escarcha', description: 'Algunos enemigos dejan hielo' } };
+  open('/guia/temporada', { facts: { ...FACTS, season, events }, boosts });
+  expect(await screen.findByRole('heading', { level: 2, name: t.chapters['season']!.title })).toBeInTheDocument();
+  expect(await chip('77')).not.toHaveLength(0);
+  expect(screen.getByText(t.ch.season.points.open('Temporada de prueba', dayOf(season.endsAt)))).toBeInTheDocument();
+  expect(screen.getByText('Fiesta de prueba')).toBeInTheDocument();
+  expect(await screen.findByText('Escarcha')).toBeInTheDocument();
+  expect(screen.getByText(/Doble polvo/)).toBeInTheDocument();
+  for (const m of ['points', 'kills'] as const) expect(screen.getByText(copy.tournaments.metric[m])).toBeInTheDocument();
+});
+
+test('Social: la comisión del mercado, sus ofertas y los clanes salen de la configuración', async () => {
+  open('/guia/social', { facts: { ...FACTS, market: { ...FACTS.market, commission: 0.07, offerHours: 36 }, social: { ...FACTS.social, clanMaxMembers: 42 } } });
+  expect(await screen.findByRole('heading', { level: 2, name: t.chapters['social']!.title })).toBeInTheDocument();
+  expect(await chip(pct(0.07))).not.toHaveLength(0);
+  expect(await chip(hrs(36))).not.toHaveLength(0);
+  expect(await chip('42')).not.toHaveLength(0);
+});
+
+test('Tu cuenta: misiones, logros y lo que abre cada nivel, en orden', async () => {
+  open('/guia/tu-cuenta', { facts: { ...FACTS, account: { ...FACTS.account, missions: { daily: 5, weekly: 4, season: 9 }, achievements: 61 } } });
+  expect(await screen.findByRole('heading', { level: 2, name: t.chapters['account']!.title })).toBeInTheDocument();
+  expect(await chip('61')).not.toHaveLength(0);
+  expect(await chip('9')).not.toHaveLength(0);
+  const unlocks = (await section(t.ch.account.unlocks.title)).closest('section')!;
+  const u = t.ch.account.unlocks;
+  // chat 2, groups 3, clans 5, market 8, redshift 30.
+  expect(within(unlocks).getAllByRole('listitem').map((li) => li.querySelector('b')!.textContent)).toEqual([u.chat, u.coop, u.clan, u.market, u.redshift]);
 });
