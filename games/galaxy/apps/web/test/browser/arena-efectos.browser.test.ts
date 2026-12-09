@@ -6,7 +6,9 @@ import { distinctColours, mount, pixels } from './arena-boot';
 
 // The arena's powers in a real browser (WebGL via SwiftShader), apart from arena.browser.test.ts since beta 1.2, M2 (it
 // took six minutes on one CI shard): a mythic's singularity, a relic's anomaly, the beams' ends and the chain's hops.
-// Vitest shards by the hash of each file's path: this name puts it on the lightest of CI's three browser shards.
+// Vitest shards by the hash of each file's path: this name keeps it on the shard of arena.browser.test.ts, the
+// inspector and the hangar, WebGL pages like it, where the two halves run side by side. Beside lighter pages its
+// software WebGL starved them (trades timed out its clicks, pins took six minutes).
 // With VITE_ARENA_SHOTS=1 it saves screenshots for review.
 
 let stage: Stage | null = null;
