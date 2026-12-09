@@ -37,6 +37,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'mejora', text: 'En las partidas largas los enemigos sueltan menos monedas, y PERKINS te avisa cuando pasa' },
       { kind: 'mejora', text: 'El laboratorio pega mucho más fuerte: cada nivel de cada nodo se nota, también en el de la temporada' },
       { kind: 'mejora', text: 'Cada sector es claramente más duro que el anterior, y la Fisura de la Señal es el verdadero reto' },
+      { kind: 'mejora', text: 'Los Núcleos de los sectores más difíciles crecen más con tu nivel de cuenta, en vida y en daño' },
       { kind: 'arreglo', text: 'Arreglos en la caída del Núcleo y en el hielo de la Escarcha' },
       { kind: 'arreglo', text: 'En el Códice todas las sondas se ven a la misma escala, y su ficha muestra tu skin equipada' },
       { kind: 'arreglo', text: 'Avisos de la incursión más ligeros y la Estática avisa una sola vez' },
