@@ -269,8 +269,9 @@ for (const [w, h] of [
       await wait(150);
       expect(tabs.scrollLeft, 'the wheel moves it').toBeGreaterThan(0);
       tabs.scrollLeft = tabs.scrollWidth;
-      await wait(150);
-      expect(fades()).toEqual([true, false]);
+      // The browser sends «scroll» with its next frame, which a busy CI may not draw in time: it is sent here too.
+      tabs.dispatchEvent(new Event('scroll'));
+      await expect.poll(fades, { timeout: 5_000 }).toEqual([true, false]);
       if (import.meta.env['VITE_CODEX_SHOTS']) await page.screenshot({ path: `__shots__/codex-m2-pestanas-fin-${w}.png` });
     } else {
       expect(fades()).toEqual([false, false]);

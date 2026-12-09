@@ -2,7 +2,7 @@ import { botInput, botPick, createSim, DEFAULT_CONTENT, type Sim, step } from '@
 import { page } from 'vitest/browser';
 import type { Stage } from '../../src/arena/stage/stage';
 
-// What the arena's browser tests share (arena.browser.test.ts and arena-fx.browser.test.ts, split in beta 1.2, M2 so
+// What the arena's browser tests share (arena.browser.test.ts and arena-poderes.browser.test.ts, split in beta 1.2, M2 so
 // CI's shards share the slow software WebGL): a played run, a canvas on the page, and reading its pixels.
 
 /** A run played by the bot for `ticks`, and a feed of its last events for a stage. */
