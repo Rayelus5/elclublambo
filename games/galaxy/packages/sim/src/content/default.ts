@@ -2103,7 +2103,9 @@ export const DEFAULT_CONTENT: Content = {
       echo: { share: 0.8 },
     },
     phenomena: {
-      supernova: { cooldown: 10, damage: 26, radius: 90 },
+      // Beta 1.2 (SIM 1.27.0; the owner, 2026-12-09: «nerfear muchísimo»): weaker, rarer and smaller, one clock for all
+      // of a probe's supernovas (each copy past the first adds `extra` to the one blast) and a top to its reach.
+      supernova: { cooldown: 16, damage: 18, radius: 64, extra: 0.2, maxRadius: 140 },
       satellite_galaxy: { cooldown: 0.8, damage: 8, range: 220, speed: 300 },
       globular_cluster: { count: 4, damage: 6, radius: 64, speed: 140, interval: 0.5 },
       // The player's dash hits what it crosses with a comet relic, which also adds a charge (content.dash).

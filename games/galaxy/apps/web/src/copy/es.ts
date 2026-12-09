@@ -4716,7 +4716,7 @@ export const copy = {
         invert: 'A veces devuelve contra ellos los disparos enemigos que tienes cerca',
       } satisfies Record<ElementId, string>,
       phenomenon: {
-        supernova: 'Cada poco estalla una nova a tu alrededor que daña a todos los cercanos',
+        supernova: 'Cada poco estalla una nova a tu alrededor que daña a todos los cercanos; con varias, estalla la más fuerte y las demás la refuerzan',
         satellite_galaxy: 'Un dron te acompaña y dispara por su cuenta',
         globular_cluster: 'Orbes que giran a tu alrededor y golpean al pasar',
         comet: 'Tu dash daña lo que atraviesa y te da más cargas',

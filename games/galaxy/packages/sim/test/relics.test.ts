@@ -204,19 +204,72 @@ describe('familias en partida', () => {
 describe('fenómenos en partida', () => {
   const quiet = (phenomenon: string) => relic({ galaxy_type: 'elliptical', phenomenon });
 
-  // The owner's nerf («la supernova está muy rota»): 26 of damage in 90 every 10 s (it was 40 in 120 every 8 s).
-  test('supernova: una nova de 26 en 90 cada 10 s', () => {
+  // The owner's nerfs («la supernova está muy rota»): 40 in 120 every 8 s, then 26 in 90 every 10 s, and on 2026-12-09
+  // («nerfear muchísimo», beta 1.2, SIM 1.27.0) 18 in 64 every 16 s, one clock for all of a probe's supernovas and a top
+  // to its reach.
+  test('supernova: una nova de 18 en 64 cada 16 s', () => {
     const sim = equipped(quiet('supernova'));
-    const e = target(sim, 80, 0);
-    const far = target(sim, -100, 0);
+    const e = target(sim, 60, 0);
+    const far = target(sim, -80, 0);
     step(sim, [IDLE]);
-    expect(lost(sim, e)).toBe(26);
-    // Out of its reach now (it reached 120).
+    expect(lost(sim, e)).toBe(18);
+    // Out of its reach now (it reached 90).
     expect(lost(sim, far)).toBe(0);
-    run(sim, 10 * 60 - 1);
-    expect(lost(sim, e)).toBe(26);
+    run(sim, 16 * 60 - 1);
+    expect(lost(sim, e)).toBe(18);
     run(sim, 1);
-    expect(lost(sim, e)).toBe(52);
+    expect(lost(sim, e)).toBe(36);
+  });
+
+  // Two supernovas on galaxies of different families (no family stacking between them).
+  const pair = () => [relic({ galaxy_type: 'elliptical', phenomenon: 'supernova' }), relic({ galaxy_type: 'lenticular', phenomenon: 'supernova' })];
+
+  test('varias supernovas comparten un reloj: estalla una, y cada copia de más le suma `extra`', () => {
+    const sim = equipped(...pair());
+    const e = target(sim, 60, 0);
+    step(sim, [IDLE]);
+    // One blast, 18 × (1 + 0.2), not two of 18, and nothing more until the one clock comes round.
+    expect(lost(sim, e)).toBeCloseTo(18 * 1.2, 9);
+    run(sim, 16 * 60 - 1);
+    expect(lost(sim, e)).toBeCloseTo(18 * 1.2, 9);
+    run(sim, 1);
+    expect(lost(sim, e)).toBeCloseTo(2 * 18 * 1.2, 9);
+  });
+
+  test('sin `extra` en el contenido, cada supernova estalla por su cuenta, como antes', () => {
+    const sim = equipped(...pair());
+    delete (sim.content.relics.phenomena.supernova as { extra?: number }).extra;
+    const e = target(sim, 60, 0);
+    step(sim, [IDLE]);
+    expect(lost(sim, e)).toBe(36);
+  });
+
+  test('el radio nunca pasa de `maxRadius`', () => {
+    const big = relic({ galaxy_type: 'elliptical', phenomenon: 'supernova', size: 'colossal', core: 'quasar' }, 5, 10);
+    const reach = (maxRadius: number | undefined) => {
+      const sim = equipped(big);
+      const nova = sim.content.relics.phenomena.supernova as { maxRadius?: number };
+      if (maxRadius === undefined) delete nova.maxRadius;
+      else nova.maxRadius = maxRadius;
+      const e = target(sim, 100, 0);
+      step(sim, [IDLE]);
+      return lost(sim, e) > 0;
+    };
+    expect(reach(undefined)).toBe(true);
+    expect(reach(140)).toBe(true);
+    expect(reach(80)).toBe(false);
+  });
+
+  test('el esquema acepta `extra` de 0 a 1 y `maxRadius` positivo', () => {
+    const ok = (nova: Record<string, number>) => {
+      const c = structuredClone(DEFAULT_CONTENT);
+      Object.assign(c.relics.phenomena.supernova, nova);
+      return contentSchema.safeParse(c).success;
+    };
+    expect(ok({ extra: 0.2, maxRadius: 140 })).toBe(true);
+    expect(ok({ extra: 1.5 })).toBe(false);
+    expect(ok({ extra: -0.1 })).toBe(false);
+    expect(ok({ maxRadius: 0 })).toBe(false);
   });
 
   test('galaxia satélite: un dron que dispara', () => {

@@ -1996,3 +1996,19 @@ Con `from` 5, todos llegan a su tope en el nivel de cuenta 30. La Nebulosa da me
 **Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
 
 **Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.25.0 dejan de poder comprobarse (`sim_version`): el panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio su OK a esta subida durante el torneo.
+
+## La supernova, con un solo reloj y radio máximo (SIM 1.27.0)
+
+**Por qué.** Beta 1.2: el propietario pidió el 9/12/2026 «nerfear muchísimo» la supernova. Un jugador puede equiparse varias galaxias con supernova, cada una estallaba con su propio reloj a plena potencia (la penalización por repetir solo cuenta galaxias del mismo tipo) y su radio crecía con la potencia y el área sin tope.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.27.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **`relics.phenomena.supernova.extra`**, campo nuevo y opcional (de 0 a 1; Admin › Contenido › Reliquias, «Fuerza de cada supernova más»): con él, las supernovas de una sonda comparten un solo reloj. Estalla la más fuerte (la primera en orden de ranura si empatan), con su frecuencia y su elemento, y cada una de las demás le suma `extra` × su daño. Sin él, cada supernova estalla por su cuenta, como antes.
+- **`relics.phenomena.supernova.maxRadius`**, campo nuevo y opcional («Radio máximo»): el radio del estallido, con la potencia y el área de la sonda incluidas, no pasa de ahí. Sin él, no tiene tope.
+- **`DEFAULT_CONTENT`**: la supernova pasa a 18 de daño, 64 de radio, cada 16 s, `extra` 0,2 y `maxRadius` 140. Las partidas de referencia no llevan reliquias y no se mueven.
+- **Textos:** la habilidad de la supernova en el Hangar y el Códice explica que con varias estalla la más fuerte reforzada por las demás. El Códice enseña los dos campos nuevos.
+
+**Los valores del propietario** (9/12/2026), en `ops/launch/2026-12-09-supernova/`: el daño, el radio y la espera ya se publicaron antes (content v24, sin esta versión). `extra` 0,2 y `maxRadius` 140 se publican nada más desplegar.
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.26.0 dejan de poder comprobarse (`sim_version`): el panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio su OK a esta subida durante el torneo.

@@ -460,7 +460,8 @@ const relics = z
       .strict(),
     phenomena: z
       .object({
-        supernova: z.object({ cooldown: pos, damage: n, radius: n }).strict(),
+        // Beta 1.2 (SIM 1.27.0): optional, so content published before plays as it did (a clock per supernova, no top).
+        supernova: z.object({ cooldown: pos, damage: n, radius: n, extra: z.number().min(0).max(1).optional(), maxRadius: z.number().gt(0).max(600).optional() }).strict(),
         satellite_galaxy: z.object({ cooldown: pos, damage: n, range: n, speed: n }).strict(),
         globular_cluster: z.object({ count: z.number().int().min(1).max(32), damage: n, radius: n, speed: n, interval: pos }).strict(),
         // Its dash is the player's now (content.dash); its old charge's numbers still parse.
