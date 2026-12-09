@@ -30,6 +30,9 @@ export interface MediaLike {
   preload: string;
   play(): Promise<void> | void;
   pause(): void;
+  /** Letting go of its file once it is done with (an <audio> keeps it, buffered, while it has a src). */
+  removeAttribute?(name: string): void;
+  load?(): void;
 }
 
 /** The generated music, last in the chain. */
@@ -349,8 +352,12 @@ export function createOstEngine(ctx: BaseAudioContext, out: AudioNode, opts: Ost
   function retire(t: Track) {
     for (const l of t.layers) cache.unpin(l.id);
     if (t.stream) {
-      if (!t.stream.el.paused) t.stream.el.pause();
+      const el = t.stream.el;
+      if (!el.paused) el.pause();
       t.stream.node.disconnect();
+      // Beta 1.2: without its src (and a load to drop what it buffered) the element lets go of the file.
+      el.removeAttribute?.('src');
+      el.load?.();
     }
     t.out.disconnect();
   }
@@ -361,12 +368,13 @@ export function createOstEngine(ctx: BaseAudioContext, out: AudioNode, opts: Ost
     const at = old ? transitionAt(now + LEAD, grid(old), MAX_WAIT) : now + LEAD;
     const xf = old ? Math.min(2, Math.max(1, old.bar || 1.5)) : FADE_IN;
     const next = p.kind === 'stream' ? streamTrack(p, at, old?.stream?.id ?? null) : loopTrack(p, at);
+    // What was loading to come next is let go either way (beta 1.2: a stream that could not start kept it pinned).
+    if (incoming) for (const id of incoming.ids) cache.unpin(id);
+    incoming = null;
     if (!next) return;
     next.fader.fadeTo(1, at, xf);
     if (old) release(old, at, xf);
     current = next;
-    if (incoming) for (const id of incoming.ids) cache.unpin(id);
-    incoming = null;
   }
 
   /** The layers move on the next bar line, at the same place in the loop. */

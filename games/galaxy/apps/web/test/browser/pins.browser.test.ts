@@ -1,6 +1,7 @@
 import type { RunStart } from '@galaxy/shared';
 import { createSim, DEFAULT_CONTENT, IDLE, type ProbeInput, type Sim, startEvent, step, ticks } from '@galaxy/sim';
 import { createElement } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
@@ -38,6 +39,8 @@ afterEach(() => {
   clock?.mockRestore();
   clock = null;
   document.body.innerHTML = '';
+  // Every run here is the first one (PERKINS's opening line marks itself heard).
+  localStorage.clear();
 });
 
 /** A field with nothing else on it (no fauna, no Núcleo, no events of its own). */
@@ -210,6 +213,60 @@ test('la flecha del borde apunta justo al satélite mientras la cámara se mueve
   }
 }, 120_000);
 
+// Beta 1.2: at 2560 and up the cards read as at 1920, a quarter bigger (each scales itself: the layer stays the screen,
+// placed in its pixels), the card over the beacon still centred on it and the one in a corner still inside the screen.
+// The Núcleo falling off to the left (beta 1.2: its fall point is a target too) has its card at the edge. With
+// VITE_ARENA_SHOTS=1 it saves both sizes.
+test('a 2560 las tarjetas del mundo se leen como a 1920: un cuarto más grandes y dentro de la pantalla', async () => {
+  const shown = async (w: number, h: number) => {
+    await page.viewport(w, h);
+    document.body.style.margin = '0';
+    const host = document.createElement('div');
+    host.className = 'arena';
+    document.body.appendChild(host);
+    const sim = createSim({ seed: '5', content: quietContent(), sector: 'outer-nebula', probes: [{ probe: 'lumen', relics: [] }] });
+    const p = sim.probes[0]!;
+    openBeacon(sim, 60, 0, { age: 20, held: 4 });
+    addSatellite(sim, 4000, -4000);
+    sim.fall = { x: p.x - 4000, y: p.y + 600, boss: 'glacier', deep: false, start: sim.tick, total: 420 };
+    const view = { zoom: 2, posX: w / 2 - p.x * 2, posY: h / 2 - p.y * 2, w, h, camX: p.x, camY: p.y, bars: 0 };
+    const writer = (pins = createWorldPins());
+    root = createRoot(host);
+    flushSync(() => root!.render(createElement(WorldPins, { pins: writer, cards: pinCards({ sim, focus: p }) })));
+    // Measured, placed, and the edge card's grow-in done.
+    for (let f = 0; f < 3; f++) {
+      writer.frame(sim, 1, view);
+      await frame();
+    }
+    await new Promise((r) => setTimeout(r, 400));
+    writer.frame(sim, 1, view);
+    await frame();
+    expect(pinOf('beacon').dataset['edge']).toBe('0');
+    expect(pinOf('satellite').dataset['edge']).toBe('1');
+    expect(pinOf('fall').dataset['edge']).toBe('1');
+    if (SHOTS) await page.screenshot({ path: `__shots__/pins-scale-${w}.png` });
+    const box = (key: string, sel: string) => pinOf(key).querySelector(sel)!.getBoundingClientRect();
+    const out = { here: box('beacon', '.pin-here'), card: box('satellite', '.edge-card'), arrow: box('satellite', '.edge-arrow'), wide: document.documentElement.scrollWidth };
+    root!.unmount();
+    root = null;
+    writer.destroy();
+    pins = null;
+    document.body.innerHTML = '';
+    return out;
+  };
+  const a = await shown(1920, 1080);
+  const b = await shown(2560, 1440);
+  expect(b.here.width / a.here.width).toBeCloseTo(1.25, 1);
+  expect(b.here.height / a.here.height).toBeCloseTo(1.25, 1);
+  expect(b.card.width / a.card.width).toBeCloseTo(1.25, 1);
+  expect(b.arrow.width / a.arrow.width).toBeCloseTo(1.25, 1);
+  // Over the beacon (60 world units right of the probe, at zoom 2), whatever its size.
+  expect((b.here.left + b.here.right) / 2).toBeCloseTo(1280 + 120, 0);
+  expect(b.card.right).toBeLessThanOrEqual(2560);
+  expect(b.card.top).toBeGreaterThanOrEqual(0);
+  expect(b.wide).toBeLessThanOrEqual(2560);
+}, 120_000);
+
 // The cards over the arena at every review size with VITE_ARENA_SHOTS=1 (one test each: SwiftShader is slow at 2560);
 // 1280 only otherwise. On screen: the beacon being held and two marks of the group; at the edges: the satellite, a
 // wreck, a bounty, a storm and a mark far away, three of them on the same side (spread, never on top of each other).
@@ -325,8 +382,9 @@ for (const [w, h] of SHOTS ? SIZES : SIZES.slice(0, 1)) {
   }, 120_000);
 }
 
-// PR3 del lote 1.1: PERKINS's card at the top centre joins the HUD's top band while it shows, so a target straight
-// above keeps its card and arrow in sight, below his card (they glide there, never jump).
+// PR3 del lote 1.1: PERKINS's card at the top centre makes room while it shows (beta 1.2: a box of its own there, not
+// the whole top band), so a target straight above keeps its card and arrow in sight, below his card (they glide there,
+// never jump). His card here is his opening line: the Static's warning is the HUD's pill alone (beta 1.2).
 for (const [w, h] of SHOTS ? SIZES : SIZES.slice(0, 1)) {
   test(`con PERKINS hablando, la tarjeta del borde de arriba queda debajo de la suya (${w})`, async () => {
     await page.viewport(w, h);

@@ -119,6 +119,25 @@ test('cada pantalla dice su contexto; la de dentro manda y al salir queda la de 
   expect(musicScene()).toEqual({ kind: 'menu' });
 });
 
+// Beta 1.2: a screen whose context changes (the lobby choosing another sector) keeps its place in the stack: before,
+// its claim was made anew and went on top of the screen inside it.
+test('si cambia el contexto de una pantalla de fuera, la de dentro sigue mandando', () => {
+  function Lobby({ biome }: { biome: 'reef' | 'ice' }) {
+    useMusicScene({ kind: 'lobby', biome });
+    return null;
+  }
+  const outer = render(<Lobby biome="reef" />);
+  const inner = render(<Screen kind="shop" />);
+  expect(musicScene()).toEqual({ kind: 'shop' });
+  outer.rerender(<Lobby biome="ice" />);
+  expect(musicScene()).toEqual({ kind: 'shop' });
+  inner.unmount();
+  // The outer one says its new context.
+  expect(musicScene()).toEqual({ kind: 'lobby', biome: 'ice' });
+  outer.unmount();
+  expect(musicScene()).toEqual({ kind: 'menu' });
+});
+
 test('sin ninguna pista, la biblioteca de verdad está vacía y el juego sigue como siempre', async () => {
   const real = await vi.importActual<typeof import('../src/audio/music/ost/found')>('../src/audio/music/ost/found');
   expect(real.ostFound().count).toBe(0);
