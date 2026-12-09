@@ -31,7 +31,11 @@ test.each([
   document.body.appendChild(host);
   root = createRoot(host);
   root.render(createElement(Hud, { hud, content: DEFAULT_CONTENT, onPause: () => {}, announce: '' }));
-  const pill = await page.getByRole('img', { name: copy.arena.coinFade.label(0.1) }).element();
+  // Looked up by its class and checked by its name: the accessible name carries the copy's no-break space.
+  await expect.poll(() => document.querySelector('.hud-res.coin-fade')).not.toBeNull();
+  const pill = document.querySelector<HTMLElement>('.hud-res.coin-fade')!;
+  expect(pill.getAttribute('aria-label')).toBe(copy.arena.coinFade.label(0.1));
+  expect(pill.textContent).toBe(copy.arena.coinFade.text(0.1));
   const right = document.querySelector('.hud-right')!.getBoundingClientRect();
   expect(pill.getBoundingClientRect().right).toBeLessThanOrEqual(right.right);
   expect(right.right).toBeLessThanOrEqual(width);
