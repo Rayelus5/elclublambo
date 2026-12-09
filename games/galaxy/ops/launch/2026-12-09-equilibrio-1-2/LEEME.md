@@ -83,6 +83,19 @@ Para en el primer fallo.
 
 **Por qué este orden:** primero las temporadas y después el permanente. El tope por estadística se comprueba contra cada temporada que queda por jugar, y así cada paso intermedio también cabe.
 
+## Publicado
+
+El 9/12/2026 a las 14:07 (Madrid), con el OK del propietario en la conversación, nada más desplegarse SIM 1.24.0 (#332). `check-config` dio «Se sostiene: content, lab, temporada» y la carpeta de la Temporada 3, «Se sostiene» sin cambios en sus claves. Lo vivo era idéntico a las copias de `antes/` (comparado justo antes).
+
+| Paso | Resultado |
+|---|---|
+| `season-patch season-2` | Ficha v3 → v4 |
+| `season-patch season-3` | Ficha v2 → v3 |
+| `publish-config lab` | `lab` v1 → v2 |
+| `publish-config content` | `content` v19 → v20 |
+
+Motivos: «Equilibrio 1.2: laboratorio de temporada más fuerte» (las dos fichas), «Equilibrio 1.2: el laboratorio se nota» (`lab`) y «Equilibrio 1.2: sectores escalonados, Núcleos y nivel de cuenta» (`content`). Comprobado después con `show-config` y `season-show`: los datos vivos son los de esta carpeta, la salud responde y el log no tiene errores.
+
 ## Volver atrás
 
 Con el OK del propietario, se publica `antes/lab.json`, `antes/content.json` (solo `sectors` y `bosses`; las dos claves nuevas se quedan) y las fichas de `antes/` con `season-patch`. Los niveles del laboratorio de cada jugador no cambian nunca: solo lo que da cada nivel.
