@@ -45,6 +45,8 @@ export const SCREEN_TITLES: readonly (readonly [pattern: string, screen: string 
   ['/codice/:x', 'Códice'],
   ['/codice/:x/:x', 'Códice'],
   ['/guia', 'Guía'],
+  ['/guia/:x', 'Guía'],
+  ['/guia/:x/:x', 'Guía'],
   ['/ajustes', 'Ajustes'],
   ['/notas-de-version', 'Notas de versión'],
   ['/admin/*', 'Administración'],
