@@ -43,8 +43,36 @@ export function teamAccountLevel(sim: Sim): number {
  */
 export function accountFactor(sim: Sim, kind: 'fauna' | 'core'): number {
   const a = sim.content.accountScaling;
-  const extra = Math.min(a.hpMax, a.hpPerLevel * Math.max(0, teamAccountLevel(sim) - a.from));
+  const extra = Math.min(a.hpMax, a.hpPerLevel * accountLevelsPast(sim));
   return 1 + extra * a[kind];
+}
+
+/** The players' account levels past the general rule's `from` (0 below it): what every account growth counts. */
+function accountLevelsPast(sim: Sim): number {
+  return Math.max(0, teamAccountLevel(sim) - sim.content.accountScaling.from);
+}
+
+/**
+ * The Núcleo's life by the players' account level (beta 1.2 S2, SIM 1.25.0; the owner, 2026-12-09: stricter in the
+ * harder sectors). With the sector's own `coreAccount`: 1 + min(hpMax, hpPerLevel × the levels past `from`). Without it
+ * (content published before): the general rule's, `accountFactor(sim, 'core')`, exactly as in 1.24.0. Read when the
+ * Núcleo spawns.
+ */
+export function coreAccountLife(sim: Sim): number {
+  const c = sim.sector.coreAccount;
+  if (!c) return accountFactor(sim, 'core');
+  return 1 + Math.min(c.hpMax, c.hpPerLevel * accountLevelsPast(sim));
+}
+
+/**
+ * The Núcleo's damage by the players' account level (beta 1.2 S2, SIM 1.25.0): with the sector's own `coreAccount`,
+ * 1 + min(damageMax, damagePerLevel × the levels past `from`); without it, exactly 1 (1.24.0 had none). Read when the
+ * Núcleo spawns and kept for every attack of its fight (`BossState.harm`).
+ */
+export function coreAccountDamage(sim: Sim): number {
+  const c = sim.sector.coreAccount;
+  if (!c) return 1;
+  return 1 + Math.min(c.damageMax, c.damagePerLevel * accountLevelsPast(sim));
 }
 
 /**

@@ -31,7 +31,7 @@ export {
   updateEnemies,
   type Scale,
 } from './systems/enemies';
-export { accountFactor, aliveCap, curseOf, direct, holdLife, layerCrowd, layerSeconds, levelFactor, lifeGrowth, relocate, scaleAt, spawnRate, swarmWeight, teamAccountLevel, teamLevel, truceGrowth } from './systems/director';
+export { accountFactor, aliveCap, coreAccountDamage, coreAccountLife, curseOf, direct, holdLife, layerCrowd, layerSeconds, levelFactor, lifeGrowth, relocate, scaleAt, spawnRate, swarmWeight, teamAccountLevel, teamLevel, truceGrowth } from './systems/director';
 export { despawns, dropPickup, pickupLeft } from './systems/pickups';
 export { type DecayResource, lootKeep, updateLootDecay } from './systems/loot-decay';
 export { damageProp, PROP_CHUNK, propsAt, syncProps } from './systems/props';
@@ -72,8 +72,8 @@ export {
   tickStatuses,
 } from './systems/elements';
 export { describeRelic, relicBonuses, relicSkill, relicVision, TYPE_FAMILY, updateRelics, type RelicSkill } from './systems/relics';
-export { activeBeams, bossAway, bossDef, bossIdAt, type CoreBeam, coreForms, coreLevelFactor, coreSpawnLife, GRAVITY_CAP, spawnBoss, updateBoss } from './systems/boss';
-export { type CoreAt, coreLifeAt, type Difficulty, difficultyAt, type DifficultyPoint } from './calculator';
+export { activeBeams, bossAway, bossDef, bossIdAt, type CoreBeam, coreForms, coreLevelFactor, coreSpawnDamage, coreSpawnLife, GRAVITY_CAP, spawnBoss, updateBoss } from './systems/boss';
+export { type CoreAt, coreDamageAt, coreLifeAt, type Difficulty, difficultyAt, type DifficultyPoint } from './calculator';
 export { updateBlasts } from './systems/blasts';
 export { nextLayer, updateLayer } from './systems/layers';
 export { burstCore, fallProgress, startFall, updateFall } from './systems/fall';

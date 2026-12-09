@@ -103,6 +103,23 @@ test('los nombres no acaban en punto ni llevan símbolos, y los porcentajes son 
   expect(bad).toEqual([]);
 });
 
+// Beta 1.2 S2: a sector's own Núcleo growth by the account level is an optional group in «Dificultad»; empty, the general
+// rule. Per level in percent; the ceilings, which can pass 1, as a share like the general rule's own.
+test('el Núcleo según el nivel de cuenta: grupo opcional que, vacío, usa la regla general', () => {
+  const group = DESCRIPTORS['sectors[].coreAccount']!;
+  expect(group.label).toBe('Núcleo según el nivel de cuenta');
+  expect(group.section).toBe('Dificultad');
+  expect(group.hint).toMatch(/usa la regla general/);
+  expect(DESCRIPTORS['sectors[].coreAccount.hpPerLevel']!.unit).toBe('percent');
+  expect(DESCRIPTORS['sectors[].coreAccount.damagePerLevel']!.unit).toBe('percent');
+  expect(DESCRIPTORS['sectors[].coreAccount.hpMax']!.unit).toBe(DESCRIPTORS['accountScaling.hpMax']!.unit);
+  expect(DESCRIPTORS['sectors[].coreAccount.damageMax']!.unit).toBe(DESCRIPTORS['accountScaling.hpMax']!.unit);
+  // The group is optional (no default), so the editor offers to add it and to take it away.
+  const node = ALL.get('sectors[]')!;
+  expect(unwrap(node).node.required ?? []).not.toContain('coreAccount');
+  expect(unwrap(ALL.get('sectors[].coreAccount')!).node.default).toBeUndefined();
+});
+
 // Beta 1.2, M2: the share of fauna that comes frosted is a percentage, read and typed as one, like its neighbours.
 test('la fauna con escarcha se edita en porcentaje', () => {
   const chance = DESCRIPTORS['anomalies[].frost.chance']!;
