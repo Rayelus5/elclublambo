@@ -70,7 +70,7 @@
   .eq-accounts legend { padding: 0 6px; font-size: 13px; font-weight: 600; color: var(--color-ink-soft); }
   .eq-accounts .eq-number input { inline-size: 76px; }
 
-  .eq-calc-table { min-inline-size: 1180px; }
+  .eq-calc-table { min-inline-size: 1300px; }
   /* Two header rows: the groups (fauna, Núcleos, deep Núcleo) over their columns. Only the sector's header sticks left. */
   .eq-calc-table thead th.eq-group { text-align: center; border-block-end: 1px solid rgb(255 255 255 / .06); color: var(--color-ink); }
   .eq-calc-table thead tr + tr th:first-child { inset-inline-start: auto; z-index: auto; min-inline-size: 0; }
