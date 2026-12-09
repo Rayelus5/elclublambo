@@ -47,9 +47,13 @@ export function GuideCanvas({ paint, className, unit = 110, min = 1, label }: { 
     if (!cv || !x) return;
     const ctx = x;
     const pal = PALETTES[mode];
+    // Each canvas keeps its own clock, from its first frame on screen: an intro plays when it shows.
     let last = 0;
+    let origin: number | null = null;
     const frame = (t0: number) => {
       last = t0;
+      if (origin === null && t0 > 0) origin = t0;
+      const t = origin === null ? 0 : t0 - origin;
       const w = Math.round(cv.clientWidth);
       const h = Math.round(cv.clientHeight);
       if (!w || !h) return;
@@ -57,7 +61,7 @@ export function GuideCanvas({ paint, className, unit = 110, min = 1, label }: { 
       if (cv.height !== h) cv.height = h;
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, w, h);
-      draw.current(ctx, w, h, Math.max(min, Math.round(h / unit)), { t: reduced ? 0 : t0, reduced, pal });
+      draw.current(ctx, w, h, Math.max(min, Math.round(h / unit)), { t: reduced ? 0 : t, reduced, pal });
     };
     frame(0);
     redraw.current = () => frame(last);

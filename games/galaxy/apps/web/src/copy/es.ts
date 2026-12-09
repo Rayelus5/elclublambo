@@ -5933,7 +5933,7 @@ export const copy = {
       truce: 'Tregua',
       doubles: (m: number) => `×2 cada ${fmt(m)} min`,
       level: (n: number) => `Nivel ${n}`,
-      average: (n: number) => `Media ${fmt(n)}`,
+      average: (n: string) => `Media ${n}`,
       youKeep: (p: string) => `Te quedas ${p}`,
       moving: 'Te mueves',
       still: (s: number) => `Quieto ${s} s`,

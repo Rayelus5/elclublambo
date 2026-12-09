@@ -1,6 +1,7 @@
 import type { LootStep } from '@galaxy/sim';
 import { type Ctx, easeInOut, fit, px, ring, rng } from '../../codex/ui/draw';
 import { copy } from '../../copy/es';
+import { num, pct } from '../live';
 import { bgGrid, chest, column, dashV, dglow, F, label, type PaintEnv, space } from './core';
 
 // The Guide's diagrams (beta 1.2, G1; approved demo «Guía»): small animated scenes and charts on the shared clock, each
@@ -154,11 +155,15 @@ export function paintTruce(x: Ctx, w: number, h: number, s: number, env: PaintEn
   label(x, timesLabel(v), X(M), yy - 21 * s, fs * 0.9, '#f3f5ff', 'center', true);
 }
 
-/** Enemy life by account level; solo your probe rides the curve, in a group each probe sits on its level and the average counts. */
+/**
+ * Enemy life by account level, scaled to the fauna's cap (the curve at the top level fills the chart). Solo your probe
+ * travels the curve once and settles on your level; in a group each probe drops on its level and the marker travels to
+ * the average. The labels show only once settled, rounded as the text under the chart says them.
+ */
 export function paintLevel(x: Ctx, w: number, h: number, s: number, env: PaintEnv, hp: (level: number) => number, from: number, top: number, mine: number, group: readonly number[] | null): void {
   bgGrid(x, w, h, s);
   const fs = Math.max(12, Math.round(h / 13));
-  const pmax = Math.max(0.1, Math.ceil((hp(top) * 1.2) / 0.25) * 0.25);
+  const pmax = Math.max(0.01, hp(top));
   const x0 = 40 * s;
   const x1 = w - 16 * s;
   const yB = h - 16 * s;
@@ -167,7 +172,7 @@ export function paintLevel(x: Ctx, w: number, h: number, s: number, env: PaintEn
   const Y = (p: number) => Math.round(yB - ((yB - yT) * p) / pmax);
   for (const p of [pmax / 2, pmax]) {
     px(x, 'rgba(185,191,230,.1)', x0, Y(p), x1 - x0, s);
-    label(x, `+${pctLabel(p)}`, x0 - 5 * s, Y(p) + fs * 0.35, fs * 0.85, '#8890c4', 'right');
+    label(x, `+${pct(p)}`, x0 - 5 * s, Y(p) + fs * 0.35, fs * 0.85, '#8890c4', 'right');
   }
   px(x, 'rgba(185,191,230,.35)', x0, yB, x1 - x0, s);
   const ticks = [...new Set([1, from, ...[10, 15, 20, 25].filter((L) => L > from + 2 && L < top - 2), top])];
@@ -179,17 +184,19 @@ export function paintLevel(x: Ctx, w: number, h: number, s: number, env: PaintEn
     px(x, '#6fb7ff', gx, y, s, 2 * s);
   }
   px(x, '#f3f5ff', X(from) - s, Y(0) - s, 3 * s, 3 * s);
-  const per = 4.6;
-  const tv = env.reduced ? per - 0.01 : env.t % per;
+  // Once, from when the chart shows (reduced motion: settled from the start).
+  const tv = env.reduced ? Number.POSITIVE_INFINITY : env.t;
   const at = (L: number) => [X(L), Y(hp(L))] as const;
   if (!group) {
-    const k = easeOut(Math.min(1, tv / 1.4));
+    const k = easeOut(Math.min(1, tv / 1.2));
     const L = lerp(1, mine, k);
     const [X0, y] = at(L);
     px(x, '#ffc94a', X0 - 2 * s, y - 2 * s, 5 * s, 5 * s);
     fit(x, 'probe-lumen', F(env, 'probe-lumen'), X0, y - 10 * s, 24, 24, s);
-    label(x, t.level(Math.round(L)), X0, y - 21 * s - fs, fs * 0.85, '#bfe3ff', 'center');
-    label(x, `+${pctLabel(hp(L))}`, X0, y - 20 * s, fs * 1.1, '#ffc94a', 'center', true);
+    if (k < 1) return;
+    const ly = Math.max(fs + s, y - 21 * s - fs);
+    label(x, t.level(mine), X0, ly, fs * 0.85, '#bfe3ff', 'center');
+    label(x, `+${pct(hp(mine))}`, X0, ly + fs + s, fs * 1.1, '#ffc94a', 'center', true);
     return;
   }
   const ids = ['probe-lumen', 'probe-bastion', 'probe-spark', 'probe-anchor'];
@@ -209,8 +216,9 @@ export function paintLevel(x: Ctx, w: number, h: number, s: number, env: PaintEn
     const [X0, y] = at(L);
     for (let gy = yT - 2 * s; gy < y - 3 * s; gy += 3 * s) px(x, '#ffc94a', X0, gy, s, 2 * s);
     px(x, '#ffc94a', X0 - 2 * s, y - 2 * s, 5 * s, 5 * s);
-    label(x, t.average(Math.round(L * 100) / 100), X0 - 4 * s, yT - 6 * s, fs * 0.85, '#ffc94a', 'right');
-    label(x, `+${pctLabel(hp(L))}`, X0 + 4 * s, yT - 6 * s, fs * 1.1, '#ffc94a', 'left', true);
+    if (k < 1) return;
+    label(x, t.average(num(avg)), X0 - 4 * s, yT - 6 * s, fs * 0.85, '#ffc94a', 'right');
+    label(x, `+${pct(hp(avg))}`, X0 + 4 * s, yT - 6 * s, fs * 1.1, '#ffc94a', 'left', true);
   }
 }
 

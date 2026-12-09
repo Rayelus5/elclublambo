@@ -126,7 +126,8 @@ for (const [w, h] of [
     await page.viewport(w, h);
     for (const [name, path] of [...VIEWS, ...DEEP]) {
       mount(path);
-      await wait(900);
+      // A section's diagrams play their intro once on screen: the picture waits until they settle.
+      await wait(DEEP.some(([n]) => n === name) ? 2200 : 900);
       expect(document.querySelector('.gd-body'), name).not.toBeNull();
       expect(document.documentElement.scrollWidth, name).toBeLessThanOrEqual(w);
       for (const el of document.querySelectorAll<HTMLElement>('.gd-scroll')) expect(el.scrollWidth, `${name} scroll`).toBeLessThanOrEqual(el.clientWidth + 1);

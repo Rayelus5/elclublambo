@@ -165,7 +165,7 @@ function AccountLevel({ live }: { live: GuideLive }) {
         ]}
         onChange={setMode}
       />
-      <GuideCanvas className="gd-diag" paint={(x, w, h, s, env) => paintLevel(x, w, h, s, env, (L) => levelHp(content, L), a.from, top, mine, mode === 'group' ? group : null)} />
+      <GuideCanvas key={mode} className="gd-diag" paint={(x, w, h, s, env) => paintLevel(x, w, h, s, env, (L) => levelHp(content, L), a.from, top, mine, mode === 'group' ? group : null)} />
       <div className="gd-levelread" aria-live="polite">
         {mode === 'solo' ? (
           <p>
