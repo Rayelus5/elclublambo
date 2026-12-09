@@ -124,7 +124,9 @@ test.each([
   const top = document.querySelector<HTMLElement>('.hud-top')!.getBoundingClientRect();
   expect(box.left).toBeGreaterThanOrEqual(0);
   expect(box.right).toBeLessThanOrEqual(width);
-  expect(box.width).toBeLessThanOrEqual(560);
+  // At 2560 and up his card shares the HUD's zoom (beta 1.2, M1): 560 of its own pixels, a quarter bigger on screen.
+  const zoom = Number(getComputedStyle(card.closest('.rn-wrap')!).zoom) || 1;
+  expect(box.width).toBeLessThanOrEqual(560 * zoom + 0.5);
   expect(box.top).toBeGreaterThan(top.bottom);
   expect(Math.abs(box.left + box.width / 2 - width / 2)).toBeLessThan(2);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
