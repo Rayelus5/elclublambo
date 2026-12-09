@@ -1442,9 +1442,19 @@ Una enciclopedia del juego (1.1, C1, C2 y C3; demo D0 aprobada). Estilos en `app
 - Cada paso lleva un compás o una marca. El siguiente va en Solar y enlaza a donde se hace; los hechos van tachados y atenuados.
 - Se puede ocultar y desaparece al completarlo todo.
 
-**`/guia`:** capítulos a la izquierda. A la derecha, el capítulo con un ejemplo animado en CSS (200 px de alto, con estrellas de fondo) y tres puntos cortos.
-- Cada ejemplo enseña la idea en movimiento: enemigos que estallan en fragmentos, la carta elegida que se eleva, la baliza que se llena, la carta que gira con su brillo, las salas que se llenan, los mensajes del clan.
-- Con movimiento reducido se quedan quietos.
+**La Guía** (beta 1.2, G1; demo «Guía» aprobada): un manual con el aspecto del Códice. Estilos en `apps/web/src/styles/guide.css`, todo con el prefijo `gd-`; el código, en `apps/web/src/guide/` (un archivo por capítulo en `content/`, sus dibujos en `paint/`).
+
+**Direcciones.** Todas se pueden abrir directamente y «Volver» dice adónde va:
+- `/guia`: la portada (PERKINS y tres capítulos para empezar, los catorce capítulos con su dibujo y su marca de leído, y lo nuevo de la versión);
+- `/guia/:capitulo`: un capítulo (`primeros-pasos`, `incursion`, `mejoras`, `capas-y-nucleos`, `sectores`, `botin`, `escaner`; los demás salen como «Pronto» y su dirección vuelve a la portada);
+- `/guia/:capitulo/:seccion`: el capítulo abierto en una sección; vuelve al capítulo;
+- `?q=` busca en los capítulos; un resultado abre su sección y vuelve a los resultados.
+
+**Un capítulo:** migas con «Volver» y anterior y siguiente, una cabecera animada en canvas, «Lo esencial» (tres líneas; la nueva de la versión lleva su etiqueta), las secciones en dos columnas, el consejo de PERKINS, «Ver en el Códice» y anterior y siguiente al final. Las flechas del teclado pasan de capítulo y Esc vuelve a la portada.
+- **Datos en directo:** cada número de la Guía sale del juego (`GET /guide`, el contenido publicado, el hangar, el Escáner) y va en un marco discontinuo con una luz que late. Nunca se escribe un número ajustable en el texto.
+- **Leídos:** abrir un capítulo lo marca en este dispositivo («N de M capítulos leídos», solo los que ya abren).
+- **Paneles:** desde 1600 px los capítulos van en una columna a la izquierda; por debajo, en una tira de pestañas encima. Cada panel hace scroll por dentro y la página nunca crece de lado. Desde 2560 px, zoom ×1,25.
+- Con movimiento reducido los dibujos se quedan quietos y no hay barras que crecen ni saltos.
 
 ## 8 novovicies. Temporada: ruta y tienda
 

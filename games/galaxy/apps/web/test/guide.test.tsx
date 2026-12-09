@@ -1,0 +1,184 @@
+import { type GuideFacts, guideFactsSchema } from '@galaxy/shared';
+import { type Content, DEFAULT_CONTENT } from '@galaxy/sim';
+import { fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { copy } from '../src/copy/es';
+import { GuideScreen } from '../src/guide/GuideScreen';
+import { pct, times } from '../src/guide/live';
+import { resetReadCache } from '../src/guide/read';
+import { jsonResponse, LocationProbe, locationOf, mockApi, renderAt } from './render';
+
+// The Guide as a manual (beta 1.2, G1; approved demo «Guía»): a home, a page per chapter and per section, each by its
+// address, with search, read marks and the keyboard. Every number comes from the live game: changing the facts or the
+// content changes what the Guide says.
+
+const t = copy.guide;
+const screenAt = (
+  <>
+    <GuideScreen />
+    <LocationProbe />
+  </>
+);
+const routes = { '/guia': screenAt, '/guia/:capitulo': screenAt, '/guia/:capitulo/:seccion': screenAt };
+
+const FACTS: GuideFacts = {
+  account: { xp: { perMinute: 10, perLayer: 30, perCore: 50, extraction: 40, capPerMinute: 30 }, minRunSeconds: 60, levels: Array.from({ length: 29 }, (_, i) => 100 * (i + 1)), maxLevel: 30 },
+  runs: {
+    deathShare: 0.5,
+    depth: { table: [1, 1.25, 1.5, 1.8, 2.1], step: 0.3 },
+    daily: { hours: [2, 4], multipliers: [1, 0.6, 0.3] },
+    caps: { coins: 5000, dust: 2000, material: 300, components: 100 },
+    material: { perLayer: 2, perBoss: 5, perHundredKills: 1 },
+    signalChancePerBoss: 0.2,
+  },
+  coop: { maxPlayers: 4, minLevel: 3, reviveSeconds: 4, downSeconds: 20, reviveHp: 0.3, loot: [1, 0.9, 0.85, 0.8], points: [1, 1, 1, 1], enemyHp: [1, 1.6, 2.2, 2.8] },
+  market: { commission: 0.1, minLevel: 8, minAccountDays: 3 },
+  social: { chatMinLevel: 2, clanMinLevel: 5, maxFriends: 100 },
+  redshift: { minLevel: 30, maxRank: 10, labLevels: [1, 2, 3], bonus: { xp: 0.02, luck: 0.01 } },
+  scanner: { tiers: [0.6, 0.25, 0.1, 0.04, 0.01], mythic: 0.001, pity: { base: 0.01, softStart: 60, softStep: 0.06, hard: 80 }, featuredHard: 120, costs: { coins: 100, signals: 1 }, fusion: { count: 5, dust: [10, 30, 90, 270] } },
+  sectors: [
+    { id: 'outer-nebula', pay: 1, season: false, live: true, condition: null },
+    { id: 'frost-rings', pay: 1.2, season: false, live: true, condition: { sector: 'outer-nebula', stat: 'bossKills', value: 1 } },
+    { id: 'hollow-reef', pay: 1.4, season: false, live: true, condition: { sector: 'frost-rings', stat: 'bossKills', value: 1 } },
+    { id: 'broken-forge', pay: 1.6, season: false, live: true, condition: { sector: 'hollow-reef', stat: 'bossKills', value: 1 } },
+    { id: 'signal-rift', pay: 1.8, season: true, live: false, condition: { sector: null, stat: 'runs', value: 3 } },
+  ],
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  resetReadCache();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function open(path: string, { facts = FACTS, content, state }: { facts?: GuideFacts; content?: Content; state?: unknown } = {}) {
+  mockApi({
+    'GET /galaxy/api/guide': () => jsonResponse(200, guideFactsSchema.parse(facts)),
+    'GET /galaxy/api/content': () => (content ? jsonResponse(200, { version: 9, content }) : jsonResponse(404, { error: 'none' })),
+    'GET /galaxy/api/hangar': () => jsonResponse(500, { error: 'x' }),
+    'GET /galaxy/api/gacha': () => jsonResponse(500, { error: 'x' }),
+    'GET /galaxy/api/boosts': () => jsonResponse(200, { anomaly: null }),
+  });
+  return renderAt(path, routes, state);
+}
+
+const where = () => locationOf(screen.getByTestId('location'));
+/** Testing Library folds the non-breaking spaces of «50 %» into plain ones. */
+const sp = (s: string) => s.replace(/\u00a0/g, ' ');
+
+test('la portada enseña a PERKINS, los catorce capítulos y lo nuevo de la 1.2', async () => {
+  open('/guia');
+  expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument();
+  expect(await screen.findByText(t.hello)).toBeInTheDocument();
+  // Seven chapters open (links) and seven say «Pronto».
+  const all = screen.getByRole('region', { name: t.all });
+  expect(within(all).getAllByRole('link')).toHaveLength(7);
+  const soon = within(all).getAllByRole('button');
+  expect(soon).toHaveLength(7);
+  for (const b of soon) expect(b).toHaveAttribute('aria-disabled', 'true');
+  expect(within(all).getByRole('link', { name: /Botín y pago/ })).toHaveAttribute('href', '/guia/botin');
+  // «Lo nuevo»: straight to the sections.
+  expect(screen.getByRole('link', { name: new RegExp(t.whatsNew.long.title) })).toHaveAttribute('href', '/guia/botin/incursiones-largas');
+  expect(screen.getByRole('link', { name: new RegExp(t.whatsNew.level.title) })).toHaveAttribute('href', '/guia/sectores/nivel-de-cuenta');
+  expect(screen.getByText(t.count(0, 7))).toBeInTheDocument();
+});
+
+test('los números salen del juego en directo: si cambian los datos o el contenido, cambia la Guía', async () => {
+  const content = structuredClone(DEFAULT_CONTENT);
+  content.lootDecay.coins = [{ minute: 33, keep: 0.42 }];
+  open('/guia/botin', { facts: { ...FACTS, runs: { ...FACTS.runs, deathShare: 0.37 } }, content });
+  expect(await screen.findByRole('heading', { level: 2, name: t.chapters['loot']!.title })).toBeInTheDocument();
+  expect((await screen.findAllByText(sp(pct(0.37)))).length).toBeGreaterThan(0);
+  expect(await screen.findAllByText(sp(pct(0.42)))).not.toHaveLength(0);
+  expect(screen.getAllByText('33').length).toBeGreaterThan(0);
+  // What each sector pays, from the facts.
+  expect(screen.getAllByText(times(1.6)).length).toBeGreaterThan(0);
+});
+
+test('en sectores, la vida de cada sector y los Núcleos por nivel de cuenta salen del contenido', async () => {
+  const content = structuredClone(DEFAULT_CONTENT);
+  content.sectors.find((s) => s.id === 'frost-rings')!.enemyHp = 2.5;
+  // SIM 1.25.0: a sector may bring its own Núcleo scaling; the others use the global rule (life only).
+  Object.assign(content.sectors.find((s) => s.id === 'broken-forge')!, { coreAccount: { hpPerLevel: 0.03, hpMax: 0.6, damagePerLevel: 0.01, damageMax: 0.25 } });
+  open('/guia/sectores/nivel-de-cuenta', { content });
+  expect(await screen.findByRole('heading', { level: 3, name: new RegExp(`^${t.ch.sectors.level.title}`) })).toBeInTheDocument();
+  expect(await screen.findAllByText(times(2.5))).not.toHaveLength(0);
+  const cores = screen.getByText(t.ch.sectors.level.cores).closest('div')!;
+  const forge = within(cores).getByText('Forja Rota').closest('li')!;
+  expect(forge).toHaveTextContent(sp(`Núcleo: +${pct(0.6)} de vida y +${pct(0.25)} de daño como mucho`));
+  const a = content.accountScaling;
+  const global = Math.min(a.hpMax, a.hpPerLevel * (FACTS.account.maxLevel - a.from)) * a.core;
+  expect(within(cores).getByText('Anillos de Escarcha').closest('li')).toHaveTextContent(sp(`Núcleo: +${pct(global)} de vida como mucho`));
+  // A season sector out of season is not in the ladder.
+  expect(screen.queryByText('Fisura de la Señal')).toBeNull();
+});
+
+test('un capítulo dice adónde vuelve: al inicio, al capítulo desde una sección y a los resultados desde la búsqueda', async () => {
+  const view = open('/guia/botin');
+  expect(await screen.findByRole('link', { name: t.backHome })).toHaveAttribute('href', '/guia');
+  view.unmount();
+  vi.unstubAllGlobals();
+  const deep = open('/guia/sectores/nivel-de-cuenta');
+  expect(await screen.findByRole('link', { name: t.backTo(t.chapters['sectors']!.title) })).toHaveAttribute('href', '/guia/sectores');
+  deep.unmount();
+  vi.unstubAllGlobals();
+  open('/guia/botin/incursiones-largas', { state: { from: 'search', q: 'monedas' } });
+  expect(await screen.findByRole('link', { name: t.backResults })).toHaveAttribute('href', '/guia?q=monedas');
+});
+
+test('un capítulo que aún no está, o una dirección que no existe, vuelve a la Guía o al capítulo', async () => {
+  const soon = open('/guia/reliquias');
+  await vi.waitFor(() => expect(where().pathname).toBe('/guia'));
+  soon.unmount();
+  vi.unstubAllGlobals();
+  const unknown = open('/guia/nada');
+  await vi.waitFor(() => expect(where().pathname).toBe('/guia'));
+  unknown.unmount();
+  vi.unstubAllGlobals();
+  open('/guia/botin/nada');
+  await vi.waitFor(() => expect(where().pathname).toBe('/guia/botin'));
+});
+
+test('la búsqueda encuentra en los capítulos y abre el capítulo en su sección', async () => {
+  open('/guia?q=baliza');
+  expect(await screen.findByRole('heading', { level: 2, name: t.results })).toBeInTheDocument();
+  const hits = screen.getAllByRole('link', { name: /baliza/i }).filter((a) => a.classList.contains('gd-row'));
+  expect(hits.length).toBeGreaterThan(0);
+  await userEvent.click(hits[0]!);
+  expect(where().pathname).toMatch(/^\/guia\/[a-z-]+\/[a-z-]+$/);
+  expect(where().state).toEqual({ from: 'search', q: 'baliza' });
+  expect(await screen.findByRole('link', { name: t.backResults })).toHaveAttribute('href', '/guia?q=baliza');
+});
+
+test('abrir un capítulo lo marca como leído', async () => {
+  const view = open('/guia/escaner');
+  expect(await screen.findByRole('heading', { level: 2, name: t.chapters['scanner']!.title })).toBeInTheDocument();
+  await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('galaxy.guide.read') ?? '[]')).toEqual(['scanner']));
+  view.unmount();
+  vi.unstubAllGlobals();
+  open('/guia');
+  expect(await screen.findByText(t.count(1, 7))).toBeInTheDocument();
+  expect(within(screen.getByRole('link', { name: /Escáner/ })).getByRole('img', { name: t.read })).toBeInTheDocument();
+});
+
+test('las flechas pasan de capítulo y Esc vuelve al inicio de la Guía', async () => {
+  open('/guia/incursion');
+  const title = await screen.findByRole('heading', { level: 2, name: t.chapters['run']!.title });
+  fireEvent.keyDown(title, { key: 'ArrowRight' });
+  await vi.waitFor(() => expect(where().pathname).toBe('/guia/mejoras'));
+  fireEvent.keyDown(await screen.findByRole('heading', { level: 2, name: t.chapters['upgrades']!.title }), { key: 'ArrowLeft' });
+  await vi.waitFor(() => expect(where().pathname).toBe('/guia/incursion'));
+  fireEvent.keyDown(screen.getByRole('heading', { level: 2, name: t.chapters['run']!.title }), { key: 'ArrowLeft' });
+  await vi.waitFor(() => expect(where().pathname).toBe('/guia/primeros-pasos'));
+  // Typing in the search never turns pages.
+  fireEvent.keyDown(screen.getByRole('searchbox', { name: t.searchLabel }), { key: 'ArrowRight' });
+  expect(where().pathname).toBe('/guia/primeros-pasos');
+  fireEvent.keyDown(screen.getByRole('heading', { level: 2, name: t.chapters['start']!.title }), { key: 'Escape' });
+  await vi.waitFor(() => expect(where().pathname).toBe('/guia'));
+});
+
+test('primeros pasos enseña las teclas de cada uno y lleva a Controles', async () => {
+  open('/guia/primeros-pasos');
+  expect(await screen.findByRole('link', { name: t.ch.start.controls.change })).toHaveAttribute('href', '/ajustes?seccion=incursion#controles');
+});

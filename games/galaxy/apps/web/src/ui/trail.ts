@@ -10,11 +10,13 @@ export type Step = { screen: string; href: string };
 
 /**
  * The screen a path belongs to: its own path, except a card's detail, which is its collection, and the Códice's sections
- * and records (1.1, C1), which are the Códice: moving inside it never becomes a step back.
+ * and records (1.1, C1) and the Guide's chapters (beta 1.2, G1), which are the Códice and the Guide: moving inside them
+ * never becomes a step back.
  */
 export function screenOf(pathname: string): string {
   if (/^\/coleccion\/[^/]+$/.test(pathname)) return '/coleccion';
   if (/^\/codice\/.+/.test(pathname)) return '/codice';
+  if (/^\/guia\/.+/.test(pathname)) return '/guia';
   return pathname;
 }
 
