@@ -31,15 +31,28 @@ function lifeOf(R: number, halo: number, mine: boolean): Put[] {
   return [...under.puts, ...over.puts];
 }
 
+/** The colours a supernova of reach `R` lays over its whole life, and whether its heart burns white (no texel list: CI). */
+function colorsOf(R: number, halo: number): { colors: Set<number>; white: boolean } {
+  const colors = new Set<number>();
+  let white = false;
+  const put = (_x: number, _y: number, c: number, a: number) => {
+    colors.add(c);
+    if (c === 0xffffff && a >= 0.9) white = true;
+  };
+  const p: Paint = { under: { add: { put }, over: { put } }, over: { add: { put }, over: { put } }, clock: 0, reduced: false, A: 1, mine: true };
+  for (let age = 0; age < SUPERNOVA_LIFE; age += 1 / 60) supernovaLook(p, 0, 0, R, age, halo);
+  return { colors, white };
+}
+
 describe('el aspecto de la supernova', () => {
   test('solo la luz del jugador: nunca rojo ni los colores enemigos, naranja solo con quemadura, y su centro blanco', () => {
     for (const mode of ['none', 'protan', 'deutan', 'tritan'] as const) {
       const pal = stagePalette(mode);
       for (const el of [null, ...ELEMENT_IDS]) {
         const halo = el ? tonesOf(el, mode).c : 0xffc94a;
-        const puts = lifeOf(90, halo, true);
-        expect(puts.some((q) => q.c === 0xffffff && q.a >= 0.9), `${el} ${mode}`).toBe(true);
-        for (const c of new Set(puts.map((q) => q.c))) {
+        const { colors, white } = colorsOf(90, halo);
+        expect(white, `${el} ${mode}`).toBe(true);
+        for (const c of colors) {
           const at = `${el ?? 'sin elemento'} ${mode} #${c.toString(16)}`;
           expect(colorFamily(c), at).not.toBe('red');
           expect([pal.danger, pal.bad], at).not.toContain(c);
@@ -47,7 +60,7 @@ describe('el aspecto de la supernova', () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   test('a su alcance real, de 60 a 140, y la de un compañero con muchos menos texels', () => {
     for (const R of [60, 140]) {
