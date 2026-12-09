@@ -242,10 +242,11 @@ export type BossPattern =
   | { kind: 'barrage'; count: number; spacing: number; radius: number; delay: number; step: number; damage: number }
   /**
    * Lote 1.1 (SIM 1.23.0), «Pulso gravitatorio». Its well is marked `radius` u round the Core for `windup` s; then for
-   * `duration` s it pulls the probes inside towards it, `pull` u/s at its heart and nothing at its edge, never as fast as
-   * 0.8× the slowest probe's walk (one can always walk out); it ends in a ring of `count` bullets.
+   * `duration` s it pulls the probes inside towards it, `pull` u/s at its heart and nothing at its edge, never faster
+   * than `cap` × the slowest probe's walk (absent: GRAVITY_CAP, 0.8, so one can always walk out; beta 1.2, SIM 1.26.0:
+   * above 1, near its heart only the dash gets one out); it ends in a ring of `count` bullets.
    */
-  | { kind: 'gravity'; windup: number; duration: number; radius: number; pull: number; count: number; speed: number; damage: number }
+  | { kind: 'gravity'; windup: number; duration: number; radius: number; pull: number; cap?: number; count: number; speed: number; damage: number }
   /**
    * Lote 1.1, «Réplicas». `count` (2–4) replicas of the Core `offset` u round the probe, marked with their aim lines for
    * `windup` s; then they and the Core fire fans of `shots` bullets `spread` ° wide at where the probe was. The replicas

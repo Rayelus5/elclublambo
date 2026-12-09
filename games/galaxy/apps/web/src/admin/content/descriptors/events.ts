@@ -292,7 +292,7 @@ export const part: DescriptorPart = {
     },
     'events.well.pull': {
       label: 'Fuerza de atracción',
-      hint: 'Unidades por segundo que arrastra en el centro, menos cuanto más lejos; tiene que quedar por debajo de la velocidad de las sondas para poder salir',
+      hint: 'Unidades por segundo que arrastra en el centro, menos cuanto más lejos; por encima de lo que anda la sonda, cerca del centro solo se sale con el impulso',
       section: WELL,
     },
     'events.well.core': { label: 'Tamaño del centro que daña', hint: 'Radio del corazón del pozo, la parte que hace daño', section: WELL },

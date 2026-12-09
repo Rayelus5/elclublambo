@@ -726,6 +726,55 @@ describe('patrones del lote 1.1', () => {
       expect(dist(sim, c)).toBeGreaterThan(110);
     });
 
+    // Beta 1.2 (SIM 1.26.0): the owner, 2026-12-09, «deberían de tener más poder (bastante) teniendo en cuenta que el
+    // jugador puede usar el dash». Its `cap` (× the slowest walk) is the panel's; above 1 near the heart only the dash
+    // gets one out.
+    test('con `cap` tira hasta ese múltiplo de la sonda más lenta: por encima de 1 ya no se sale andando', () => {
+      const pulled = (cap: number | undefined, speed: number) => {
+        const sim = withPattern(gravity({ pull: 10_000, windup: 0.2, ...(cap === undefined ? {} : { cap }) }));
+        sim.probes[0]!.stats.speed = speed;
+        untilFired(sim, (s) => telegraphs(s, 'gravity').length > 0);
+        const c = core(sim);
+        place(sim, c.x, c.y, 0, 50);
+        for (let t = 0; t < ticks(0.2) - 1; t++) step(sim, [IDLE]);
+        const before = dist(sim, c);
+        step(sim, [IDLE]);
+        return before - dist(sim, c);
+      };
+      // 60 u/s of walk: 0.8 by default (0.8 u a tick), 2 × with `cap` 2 (2 u a tick).
+      expect(pulled(undefined, 60)).toBeCloseTo(0.8, 6);
+      expect(pulled(2, 60)).toBeCloseTo(2, 6);
+      expect(pulled(2, 30)).toBeCloseTo(1, 6);
+    });
+
+    test('con `cap` 2 cerca del centro no se sale andando, pero sí con el impulso', () => {
+      const escape = (dash: boolean) => {
+        const sim = withPattern(gravity({ pull: 300, cap: 2, radius: 240, windup: 0.2, duration: 2 }));
+        untilFired(sim, (s) => telegraphs(s, 'gravity').length > 0);
+        const c = core(sim);
+        place(sim, c.x, c.y, 0, 60);
+        for (let t = 0; t < ticks(0.2) - 1; t++) step(sim, [IDLE]);
+        const start = dist(sim, c);
+        step(sim, [dash ? { ...move(127, 0), dash: 0 } : move(127, 0)]);
+        for (let t = 0; t < 40; t++) step(sim, [move(127, 0)]);
+        return dist(sim, c) - start;
+      };
+      expect(escape(false)).toBeLessThan(0);
+      expect(escape(true)).toBeGreaterThan(40);
+    });
+
+    test('un `cap` fuera de sus límites no vale', () => {
+      const bad = (cap: number) => {
+        const c = structuredClone(DEFAULT_CONTENT);
+        const pattern = c.bosses.flatMap((b) => b.phases.flatMap((ph) => ph.patterns)).find((q) => q.kind === 'gravity')!;
+        (pattern as { cap?: number }).cap = cap;
+        return contentSchema.safeParse(c).success;
+      };
+      expect(bad(2)).toBe(true);
+      expect(bad(0)).toBe(false);
+      expect(bad(6)).toBe(false);
+    });
+
     test('acaba en un anillo de `count` balas que sale del Núcleo', () => {
       const sim = withPattern(gravity());
       untilFired(sim, (s) => telegraphs(s, 'gravity').length > 0);

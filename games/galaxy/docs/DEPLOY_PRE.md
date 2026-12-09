@@ -1857,7 +1857,7 @@ Comprueba con `rayelus` en una incursión de prueba: al derribar el primer Núcl
 
 **Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.23.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
 - **Cuatro tipos de ataque nuevos** en `bosses[].phases[].patterns`, cada uno con su aviso, que se cancelan si el Núcleo queda aturdido:
-  - **`gravity`, «Pulso gravitatorio»:** marca un pozo y atrae a las sondas de dentro durante `duration`. Acaba con un anillo de `count` balas. La atracción nunca pasa del 80 % de la velocidad de la sonda más lenta (con la Escarcha incluida), así que siempre se puede salir andando (`GRAVITY_CAP`, en el código).
+  - **`gravity`, «Pulso gravitatorio»:** marca un pozo y atrae a las sondas de dentro durante `duration`. Acaba con un anillo de `count` balas. La atracción nunca pasa del 80 % de la velocidad de la sonda más lenta (con la Escarcha incluida), así que siempre se puede salir andando (`GRAVITY_CAP`, en el código). Desde SIM 1.26.0 el tope es el `cap` del patrón, si lo trae.
   - **`shadows`, «Réplicas»:** de 2 a 4 copias del Núcleo, repartidas alrededor de la sonda, que no reciben daño. Disparan sus abanicos de `shots` hacia ella a la vez que el Núcleo.
   - **`cross`, «Cruz de rayos»:** de 2 a 8 rayos que giran `turn` grados mientras queman. Usan la misma quemadura que el láser.
   - **`rain`, «Lluvia dirigida»:** `count` explosiones con aviso, una cada `step`, puestas donde estará la sonda dentro de `delay` si sigue en la misma dirección. Si te paras o cambias de rumbo al ver la marca, fallan.
@@ -1981,3 +1981,18 @@ Con `from` 5, todos llegan a su tope en el nivel de cuenta 30. La Nebulosa da me
 **Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
 
 **Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.24.0 dejan de poder comprobarse (`sim_version`): el panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio su OK a esta subida durante el torneo.
+
+## El pozo de gravedad de los Núcleos, con tope ajustable (SIM 1.26.0)
+
+**Por qué.** Beta 1.2: el propietario pidió el 9/12/2026 que el pozo de gravedad del Núcleo y el suceso del pozo tengan «más poder (bastante) teniendo en cuenta que el jugador puede usar el dash». Hasta ahora el pulso del Núcleo nunca pasaba de 0,8 veces lo que anda la sonda más lenta (`GRAVITY_CAP`, en el código), así que siempre se salía andando.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.26.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **`cap`**, campo nuevo y opcional del patrón `gravity` (Admin › Contenido › Núcleos, «Tope de atracción»): lo más que tira el pozo, en veces lo que anda la sonda más lenta (de 0 a 5). Sin él, 0,8, como antes. Por encima de 1, cerca del centro ya no se sale andando: hay que usar el impulso.
+- **Sin publicar nada, el juego no cambia:** ningún patrón lo trae, ni en `DEFAULT_CONTENT` ni en lo publicado. Las partidas de referencia no se mueven.
+- **Textos:** el Códice, los consejos de PERKINS y el panel ya no prometen que siempre se sale andando; dicen que cerca del centro se sale con el impulso.
+
+**Los valores del propietario** (9/12/2026), en `ops/launch/2026-12-09-gravedad/`: atracción 150 en la fase 2 y 180 en la fase 3, con `cap` 2, en todos los Núcleos. Se publican nada más desplegar. El suceso del pozo (`events.well`: atracción 160 y radio 260) no necesita esta versión y ya se publicó antes (content v22).
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.25.0 dejan de poder comprobarse (`sim_version`): el panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio su OK a esta subida durante el torneo.

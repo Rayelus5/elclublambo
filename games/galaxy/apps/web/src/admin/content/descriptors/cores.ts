@@ -145,7 +145,7 @@ export const part: DescriptorPart = {
     // Lote 1.1 (SIM 1.23.0): the pulse, the replicas, the cross and the rain.
     'bosses[].phases[].patterns[].pull': {
       label: 'Fuerza de atracción',
-      hint: 'Lo rápido que arrastra el pozo hacia el Núcleo a la sonda que está en su centro, en unidades por segundo; en el borde no tira. Nunca pasa del 80 % de lo que anda la sonda más lenta',
+      hint: 'Lo rápido que arrastra el pozo hacia el Núcleo a la sonda que está en su centro, en unidades por segundo; en el borde no tira. Nunca pasa de su tope de atracción',
     },
     'bosses[].phases[].patterns[].shots': { label: 'Balas de cada abanico', hint: 'Cuántas balas dispara en su abanico cada réplica, y el Núcleo con ellas' },
     'bosses[].phases[].patterns[].turn': {
@@ -155,6 +155,12 @@ export const part: DescriptorPart = {
     'bosses[].phases[].patterns[]<gravity>.windup': { label: 'Aviso antes de atraer', unit: 'seconds', hint: 'Cuánto se ve el pozo marcado antes de que empiece a tirar de las sondas' },
     'bosses[].phases[].patterns[]<gravity>.duration': { label: 'Tiempo atrayendo', unit: 'seconds', hint: 'Cuánto tira el pozo antes de soltar su anillo de balas; mientras, el Núcleo no se mueve' },
     'bosses[].phases[].patterns[]<gravity>.radius': { label: 'Alcance del pozo', hint: 'Hasta qué distancia del Núcleo tira el pozo de las sondas' },
+    // Beta 1.2 (SIM 1.26.0): the owner wanted it much stronger, the dash being the way out.
+    'bosses[].phases[].patterns[].cap': {
+      label: 'Tope de atracción',
+      unit: 'factor',
+      hint: 'Lo más que puede tirar, en veces lo que anda la sonda más lenta. Sin tope, 0,8: siempre se sale andando. Por encima de 1, cerca del centro solo se sale con el impulso',
+    },
     'bosses[].phases[].patterns[]<gravity>.count': { label: 'Balas del anillo final', hint: 'Cuántas balas suelta en anillo al terminar de atraer; 0, ninguna' },
     'bosses[].phases[].patterns[]<shadows>.count': { label: 'Réplicas', hint: 'Cuántas copias suyas aparecen alrededor de la sonda, de 2 a 4; no reciben daño' },
     'bosses[].phases[].patterns[]<shadows>.offset': { label: 'Distancia de las réplicas', hint: 'A qué distancia de la sonda aparecen las réplicas; más lejos, más tiempo para salir' },
@@ -215,7 +221,7 @@ export const part: DescriptorPart = {
       barrage: { label: 'Bombardeo', explain: 'Marca una fila de círculos desde el Núcleo hacia la sonda que estallan uno tras otro' },
       gravity: {
         label: 'Pulso gravitatorio',
-        explain: 'Se para y abre un pozo que atrae a las sondas hacia él, sin pasar nunca de lo que anda la más lenta, y al terminar suelta un anillo de balas',
+        explain: 'Se para y abre un pozo que atrae a las sondas hacia él hasta su tope de atracción, y al terminar suelta un anillo de balas',
       },
       shadows: {
         label: 'Réplicas',

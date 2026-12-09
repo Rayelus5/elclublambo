@@ -359,7 +359,8 @@ function standing(sim: Sim) {
 
 /**
  * A gravity pulse pulls the probes within its radius towards (x, y): `pull` u/s at the heart, nothing at the edge, and
- * never more than GRAVITY_CAP × the slowest probe's walk right now (its speed, slowed on the Escarcha's ice).
+ * never more than its `cap` (GRAVITY_CAP without one) × the slowest probe's walk right now (its speed, slowed on the
+ * Escarcha's ice). Beta 1.2 (SIM 1.26.0): a `cap` above 1 lets it outrun a walk near its heart; the dash gets out.
  */
 function pullProbes(sim: Sim, x: number, y: number, p: Extract<BossPattern, { kind: 'gravity' }>): void {
   const who = standing(sim);
@@ -367,7 +368,7 @@ function pullProbes(sim: Sim, x: number, y: number, p: Extract<BossPattern, { ki
   // A2 (SIM 1.24.0): the walk the probe really has this tick, the slower of where it started and where it stands.
   let slowest = Infinity;
   for (const q of who) slowest = Math.min(slowest, q.stats.speed * walkFactor(sim, q));
-  const cap = GRAVITY_CAP * Math.max(0, slowest);
+  const cap = (p.cap ?? GRAVITY_CAP) * Math.max(0, slowest);
   for (const q of who) {
     const dx = x - q.x;
     const dy = y - q.y;

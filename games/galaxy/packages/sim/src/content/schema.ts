@@ -190,7 +190,7 @@ const bossPattern = z.discriminatedUnion('kind', [
     .object({ kind: z.literal('barrage'), count: z.number().int().min(1).max(16), spacing: pos, radius: pos, delay: pos, step: n, damage: n })
     .strict(),
   // Lote 1.1 (SIM 1.23.0): a gravity pulse, replicas that fire with the Core, a turning cross of beams and a rain of blasts
-  // where the probe is going. Every one is warned first; a pull can never outrun a probe (systems/boss.ts).
+  // where the probe is going. Every one is warned first; a pull outruns a probe only with its `cap` above 1 (systems/boss.ts).
   z
     .object({
       kind: z.literal('gravity'),
@@ -198,6 +198,9 @@ const bossPattern = z.discriminatedUnion('kind', [
       duration: pos,
       radius: z.number().gt(0).max(600),
       pull: n,
+      // Beta 1.2 (SIM 1.26.0): its top, × the slowest probe's walk. Absent: 0.8, one always walks out. Above 1, near its
+      // heart only the dash gets one out (the owner, 2026-12-09).
+      cap: z.number().gt(0).max(5).optional(),
       count: z.number().int().min(0).max(128),
       speed: n,
       damage: n,
