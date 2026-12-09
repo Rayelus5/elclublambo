@@ -1,5 +1,5 @@
 import type { RoomId, StationRoomView, StationView } from '@galaxy/shared';
-import { useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useMyClan } from '../api/clans';
 import { useMailbox } from '../api/mail';
@@ -12,6 +12,7 @@ import { MailboxDialog } from '../mail/Mailbox';
 import { useUi } from '../state/ui';
 import { Dialog } from '../ui/Dialog';
 import { Icon, type IconName } from '../ui/Icon';
+import { useLoopsOn } from '../ui/in-view';
 import { useReducedMotion } from '../ui/motion';
 import { resourceIcon, resourceLook, type ResourceTone } from '../ui/resources';
 import { roomSheet, roomSheetUrl } from './art';
@@ -121,6 +122,16 @@ interface PanelFx {
 }
 
 /**
+ * Runs a station action and then `done` with its answer, even if the panel that asked was closed meanwhile (beta 1.2,
+ * M2): a callback given to `mutate` dies with the panel, so closing it mid-request lost the celebration. The moment
+ * belongs to the station (StationFx), which ignores it once the station itself is gone. A failure shows in the panel
+ * through the mutation's error.
+ */
+function settled<T>(request: Promise<T>, done: (answer: T) => void): void {
+  request.then(done, () => undefined);
+}
+
+/**
  * «Reparar» or «Mejorar a nivel N»: what the next level gives against now, its cost, and what is missing. Done, the
  * panel closes and the room is celebrated (a repair) or sparks with its new level (an upgrade).
  */
@@ -171,7 +182,7 @@ function Upgrade({ room, view, fx, onClose }: { room: StationRoomView; view: Sta
             {fmt(coins)}
           </span>
         ) : null}
-        <button type="button" className="lip pill pill-solar station-upgrade" disabled={!affordable || upgrade.isPending} aria-label={`${label}: ${t.cost(components, coins)}`} data-tour={`upgrade-${room.id}`} onClick={() => upgrade.mutate({ id: room.id, level: room.level + 1 }, { onSuccess: done })}>
+        <button type="button" className="lip pill pill-solar station-upgrade" disabled={!affordable || upgrade.isPending} aria-label={`${label}: ${t.cost(components, coins)}`} data-tour={`upgrade-${room.id}`} onClick={() => settled(upgrade.mutateAsync({ id: room.id, level: room.level + 1 }), done)}>
           <Icon name="wrench" />
           <span>{label}</span>
         </button>
@@ -248,13 +259,11 @@ function RefineryPanel({ view, fx, onClose }: { view: StationView } & PanelFx) {
           data-tour="refinery-collect"
           disabled={collect.isPending}
           onClick={() =>
-            collect.mutate(undefined, {
-              // What flies is what the answer brought (the refinery may have made more since the panel was drawn).
-              onSuccess: (after) => {
-                fx.collect('refinery', gained(view, after, 'components', r.ready), after.wallet['components'] ?? 0);
-                onClose();
-                emitTour('station:refinery:collected');
-              },
+            // What flies is what the answer brought (the refinery may have made more since the panel was drawn).
+            settled(collect.mutateAsync(), (after) => {
+              fx.collect('refinery', gained(view, after, 'components', r.ready), after.wallet['components'] ?? 0);
+              onClose();
+              emitTour('station:refinery:collected');
             })
           }
         >
@@ -275,7 +284,7 @@ function RefineryPanel({ view, fx, onClose }: { view: StationView } & PanelFx) {
                 {label}
               </button>
             ))}
-            <button type="button" className="lip pill panel-load-go" disabled={amount < 1 || load.isPending} onClick={() => load.mutate(amount, { onSuccess: () => emitTour('station:refinery:loaded') })}>
+            <button type="button" className="lip pill panel-load-go" disabled={amount < 1 || load.isPending} onClick={() => settled(load.mutateAsync(amount), () => emitTour('station:refinery:loaded'))}>
               <Icon name={resourceIcon('material')} />
               <span>{t.refinery.loadN(amount)}</span>
             </button>
@@ -346,11 +355,9 @@ function AntennaPanel({ view, fx, onClose }: { view: StationView } & PanelFx) {
               className="lip pill pill-solar panel-primary"
               disabled={collect.isPending}
               onClick={() =>
-                collect.mutate(undefined, {
-                  onSuccess: (after) => {
-                    fx.collect('antenna', gained(view, after, 'signal', a.accrued), after.wallet.signal);
-                    onClose();
-                  },
+                settled(collect.mutateAsync(), (after) => {
+                  fx.collect('antenna', gained(view, after, 'signal', a.accrued), after.wallet.signal);
+                  onClose();
                 })
               }
             >
@@ -431,6 +438,17 @@ function CommsPanel({ view, onClose }: { view: StationView; onClose: () => void 
   );
 }
 
+/** The station's hull: its rooms' loops (their strips, the «ready» glow) pause while nobody sees them (beta 1.2, M2). */
+function Hull({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const on = useLoopsOn(ref);
+  return (
+    <div ref={ref} className={`station-hull${on ? '' : ' station-paused'}`}>
+      {children}
+    </div>
+  );
+}
+
 export function StationScreen() {
   // The station's own piece in the OST (lote 1.1), the same as the lab's.
   useMusicScene({ kind: 'station' });
@@ -464,7 +482,7 @@ export function StationScreen() {
           </p>
         ) : null}
         {view ? (
-          <div className="station-hull">
+          <Hull>
             <ul className="station-decks" aria-label={t.title}>
               {view.rooms.map((room) => (
                 <li key={room.id}>
@@ -480,7 +498,7 @@ export function StationScreen() {
                 </li>
               ))}
             </ul>
-          </div>
+          </Hull>
         ) : null}
         {fx.veil}
         {view && open === 'refinery' ? <RefineryPanel view={view} fx={fx} onClose={close} /> : null}

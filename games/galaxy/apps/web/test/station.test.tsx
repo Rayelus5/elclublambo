@@ -390,6 +390,75 @@ test('mejorar la refinería es una celebración pequeña: chispas y su nivel nue
   expect(playPowerUp).not.toHaveBeenCalled();
 });
 
+// Beta 1.2, M2: the celebration hung on the panel, so closing it while the request was on its way lost it. It belongs to
+// the station: the answer is celebrated even with the panel closed.
+/** A route whose answer waits until the test gives it. */
+function held(): { route: (b: unknown) => Response; answer: (r: Response) => void } {
+  let answer: (r: Response) => void = () => {};
+  const pending = new Promise<Response>((r) => (answer = r));
+  return { route: (() => pending) as unknown as (b: unknown) => Response, answer: (r) => answer(r) };
+}
+
+test('si cierras el panel a media reparación, la reparación se celebra igual al llegar la respuesta', async () => {
+  setPrefs({ motion: 'reduced' });
+  const before = view({ wallet: { ...view().wallet, components: 30 } });
+  const late = held();
+  open(before, { 'POST /galaxy/api/station/rooms/antenna/upgrade': late.route });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.antenna) }));
+  const dialog = screen.getByRole('dialog', { name: t.rooms.antenna });
+  fireEvent.click(within(dialog).getByRole('button', { name: new RegExp(t.repair) }));
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  late.answer(jsonResponse(200, repairedAntenna(before)));
+  expect(await screen.findByRole('status')).toHaveTextContent(t.fx.repaired.antenna);
+  expect(playLevelUp).toHaveBeenCalledTimes(1);
+});
+
+test('si cierras la refinería mientras recoges, lo recogido llega igual', async () => {
+  setPrefs({ motion: 'reduced' });
+  const late = held();
+  open(view(), { 'POST /galaxy/api/station/refinery/collect': late.route });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.refinery) }));
+  const dialog = screen.getByRole('dialog', { name: t.rooms.refinery });
+  fireEvent.click(within(dialog).getByRole('button', { name: t.refinery.collect(20) }));
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  late.answer(jsonResponse(200, view({ refinery: { ...view().refinery, ready: 0 }, wallet: { ...view().wallet, components: 32 } })));
+  await waitFor(() => expect(playPerkins).toHaveBeenCalledWith('collect'));
+});
+
+test('si sales de la estación a media petición, no se celebra después', async () => {
+  setPrefs({ motion: 'reduced' });
+  const before = view({ wallet: { ...view().wallet, components: 30 } });
+  const late = held();
+  open(before, { 'POST /galaxy/api/station/rooms/antenna/upgrade': late.route });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.antenna) }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: t.rooms.antenna })).getByRole('button', { name: new RegExp(t.repair) }));
+  cleanup();
+  late.answer(jsonResponse(200, repairedAntenna(before)));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(playLevelUp).not.toHaveBeenCalled();
+  expect(isStationCelebrating()).toBe(false);
+});
+
+// Beta 1.2, M2: the rooms' loops (their strips, the «Listo» glow) stop while the page is hidden.
+test('con la página oculta, las animaciones de la estación se paran', async () => {
+  open();
+  await screen.findByRole('list', { name: t.title });
+  const hull = document.querySelector('.station-hull')!;
+  expect(hull).not.toHaveClass('station-paused');
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  try {
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(hull).toHaveClass('station-paused'));
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(hull).not.toHaveClass('station-paused'));
+  } finally {
+    hidden.mockRestore();
+  }
+});
+
 // Leaving the station mid-moment takes its timers with it: nothing sounds, counts or celebrates once it is gone.
 test('si sales de la estación a media reparación, ni suena el acorde ni se queda celebrando', async () => {
   await repairAntenna();

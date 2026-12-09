@@ -157,6 +157,8 @@ function Deck({ lib }: { lib: OstLibrary }) {
   const [now, setNow] = useState<OstState | null>(null);
   const engine = useRef<OstEngine | null>(null);
   const fallTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The takes stopped and still fading out, each disposed when its fade is over (or at once on leaving the page).
+  const fading = useRef(new Map<OstEngine, ReturnType<typeof setTimeout>>());
 
   const folder = piece.split('/')[0];
   const layers = OST_CATALOG.filter((e) => e.piece === piece).map((e) => e.layer);
@@ -177,6 +179,7 @@ function Deck({ lib }: { lib: OstLibrary }) {
     const bus = audioBus();
     if (!bus) return;
     const e = createOstEngine(bus.ctx, bus.music, { library: lib });
+    const takes = fading.current;
     engine.current = e;
     e.direct({ piece, on });
     e.start();
@@ -188,13 +191,31 @@ function Deck({ lib }: { lib: OstLibrary }) {
       clearInterval(show);
       if (fallTimer.current) clearTimeout(fallTimer.current);
       e.stop();
-      setTimeout(() => e.dispose(), 1200);
+      takes.set(
+        e,
+        setTimeout(() => {
+          takes.delete(e);
+          e.dispose();
+        }, 1200),
+      );
       engine.current = null;
       setNow(null);
     };
     // The take restarts on play; the rest is directed live.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, lib]);
+  // Leaving the page: what is still fading goes now (beta 1.2, M2: its timer fired after the page had gone). Declared
+  // after the take's effect, so on leaving it runs after the take has stopped and queued its engine.
+  useEffect(() => {
+    const takes = fading.current;
+    return () => {
+      for (const [e, timer] of takes) {
+        clearTimeout(timer);
+        e.dispose();
+      }
+      takes.clear();
+    };
+  }, []);
   useEffect(() => {
     engine.current?.direct({ piece, on });
     // `on` is keyed.

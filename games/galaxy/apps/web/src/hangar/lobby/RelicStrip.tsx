@@ -108,14 +108,16 @@ export function RelicStrip({ view }: { view: HangarView }) {
   const [preview, setPreview] = useState<GalaxySummary | null>(null);
   const [sets, setSets] = useState(false);
   const ids = view.loadout.map((g) => g?.id ?? null);
-  const all = view.loadout.filter((g): g is GalaxySummary => g !== null).map(relicInput);
+  // What flies: the relics in the open slots. A loadout can be longer than them (a slot taken back), and those relics
+  // neither stack nor make sets (beta 1.2, M2).
+  const equipped = view.loadout.slice(0, view.slots);
+  const all = equipped.filter((g): g is GalaxySummary => g !== null).map(relicInput);
   // The same family stacked (GDD §8.6): said when some family has as many relics as the rule starts at.
   const families = all.map((r) => describeRelic(r, all, content).family);
   const stacked = families.some((f) => families.filter((x) => x === f).length >= content.relics.stacking.from);
   const active = activeSets(all, content).length;
   const save = (next: (string | null)[]) => setLoadout.mutate(next, { onSuccess: () => (next.some((x) => x !== null) ? emitTour('hangar:relicEquipped') : undefined) });
   const firstEmpty = view.loadout.findIndex((x, i) => i < view.slots && !x);
-  const equipped = view.loadout.slice(0, view.slots);
   const locked = Math.max(0, view.maxSlots - view.slots - (view.nextSlot ? 1 : 0));
 
   return (

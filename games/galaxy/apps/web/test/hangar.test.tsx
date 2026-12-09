@@ -592,6 +592,16 @@ describe('la misma familia apilada (M4c-1, GDD §8.6)', () => {
     expect(screen.getByText(copy.hangar.stacking)).toBeInTheDocument();
   });
 
+  // Beta 1.2, M2: a loadout longer than the open slots (slots taken back) told the stacking of relics that do not fly.
+  test('una reliquia en una ranura que ya no está abierta no cuenta para el apilado', async () => {
+    const spiral = (id: string) => galaxy({ id, name: `Espiral ${id}` });
+    mockApi({ 'GET /galaxy/api/hangar': () => jsonResponse(200, view({ slots: 2, loadout: [spiral('s1'), spiral('s2'), spiral('s3')] })) });
+    renderAt('/incursion', { '/incursion': <HangarScreen /> });
+    await screen.findByRole('group', { name: copy.hangar.slot(2) });
+    expect(screen.queryByRole('group', { name: copy.hangar.slot(3) })?.querySelector('.lobby-slot-power') ?? null).toBeNull();
+    expect(screen.queryByText(copy.hangar.stacking)).toBeNull();
+  });
+
   test('con dos de cada familia no hay regla que explicar', async () => {
     mockApi({ 'GET /galaxy/api/hangar': () => jsonResponse(200, view({ loadout: [galaxy({ id: 'a' }), galaxy({ id: 'b' })] })) });
     renderAt('/incursion', { '/incursion': <HangarScreen /> });

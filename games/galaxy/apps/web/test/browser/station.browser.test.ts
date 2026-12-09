@@ -54,12 +54,19 @@ for (const [w, h] of [
   [1280, 720],
   [1600, 900],
   [1920, 1080],
+  [2560, 1440],
 ] as const) {
   test(`estación a ${w}×${h}`, async () => {
     await page.viewport(w, h);
     mount();
     await new Promise((r) => setTimeout(r, 1200));
     expect(document.querySelectorAll('.station-decks > li')).toHaveLength(10);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    // Beta 1.2, M2: seen, the hull's loops play; the «ready» glow breathes through a layer's opacity, not a shadow.
+    expect(document.querySelector('.station-hull')!.classList.contains('station-paused')).toBe(false);
+    const ready = document.querySelector<HTMLElement>('.room-ready')!;
+    expect(getComputedStyle(ready).animationName).toBe('none');
+    expect(getComputedStyle(ready, '::after').animationName).toBe('room-ready');
     if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/station-${w}.png` });
   }, 60_000);
 }

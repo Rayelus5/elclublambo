@@ -12,6 +12,7 @@ import { copy } from '../../copy/es';
 import { TodayMissions } from '../../hub/TodayMissions';
 import { TopBar } from '../../hub/TopBar';
 import { BackLink } from '../../ui/BackLink';
+import { useLoopsOn } from '../../ui/in-view';
 import { useReducedMotion } from '../../ui/motion';
 import { LobbyScene } from '../LobbyScene';
 import { GroupPanel, RoomPanel } from './GroupPanel';
@@ -79,9 +80,13 @@ export function Lobby({
   const cast = useMemo(() => ({ biome, look, fauna: fauna ? fauna.split(',') : [], probes: probes ? probes.split(',') : [], seed: sector?.id ?? 'none' }), [biome, look, fauna, probes, sector?.id]);
   const seed = view.loadout.find((g) => g !== null)?.seed ?? '2026110901';
   const onMode = (m: Mode) => setParams(m === 'group' ? { modo: 'grupo' } : {}, { replace: true });
+  // The stage's loops (the probe hovering, its pad, the halo, the far galaxies turning) stand still while the page is
+  // hidden (beta 1.2, M2).
+  const root = useRef<HTMLDivElement>(null);
+  const loops = useLoopsOn(root);
 
   return (
-    <div className={`screen-root lobby-root${launching ? ' launching' : ''}`} style={{ '--n1': look.nebula[0], '--n2': look.nebula[1] } as CSSProperties}>
+    <div ref={root} className={`screen-root lobby-root${launching ? ' launching' : ''}${loops ? '' : ' lobby-paused'}`} style={{ '--n1': look.nebula[0], '--n2': look.nebula[1] } as CSSProperties}>
       <div className="lobby-sky" aria-hidden="true">
         <LobbyScene key={sector?.id ?? 'none'} cast={cast} reduced={reduced} />
         <FarGalaxy seed={seed} />

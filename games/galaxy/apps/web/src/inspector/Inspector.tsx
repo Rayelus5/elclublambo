@@ -16,7 +16,8 @@ import { probeWebGL2 } from '../ui/webgl';
 // The 3D inspector (GDD §8.1): the card up close in three.js, as a physical card in a studio (plan «inspector 3D
 // profesional»): its window a portal with layers in depth, parallax with the pointer, the finish's own light and a turn
 // to see the back, with the button or by dragging the card sideways (M6d-1). three.js is imported only here, when it
-// opens (its own chunk), and closing gives the WebGL context back. A computer that cannot make the pro view gets the
+// opens (its own chunk). Its renderer is kept a while after closing (beta 1.2, M2: every open compiled its shaders and
+// lit its studio again), so opening again is quick; nobody opening one for a while, it gives its WebGL context back. A computer that cannot make the pro view gets the
 // classic one (the same card under plain lights, without the studio's reflections, the haze, the glow and the dust),
 // and without WebGL2 (or if that fails too) the flat card shows, front and back; both say why, concretely (the
 // owner's request).
@@ -40,12 +41,12 @@ export function InspectorView({ galaxy, children, className = '' }: { galaxy: Pu
   const [variant, setVariant] = useState<InspectorVariant>('pro');
   const [reason, setReason] = useState<string | null>(gl ? null : copy.inspector.reasons.noWebgl2);
   const [back, setBack] = useState(false);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const host = useRef<HTMLDivElement>(null);
   const scene = useRef<InspectorScene | null>(null);
   const webgl = mode !== 'flat';
 
   useEffect(() => {
-    const el = canvas.current;
+    const el = host.current;
     if (!webgl || !el) return;
     const controller = new AbortController();
     const seed = BigInt(galaxy.seed);
@@ -113,7 +114,7 @@ export function InspectorView({ galaxy, children, className = '' }: { galaxy: Pu
       <div className="inspector" data-state={mode} data-variant={mode === 'flat' ? undefined : variant} data-finish={galaxy.finish} data-tier={galaxy.tier}>
         {webgl ? (
           <>
-            <canvas ref={canvas} className="inspector-gl" aria-label={copy.inspector.canvas(galaxy.name)} role="img" />
+            <div ref={host} className="inspector-gl-host" aria-label={copy.inspector.canvas(galaxy.name)} role="img" />
             {mode === 'loading' ? (
               <span className="inspector-wait" aria-hidden="true">
                 ⠋⠙⠹

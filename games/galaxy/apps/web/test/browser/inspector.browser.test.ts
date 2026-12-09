@@ -204,11 +204,26 @@ for (const finish of FINISHES) {
   });
 }
 
-test('cerrar el inspector libera su contexto WebGL', { timeout: 90_000 }, async () => {
+// Beta 1.2, M2: every open made a new WebGL context, compiled its shaders and lit its studio again. Closing keeps the
+// renderer a while for the next open (the same canvas, the studio's light made once); letting it go gives the context
+// back.
+test('cerrar el inspector guarda su renderizador para la próxima vez, y soltarlo libera su contexto WebGL', { timeout: 120_000 }, async () => {
+  const { PMREMGenerator } = await import('three');
+  const { releaseInspectorCache } = await import('../../src/inspector/inspector-scene');
+  releaseInspectorCache();
+  const lit = vi.spyOn(PMREMGenerator.prototype, 'fromScene');
   open(galaxy('holo'));
   await until(() => state() === 'ready');
   const canvas = document.querySelector<HTMLCanvasElement>('.inspector canvas')!;
   close();
+  expect(canvas.isConnected).toBe(false);
+  expect(canvas.getContext('webgl2')?.isContextLost()).toBe(false);
+  open(galaxy('prismatic'));
+  await until(() => state() === 'ready');
+  expect(document.querySelector('.inspector canvas')).toBe(canvas);
+  expect(lit).toHaveBeenCalledTimes(1);
+  close();
+  releaseInspectorCache();
   expect(canvas.getContext('webgl2')?.isContextLost() ?? true).toBe(true);
 });
 
