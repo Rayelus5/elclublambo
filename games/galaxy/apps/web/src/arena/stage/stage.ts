@@ -25,6 +25,8 @@ import { coneEdge, createRayTextures, rayEnvelope, rayReach } from './beams';
 import { createBeacon } from './beacon';
 import { createZaps, crowdDim, drawElectrified, drawTether, drawZap, drawZapRing, mixColor, sparkFrame, zapColor, zapTint } from './zaps';
 import { createCoreFall } from './core-fall';
+import { createTexelLayer } from './texel-layer';
+import { createWeaponFx } from './weapon-fx';
 
 // The arena renderer (GDD §18.4, DESIGN_SYSTEM §8 quater): PixiJS only draws the simulation. It interpolates between
 // ticks, follows the probe with a pixel-snapped camera capped at 21:9, and adds the juice: hit flashes, numbers,
@@ -94,6 +96,11 @@ export interface Stage {
    * falling Núcleo (lote 1.1), and the mouse aims from the probe, not the centre.
    */
   aimShift(): { x: number; y: number };
+  /**
+   * The player's weapon effects now (beta 1.2, weapon-fx.ts): their particles alive, the budget they share and the
+   * milliseconds the last frame spent drawing them.
+   */
+  playerFx(): { particles: number; budget: number; ms: number };
   destroy(): void;
 }
 
@@ -442,7 +449,14 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   // The extraction beacon (plan del lote 1.1): its pad on the ground, under the fauna; its column and motes over the
   // fauna and the shots, under the probes (they stay readable inside its light).
   const beacon = createBeacon(atlas.pixel, { reduced: opts.reduced, shake: (amount) => fx.shake(amount) });
-  world.addChild(decor, fall.ice, eventFloor, beacon.floor, propLayer, propMarks, pickups, areas, warnings, marks, stillRing, enemies, eventMarks, ghostLayer, beams, rays, zapLayer, shots, sparkLayer, particles, glitchFx, fall.layer, beacon.light, glowLayer, probes, foeShots, hitboxes);
+  // The player's weapons (beta 1.2, V1; weapon-fx.ts): their looks in world texels, one layer on the floor under the
+  // fauna (wells, ribbons, reticles, shadows) and one over the fauna and the beams, under the shots and the probes
+  // (bolides, exhausts, blasts, sparks). Only my own probe's blasts shake the screen.
+  const fxUnder = createTexelLayer('playerFxUnder');
+  const fxOver = createTexelLayer('playerFxOver');
+  const weaponFx = createWeaponFx({ reduced: opts.reduced, colorVision: opts.colorVision ?? 'none', shake: (amount) => fx.shake(amount) });
+  let fxMs = 0;
+  world.addChild(decor, fall.ice, eventFloor, beacon.floor, propLayer, propMarks, pickups, areas, fxUnder.view, warnings, marks, stillRing, enemies, eventMarks, ghostLayer, beams, rays, fxOver.view, zapLayer, shots, sparkLayer, particles, glitchFx, fall.layer, beacon.light, glowLayer, probes, foeShots, hitboxes);
   const numbers = new Container();
   // Co-op: arrows at the field's edge towards teammates off screen (Nov plan A2), under the labels.
   const mateArrows = new Graphics();
@@ -587,7 +601,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     areas.clear();
     beams.clear();
     for (let i = 0; i < a.top; i++) {
-      if (!a.alive[i]) continue;
+      // The player's wells, ribbons, strikes, bomblets and blasts have their own look (weapon-fx.ts).
+      if (!a.alive[i] || weaponFx.ownsArea(i)) continue;
       const x = a.x[i]!;
       const y = a.y[i]!;
       const r = a.radius[i]!;
@@ -1299,6 +1314,11 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     for (let i = 0; i < s.top; i++) {
       if (!s.alive[i]) continue;
       const kind = s.kind[i]!;
+      // A mortar's bolide and a swarm's micro-missiles are drawn whole in light (weapon-fx.ts).
+      if (weaponFx.ownsShot(i)) {
+        if (shotPool.list[i]) shotPool.list[i]!.visible = false;
+        continue;
+      }
       if (drawNovember(sim, i, kind, alpha, live)) continue;
       if (kind === SHOT.beam) {
         // A beam (beams.ts): its halo in its element's colour and a white core, from the probe along its aim, breaking
@@ -1325,7 +1345,10 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       sp.tint = 0xffffff;
       sp.alpha = 1;
       sp.scale.set(1);
-      sp.position.set(Math.round(lerp(s.px[i]!, s.x[i]!, alpha)), Math.round(lerp(s.py[i]!, s.y[i]!, alpha)));
+      // A missile weaves a little across its course, with its exhaust (weapon-fx.ts).
+      const weave = weaponFx.weave(i);
+      const along = s.angle[i]! * STEP_RAD;
+      sp.position.set(Math.round(lerp(s.px[i]!, s.x[i]!, alpha) - Math.sin(along) * weave), Math.round(lerp(s.py[i]!, s.y[i]!, alpha) + Math.cos(along) * weave));
       sp.rotation = ROTATES.has(kind)
         ? s.angle[i]! * STEP_RAD
         : kind === SHOT.blade
@@ -1424,7 +1447,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     }
     if (kind === SHOT.decoy) {
       // A hologram: its probe's own drawing, see-through and cyan, scanlines running down it and the reach of its lure
-      // faint on the ground; it flickers red when it is about to blow.
+      // faint on the ground; it flickers white when it is about to blow (beta 1.2: never the enemies' red).
       const owner = sim.probes[s.owner[i]!];
       const view = probeView(owner ? drawingOf(s.owner[i]!, owner.def) : 'probe-lumen', s.angle[i]! * STEP_RAD);
       const sp = shotPool.at(i);
@@ -1434,7 +1457,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       sp.rotation = 0;
       sp.scale.set(view.flip, 1);
       const ending = s.ttl[i]! < 30 && (opts.reduced || Math.sin(clock * 30) > 0);
-      sp.tint = ending ? 0xff6b7a : HOLO;
+      sp.tint = ending ? 0xf3f5ff : HOLO;
       sp.alpha = opts.reduced ? 0.55 : 0.42 + 0.14 * Math.sin(clock * 11 + i);
       const half = Math.ceil((atlas.defs[view.id]?.h ?? 16) / 2);
       for (let k = 0; k < 3; k++) {
@@ -2055,6 +2078,23 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       syncChunks(c);
       lastSim = sim;
       drawProps(sim, alpha);
+      const fxStart = performance.now();
+      fxUnder.begin();
+      fxOver.begin();
+      weaponFx.frame({
+        sim,
+        alpha,
+        clock,
+        dt,
+        live: sim.status === 'running' && clock - tickAt < 0.1,
+        me: opts.me ?? opts.probe,
+        under: fxUnder,
+        over: fxOver,
+        view: cam ? { x: cam.x, y: cam.y, w: cam.worldW, h: cam.worldH } : undefined,
+      });
+      fxUnder.end();
+      fxOver.end();
+      fxMs = performance.now() - fxStart;
       drawAreas(sim);
       lastTick = sim.tick;
       drawWarnings(sim.tick + alpha, sim);
@@ -2102,10 +2142,12 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       fx.setReduced(on);
       fall.setReduced(on);
       beacon.setReduced(on);
+      weaponFx.setReduced(on);
     },
     setColorVision(mode) {
       opts.colorVision = mode;
       pal = stagePalette(mode);
+      weaponFx.setColorVision(mode);
     },
     setProbeGlow(on) {
       opts.probeGlow = on;
@@ -2115,6 +2157,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       if (!showHitboxes) hitboxes.clear();
     },
     aimShift: () => aimShift,
+    playerFx: () => ({ particles: weaponFx.particles, budget: weaponFx.budget, ms: fxMs }),
     destroy() {
       for (const box of chunks.values()) box.destroy({ children: true });
       chunks.clear();
@@ -2122,6 +2165,9 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       rayTex.destroy();
       fall.destroy();
       beacon.destroy();
+      weaponFx.clear();
+      fxUnder.destroy();
+      fxOver.destroy();
       // Fonts are global to PixiJS: a second run would otherwise warn and keep the old pages (M3a minor 4).
       BitmapFont.uninstall(FONT);
       BitmapFont.uninstall(LABEL_FONT);
