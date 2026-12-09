@@ -37,3 +37,4 @@ Con el OK del propietario, se publica `antes/content.json`: la supernova a 26, 9
 ## Publicado
 
 - **Paso 1:** el 9/12/2026 a las 21:31 (Madrid). `check-config` dio «Cambiaría content v23 → v24: relics» y «Se sostiene: content». `content` v23 → v24, con el motivo «Supernova 1.2: menos daño, menos radio y más espera». Comprobado después con `show-config`: las reliquias vivas son las publicadas, la salud responde y el log no tiene errores.
+- **Paso 2:** el 9/12/2026 a las 21:51 (Madrid), con SIM 1.27.0 ya desplegada (#348). Antes se comprobó que lo vivo seguía siendo v24 y que la carpeta solo añade los dos campos. `check-config` dio «Cambiaría content v24 → v25: relics» y «Se sostiene: content». `content` v24 → v25, con el motivo «Supernova 1.2: un solo reloj y radio máximo». Comprobado después con `show-config`: las reliquias vivas son las publicadas (`extra` 0,2, `maxRadius` 140), la salud responde y el log no tiene errores.
