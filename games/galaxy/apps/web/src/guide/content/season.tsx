@@ -114,7 +114,7 @@ export function buildSeason(live: GuideLive): ChapterBody {
         slug: 'puntos',
         title: t.points.title,
         icon: 'trophy',
-        place: 'main',
+        show: 'open',
         find: [points, t.points.note],
         render: () => (
           <>
@@ -126,12 +126,12 @@ export function buildSeason(live: GuideLive): ChapterBody {
           </>
         ),
       },
-      { slug: 'tramos', title: t.tiers.title, icon: 'podium', place: 'main', find: [t.tiers.lead], render: () => <Tiers live={live} /> },
+      { slug: 'tramos', title: t.tiers.title, icon: 'podium', show: 'open', find: [t.tiers.lead], render: () => <Tiers live={live} /> },
       {
         slug: 'ruta-y-tienda',
         title: t.route.title,
         icon: 'store',
-        place: 'main',
+        show: 'fold',
         find: [route, close],
         render: () => (
           <>
@@ -144,13 +144,13 @@ export function buildSeason(live: GuideLive): ChapterBody {
           </>
         ),
       },
-      { slug: 'eventos', title: t.events.title, icon: 'calendar', place: 'main', find: [t.events.lead, t.events.boostsLead(times(live.facts.events.maxBoost))], render: () => <Events live={live} /> },
-      { slug: 'torneos', title: t.tournaments.title, icon: 'podium', place: 'main', find: [t.tournaments.lead, ...TOURNAMENT_METRICS.map((m) => copy.tournaments.metric[m])], render: () => <Tournaments /> },
+      { slug: 'eventos', title: t.events.title, icon: 'calendar', show: 'fold', find: [t.events.lead, t.events.boostsLead(times(live.facts.events.maxBoost))], render: () => <Events live={live} /> },
+      { slug: 'torneos', title: t.tournaments.title, icon: 'podium', show: 'fold', find: [t.tournaments.lead, ...TOURNAMENT_METRICS.map((m) => copy.tournaments.metric[m])], render: () => <Tournaments /> },
       {
         slug: 'anomalia',
         title: t.anomaly.title,
         icon: 'alert',
-        place: 'side',
+        show: 'fold',
         find: [t.anomaly.lead],
         render: () =>
           anomaly ? (

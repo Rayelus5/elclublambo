@@ -250,20 +250,19 @@ export function buildSectors(live: GuideLive): ChapterBody {
   return {
     lead: t.lead,
     hero: 'sectors',
-    cta: 'nivel-de-cuenta',
     essentials: t.essentials(live.sectors.length),
     sections: [
-      { slug: 'los-sectores', title: t.ladder.title, icon: 'compass', place: 'top', find: [t.ladder.lead, ...live.sectors.map((s) => `${s.def.name}. ${s.def.description}`)], render: () => <Ladder live={live} /> },
-      { slug: 'como-crecen', title: t.growth.title, icon: 'target', place: 'main', find: [t.growth.lead], render: () => <Growth live={live} /> },
+      { slug: 'los-sectores', title: t.ladder.title, icon: 'compass', show: 'open', find: [t.ladder.lead, ...live.sectors.map((s) => `${s.def.name}. ${s.def.description}`)], render: () => <Ladder live={live} /> },
+      { slug: 'como-crecen', title: t.growth.title, icon: 'target', show: 'fold', find: [t.growth.lead], render: () => <Growth live={live} /> },
       ...(k
-        ? [{ slug: 'la-tregua', title: t.truce.title, icon: 'shield' as const, place: 'main' as const, find: [t.truce.lead(num(k.hpHoldFrom), num(k.hpHoldUntil), `${num(k.hpDoubleEvery)} min`)], render: () => <Truce live={live} /> }]
+        ? [{ slug: 'la-tregua', title: t.truce.title, icon: 'shield' as const, show: 'fold' as const, find: [t.truce.lead(num(k.hpHoldFrom), num(k.hpHoldUntil), `${num(k.hpDoubleEvery)} min`)], render: () => <Truce live={live} /> }]
         : []),
-      { slug: 'nivel-de-cuenta', title: t.level.title, icon: 'star', place: 'main', isNew: true, find: [t.level.lead(num(a.from), pct(a.hpPerLevel * a.fauna)), t.level.coresLead], render: () => <AccountLevel live={live} /> },
+      { slug: 'nivel-de-cuenta', title: t.level.title, icon: 'star', show: 'fold', find: [t.level.lead(num(a.from), pct(a.hpPerLevel * a.fauna)), t.level.coresLead], render: () => <AccountLevel live={live} /> },
       {
         slug: 'abrir-sectores',
         title: t.unlocks.title,
         icon: 'lock',
-        place: 'aside',
+        show: 'fold',
         find: live.sectors.map((s) => `${s.def.name}: ${unlockText(s, live.sectors)}`),
         render: () => (
           <ul className="gd-unlocks">
@@ -281,7 +280,7 @@ export function buildSectors(live: GuideLive): ChapterBody {
         slug: 'lo-que-cambia',
         title: t.changes.title,
         icon: 'alert',
-        place: 'bottom',
+        show: 'fold',
         find: [t.changes.anomalyLead, t.changes.stillLead(secs(st.warn), secs(st.hurt), pct(st.damage), pct(st.max)), t.changes.eventsLead('')],
         render: () => <Changes live={live} />,
       },

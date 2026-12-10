@@ -89,14 +89,14 @@ export function buildStart(live: GuideLive): ChapterBody {
     hero: 'generic',
     essentials: t.essentials,
     sections: [
-      { slug: 'controles', title: t.controls.title, icon: 'gear', place: 'main', find: [t.controls.lead, t.controls.change], render: () => <Controls /> },
-      { slug: 'dash', title: t.dash.title, icon: 'shield', place: 'main', find: [dashLine], render: () => <p className="gd-lead"><GuideText text={dashLine} /></p> },
-      { slug: 'vista', title: t.view.title, icon: 'search', place: 'main', find: [t.view.lead], render: () => <p className="gd-lead">{t.view.lead}</p> },
+      { slug: 'controles', title: t.controls.title, icon: 'gear', show: 'open', find: [t.controls.lead, t.controls.change], render: () => <Controls /> },
+      { slug: 'dash', title: t.dash.title, icon: 'shield', show: 'fold', find: [dashLine], render: () => <p className="gd-lead"><GuideText text={dashLine} /></p> },
+      { slug: 'vista', title: t.view.title, icon: 'search', show: 'fold', find: [t.view.lead], render: () => <p className="gd-lead">{t.view.lead}</p> },
       {
         slug: 'primera-hora',
         title: t.firstHour.title,
         icon: 'compass',
-        place: 'side',
+        show: 'open',
         find: t.firstHour.steps,
         render: () => (
           <ol className="gd-steps">

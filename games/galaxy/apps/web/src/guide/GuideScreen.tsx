@@ -29,7 +29,8 @@ export function GuideScreen() {
 
   const chapter = capitulo ? chapterBySlug(capitulo) : undefined;
   const body = chapter && built ? built.get(chapter.id) : undefined;
-  const section = seccion && body ? body.sections.find((s) => s.slug === seccion) : undefined;
+  // A section's address (or an old one it took in) opens it, folded or not.
+  const section = seccion && body ? body.sections.find((s) => s.slug === seccion || s.aliases?.includes(seccion)) : undefined;
   const view = q ? 'search' : chapter ? 'chapter' : 'home';
   const from = (location.state as FromState | null) ?? {};
 
@@ -39,7 +40,7 @@ export function GuideScreen() {
     if (readId && built) markRead(readId, account);
   }, [readId, built, account]);
 
-  // A new chapter starts at its top; a section's address scrolls to it.
+  // A new chapter starts at its top; a section's address scrolls to it (open already: the page opens it as it renders).
   const scroll = useRef<HTMLDivElement>(null);
   const ready = !!built;
   const sectionSlug = section?.slug;
@@ -150,7 +151,7 @@ export function GuideScreen() {
                 {view === 'search' ? (
                   <Results q={q} hits={searchGuide(q, built)} />
                 ) : view === 'chapter' && chapter && body ? (
-                  <ChapterPage key={chapter.id} c={chapter} body={body} live={live} back={back} />
+                  <ChapterPage key={`${chapter.id}/${section?.slug ?? ''}`} c={chapter} body={body} live={live} back={back} focus={section?.slug} />
                 ) : (
                   <Home live={live} read={read} />
                 )}

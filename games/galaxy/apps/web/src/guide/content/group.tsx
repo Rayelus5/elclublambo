@@ -67,7 +67,7 @@ export function buildGroup(live: GuideLive): ChapterBody {
         slug: 'salas',
         title: t.rooms.title,
         icon: 'clan',
-        place: 'main',
+        show: 'open',
         find: leave ? [rooms, leave] : [rooms],
         render: () => (
           <>
@@ -82,13 +82,13 @@ export function buildGroup(live: GuideLive): ChapterBody {
           </>
         ),
       },
-      { slug: 'cuantos-mas', title: t.size.title, icon: 'list', place: 'main', find: [t.size.lead, t.size.note], render: () => <Size live={live} /> },
-      { slug: 'levantar', title: t.revive.title, icon: 'shield', place: 'main', find: [revive], render: () => <p className="gd-lead"><GuideText text={revive} /></p> },
+      { slug: 'cuantos-mas', title: t.size.title, icon: 'list', show: 'fold', find: [t.size.lead, t.size.note], render: () => <Size live={live} /> },
+      { slug: 'levantar', title: t.revive.title, icon: 'shield', show: 'open', find: [revive], render: () => <p className="gd-lead"><GuideText text={revive} /></p> },
       {
         slug: 'nivel-del-grupo',
         title: t.level.title,
         icon: 'star',
-        place: 'side',
+        show: 'fold',
         find: [level],
         render: () => (
           <>
@@ -103,7 +103,7 @@ export function buildGroup(live: GuideLive): ChapterBody {
           </>
         ),
       },
-      { slug: 'mejoras-en-grupo', title: t.picks.title, icon: 'up', place: 'aside', find: [picks], render: () => <p className="gd-text"><GuideText text={picks} /></p> },
+      { slug: 'mejoras-en-grupo', title: t.picks.title, icon: 'up', show: 'fold', find: [picks], render: () => <p className="gd-text"><GuideText text={picks} /></p> },
     ],
     tip: t.tip,
     codex: [],

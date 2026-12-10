@@ -13,7 +13,7 @@ import { resourceIcon } from '../ui/resources';
 import type { CodexLink } from './model';
 import { ART_H, ART_W } from './paint/art';
 import type { PaintEnv } from './paint/core';
-import { GuideText, isNewLine } from './text';
+import { GuideText } from './text';
 
 // The Guide's building blocks (beta 1.2, G1; approved demo «Guía»): its canvases on the shared clock (still with
 // reduced motion, idle off screen), its blocks, the essentials, PERKINS's tip and the Códice links. Classes are gd-*.
@@ -139,58 +139,66 @@ export function Res({ kind, n }: { kind: 'coins' | 'dust' | 'signal' | 'material
   );
 }
 
-/** A tag: plain, or the version's «Novedad». */
-export function Tag({ children, isNew = false }: { children: ReactNode; isNew?: boolean }) {
-  return <span className={`gd-tag${isNew ? ' gd-isnew' : ''}`}>{children}</span>;
+/** A small mark of real state («Tuya», «Se mueve»). */
+export function Tag({ children }: { children: ReactNode }) {
+  return <span className="gd-tag">{children}</span>;
 }
 
 /** A titled block of a page; `id` makes it a deep-link target. */
-export function Block({ title, icon, children, id, isNew, version, className = '' }: { title: string; icon: IconName; children: ReactNode; id?: string; isNew?: boolean; version?: string; className?: string }) {
+export function Block({ title, icon, children, id, className = '' }: { title: string; icon: IconName; children: ReactNode; id?: string; className?: string }) {
   return (
     <section className={`gd-block ${className}`} id={id} aria-labelledby={id ? `${id}-t` : undefined}>
       <h3>
         <Icon name={icon} />
         <span id={id ? `${id}-t` : undefined}>{title}</span>
-        {isNew && version ? <Tag isNew>{t.newIn(version)}</Tag> : null}
       </h3>
       {children}
     </section>
   );
 }
 
-/** «Lo esencial»: three numbered lines; one new in this version is marked. */
-export function Essentials({ lines, version }: { lines: readonly string[]; version?: string }) {
+/**
+ * A folded section of «Detalles»: its heading is the button that opens it (named by the title alone), and what it
+ * folds stays on the page, hidden, so its address and the search still find it.
+ */
+export function Fold({ id, title, icon, open, onToggle, children }: { id: string; title: string; icon: IconName; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
-    <section className="gd-ess" aria-labelledby="gd-ess-t">
-      <h3 className="gd-esst" id="gd-ess-t">
-        <Icon name="star" />
-        <span>{t.essentials}</span>
+    <section className={`gd-block gd-fold${open ? ' is-open' : ''}`} id={id} aria-labelledby={`${id}-t`}>
+      <h3>
+        <button type="button" id={`${id}-t`} className="gd-foldb" aria-expanded={open} aria-controls={`${id}-p`} onClick={onToggle}>
+          <Icon name={icon} />
+          <span>{title}</span>
+          <Icon name={open ? 'up' : 'down'} className="ico gd-chev" />
+        </button>
       </h3>
-      <ol>
-        {lines.map((line, i) => (
-          <li key={i} className={isNewLine(line) ? 'gd-essnew' : undefined}>
-            <em>{i + 1}</em>
-            <p>
-              <GuideText text={line} />
-            </p>
-            {isNewLine(line) && version ? <Tag isNew>{t.newIn(version)}</Tag> : null}
-          </li>
-        ))}
-      </ol>
+      <div className="gd-foldp" id={`${id}-p`} hidden={!open}>
+        {children}
+      </div>
     </section>
   );
 }
 
-/** The line that says what the dashed chips are. */
-export function LiveNote() {
+/** «Lo esencial»: three short lines. */
+export function Essentials({ lines }: { lines: readonly string[] }) {
   return (
-    <p className="gd-livenote">
-      <span className="gd-v" title={t.liveTitle}>
-        {t.liveSample}
-      </span>
-      <span>{t.liveNote}</span>
-    </p>
+    <section className="gd-ess" aria-labelledby="gd-ess-t">
+      <h3 className="gd-esst" id="gd-ess-t">
+        {t.essentials}
+      </h3>
+      <ul>
+        {lines.map((line, i) => (
+          <li key={i}>
+            <GuideText text={line} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
+}
+
+/** The chapter's foot: the numbers come from the game. */
+export function LiveFoot() {
+  return <p className="gd-livefoot">{t.liveFoot}</p>;
 }
 
 /** PERKINS's tip, with his face. */

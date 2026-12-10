@@ -3,13 +3,13 @@ import { errorText } from '../auth/useMe';
 import { copy } from '../copy/es';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
-import { CHAPTERS, chapterById, chapterBySlug, GUIDE_VERSION, titleOf } from './chapters';
+import { CHAPTERS, chapterById, chapterBySlug, titleOf } from './chapters';
 import type { ChapterBody, ChapterId, GuideSection } from './model';
 import { CHAPTER_ART } from './paint/art';
 import { markPauseGuideSeen, type PauseFocus } from './pause';
 import { markRead } from './read';
-import { GuideText, isNewLine } from './text';
-import { Block, GuideArt, PerkinsTip, ReaderNav, Tag } from './ui';
+import { GuideText } from './text';
+import { Block, GuideArt, PerkinsTip, ReaderNav } from './ui';
 import { useGuideLive } from './useGuideLive';
 
 // The Guide from the run's pause (beta 1.2, G2; approved demo «Guía», «La Guía desde la pausa»): the reader opens in the
@@ -34,7 +34,7 @@ function placeOf(href: string, focus: ChapterId): At {
 
 function Section({ s }: { s: GuideSection }) {
   return (
-    <Block title={s.title} icon={s.icon} id={`gd-${s.slug}`} isNew={s.isNew} version={GUIDE_VERSION} className={s.isNew ? 'gd-newblock' : ''}>
+    <Block title={s.title} icon={s.icon} id={`gd-${s.slug}`}>
       {s.render()}
     </Block>
   );
@@ -67,7 +67,6 @@ function Page({ id, body, open, now }: { id: ChapterId; body: ChapterBody; open:
             <p>
               <GuideText text={line} />
             </p>
-            {isNewLine(line) ? <Tag isNew>{copy.guide.newIn(GUIDE_VERSION)}</Tag> : null}
           </li>
         ))}
       </ol>

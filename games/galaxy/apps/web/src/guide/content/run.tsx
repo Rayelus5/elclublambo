@@ -53,7 +53,7 @@ export function buildRun(live: GuideLive): ChapterBody {
         slug: 'como-se-juega',
         title: t.play.title,
         icon: 'probe',
-        place: 'main',
+        show: 'open',
         find: [t.play.lead],
         render: () => (
           <>
@@ -66,7 +66,7 @@ export function buildRun(live: GuideLive): ChapterBody {
         slug: 'subir-de-nivel',
         title: t.levelUp.title,
         icon: 'up',
-        place: 'main',
+        show: 'fold',
         find: [t.levelUp.lead],
         render: () => (
           <>
@@ -77,13 +77,13 @@ export function buildRun(live: GuideLive): ChapterBody {
           </>
         ),
       },
-      { slug: 'capas', title: t.layers.title, icon: 'list', place: 'main', find: [t.layers.lead(len)], render: () => <p className="gd-lead"><GuideText text={t.layers.lead(len)} /></p> },
-      { slug: 'la-pausa', title: t.pause.title, icon: 'pause', place: 'main', isNew: true, find: [t.pause.lead], render: () => <p className="gd-lead"><GuideText text={t.pause.lead} /></p> },
+      { slug: 'capas', title: t.layers.title, icon: 'list', show: 'fold', find: [t.layers.lead(len)], render: () => <p className="gd-lead"><GuideText text={t.layers.lead(len)} /></p> },
+      { slug: 'la-pausa', title: t.pause.title, icon: 'pause', show: 'fold', find: [t.pause.lead], render: () => <p className="gd-lead"><GuideText text={t.pause.lead} /></p> },
       {
         slug: 'al-terminar',
         title: t.end.title,
         icon: 'coin',
-        place: 'side',
+        show: 'fold',
         find: [t.end.lead],
         render: () => (
           <>

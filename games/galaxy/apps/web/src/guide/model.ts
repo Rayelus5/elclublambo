@@ -2,22 +2,24 @@ import type { ReactNode } from 'react';
 import type { IconName } from '../ui/Icon';
 import type { GuideLive } from './live';
 
-// The Guide's shape (beta 1.2, G1–G2; DESIGN_SYSTEM §8 octovicies). A chapter is an entry of the registry
-// (chapters.ts) with its builder. A built chapter is its hero's line, its three essentials, its sections (each one
-// deep-linkable as /guia/<capítulo>/<sección> and read by the search), PERKINS's tip and its links to the Códice.
+// The Guide's shape (beta 1.2, G1–G2; Guía limpia, G1; DESIGN_SYSTEM §8 octovicies). A chapter is an entry of the
+// registry (chapters.ts) with its builder. A built chapter is its hero's line, its three essentials, its sections (one
+// or two open, the rest folded under «Detalles»; each one deep-linkable as /guia/<capítulo>/<sección>, which opens it,
+// and read by the search), PERKINS's tip and its links to the Códice.
 
 export type ChapterId = 'start' | 'run' | 'upgrades' | 'layers' | 'sectors' | 'loot' | 'scanner' | 'relics' | 'station' | 'probes' | 'group' | 'season' | 'social' | 'account';
 
-/** Where a section sits: full width before or after the columns, the main column, or the side (before or after the tip). */
-export type SectionPlace = 'top' | 'main' | 'side' | 'aside' | 'bottom';
+/** How a section shows: open on the page, or folded under «Detalles» until the player (or its address) opens it. */
+export type SectionShow = 'open' | 'fold';
 
 export interface GuideSection {
+  /** Its address, for good: links from the rest of the game point at it. */
   slug: string;
+  /** Old addresses of a section that took in another one: they open this one. */
+  aliases?: readonly string[];
   title: string;
   icon: IconName;
-  /** New in the game's current version («Novedad 1.2»). */
-  isNew?: boolean;
-  place: SectionPlace;
+  show: SectionShow;
   /** The lines the search reads (rich text, live values already in). */
   find: readonly string[];
   render: () => ReactNode;
@@ -33,9 +35,7 @@ export interface ChapterBody {
   /** The hero's line. */
   lead: string;
   hero: 'loot' | 'sectors' | 'generic';
-  /** The section the hero's «Ver la novedad» jumps to. */
-  cta?: string;
-  /** Three lines; a leading «!» marks one new in this version. */
+  /** Three short lines (the tests hold it to three). */
   essentials: readonly string[];
   sections: GuideSection[];
   tip: string;
@@ -48,7 +48,5 @@ export interface ChapterDef {
   slug: string;
   tone: string;
   icon: IconName;
-  /** The version it got news in («1.2»): its card and its rail row say so. */
-  since?: string;
   build: (live: GuideLive) => ChapterBody;
 }
