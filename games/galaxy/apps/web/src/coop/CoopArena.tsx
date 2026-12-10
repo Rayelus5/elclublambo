@@ -598,6 +598,8 @@ function CoopWorld({
       }
       // My first cards ever (M7c): PERKINS says what they are, once.
       if (h.offer) say('levelup', copy.arena.radio.levelup);
+      // My first cards at the level cap with resources (SIM 1.28.0): what they bring, once.
+      if (h.offer?.some((o) => o.kind === 'loot')) say('capRewards', copy.arena.radio.capRewards);
       watch(spectateTarget(h, slot, watchingRef.current));
       showCards();
       setBehind(loopRef.current?.behind() ?? 0);

@@ -4,7 +4,8 @@ import { spriteDataUrl } from '../../arena/sprites';
 import { copy } from '../../copy/es';
 import { usePrefs } from '../../settings/prefs';
 import { Icon } from '../../ui/Icon';
-import type { GuideLive } from '../live';
+import { resourceLook } from '../../ui/resources';
+import { type GuideLive, num, pct } from '../live';
 import type { ChapterBody } from '../model';
 import { GuideText } from '../text';
 import { codexRecord, codexSection } from './links';
@@ -22,6 +23,44 @@ const CAPPED: StatKey[] = ['damage', 'cooldown', 'maxHp', 'speed', 'area', 'crit
 
 function Icon32({ sprite }: { sprite: string }) {
   return <img className="gd-wicon" src={spriteDataUrl(sprite, 2)} alt="" draggable={false} />;
+}
+
+/** What a level gives once everything is at its top (SIM 1.28.0), from the live `capRewards`: only what can come. */
+function capTiles(content: GuideLive['content']) {
+  const r = content.capRewards;
+  const range = (x: { min: number; max: number }) => (x.min === x.max ? num(x.min) : `${num(x.min)}–${num(x.max)}`);
+  const sprites = { coins: 'coin', dust: 'dust', components: 'component' } as const;
+  const res = r.cards > 0 ? (['coins', 'dust', 'components'] as const).filter((k) => r[k].weight > 0) : [];
+  const signal = r.cards > 0 && r.signal.chance > 0 && r.signal.max > 0;
+  return [
+    { id: 'heal', sprite: 'repair', cls: '', name: copy.arena.heal, value: pct(r.heal), sub: t.cap.heal },
+    ...res.map((k) => ({ id: k, sprite: sprites[k], cls: resourceLook(k).className, name: resourceLook(k).many, value: range(r[k]), sub: '' })),
+    ...(signal ? [{ id: 'signal', sprite: 'signal-ticket', cls: 'res-signal cr-rare', name: t.cap.signal, value: pct(r.signal.chance), sub: t.cap.signalMax(r.signal.max) }] : []),
+  ];
+}
+
+function CapRewards({ live }: { live: GuideLive }) {
+  const cards = live.content.capRewards.cards;
+  return (
+    <>
+      <p className="gd-lead">
+        <GuideText text={t.cap.lead(cards)} />
+      </p>
+      <div className="gd-stats cr-gd-cap">
+        {capTiles(live.content).map((x) => (
+          <div key={x.id} className={`gd-stat cr-gd-tile ${x.cls}`}>
+            <img className="gd-wicon" src={spriteDataUrl(x.sprite, 2)} alt="" draggable={false} />
+            <small>{x.name}</small>
+            <span className="gd-v gd-vbig" title={copy.guide.liveTitle}>
+              {x.value}
+            </span>
+            {x.sub ? <em>{x.sub}</em> : null}
+          </div>
+        ))}
+      </div>
+      {cards > 0 ? <p className="gd-note">{t.cap.note}</p> : null}
+    </>
+  );
 }
 
 function Elements({ ids }: { ids: ElementId[] }) {
@@ -119,6 +158,14 @@ export function buildUpgrades(live: GuideLive): ChapterBody {
             </ul>
           </>
         ),
+      },
+      {
+        slug: 'al-maximo',
+        title: t.cap.title,
+        icon: 'coin',
+        place: 'main',
+        find: [t.cap.lead(content.capRewards.cards), t.cap.note],
+        render: () => <CapRewards live={live} />,
       },
       {
         slug: 'elementos',

@@ -523,6 +523,8 @@ export function ArenaScreen({
       seen.current = { level: h.level, boss: !!h.boss, fall: !!h.fall, beacon: !!h.beacon, layer: h.layer, low: h.hp <= h.maxHp * 0.3 };
       // The first level-up ever (M7c): PERKINS says what it is, once.
       if (h.offer) say('levelup', copy.arena.radio.levelup);
+      // The first cards at the level cap with resources (SIM 1.28.0): what they bring, once.
+      if (h.offer?.some((o) => o.kind === 'loot')) say('capRewards', copy.arena.radio.capRewards);
       // The tutorial's coaching (polish phase 3): one line at a time, never over another, each once, and only after the
       // briefing (a line behind it would time out unseen).
       if (coachRef.current && !briefingRef.current && !comms.radioBusy()) {
