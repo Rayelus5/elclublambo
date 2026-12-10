@@ -1495,18 +1495,20 @@ Una enciclopedia del juego (1.1, C1, C2 y C3; demo D0 aprobada). Estilos en `app
 - `/guia/:capitulo/:seccion`: el capítulo abierto en una sección; vuelve al capítulo;
 - `?q=` busca en los capítulos; un resultado abre su sección y vuelve a los resultados.
 
-**Un capítulo** (Guía limpia, 10/12/2026; demo «Guía y Códice limpios» aprobada). Va en una columna de lectura de 760 px como máximo, centrada en 1180 px. De arriba abajo:
-1. «Volver»;
-2. la cabecera animada, con el título en Bungee y una frase;
-3. «Lo esencial»: tres líneas, cada una con un cuadrado Solar, sin números ni tarjetas;
-4. una o dos secciones abiertas;
-5. **Detalles**: el resto de secciones plegadas;
-6. PERKINS en una línea;
-7. «En el Códice», una fila de enlaces;
-8. la línea «Los números salen del juego y se actualizan solos»;
-9. anterior y siguiente.
+**Un capítulo** (Guía limpia, 10/12/2026; demo «Guía y Códice limpios» aprobada). Ocupa todo el ancho del panel (el propietario, el mismo día: «debe aprovechar todo el ancho»). Arriba, «Volver» y la cabecera animada, con el título en Bungee y una frase. Debajo, dos columnas:
+- **Lectura**, todo el ancho que deja la otra:
+  1. «Lo esencial»: tres líneas, cada una con un cuadrado Solar, sin números ni tarjetas;
+  2. una o dos secciones abiertas;
+  3. **Detalles**: el resto de secciones plegadas.
+  
+  Los dibujos, las tablas y los pliegues usan todo el ancho; un párrafo para en 100 caracteres.
+- **Al lado**, en 360 px (300 por debajo de 1600, 400 desde 1900):
+  1. la sección `side` si la hay (un ejemplo, una lista de tareas), abierta;
+  2. PERKINS en una línea;
+  3. «En el Códice», una fila de enlaces;
+  4. la línea «Los números salen del juego y se actualizan solos».
 
-Una sección `side` (un ejemplo, una lista de tareas) va abierta al lado de la columna, en 380 px (300 por debajo de 1600). Las flechas del teclado pasan de capítulo y Esc vuelve a la portada.
+Al final, anterior y siguiente. Las flechas del teclado pasan de capítulo y Esc vuelve a la portada.
 - **Títulos:** Bungee solo en el título de la página y del capítulo. Las secciones, en Fredoka 600 de 21 px (19 px por debajo de 1600), sin icono y en minúsculas normales.
 - **Detalles:** el título de cada sección plegada es el botón que la abre (`aria-expanded`; su nombre es solo el título). Lo plegado sigue en la página, oculto, así que su dirección y la búsqueda lo encuentran.
   - La dirección de una sección (`/guia/<capítulo>/<sección>`) la abre, venga de donde venga: los consejos, la pausa, las novedades, la búsqueda o la propia Guía.
@@ -1524,10 +1526,11 @@ Una sección `side` (un ejemplo, una lista de tareas) va abierta al lado de la c
 **La Guía en la pausa** (G2; demo «La Guía desde la pausa»). Solo en incursiones a solas, porque en grupo el mundo no se para.
 - **Entrada:** el menú de pausa lleva «Guía» bajo «Continuar», con un borde Ice que late y la píldora «Nuevo» hasta que se abre una vez en este navegador.
 - **El lector:** se abre en la misma capa de la pausa, sin cambiar de dirección, sobre un velo más claro que deja ver la incursión congelada.
-  - Cabecera: la etiqueta «Guía», el capítulo, «La incursión está en pausa» y cerrar.
-  - Debajo, el índice de los catorce capítulos a la izquierda y la página a la derecha, cada uno con su scroll.
-  - La página empieza por el capítulo de lo que tienes delante, con la píldora Nova «Lo que tienes delante: un Núcleo» (o la baliza, la Estática, un suceso, una incursión larga, la capa) y esas secciones abiertas. Siguen el dibujo con su frase, «Lo esencial» numerado, PERKINS y «Más en este capítulo», con el resto de secciones desplegables.
-  - Los enlaces de la Guía cambian de capítulo dentro del lector; los que saldrían de la incursión no se muestran.
+  - Cabecera (Guía limpia, G3): el capítulo, «En pausa» y cerrar.
+  - Debajo, el índice de los catorce capítulos sin números (220 px), con «Ahora» en el de lo que tienes delante, y la página a la derecha, cada uno con su scroll.
+  - La página empieza por el capítulo de lo que tienes delante, con la píldora Nova «Lo que tienes delante: un Núcleo» (o la baliza, la Estática, un suceso, una incursión larga, la capa). Siguen el dibujo con su frase en Fredoka, «Lo esencial» como en el capítulo, las secciones de lo que tienes delante abiertas y primero, las abiertas del capítulo, «Detalles» con el resto plegado (el mismo pliegue que en la página) y PERKINS.
+  - Los enlaces de la Guía cambian de capítulo dentro del lector y dejan el foco en la página; los que saldrían de la incursión no se muestran.
+  - El foco con Tab salta lo que está plegado (`ui/Dialog.tsx` deja fuera lo que va dentro de `[hidden]`).
   - Pie: «Volver a la pausa», «Esc vuelve a la pausa» (oculto por debajo de 1400 px) y «Continuar» en Solar.
 - Esc y «Volver a la pausa» vuelven al menú de pausa, nunca a la incursión, y el foco vuelve a «Guía». «Continuar» reanuda. Mientras se lee, la incursión no avanza.
 - Mide como mucho 1120 × 860 px y nunca más que la ventana. Desde 2560 px, zoom ×1,25.
