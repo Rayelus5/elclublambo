@@ -3,7 +3,7 @@ import type { ProbeDef } from '@galaxy/sim';
 import { spriteDataUrl } from '../../arena/sprites';
 import { copy, quirkText } from '../../copy/es';
 import { Icon } from '../../ui/Icon';
-import { type GuideLive, num, pct } from '../live';
+import { type GuideLive, pct } from '../live';
 import type { ChapterBody } from '../model';
 import { GuideText, LiveValue } from '../text';
 import { Res, Tag } from '../ui';
@@ -40,6 +40,36 @@ function howToEarn(p: ProbeDef, live: GuideLive): string {
 /** The levels at which the content opens weapon variants, in order. */
 export function variantLevels(live: GuideLive): number[] {
   return [...new Set(live.content.weapons.flatMap((w) => (w.variant ? [w.variant.unlockAt] : [])))].sort((a, b) => a - b);
+}
+
+/** The probes at a glance (Guía limpia, G6): each one's picture, name, weapon and quirk; the full cards fold. */
+function Roster({ live }: { live: GuideLive }) {
+  const weapons = new Map(live.content.weapons.map((w) => [w.id, w]));
+  const mine = new Map((live.probes ?? []).map((p) => [p.id, p.unlocked]));
+  return (
+    <ul className="gd-roster">
+      {live.content.probes.map((p) => {
+        const w = weapons.get(p.weapon);
+        const yours = mine.get(p.id);
+        return (
+          <li key={p.id} className={yours ? 'gd-isdone' : undefined}>
+            <img className="gd-psprite" src={spriteDataUrl(p.sprite, 3)} alt="" draggable={false} />
+            <span className="gd-rostertxt">
+              <b>
+                {p.name}
+                {yours ? <span className="sr-only">, {t.all.yours}</span> : null}
+              </b>
+              <small>
+                {w ? <img className="gd-wicon" src={spriteDataUrl(w.icon, 2)} alt="" draggable={false} /> : null}
+                {w?.name ?? p.weapon}
+              </small>
+              {p.quirk ? <small className="gd-rostertrait">{quirkName(p.quirk.kind)}</small> : null}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function All({ live }: { live: GuideLive }) {
@@ -166,14 +196,14 @@ function Skins({ live }: { live: GuideLive }) {
 
 export function buildProbes(live: GuideLive): ChapterBody {
   const at = variantLevels(live);
-  const levels = at.map((l) => `{v:${num(l)}}`).join(' y ');
   const probes = live.content.probes;
   return {
     lead: copy.guide.chapters['probes']!.hook,
     hero: 'generic',
-    essentials: t.essentials(probes.length, at.length ? t.variantsAt(levels) : null),
+    essentials: t.essentials,
     sections: [
-      { slug: 'las-sondas', title: t.all.title, icon: 'probe', show: 'open', find: probes.map((p) => `${p.name}. ${p.description}`), render: () => <All live={live} /> },
+      { slug: 'las-sondas', title: t.all.title, icon: 'probe', show: 'open', find: probes.map((p) => p.name), render: () => <Roster live={live} /> },
+      { slug: 'rasgos', title: t.traits, icon: 'probe', show: 'fold', find: probes.flatMap((p) => (p.quirk ? [quirkText(p.quirk)] : [])), render: () => <All live={live} /> },
       { slug: 'niveles', title: t.levels.title, icon: 'up', show: 'fold', find: [t.levels.lead(gainsText(live))], render: () => <Levels live={live} /> },
       ...(at.length ? [{ slug: 'variantes', title: t.variants.title, icon: 'cards' as const, show: 'fold' as const, find: [t.variants.lead], render: () => <Variants live={live} /> }] : []),
       { slug: 'skins', title: t.skins.title, icon: 'star', show: 'fold', find: [t.skins.lead], render: () => <Skins live={live} /> },

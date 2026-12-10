@@ -134,7 +134,7 @@ test('cada dirección a una sección la abre y la enseña', async () => {
 }, 60_000);
 
 /** Sections that draw one thing at a time behind a switch (a sector, a tree, a probe) or only while there is an anomaly. */
-const SWITCHED = ['sectores/como-crecen', 'sectores/lo-que-cambia', 'estacion/laboratorio', 'sondas/las-sondas', 'temporada/anomalia'];
+const SWITCHED = ['sectores/como-crecen', 'sectores/lo-que-cambia', 'estacion/laboratorio', 'temporada/anomalia'];
 
 test('cada línea que encuentra la búsqueda está escrita en su sección', async () => {
   const missing: string[] = [];

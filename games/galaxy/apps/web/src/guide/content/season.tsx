@@ -15,7 +15,7 @@ const day = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long' });
 /** A date as the Guide says it: «13 de diciembre». */
 export const dayOf = (iso: string) => day.format(new Date(iso));
 
-function Tiers({ live }: { live: GuideLive }) {
+function Tiers({ live, state }: { live: GuideLive; state: string }) {
   const s = live.facts.season;
   const most = Math.max(1, ...s.tiers);
   return (
@@ -35,6 +35,7 @@ function Tiers({ live }: { live: GuideLive }) {
       <p className="gd-note">
         <GuideText text={t.tiers.top(s.top)} />
       </p>
+      <p className="gd-note">{state}</p>
     </>
   );
 }
@@ -108,13 +109,13 @@ export function buildSeason(live: GuideLive): ChapterBody {
   return {
     lead: copy.guide.chapters['season']!.hook,
     hero: 'generic',
-    essentials: t.essentials(cur),
+    essentials: t.essentials,
     sections: [
       {
         slug: 'puntos',
         title: t.points.title,
         icon: 'trophy',
-        show: 'open',
+        show: 'fold',
         find: [points, t.points.note],
         render: () => (
           <>
@@ -122,11 +123,10 @@ export function buildSeason(live: GuideLive): ChapterBody {
               <GuideText text={points} />
             </p>
             <p className="gd-text">{t.points.note}</p>
-            <p className="gd-note">{state}</p>
           </>
         ),
       },
-      { slug: 'tramos', title: t.tiers.title, icon: 'podium', show: 'open', find: [t.tiers.lead], render: () => <Tiers live={live} /> },
+      { slug: 'tramos', title: t.tiers.title, icon: 'podium', show: 'open', find: [t.tiers.lead, state], render: () => <Tiers live={live} state={state} /> },
       {
         slug: 'ruta-y-tienda',
         title: t.route.title,

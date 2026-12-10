@@ -6256,8 +6256,8 @@ export const copy = {
         tip: 'Carga la Refinería antes de irte. Cuando vuelvas tendrás componentes esperando',
       },
       probes: {
-        essentials: (n: number, at: string | null) => ['Cada sonda trae su arma y un rasgo que la hace distinta', `Hay {v:${n}} sondas. El test de la sonda te da una y las demás se ganan jugando`, at ? `Súbelas en el [[Taller|solar]]. ${at}` : 'Súbelas en el [[Taller|solar]]'],
-        variantsAt: (levels: string) => `En los niveles ${levels} su arma gana una variante`,
+        essentials: ['Cada sonda trae su arma y un rasgo propio', 'El test de la sonda te da una. Las demás se ganan jugando', 'Súbelas de nivel en el [[Taller|solar]]'],
+        traits: 'Rasgos y cómo se ganan',
         all: { title: 'Las sondas', weapon: 'Arma', quirk: 'Rasgo', opens: 'Cómo se gana', test: 'El test de la sonda', starter: (how: string) => `El test de la sonda, o ${how.charAt(0).toLowerCase()}${how.slice(1)}`, yours: 'Tuya', always: 'Una de las del test' },
         levels: {
           title: 'Subir de nivel en el Taller',
@@ -6265,7 +6265,7 @@ export const copy = {
           gain: (pct: string, stat: string) => `{v:+${pct}} de ${stat}`,
           to: (n: number) => `Al ${n}`,
         },
-        variants: { title: 'Variantes del arma', lead: 'Al llegar a esos niveles, su arma puede cambiar por una variante. Eliges cuál llevas en el Taller', at: (n: number) => `Nivel ${n}` },
+        variants: { title: 'Variantes del arma', lead: 'En estos niveles, su arma puede cambiar por una variante. Eliges cuál llevas en el Taller', at: (n: number) => `Nivel ${n}` },
         skins: {
           title: 'Skins',
           lead: 'Cambian cómo se ve tu sonda, nunca cómo juega',
@@ -6277,11 +6277,14 @@ export const copy = {
         tip: 'Prueba cada sonda unas cuantas incursiones. Su rasgo cambia más de lo que parece',
       },
       group: {
-        essentials: (mates: number, revive: string) => [`Juega con hasta {v:${mates}} amigos en la misma incursión`, `Si caes, un compañero te levanta quedándose a tu lado {v:${revive}}`, 'Cuantos más seáis, más enemigos y más duros, y cada uno cobra algo menos'],
+        essentials: (mates: number) => [`Juega con hasta {v:${mates}} amigos en la misma incursión`, 'Si caes, un compañero puede levantarte', 'Cuantos más seáis, más duro, y cada uno cobra algo menos'],
         rooms: {
           title: 'Salas',
-          lead: (min: number, max: number, level: number) => `De {v:${min}} a {v:${max}} sondas. Crea una sala pública, privada o solo para amigos, o usa [[Entrar rápido|solar]]. Desde el nivel {v:${level}}, después del tutorial`,
-          leave: (n: number, window: string, wait: string) => `Si dejas {v:${n}} incursiones en grupo en {v:${window}}, esperas {v:${wait}} para volver a jugar en grupo`,
+          lead: (min: number, max: number, level: number) => `De {v:${min}} a {v:${max}} sondas, en una sala pública, privada o de amigos, o con [[Entrar rápido|solar]]. Desde el nivel {v:${level}}, después del tutorial`,
+        },
+        leave: {
+          title: 'Dejar una incursión',
+          lead: (n: number, window: string, wait: string) => `Si dejas {v:${n}} incursiones en grupo en {v:${window}}, te toca esperar. Vuelves a jugar en grupo en {v:${wait}}`,
         },
         size: {
           title: 'Cuantos más, más duro',
@@ -6298,18 +6301,18 @@ export const copy = {
           lead: (down: string, revive: string, hp: string, safe: string) => `Al caer esperas {v:${down}}. Si un compañero se queda a tu lado {v:${revive}}, vuelves con el {v:${hp}} de vida y {v:${safe}} sin que nada te toque. Si nadie llega, vuelves al empezar la capa siguiente`,
         },
         picks: { title: 'Las mejoras en grupo', lead: (s: string) => `El mundo no se para mientras eliges. Tienes {v:${s}} y, si no eliges, se elige sola` },
-        tip: 'Marcad la baliza al purgar el Núcleo. Extraer juntos paga más que caer por separado',
+        tip: 'Marcad la baliza y extraed juntos. Paga más que caer por separado',
       },
       season: {
-        essentials: (currency: string) => ['Cada incursión suma [[puntos de temporada|solar]]. Con ellos subes de tramo', `La ruta da premios, y la incursión, ${currency} para la tienda de temporada`, 'Los eventos traen metas y escáner propio. Los torneos, premios por puesto'],
+        essentials: ['Cada incursión suma [[puntos de temporada|solar]]', 'Con ellos subes de tramo y ganas premios', 'Los eventos y los torneos traen retos con fecha'],
         points: {
           title: 'Los puntos de temporada',
-          lead: (layer: string, core: string, extraction: string, cap: string) => `Cada capa a la que llegas suma {v:${layer}}, cada Núcleo {v:${core}} y extraer {v:${extraction}}. Como mucho {v:${cap}} por minuto de incursión`,
+          lead: (layer: string, core: string, extraction: string, cap: string) => `Cada capa suma {v:${layer}} y cada Núcleo {v:${core}}. Extraer suma {v:${extraction}}, y como mucho ganas {v:${cap}} por minuto de incursión`,
           note: 'Se multiplican por lo que paga el sector. En grupo, algo menos',
           open: (name: string, end: string) => `${name} termina el ${end}`,
           closed: (name: string) => `${name} ya ha terminado. Los puntos vuelven con la próxima temporada`,
         },
-        tiers: { title: 'Los tramos', lead: 'Con tus puntos subes de tramo. Al cerrar la temporada, cada tramo tiene su premio', top: (n: number) => `La clasificación enseña a los {v:${n}} mejores` },
+        tiers: { title: 'Los tramos', lead: 'Al cerrar la temporada, cada tramo tiene su premio', top: (n: number) => `La clasificación enseña a los {v:${n}} mejores` },
         route: {
           title: 'La ruta y la tienda',
           lead: (steps: number, share: string, currency: string, items: number) => `La ruta tiene {v:${steps}} escalones con premios. Cada incursión te paga el {v:${share}} de sus puntos en ${currency}, para los {v:${items}} artículos de la tienda`,
@@ -6333,10 +6336,10 @@ export const copy = {
           measures: 'Se gana por',
           rules: 'Algunos piden inscripción o un nivel mínimo, y todos se revisan antes de pagar los premios',
         },
-        tip: 'Las misiones de temporada dan muchos puntos. Míralas al empezar cada temporada',
+        tip: 'Las misiones de temporada dan muchos puntos',
       },
       social: {
-        essentials: ['Únete a un [[clan|solar]] y habla en su chat', 'Añade amigos para invitarlos a tu grupo', 'Compra y vende galaxias con {res:coins} en [[Comunicaciones|solar]], o cámbialas en [[Trueques|solar]]'],
+        essentials: ['Únete a un [[clan|solar]] y habla en su chat', 'Añade amigos para invitarlos a tu grupo', 'Compra, vende y cambia galaxias en [[Comunicaciones|terminal]]'],
         market: {
           title: 'El mercado',
           lead: (days: number, fee: string) => `Pon galaxias a la venta por {res:coins}. Cada anuncio dura {v:${days}} días y, al venderse, el mercado se queda el {v:${fee}}`,
@@ -6349,21 +6352,21 @@ export const copy = {
           lead: (galaxies: number, days: number) => `Cambia hasta {v:${galaxies}} galaxias por lado, con monedas en un lado si hace falta. Un trueque dura {v:${days}} días y lo que ofreces queda apartado hasta que se cierra`,
           board: (days: number, answers: number) => `En el [[Tablón|solar]] cuentas lo que buscas. Tu anuncio dura {v:${days}} días y admite hasta {v:${answers}} respuestas`,
         },
-        clans: { title: 'Clanes', lead: (members: number, cost: number, level: number) => `Un clan tiene hasta {v:${members}} miembros. Crear uno cuesta {res:coins:${cost}} y pide el nivel {v:${level}}. Unirse a uno, nada`, score: 'Su puntuación es la suma de los puntos de temporada de sus miembros' },
+        clans: { title: 'Clanes', lead: (members: number, cost: number, level: number) => `Hasta {v:${members}} miembros. Crear uno cuesta {v:${fmt(cost)}} monedas y pide el nivel {v:${level}}`, score: 'Su puntuación suma los puntos de temporada de sus miembros' },
         chat: { title: 'El chat', lead: (level: number, per: number, max: number) => `Leer es libre. Escribir pide el nivel {v:${level}}, con hasta {v:${per}} mensajes por minuto de {v:${max}} letras como mucho` },
         friends: { title: 'Amigos', lead: (max: number) => `Hasta {v:${max}} amigos. Los invitas a tu grupo desde su ficha o desde la sala` },
-        tip: 'Antes de vender, mira lo que se paga por galaxias parecidas en el mercado',
+        tip: 'Mira los precios del mercado antes de vender',
       },
       account: {
-        essentials: (min: string) => [`Cada incursión de más de {v:${min}} te da experiencia de cuenta`, 'Las misiones diarias y semanales y los logros dan premios', 'En tu perfil eliges avatar, marco, título y banner'],
+        essentials: (min: string) => [`Cada incursión de más de {v:${min}} te da experiencia`, 'Las misiones y los logros dan premios', 'En tu perfil eliges cómo te ven'],
         xp: {
           title: 'La experiencia',
-          lead: (minute: string, layer: string, core: string, extraction: string, cap: string) => `Cada minuto da {v:${minute}}, cada capa {v:${layer}}, cada Núcleo {v:${core}} y extraer {v:${extraction}}. Como mucho {v:${cap}} por minuto`,
+          lead: (minute: string, layer: string, core: string, extraction: string, cap: string) => `Cada minuto da {v:${minute}} y cada capa {v:${layer}}. Cada Núcleo da {v:${core}} y extraer {v:${extraction}}. Como mucho, {v:${cap}} por minuto`,
           note: 'Se multiplica por lo que paga el sector, y nunca baja por el rendimiento del día ni por jugar en grupo',
         },
         levels: {
           title: 'Los niveles',
-          lead: (max: number) => `Cada nivel pide algo más de experiencia que el anterior, hasta el nivel {v:${max}}`,
+          lead: (max: number) => `Cada nivel pide algo más que el anterior, hasta el {v:${max}}`,
           axis: 'Experiencia para cada nivel',
           mine: (n: number) => `Tú, nivel ${n}`,
         },
@@ -6381,7 +6384,7 @@ export const copy = {
         missions: { title: 'Misiones', lead: (daily: number, weekly: number, season: number) => `Cada día tienes {v:${daily}} misiones nuevas y cada lunes {v:${weekly}} semanales. La temporada trae {v:${season}} propias. Cambian a medianoche, hora de España` },
         achievements: { title: 'Logros', lead: (n: number) => `{v:${n}} logros para siempre, de bronce, plata y oro. Dan señales, títulos, marcos y puntos de temporada` },
         profile: { title: 'Tu perfil', lead: 'Elige tu avatar, tu marco, tu título y tu banner. Se ganan jugando, en eventos y en la tienda' },
-        tip: 'Mira tus misiones antes de jugar. Muchas se completan sin cambiar nada de lo que haces',
+        tip: 'Muchas misiones se completan solas. Míralas antes de jugar',
       },
     },
     // The Guide from the run's pause (beta 1.2, G2; approved demo «Guía», «La Guía desde la pausa»).

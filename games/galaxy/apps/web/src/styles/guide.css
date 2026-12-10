@@ -465,7 +465,15 @@
   .gd-probes li.gd-isdone { box-shadow: inset 0 0 0 2px rgb(69 227 166 / .45), 0 4px 0 var(--color-panel-lip); }
   .gd-psprite { flex: none; box-sizing: border-box; inline-size: 64px; block-size: 64px; padding: 6px; border-radius: 12px; background: #0b0c24; object-fit: contain; image-rendering: pixelated; }
   .gd-ptxt { flex: 1; min-inline-size: 0; display: grid; gap: 6px; align-content: start; }
-  .gd-ptxt > b { font: 400 17px var(--font-display); }
+  .gd-ptxt > b { font-weight: 700; font-size: 16px; }
+  /* «Las sondas» at a glance (Guía limpia, G6): picture, name, weapon and quirk, no box; yours has a Terminal frame. */
+  .gd-roster { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; }
+  .gd-roster li { display: flex; align-items: center; gap: 12px; min-inline-size: 0; }
+  .gd-roster li.gd-isdone .gd-psprite { box-shadow: inset 0 0 0 2px rgb(69 227 166 / .6); }
+  .gd-rostertxt { display: grid; gap: 3px; min-inline-size: 0; }
+  .gd-rostertxt b { font-weight: 700; font-size: 16px; }
+  .gd-rostertxt small { display: flex; align-items: center; color: var(--color-ink-soft); font-size: 14px; }
+  .gd-rostertxt .gd-rostertrait { color: var(--color-ink-mute); }
   .gd-ptxt > .gd-tag { justify-self: start; background: rgb(69 227 166 / .16); color: var(--color-terminal); }
   .gd-ptxt dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: baseline; }
   .gd-ptxt dt { color: var(--color-ink-mute); font-size: 12.5px; font-weight: 700; }

@@ -87,7 +87,7 @@ export function buildAccount(live: GuideLive): ChapterBody {
         slug: 'experiencia',
         title: t.xp.title,
         icon: 'star',
-        show: 'open',
+        show: 'fold',
         find: [xp, t.xp.note],
         render: () => (
           <>
