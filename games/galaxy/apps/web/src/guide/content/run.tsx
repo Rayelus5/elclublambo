@@ -54,13 +54,9 @@ export function buildRun(live: GuideLive): ChapterBody {
         title: t.play.title,
         icon: 'probe',
         show: 'open',
-        find: [t.play.lead],
-        render: () => (
-          <>
-            <p className="gd-lead">{t.play.lead}</p>
-            <GuideCanvas className="gd-diag" unit={66} paint={(x, w, h, s, env) => paintGenericHero(x, w, h, s, env, tone, CHAPTER_ART['run']!, 'run-play', 0.5)} />
-          </>
-        ),
+        // The drawing says it; «Lo esencial» has the words (Guía limpia, G5).
+        find: [],
+        render: () => <GuideCanvas className="gd-diag" unit={66} paint={(x, w, h, s, env) => paintGenericHero(x, w, h, s, env, tone, CHAPTER_ART['run']!, 'run-play', 0.5)} />,
       },
       {
         slug: 'subir-de-nivel',

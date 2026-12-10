@@ -169,10 +169,10 @@ export function buildStation(live: GuideLive): ChapterBody {
   return {
     lead: copy.guide.chapters['station']!.hook,
     hero: 'generic',
-    essentials: t.essentials(num(station.refinery[0]!.rate)),
+    essentials: t.essentials,
     sections: [
       { slug: 'salas', title: t.rooms.title, icon: 'station', show: 'open', find: [t.rooms.lead, ...ROOM_IDS.map((id) => copy.station.rooms[id])], render: () => <Rooms /> },
-      { slug: 'refineria', title: t.refinery.title, icon: 'wrench', show: 'open', find: [t.refinery.lead], render: () => <Refinery live={live} /> },
+      { slug: 'refineria', title: t.refinery.title, icon: 'wrench', show: 'fold', find: [t.refinery.lead], render: () => <Refinery live={live} /> },
       { slug: 'antena', title: t.antenna.title, icon: 'radar', show: 'fold', find: [t.antenna.lead(hours(station.antenna.capHours))], render: () => <Antenna live={live} /> },
       { slug: 'laboratorio', title: t.lab.title, icon: 'up', show: 'fold', find: [t.lab.lead(growthOf([...lab.nodes, ...lab.season])), t.lab.seasonLead, ...lab.nodes.map((n) => n.name)], render: () => <Lab live={live} /> },
       { slug: 'corrimiento-al-rojo', title: t.redshift.title, icon: 'star', show: 'fold', find: [t.redshift.lead(redshift.minLevel, redshift.maxRank, `+${pct(redshift.bonus.xp)}`, `+${pct(redshift.bonus.luck)}`)], render: () => <Redshift live={live} /> },

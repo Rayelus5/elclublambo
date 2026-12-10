@@ -23,7 +23,6 @@ function Odds({ live }: { live: GuideLive }) {
   const rows = [...tiers.map((k, i) => ({ i, k })), ...(mythic > 0 ? [{ i: 5, k: mythic }] : [])];
   return (
     <>
-      <p className="gd-lead">{t.odds.lead}</p>
       <div className="gd-pays">
         {rows.map(({ i, k }) => (
           <div key={i} className="gd-payrow gd-oddrow" style={{ ['--tone' as string]: pal.tier[TIERS[i]!] }}>
@@ -131,8 +130,8 @@ export function buildScanner(live: GuideLive): ChapterBody {
     hero: 'generic',
     essentials: t.essentials(scanner.costs.signals),
     sections: [
-      { slug: 'que-sale', title: t.odds.title, icon: 'cards', show: 'open', find: [t.odds.lead], render: () => <Odds live={live} /> },
-      { slug: 'suerte-creciente', title: t.luck.title, icon: 'star', show: 'open', find: [t.luck.lead(t.luck.pull(scanner.pity.softStart), t.luck.pull(scanner.pity.hard))], render: () => <Luck live={live} /> },
+      { slug: 'que-sale', title: t.odds.title, icon: 'cards', show: 'open', find: [], render: () => <Odds live={live} /> },
+      { slug: 'suerte-creciente', title: t.luck.title, icon: 'star', show: 'fold', find: [t.luck.lead(t.luck.pull(scanner.pity.softStart), t.luck.pull(scanner.pity.hard))], render: () => <Luck live={live} /> },
       { slug: 'fusion', title: t.fusion.title, icon: 'fuse', show: 'fold', find: [t.fusion.lead(scanner.fusion.count), t.fusion.auto], render: () => <Fusion live={live} /> },
       { slug: 'destacadas', title: t.featured.title, icon: 'trophy', show: 'fold', find: [t.featured.lead(fmt(scanner.featuredHard))], render: () => <Featured live={live} /> },
     ],

@@ -123,7 +123,7 @@ export function buildUpgrades(live: GuideLive): ChapterBody {
         slug: 'evoluciones',
         title: t.evolutions.title,
         icon: 'up',
-        show: 'open',
+        show: 'fold',
         find: [t.evolutions.lead, ...recipes.map((r) => r.evo.name)],
         render: () => (
           <>

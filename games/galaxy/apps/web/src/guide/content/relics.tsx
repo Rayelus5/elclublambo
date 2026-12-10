@@ -204,7 +204,7 @@ export function buildRelics(live: GuideLive): ChapterBody {
       { slug: 'familias', title: t.families.title, icon: 'star', show: 'open', find: [t.families.lead, ...families], render: () => <Families live={live} /> },
       { slug: 'fenomenos', title: t.phenomena.title, icon: 'comet', show: 'fold', find: [t.phenomena.lead, ...Object.values(h.phenomena)], render: () => <Phenomena live={live} /> },
       { slug: 'potencia', title: t.power.title, icon: 'up', show: 'fold', find: [t.power.lead, t.power.densityNote], render: () => <Power live={live} /> },
-      { slug: 'conjuntos', title: t.sets.title, icon: 'cards', show: 'open', find: [t.sets.lead, ...r.sets.map((s) => s.name)], render: () => <Sets live={live} /> },
+      { slug: 'conjuntos', title: t.sets.title, icon: 'cards', show: 'fold', find: [t.sets.lead, ...r.sets.map((s) => s.name)], render: () => <Sets live={live} /> },
       { slug: 'ranuras', title: t.slots.title, icon: 'lock', show: 'fold', find: [t.slots.lead(live.facts.relics.slots.start)], render: () => <Slots live={live} /> },
       { slug: 'apilado', title: t.stacking.title, icon: 'list', show: 'fold', find: [stack], render: () => <p className="gd-text"><GuideText text={stack} /></p> },
       { slug: 'niveles', title: t.levels.title, icon: 'coin', show: 'fold', find: [t.levels.lead(live.facts.relics.levels.length + 1, pct(live.facts.relics.refund))], render: () => <Levels live={live} /> },

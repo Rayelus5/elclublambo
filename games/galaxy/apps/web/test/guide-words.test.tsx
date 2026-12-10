@@ -31,7 +31,7 @@ const BEFORE: Record<string, number> = {
 };
 
 /** Chapters whose copy is already rewritten: a third of BEFORE, and their marks capped. */
-const REWRITTEN: readonly string[] = ['capas-y-nucleos', 'sectores', 'botin'];
+const REWRITTEN: readonly string[] = ['capas-y-nucleos', 'sectores', 'botin', 'primeros-pasos', 'incursion', 'mejoras', 'escaner', 'reliquias', 'estacion'];
 
 const FACTS = guideFacts(defaultGuideConfigs(DEFAULT_CONTENT), new Date('2026-11-20T12:00:00.000Z'));
 const routes = { '/guia/:capitulo': <GuideScreen /> };
