@@ -6520,9 +6520,9 @@ export const copy = {
     signals: (n: number) => (n === 1 ? '1 señal' : `${fmt(n)} señales`),
     // Plan «skins, perfil y entorno», part E: the signals that came from abandoned satellites.
     fromSatellites: (n: number) => (n === 1 ? '1 de un satélite' : `${fmt(n)} de satélites`),
-    fromLevels: (n: number) => (n === 1 ? '1 de subir de nivel al máximo' : `${fmt(n)} de subir de nivel al máximo`),
+    fromLevels: (n: number) => (n === 1 ? '1 del nivel máximo' : `${fmt(n)} del nivel máximo`),
     // What the resource cards at the level cap put in the bags (SIM 1.28.0): `what`, the amounts in words.
-    capLoot: (what: string[]) => `Al máximo de nivel elegiste ${new Intl.ListFormat('es', { type: 'conjunction' }).format(what)}, que ya cuentan en el botín`,
+    capLoot: (what: string[]) => `Al máximo de nivel, ${new Intl.ListFormat('es', { type: 'conjunction' }).format(what)}`,
     material: (n: number) => `${fmt(n)} de material en bruto`,
     components: (n: number) => (n === 1 ? '1 componente' : `${fmt(n)} componentes`),
     again: 'Otra incursión',
@@ -6594,11 +6594,12 @@ export const copy = {
     levelShort: (n: number) => `Nv ${n}`,
     heal: 'Reparación',
     healDescription: (share: number) => `Recuperas el ${percent.format(share)} de la vida`,
-    // The resource cards at the level cap (SIM 1.28.0): `amount` is the resource's own words («8 monedas»).
+    // The resource cards at the level cap (SIM 1.28.0): `amount` is the resource's own words («8 monedas»). Short, the
+    // owner's ask (2026-12-10): where it goes is obvious.
     capLoot: {
       tag: 'Recurso',
       rare: 'Rara',
-      text: (amount: string) => `+${amount} al botín de esta capa`,
+      text: (amount: string) => `+${amount}`,
     },
     // What each level-up gives (the owner, 2026-11-27): the green line of each card (arena/hud/gains.ts).
     gains: {

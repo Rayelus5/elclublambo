@@ -26,14 +26,16 @@ test('en solitario: la Reparación cura lo que diga el contenido y cada recurso 
   const [heal, coins, signal] = screen.getAllByRole('radio');
   expect(heal).toHaveTextContent(`Recuperas el 45${S}% de la vida`);
   expect(coins).toHaveTextContent('Monedas');
-  expect(coins).toHaveTextContent('+8 monedas al botín de esta capa');
+  expect(coins).toHaveTextContent('+8 monedas');
   expect(coins).toHaveClass('cr-loot', 'res-coins');
   expect(coins).not.toHaveClass('cr-rare');
   expect(signal).toHaveTextContent('Rara');
-  expect(signal).toHaveTextContent('+1 señal de galaxia al botín de esta capa');
+  expect(signal).toHaveTextContent('+1 señal de galaxia');
   expect(signal).toHaveClass('cr-loot', 'res-signal', 'cr-rare');
   // No numbers before and after: the text says it.
   expect(coins!.querySelector('.gain-rows li')).toBeNull();
+  // Short (the owner, 2026-12-10): the amount alone, never where it goes.
+  expect(coins).not.toHaveTextContent('botín');
   for (const c of [heal, coins, signal]) expect(c!.textContent).not.toMatch(TEXT_ARROWS);
 });
 
@@ -42,8 +44,8 @@ test('en grupo, las mismas tarjetas con su color y su texto', () => {
   render(<CoopCards hud={hud} content={DEFAULT_CONTENT} pickSeconds={15} onPick={() => {}} />);
   const [, components, dust] = within(screen.getByRole('region')).getAllByRole('button');
   expect(components).toHaveClass('cr-loot', 'res-components');
-  expect(components).toHaveAttribute('title', '+3 componentes al botín de esta capa');
-  expect(dust).toHaveTextContent('+12 de polvo estelar al botín de esta capa');
+  expect(components).toHaveAttribute('title', '+3 componentes');
+  expect(dust).toHaveTextContent('+12 de polvo estelar');
 });
 
 test('los resultados dicen lo que dieron las tarjetas y la señal que pagaron', () => {
@@ -74,6 +76,6 @@ test('los resultados dicen lo que dieron las tarjetas y la señal que pagaron', 
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  expect(screen.getByText('Al máximo de nivel elegiste +16 monedas, +24 de polvo estelar y +1 señal de galaxia, que ya cuentan en el botín')).toBeInTheDocument();
-  expect(screen.getByText('1 de subir de nivel al máximo')).toBeInTheDocument();
+  expect(screen.getByText('Al máximo de nivel, +16 monedas, +24 de polvo estelar y +1 señal de galaxia')).toBeInTheDocument();
+  expect(screen.getByText('1 del nivel máximo')).toBeInTheDocument();
 });
