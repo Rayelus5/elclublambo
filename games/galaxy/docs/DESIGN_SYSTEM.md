@@ -1490,10 +1490,17 @@ Una enciclopedia del juego (1.1, C1, C2 y C3; demo D0 aprobada). Estilos en `app
 **La Guía** (beta 1.2, G1 y G2; demo «Guía» aprobada): un manual con el aspecto del Códice. Estilos en `apps/web/src/styles/guide.css`, todo con el prefijo `gd-`; el código, en `apps/web/src/guide/` (un archivo por capítulo en `content/`, sus dibujos en `paint/`).
 
 **Direcciones.** Todas se pueden abrir directamente y «Volver» dice adónde va:
-- `/guia`: la portada (PERKINS y tres capítulos para empezar, los catorce capítulos con su dibujo y su marca de leído, y lo nuevo de la versión);
+- `/guia`: la portada (ver **La portada**, abajo);
 - `/guia/:capitulo`: un capítulo (`primeros-pasos`, `incursion`, `mejoras`, `capas-y-nucleos`, `sectores`, `botin`, `escaner`, `reliquias`, `estacion`, `sondas`, `en-grupo`, `temporada`, `social`, `tu-cuenta`); una dirección que no existe vuelve a la portada;
 - `/guia/:capitulo/:seccion`: el capítulo abierto en una sección; vuelve al capítulo;
-- `?q=` busca en los capítulos; un resultado abre su sección y vuelve a los resultados.
+- `?q=` busca en los capítulos; un resultado abre su sección y vuelve a los resultados. Cada resultado dice el nombre de su capítulo, y la cabecera, cuántos hay y en cuántos capítulos.
+
+**La portada** (Guía limpia, G4; demo aprobada con los grupos «Jugar, Progresar, Con otros»):
+1. **«Empieza por aquí»**, solo hasta leer los tres capítulos para empezar: PERKINS, una frase y tres tarjetas (el dibujo y su título). Una raya la separa del resto.
+2. **Los catorce capítulos en tres grupos**, en tres columnas (Jugar, Progresar, Con otros), cada uno con su título en Fredoka 600. Cada capítulo es una fila sin caja: el dibujo pequeño, su nombre en negrita y una frase corta. Mientras no lo has leído, un cuadrado Solar de 8 px va tras su nombre (y «Sin leer» para los lectores de pantalla). Sin números ni marcas de leído.
+3. **«Lo nuevo»**, abajo, en una línea: tres píldoras que abren las secciones que añadieron las últimas versiones.
+
+La cabecera dice «N de 14 capítulos leídos», en texto, sin anillo. El orden de los capítulos es el de sus grupos, así anterior y siguiente los recorren como la portada y el índice los enseñan.
 
 **Un capítulo** (Guía limpia, 10/12/2026; demo «Guía y Códice limpios» aprobada). Ocupa todo el ancho del panel (el propietario, el mismo día: «debe aprovechar todo el ancho»). Arriba, «Volver» y la cabecera animada, con el título en Bungee y una frase. Debajo, dos columnas:
 - **Lectura**, todo el ancho que deja la otra:
@@ -1520,7 +1527,7 @@ Al final, anterior y siguiente. Las flechas del teclado pasan de capítulo y Esc
 - **Leídos:** abrir un capítulo lo marca en este dispositivo («N de 14 capítulos leídos»).
 - **Capítulos 8 a 14** (G2), con los mismos datos en directo: familias, fenómenos, factores, conjuntos, ranuras y niveles de reliquia; las salas, la Refinería y la Antena por niveles, y los dos árboles del Laboratorio nodo a nodo (con «Para siempre» o «De temporada» y su rama); cada sonda con su arma, su rasgo, cómo se gana y «Tuya»; la tabla de cuántas sondas por vida, botín y puntos; los tramos en barras, los eventos y multiplicadores de ahora y las medidas de los torneos; el mercado y los clanes; la experiencia, los niveles en barras con el tuyo marcado y lo que abre cada nivel, en orden.
 - **Desde el resto del juego:** las noticias y los avisos enlazan a cualquier capítulo (`/guia/<capítulo>`); los consejos de PERKINS de una pantalla acaban en «Más en la Guía», que lleva a su sección y da el consejo por visto; Ajustes › Ayuda tiene «Abrir la Guía», el inicio del Códice «Las reglas, en la Guía», y en «¿Saltar el tutorial?» la palabra «Guía» es un enlace.
-- **Paneles:** desde 1600 px los capítulos van en una columna a la izquierda; por debajo, en una tira de pestañas encima. Cada panel hace scroll por dentro y la página nunca crece de lado. Desde 2560 px, zoom ×1,25.
+- **Paneles:** desde 1600 px los capítulos van en una columna a la izquierda, en sus tres grupos con su nombre pequeño encima; por debajo, en una tira de pestañas encima, con una raya entre grupo y grupo, y la del capítulo abierto se centra sola. Los nombres van sin número ni icono; el abierto, con borde Ice, y los que no has leído, con el cuadrado Solar. Cada panel hace scroll por dentro y la página nunca crece de lado. Desde 2560 px, zoom ×1,25.
 - Con movimiento reducido los dibujos se quedan quietos y no hay barras que crecen ni saltos.
 
 **La Guía en la pausa** (G2; demo «La Guía desde la pausa»). Solo en incursiones a solas, porque en grupo el mundo no se para.

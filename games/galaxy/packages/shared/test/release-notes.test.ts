@@ -25,6 +25,12 @@ describe('las notas de versión del código', () => {
     expect(RELEASE_NOTES.filter((n) => n.date <= '2026-12-05')).toEqual([first]);
   });
 
+  // The owner, 2026-12-10: «todo lo que se haga en un mismo día debe quedar en una única nota de versión».
+  test('una sola nota por día', () => {
+    const days = RELEASE_NOTES.map((n) => n.date);
+    expect(days.filter((d, i) => days.indexOf(d) !== i)).toEqual([]);
+  });
+
   test('los textos siguen el estilo del juego: sin punto final ni símbolos en los títulos', () => {
     for (const note of RELEASE_NOTES) {
       expect(note.title, note.id).not.toMatch(/[.·:—→]|\/\//);
@@ -47,6 +53,8 @@ describe('las categorías y la numeración', () => {
   test('la siguiente versión: la beta sigue con 1.x hasta 2026; en 2027 empieza en 27.01 y sigue todo el año', () => {
     expect(nextNoteVersion([], '2026-11-10')).toBe('1.0');
     expect(nextNoteVersion(['1.22', '1.9'], '2026-12-31')).toBe('1.23');
+    // 1.4 and 1.5 joined the 1.3 on 2026-12-10, after some players had opened them: the next one skips their numbers.
+    expect(nextNoteVersion(['1.0', '1.1', '1.2', '1.3'], '2026-12-11')).toBe('1.6');
     expect(nextNoteVersion(['1.22'], '2027-01-01')).toBe('27.01');
     expect(nextNoteVersion(['1.22', '27.01', '27.07'], '2027-02-03')).toBe('27.08');
     expect(nextNoteVersion(['27.12'], '2028-01-05')).toBe('28.01');

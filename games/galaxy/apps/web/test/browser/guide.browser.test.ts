@@ -130,6 +130,10 @@ for (const [w, h] of [
         const r = nav!.getBoundingClientRect();
         if (w >= 1600) expect(r.right, `${name}: the rail beside the page`).toBeLessThanOrEqual(main.left);
         else expect(r.bottom, `${name}: the tabs above the page`).toBeLessThanOrEqual(main.top);
+        // The chapter you are on is always in view, in the rail and in the strip of tabs.
+        const cur = nav!.querySelector('[aria-current="page"]')!.getBoundingClientRect();
+        expect(cur.left, `${name}: the current tab in view`).toBeGreaterThanOrEqual(r.left);
+        expect(cur.right, `${name}: the current tab in view`).toBeLessThanOrEqual(r.right);
       } else expect(nav, `${name}: no rail on the home`).toBeNull();
       // A section's address opens it even when folded under «Detalles» (Guía limpia): its drawings lay out and paint.
       const slug = DEEP.find(([n]) => n === name)?.[1].split('/')[3];

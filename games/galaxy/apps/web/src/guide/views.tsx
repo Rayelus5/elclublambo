@@ -1,23 +1,23 @@
 import type { BiomeId } from '@galaxy/sim';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { artOf } from '../codex/ui/Hero';
 import { copy } from '../copy/es';
 import type { BiomeImages } from '../hangar/lobby-scene/art';
 import { PerkinsPortrait } from '../perkins/Portrait';
 import { Icon } from '../ui/Icon';
-import { CHAPTERS, chapterNumber, GUIDE_VERSION, hookOf, titleOf } from './chapters';
+import { CHAPTERS, chapterById, GROUPS, hookOf, titleOf } from './chapters';
 import { faunaOf } from './content/sectors';
-import { coinKeep, type GuideLive, num, pct } from './live';
+import type { GuideLive } from './live';
 import type { ChapterBody, ChapterDef, ChapterId, GuideSection } from './model';
 import { CHAPTER_ART } from './paint/art';
 import { paintGenericHero, paintLootHero, paintSectorsHero } from './paint/heroes';
 import { type GuideHit, markMatch } from './search';
-import { GuideText } from './text';
 import { Block, CodexLinks, Details, Essentials, GuideArt, GuideCanvas, LiveFoot, PerkinsTip } from './ui';
 
-// The Guide's views (beta 1.2, G1; approved demo «Guía»; Guía limpia, G1): its home (PERKINS's three starters, every
-// chapter as a card with its picture and read mark, the version's news), the search's results and a chapter's page
+// The Guide's views (beta 1.2, G1; approved demo «Guía»; Guía limpia, G1 and G4): its home («Empieza por aquí» until
+// PERKINS's three starters are read, the chapters in three groups with a Solar mark while unread, «Lo nuevo»), the
+// index beside a chapter, the search's results (each named by its chapter) and a chapter's page
 // (the way back, the hero, the essentials, its open sections, the rest folded under «Detalles», PERKINS, the Códice
 // links, the line that says the numbers are the game's, previous and next).
 
@@ -38,101 +38,88 @@ export function neighbours(id: ChapterId): { prev?: ChapterDef; next?: ChapterDe
   return { prev: CHAPTERS[i - 1], next: CHAPTERS[i + 1] };
 }
 
-function ChapterCard({ c, read }: { c: ChapterDef; read: boolean }) {
-  const n = chapterNumber(c.id);
-  const inner = (
+/** A chapter's name, with a small Solar square while it is unread (its name says so to screen readers). */
+function Named({ id, read }: { id: ChapterId; read: boolean }) {
+  return (
     <>
-      <GuideArt tone={c.tone} paint={CHAPTER_ART[c.id]!} />
-      <span className="gd-cardtxt">
-        <i>{t.chapterN(n)}</i>
-        <b>{titleOf(c.id)}</b>
-        <small>{hookOf(c.id)}</small>
-      </span>
-      {read ? (
-        <span className="gd-read" role="img" aria-label={t.read}>
-          <Icon name="check" />
-        </span>
-      ) : null}
+      <b>{titleOf(id)}</b>
+      {read ? null : (
+        <i className="gd-dot">
+          <span className="sr-only">{t.unread}</span>
+        </i>
+      )}
     </>
   );
-  const style = { ['--tone' as string]: c.tone };
+}
+
+/** A chapter on the home: its small picture, its name and its hook. */
+function ChapterRow({ c, read }: { c: ChapterDef; read: boolean }) {
   return (
-    <Link className="gd-card" style={style} to={chapterHref(c)}>
-      {inner}
+    <Link className="gd-card" style={{ ['--tone' as string]: c.tone }} to={chapterHref(c)}>
+      <GuideArt tone={c.tone} paint={CHAPTER_ART[c.id]!} small />
+      <span className="gd-cardtxt">
+        <span className="gd-cardname">
+          <Named id={c.id} read={read} />
+        </span>
+        <small>{hookOf(c.id)}</small>
+      </span>
     </Link>
   );
 }
 
-export function Home({ live, read }: { live: GuideLive; read: readonly string[] }) {
-  const steps = live.content.lootDecay.coins;
-  const a = live.content.accountScaling;
-  const news = [
-    { id: 'loot' as ChapterId, section: 'incursiones-largas', art: 'loot', title: t.whatsNew.long.title, text: t.whatsNew.long.text(steps.map((s) => ({ minute: num(s.minute), keep: pct(coinKeep(live.content, s.minute)) }))) },
-    { id: 'sectors' as ChapterId, section: 'nivel-de-cuenta', art: 'sectors', title: t.whatsNew.level.title, text: t.whatsNew.level.text(num(a.from), pct(a.hpPerLevel * a.fauna)) },
-    { id: 'run' as ChapterId, section: 'la-pausa', art: 'layers', title: t.whatsNew.pause.title, text: t.whatsNew.pause.text },
-  ];
+/** Where «Lo nuevo» leads: the sections the latest versions added. */
+const NEWS: readonly { id: ChapterId; section: string; title: string }[] = [
+  { id: 'loot', section: 'incursiones-largas', title: t.whatsNew.long },
+  { id: 'sectors', section: 'nivel-de-cuenta', title: t.whatsNew.level },
+  { id: 'upgrades', section: 'al-maximo', title: t.whatsNew.max },
+];
+
+export function Home({ read }: { read: readonly string[] }) {
+  const fresh = t.starters.some((s) => !read.includes(s.id));
   return (
     <>
-      <section className="gd-start" aria-label={t.starts}>
-        <figure className="gd-hello">
-          <PerkinsPortrait mood="happy" className="gd-pkface gd-big" />
-          <figcaption>
-            <small>{copy.perkins.name}</small>
-            <span>{t.hello}</span>
-          </figcaption>
-        </figure>
-        <div className="gd-starts">
-          {t.starters.map((s, i) => {
-            const c = CHAPTERS.find((x) => x.id === s.id)!;
-            return (
-              <Link key={s.id} className="gd-startcard" to={chapterHref(c)}>
-                <GuideArt tone={c.tone} paint={CHAPTER_ART[c.id]!} scale={2} />
-                <span className="gd-starttxt">
-                  <span className="gd-stepn">{i + 1}</span>
+      {fresh ? (
+        <section className="gd-start" aria-labelledby="gd-start-t">
+          <div className="gd-hello">
+            <PerkinsPortrait mood="happy" className="gd-pkface" />
+            <div>
+              <h2 id="gd-start-t">{t.starts}</h2>
+              <p>{t.hello}</p>
+            </div>
+          </div>
+          <div className="gd-starts">
+            {t.starters.map((s) => {
+              const c = chapterById(s.id as ChapterId);
+              return (
+                <Link key={s.id} className="gd-startcard" style={{ ['--tone' as string]: c.tone }} to={chapterHref(c)}>
+                  <GuideArt tone={c.tone} paint={CHAPTER_ART[c.id]!} small />
                   <b>{s.title}</b>
-                  <small>{s.text}</small>
-                  <i>
-                    {read.includes(c.id) ? (
-                      <>
-                        <Icon name="check" />
-                        {t.read}
-                      </>
-                    ) : (
-                      t.chapterN(chapterNumber(c.id))
-                    )}
-                  </i>
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-      <Block title={t.all} icon="book" id="gd-all">
-        <div className="gd-grid">
-          {CHAPTERS.map((c) => (
-            <ChapterCard key={c.id} c={c} read={read.includes(c.id)} />
-          ))}
-        </div>
-      </Block>
-      <Block title={t.news(GUIDE_VERSION)} icon="star" id="gd-news" className="gd-newsblock">
-        <div className="gd-news">
-          {news.map((n) => {
-            const c = CHAPTERS.find((x) => x.id === n.id)!;
-            return (
-              <Link key={n.title} className="gd-newcard" to={chapterHref(c, n.section)}>
-                <GuideArt tone={c.tone} paint={CHAPTER_ART[n.art]!} small />
-                <span>
-                  <b>{n.title}</b>
-                  <small>
-                    <GuideText text={n.text} />
-                  </small>
-                </span>
-                <Icon name="next" />
-              </Link>
-            );
-          })}
-        </div>
-      </Block>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+      <div className="gd-groups">
+        {GROUPS.map((g) => (
+          <section key={g.id} className="gd-group" aria-labelledby={`gd-g-${g.id}`}>
+            <h2 id={`gd-g-${g.id}`}>{t.groups[g.id]}</h2>
+            <div className="gd-grid">
+              {g.chapters.map((id) => (
+                <ChapterRow key={id} c={chapterById(id)} read={read.includes(id)} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <nav className="gd-news" aria-labelledby="gd-news-t">
+        <b id="gd-news-t">{t.news}</b>
+        {NEWS.map((n) => (
+          <Link key={n.section} className="gd-chip" to={chapterHref(chapterById(n.id), n.section)}>
+            {n.title}
+          </Link>
+        ))}
+      </nav>
     </>
   );
 }
@@ -142,16 +129,8 @@ export function Results({ q, hits }: { q: string; hits: GuideHit[] }) {
   return (
     <>
       <header className="gd-sechead">
-        <span className="gd-ring gd-ring-l gd-ring-plain">
-          <Icon name="search" />
-        </span>
-        <div>
-          <h2>{t.results}</h2>
-          <p>{t.resultsFor(q, CHAPTERS.length)}</p>
-        </div>
-        <span className="gd-secn">
-          <b>{hits.length}</b> {t.hits(hits.length)} {t.hitsIn} <b>{chapters}</b> {t.inChapters(chapters)}
-        </span>
+        <h2>{t.results}</h2>
+        <p>{t.hits(hits.length, chapters)}</p>
       </header>
       {hits.length ? (
         <div className="gd-rows">
@@ -161,7 +140,7 @@ export function Results({ q, hits }: { q: string; hits: GuideHit[] }) {
               <Link key={i} className="gd-row" to={chapterHref(h.chapter, h.section)} state={{ from: 'search', q } satisfies FromState}>
                 <GuideArt tone={h.chapter.tone} paint={CHAPTER_ART[h.chapter.id]!} small />
                 <span className="gd-rowtxt">
-                  <small>{t.resultOf(chapterNumber(h.chapter.id), titleOf(h.chapter.id))}</small>
+                  <small>{titleOf(h.chapter.id)}</small>
                   <b>
                     {a}
                     {b ? <mark className="gd-mark">{b}</mark> : null}
@@ -180,32 +159,34 @@ export function Results({ q, hits }: { q: string; hits: GuideHit[] }) {
   );
 }
 
-/** The chapters as a rail (from 1600 px) or a strip of tabs (below), the current one marked. */
+/** The chapters as a rail (from 1600 px) or a strip of tabs (below), in their groups, the current one marked. */
 export function ChapterNav({ current, read }: { current: ChapterId; read: readonly string[] }) {
+  const strip = useRef<HTMLDivElement>(null);
+  // In the strip of tabs, the chapter you are on comes to the middle (the rail stacks them all, so it never moves).
+  useEffect(() => {
+    const el = strip.current;
+    const tab = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!el || !tab || el.scrollWidth <= el.clientWidth) return;
+    el.scrollLeft = tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2;
+  }, [current]);
   return (
     <nav className="lip panel gd-nav" aria-label={t.nav}>
-      <div className="gd-navscroll">
-        <Link className="gd-navrow gd-navhome" to="/guia">
-          <span className="gd-navico">
-            <Icon name="book" />
-          </span>
-          <b>{t.home}</b>
-        </Link>
-        {CHAPTERS.map((c) => {
-          const n = chapterNumber(c.id);
-          const done = read.includes(c.id);
-          const inner = (
-            <>
-              <span className={`gd-navn${done ? ' gd-done' : ''}`}>{done ? <Icon name="check" label={t.read} /> : n}</span>
-              <b>{titleOf(c.id)}</b>
-            </>
-          );
-          return (
-            <Link key={c.id} className="gd-navrow" style={{ ['--tone' as string]: c.tone }} to={chapterHref(c)} aria-current={c.id === current ? 'page' : undefined}>
-              {inner}
-            </Link>
-          );
-        })}
+      <div className="gd-navscroll" ref={strip}>
+        {GROUPS.map((g) => (
+          <div key={g.id} className="gd-navgroup" role="group" aria-labelledby={`gd-ng-${g.id}`}>
+            <span className="gd-navgt" id={`gd-ng-${g.id}`}>
+              {t.groups[g.id]}
+            </span>
+            {g.chapters.map((id) => {
+              const c = chapterById(id);
+              return (
+                <Link key={id} className="gd-navrow" style={{ ['--tone' as string]: c.tone }} to={chapterHref(c)} aria-current={id === current ? 'page' : undefined}>
+                  <Named id={id} read={read.includes(id)} />
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </nav>
   );
