@@ -38,6 +38,12 @@ const lootSteps = z
   .max(6)
   .refine((steps) => steps.every((s, k) => k === 0 || s.minute > steps[k - 1]!.minute), 'loot_decay_order');
 
+// A resource card at the level cap (SIM 1.28.0): a whole amount from `min` to `max`, drawn by `weight`.
+const capReward = z
+  .object({ min: z.number().int().min(0).max(10_000), max: z.number().int().min(0).max(10_000), weight: z.number().min(0).max(100) })
+  .strict()
+  .refine((r) => r.min <= r.max, 'cap_reward_range');
+
 const weaponLevel = z
   .object({
     damage: n,
@@ -687,6 +693,18 @@ const shape = z
       .strict()
       .default(D.accountScaling),
     lootDecay: z.object({ coins: lootSteps, dust: lootSteps }).strict().default(D.lootDecay),
+    // The cards at the level cap (SIM 1.28.0): absent in content published before, which then gets these defaults.
+    capRewards: z
+      .object({
+        heal: z.number().gt(0).max(1),
+        cards: z.number().int().min(0).max(3),
+        coins: capReward,
+        dust: capReward,
+        components: capReward,
+        signal: z.object({ chance: unit, max: z.number().int().min(0).max(3) }).strict(),
+      })
+      .strict()
+      .default(D.capRewards),
   })
   .strict();
 

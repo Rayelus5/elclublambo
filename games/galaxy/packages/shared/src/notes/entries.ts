@@ -27,6 +27,16 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     ],
   },
   {
+    id: 'v1-3-al-maximo',
+    version: '1.3',
+    date: '2026-12-10',
+    title: 'Al máximo, recursos',
+    summary: 'Con todo al máximo, cada nivel te deja elegir entre reparación y recursos',
+    items: [
+      { kind: 'nuevo', text: 'Cuando ya lo tienes todo al máximo, cada nivel te deja elegir entre reparación y recursos: monedas, polvo, componentes y, a veces, una señal' },
+    ],
+  },
+  {
     id: 'v1-2-reto',
     version: '1.2',
     date: '2026-12-09',

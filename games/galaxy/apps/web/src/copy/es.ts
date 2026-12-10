@@ -942,7 +942,7 @@ export const copy = {
       contentVersionOf: (v: number) => (v === 0 ? 'Valores por defecto' : `Versión ${v}`),
       noFlags: 'Ninguna',
       playerPage: (player: string) => `Ficha de ${player}`,
-      flagNames: { admin: 'Marcada por un admin', too_fast: 'Demasiado rápida', depth_vs_time: 'Capa imposible para su duración', kills_rate: 'Demasiadas bajas por minuto', boss_kills: 'Demasiados jefes', log_mismatch: 'Entradas que no cuadran', loot_cap: 'Botín recortado', payout_cap: 'Paga recortada', coop_idle: 'Inactivo en grupo', satellite_cap: 'Más señales de satélite que satélites', debug: 'Incursión de prueba', replay_mismatch: 'Su repetición no coincide' } as Record<string, string>,
+      flagNames: { admin: 'Marcada por un admin', too_fast: 'Demasiado rápida', depth_vs_time: 'Capa imposible para su duración', kills_rate: 'Demasiadas bajas por minuto', boss_kills: 'Demasiados jefes', log_mismatch: 'Entradas que no cuadran', loot_cap: 'Botín recortado', payout_cap: 'Paga recortada', coop_idle: 'Inactivo en grupo', satellite_cap: 'Más señales de satélite que satélites', cap_loot: 'Más recursos de los que dan los niveles', debug: 'Incursión de prueba', replay_mismatch: 'Su repetición no coincide' } as Record<string, string>,
       marked: 'Sospechosa',
       notMarked: 'Sin marcar',
       mark: 'Marcar como sospechosa',
@@ -6520,6 +6520,9 @@ export const copy = {
     signals: (n: number) => (n === 1 ? '1 señal' : `${fmt(n)} señales`),
     // Plan «skins, perfil y entorno», part E: the signals that came from abandoned satellites.
     fromSatellites: (n: number) => (n === 1 ? '1 de un satélite' : `${fmt(n)} de satélites`),
+    fromLevels: (n: number) => (n === 1 ? '1 de subir de nivel al máximo' : `${fmt(n)} de subir de nivel al máximo`),
+    // What the resource cards at the level cap put in the bags (SIM 1.28.0): `what`, the amounts in words.
+    capLoot: (what: string[]) => `Al máximo de nivel elegiste ${new Intl.ListFormat('es', { type: 'conjunction' }).format(what)}, que ya cuentan en el botín`,
     material: (n: number) => `${fmt(n)} de material en bruto`,
     components: (n: number) => (n === 1 ? '1 componente' : `${fmt(n)} componentes`),
     again: 'Otra incursión',
@@ -6590,7 +6593,13 @@ export const copy = {
     level: (n: number) => `Nivel ${n}`,
     levelShort: (n: number) => `Nv ${n}`,
     heal: 'Reparación',
-    healDescription: 'Recuperas el 30 % de la vida',
+    healDescription: (share: number) => `Recuperas el ${percent.format(share)} de la vida`,
+    // The resource cards at the level cap (SIM 1.28.0): `amount` is the resource's own words («8 monedas»).
+    capLoot: {
+      tag: 'Recurso',
+      rare: 'Rara',
+      text: (amount: string) => `+${amount} al botín de esta capa`,
+    },
     // What each level-up gives (the owner, 2026-11-27): the green line of each card (arena/hud/gains.ts).
     gains: {
       weapon: (field: keyof WeaponLevel, from: number, to: number, kind: WeaponKind) => WEAPON_GAIN[field](from, to, kind),

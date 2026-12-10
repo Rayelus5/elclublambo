@@ -2270,6 +2270,17 @@ export const DEFAULT_CONTENT: Content = {
     ],
     dust: [],
   },
+  // The cards at the level cap (the owner, 2026-12-10; SIM 1.28.0): with every slot at its top, a level-up offers the
+  // repair (30 % of the life) and two resources: 5–10 coins, 10–15 dust or 1–5 components, and now and then (5 %) a
+  // signal instead, one a run at most (one a group). Into the layer's bag, without the coin decay.
+  capRewards: {
+    heal: 0.3,
+    cards: 2,
+    coins: { min: 5, max: 10, weight: 1 },
+    dust: { min: 10, max: 15, weight: 1 },
+    components: { min: 1, max: 5, weight: 1 },
+    signal: { chance: 0.05, max: 1 },
+  },
   // Season anomalies (GDD §13.1; M7d-3): the season chooses one (or none) in the live config `season`.
   anomalies: [
     { id: 'contagion', name: 'Corrosión contagiosa', description: 'Un enemigo corroído que cae corroe a los que tiene cerca', enemyHp: 1, enemyDamage: 1, enemySpeed: 1, spawn: 1, elite: 1, xp: 1, contagion: { radius: 70, seconds: 3 }, frost: null },

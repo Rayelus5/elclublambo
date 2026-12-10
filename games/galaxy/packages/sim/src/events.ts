@@ -12,7 +12,8 @@ export type SimEvent =
   | { t: 'hit'; x: number; y: number; amount: number; crit: boolean; element: ElementId | null; fx?: number; fy?: number; fe?: ElementId }
   | { t: 'kill'; x: number; y: number; enemy: string; elite: boolean }
   | { t: 'hurt'; probe: number; amount: number }
-  | { t: 'pickup'; probe: number; kind: 'xp' | 'coin' | 'dust' | 'repair' | 'magnet' | 'component' | 'signal'; value: number }
+  // `cap`: a resource card picked at the level cap (SIM 1.28.0), not something on the ground.
+  | { t: 'pickup'; probe: number; kind: 'xp' | 'coin' | 'dust' | 'repair' | 'magnet' | 'component' | 'signal'; value: number; cap?: true }
   /** An abandoned satellite (SIM 1.10.0) came drifting by, broke (it drops a signal) or drifted away. */
   | { t: 'satellite'; what: 'appear' | 'break' | 'gone'; x: number; y: number }
   /** A breakable prop of the ground broke (systems/props.ts). */

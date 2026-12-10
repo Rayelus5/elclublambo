@@ -36,7 +36,8 @@ function weaponGains(def: WeaponDef, from: WeaponLevel, to: WeaponLevel, kind: W
 }
 
 export function offerGains(content: Content, o: Offer): Gain[] {
-  if (o.kind === 'heal') return [];
+  // The repair and the level cap's resource cards (SIM 1.28.0) say what they give in their text.
+  if (o.kind === 'heal' || o.kind === 'loot') return [];
   if (o.kind === 'passive') {
     const def = content.passives.find((p) => p.id === o.id);
     if (!def) return [];

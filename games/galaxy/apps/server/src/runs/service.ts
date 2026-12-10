@@ -33,7 +33,7 @@ import {
   type RunFlag,
   TEST_FLAG,
 } from '@galaxy/shared';
-import { type Content, decodeLog, eventLootUpTo, fromBase64, logTicks, satelliteSignalsUpTo } from '@galaxy/sim';
+import { capLootUpTo, type Content, decodeLog, eventLootUpTo, fromBase64, logTicks, satelliteSignalsUpTo } from '@galaxy/sim';
 import { type Kysely, sql } from 'kysely';
 import type { DB } from '../db/schema';
 import { madridDay } from '../economy/day';
@@ -303,7 +303,9 @@ export async function finishRun(trx: Kysely<DB>, accountId: string, runId: strin
   const started = await contentAt(trx, run.content_version, ctx.content);
   const layerSeconds = started.sectors.find((s) => s.id === run.sector)?.layerSeconds ?? sector?.layerSeconds ?? 300;
   const bonus = (depth: number, ticks: number) => eventLootUpTo(String(run.seed), started, run.sector, { depth, ticks, layerSeconds });
-  const check = checkRun(claimed, { wallSeconds, layerSeconds: sector?.layerSeconds ?? 300, cfg: ctx.runs, logTicks: lastTick, bonus });
+  // The level cap's cards (SIM 1.28.0): bounded by the claimed level and the time, with the content it started with.
+  const capLoot = (level: number, ticks: number) => capLootUpTo(started, level, ticks);
+  const check = checkRun(claimed, { wallSeconds, layerSeconds: sector?.layerSeconds ?? 300, cfg: ctx.runs, logTicks: lastTick, bonus, capLoot });
   const satellites = satelliteSignalsUpTo(String(run.seed), started.satellites, { depth: check.claim.depth, ticks: check.claim.ticks, layerSeconds });
   return settleRun(trx, accountId, { run, claim: check.claim, claimed, flags: check.flags, penalized: check.penalized, wallSeconds, inputs: bytes, pointsFactor: 1, satellites, sector: { id: run.sector, factor: run.sector_factor } }, key, ctx);
 }
@@ -379,8 +381,11 @@ export async function settleRun(trx: Kysely<DB>, accountId: string, s: SettleInp
   const boosted = activeBoosts(ctx.boosts, ctx.now).map((b) => ({ id: b.id, name: b.name, currency: b.currency, factor: b.factor }));
   const global = (c: BoostCurrency) => boostFactor(ctx.boosts, c, ctx.now);
   const pay = runPayout(claim, ctx.runs, factor, check.penalized, boost, { coins: global('coins'), dust: global('dust') }, s.sector.factor);
-  // More satellite signals claimed than the run could have had (SIM 1.10.0): an honest client never does that.
-  const picked = claim.loot.reduce((n, l) => n + (l.signals ?? 0), 0);
+  // More satellite signals claimed than the run could have had (SIM 1.10.0): an honest client never does that. The
+  // bags also hold the level cap's signals (SIM 1.28.0, `capLoot`, already bounded): they are not the satellites'.
+  const inBags = claim.loot.reduce((n, l) => n + (l.signals ?? 0), 0);
+  const fromLevels = Math.min(claim.capLoot?.signals ?? 0, inBags);
+  const picked = inBags - fromLevels;
   const flags = [...check.flags, ...(pay.capped ? ['payout_cap' as const] : []), ...(picked > s.satellites ? ['satellite_cap' as const] : [])];
   let signals = 0;
   const chance = Math.min(1, ctx.runs.signalChancePerBoss * factor * global('signal'));
@@ -388,7 +393,7 @@ export async function settleRun(trx: Kysely<DB>, accountId: string, s: SettleInp
   // The abandoned satellites' signals (SIM 1.10.0): what was picked up, within the run's bound and the cap; a run that
   // cheated gets none.
   const fromSatellites = s.penalized ? 0 : Math.max(0, Math.min(picked, s.satellites, ctx.runs.caps.satelliteSignals));
-  signals += fromSatellites;
+  signals += fromSatellites + (s.penalized ? 0 : fromLevels);
   const ref = { run: run.id };
   if (pay.coins > 0) await credit(trx, accountId, 'coins', pay.coins, 'run', ref, key);
   if (pay.dust > 0) await credit(trx, accountId, 'dust', pay.dust, 'run', ref, key);
@@ -400,7 +405,9 @@ export async function settleRun(trx: Kysely<DB>, accountId: string, s: SettleInp
   const components = runComponents(claim, ctx.runs, factor, check.penalized, global('material'), s.sector.factor);
   if (components > 0) await credit(trx, accountId, 'components', components, 'run', ref, key);
 
-  const payout = { coins: pay.coins, dust: pay.dust, signals, material, components, satellites: fromSatellites };
+  // `levels`: the signals of the level cap's cards (SIM 1.28.0), only when there were any.
+  const levelSignals = s.penalized ? 0 : fromLevels;
+  const payout = { coins: pay.coins, dust: pay.dust, signals, material, components, satellites: fromSatellites, ...(levelSignals ? { levels: levelSignals } : {}) };
   await trx
     .updateTable('galaxy.runs')
     .set({
@@ -448,7 +455,7 @@ export async function settleRun(trx: Kysely<DB>, accountId: string, s: SettleInp
     kills: claim.kills,
     level: claim.level,
     payout,
-    breakdown: { layers: pay.layers, share: pay.share, daily: segments, boosts: boosted, sector: s.sector },
+    breakdown: { layers: pay.layers, share: pay.share, daily: segments, boosts: boosted, sector: s.sector, ...(claim.capLoot && claim.capLoot.picks > 0 ? { capLoot: { ...claim.capLoot } } : {}) },
     wallet: await getWallet(trx, accountId),
     progress,
   };

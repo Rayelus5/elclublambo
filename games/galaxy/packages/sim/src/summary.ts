@@ -166,5 +166,7 @@ export function runSummary(sim: Sim): RunSummary {
     hash: stateHash(sim),
     // Beta 1.2: what took the first probe's life (a solo run's; a group's referee reads each probe's own).
     death: sim.probes[0]?.death ? { ...sim.probes[0].death } : null,
+    // SIM 1.28.0: what the resource cards at the level cap gave, only when one was picked.
+    ...(sim.capLoot.picks > 0 ? { capLoot: { ...sim.capLoot } } : {}),
   };
 }

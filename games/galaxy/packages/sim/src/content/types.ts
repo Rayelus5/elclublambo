@@ -645,6 +645,31 @@ export interface Content {
   accountScaling: AccountScalingTuning;
   /** Enemy loot that shrinks with the run's time (beta 1.2, SIM 1.24.0). */
   lootDecay: LootDecayTuning;
+  /** The cards at the level cap: the repair and resources (SIM 1.28.0). */
+  capRewards: CapRewardsTuning;
+}
+
+/** A resource card at the level cap: an amount from `min` to `max` (whole), drawn by `weight` among the others. */
+export interface CapReward {
+  min: number;
+  max: number;
+  weight: number;
+}
+
+/**
+ * The cards at the level cap (the owner, 2026-12-10; SIM 1.28.0; systems/upgrades.ts): once every slot is full and at
+ * its top level, a level-up offers the repair (`heal`, a share of the maximum life) first and `cards` different
+ * resources beside it. With `signal.chance` the last one is a signal instead, while the run (the group, in co-op) has
+ * picked fewer than `signal.max` and no other probe's open cards show one. They go to the layer's bag like loot,
+ * without the time's decay.
+ */
+export interface CapRewardsTuning {
+  heal: number;
+  cards: number;
+  coins: CapReward;
+  dust: CapReward;
+  components: CapReward;
+  signal: { chance: number; max: number };
 }
 
 /**

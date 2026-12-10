@@ -1,0 +1,25 @@
+{
+  "capRewards": {
+    "heal": 0.3,
+    "cards": 2,
+    "coins": {
+      "min": 5,
+      "max": 10,
+      "weight": 1
+    },
+    "dust": {
+      "min": 10,
+      "max": 15,
+      "weight": 1
+    },
+    "components": {
+      "min": 1,
+      "max": 5,
+      "weight": 1
+    },
+    "signal": {
+      "chance": 0.05,
+      "max": 1
+    }
+  }
+}

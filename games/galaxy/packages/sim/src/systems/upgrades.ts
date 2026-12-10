@@ -1,17 +1,56 @@
 import type { Content, WeaponDef } from '../content/types';
-import type { Offer, ProbeState, Sim } from '../types';
+import type { Rng } from '../math/rng';
+import type { CapLoot, LootId, Offer, ProbeState, Sim } from '../types';
 import { relicElement } from './elements';
 import { refreshStats } from './stats';
 import { persistentFor } from './weapons';
 import { healProbe } from './healing';
 
 // Level-up offers (GDD §5.1): 1 of 3 among new weapons (weight 1), weapon levels (1.2), new passives (1) and passive
-// levels (1.2), never past content.limits or a max level. With nothing left to offer: a repair (30 % of max life).
-// An evolution that is ready (GDD §5.3) always comes first; evolutions are never offered as new weapons, and a base
-// weapon that evolved is not offered again.
+// levels (1.2), never past content.limits or a max level. With nothing left to offer, the level cap: a repair and,
+// since SIM 1.28.0, resource cards beside it (content.capRewards). An evolution that is ready (GDD §5.3) always comes
+// first; evolutions are never offered as new weapons, and a base weapon that evolved is not offered again.
 
 const HEAL: Offer = { kind: 'heal', id: 'heal', level: 0 };
-const HEAL_SHARE = 0.3;
+const RESOURCES = ['coins', 'dust', 'components'] as const;
+
+/** Takes up to `n` of `pool` by weight (each at most once), drawing from `rng` once per card taken. */
+function weightedTake<T>(rng: Rng, pool: { item: T; weight: number }[], n: number): T[] {
+  const left = pool.filter((x) => x.weight > 0);
+  const out: T[] = [];
+  while (out.length < n && left.length > 0) {
+    const total = left.reduce((a, b) => a + b.weight, 0);
+    let r = rng.float() * total;
+    let i = 0;
+    for (; i < left.length - 1; i++) {
+      r -= left[i]!.weight;
+      if (r < 0) break;
+    }
+    out.push(left[i]!.item);
+    left.splice(i, 1);
+  }
+  return out;
+}
+
+/**
+ * The resource cards beside the repair at the level cap (SIM 1.28.0): `cards` different resources by weight, each with
+ * its amount; then, by chance, the last one a signal, while the run has picked fewer than `signal.max` and no other
+ * probe's open cards show one (in co-op two probes never get it at once).
+ */
+function capCards(sim: Sim, p: ProbeState): Offer[] {
+  const C = sim.content.capRewards;
+  const rng = sim.rng.offer;
+  const ids = weightedTake(
+    rng,
+    RESOURCES.map((id) => ({ item: id, weight: C[id].weight })),
+    C.cards,
+  );
+  const out: Offer[] = ids.map((id) => ({ kind: 'loot', id, level: 0, amount: C[id].min + rng.int(C[id].max - C[id].min + 1) }));
+  if (out.length === 0 || C.signal.chance <= 0 || sim.capLoot.signals >= C.signal.max) return out;
+  const shown = sim.probes.some((q) => q !== p && q.life !== 'left' && q.offer?.some((o) => o.kind === 'loot' && o.id === 'signal'));
+  if (!shown && rng.chance(C.signal.chance)) out[out.length - 1] = { kind: 'loot', id: 'signal', level: 0, amount: 1 };
+  return out;
+}
 
 /** The base of a starting-weapon variant, or the weapon itself (evolutions and offers treat a variant as its base). */
 export function baseOf(content: Content, weaponId: string): string {
@@ -71,24 +110,52 @@ export function offerFor(sim: Sim, p: ProbeState): Offer[] {
   }
   const ready = evolutionsFor(sim, p)[0];
   const out: Offer[] = ready ? [{ kind: 'evolve', id: ready.id, level: 1 }] : [];
-  if (pool.length === 0 && out.length === 0) return [HEAL];
-  while (out.length < 3 && pool.length > 0) {
-    const total = pool.reduce((a, b) => a + b.weight, 0);
-    let r = sim.rng.offer.float() * total;
-    let i = 0;
-    for (; i < pool.length - 1; i++) {
-      r -= pool[i]!.weight;
-      if (r < 0) break;
-    }
-    out.push(pool[i]!.offer);
-    pool.splice(i, 1);
-  }
+  if (pool.length === 0 && out.length === 0) return [HEAL, ...capCards(sim, p)];
+  out.push(
+    ...weightedTake(
+      sim.rng.offer,
+      pool.map((x) => ({ item: x.offer, weight: x.weight })),
+      3 - out.length,
+    ),
+  );
   return out;
 }
 
+/**
+ * The lowest level at which a probe can reach the level cap (SIM 1.28.0): every weapon and passive slot full and at its
+ * top, counting the shortest ladders and no evolution, so never later than the real one.
+ */
+export function capFloor(content: Content): number {
+  const shortest = (xs: readonly { levels: readonly unknown[] }[]) => (xs.length ? Math.min(...xs.map((x) => x.levels.length)) : 0);
+  return content.limits.weapons * shortest(content.weapons.filter((w) => !w.evolution)) + content.limits.passives * shortest(content.passives);
+}
+
+/**
+ * The most the resource cards at the level cap could have given a solo run that reached `level` in `ticks` (SIM
+ * 1.28.0; the server does not replay solo runs): a card a level past `capFloor`, never more than one every 20 s, each
+ * at its resource's top, and the signals at their run's top.
+ */
+export function capLootUpTo(content: Content, level: number, ticks: number): CapLoot {
+  const C = content.capRewards;
+  const picks = Math.max(0, Math.min(level - capFloor(content), Math.floor(ticks / 1200)));
+  return { picks, coins: picks * C.coins.max, dust: picks * C.dust.max, components: picks * C.components.max, signals: Math.min(picks, C.signal.max) };
+}
+
+const PICKUP_KIND: Record<LootId, 'coin' | 'dust' | 'component' | 'signal'> = { coins: 'coin', dust: 'dust', components: 'component', signal: 'signal' };
+
 export function applyOffer(sim: Sim, p: ProbeState, offer: Offer): void {
   if (offer.kind === 'heal') {
-    healProbe(sim, p, p.stats.maxHp * HEAL_SHARE, 'other');
+    healProbe(sim, p, p.stats.maxHp * sim.content.capRewards.heal, 'other');
+    return;
+  }
+  if (offer.kind === 'loot') {
+    // Into the layer's bag like a pickup (and never the time's decay, which only the enemies' drops have).
+    const bag = sim.loot[sim.layer - 1]!;
+    const key = offer.id === 'signal' ? 'signals' : offer.id;
+    bag[key] += offer.amount;
+    sim.capLoot[key] += offer.amount;
+    sim.capLoot.picks++;
+    sim.events.push({ t: 'pickup', probe: p.index, kind: PICKUP_KIND[offer.id], value: offer.amount, cap: true });
     return;
   }
   if (offer.kind === 'evolve') {

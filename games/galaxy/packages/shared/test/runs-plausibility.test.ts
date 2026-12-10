@@ -197,3 +197,38 @@ describe('el botín de los eventos', () => {
   });
 });
 
+
+// Rewards at the level cap (SIM 1.28.0): what the cards gave travels apart in `capLoot` (and inside the bags). The
+// server bounds it by the level and the time (`capLootUpTo`) and lets it through the loot caps.
+describe('lo ganado al máximo de nivel', () => {
+  const bound = { picks: 4, coins: 40, dust: 60, components: 20, signals: 1 };
+  const capCtx = { ...ctx, capLoot: () => bound };
+  // A run whose kills alone allow 600 × coinsPerKill: its bag holds that and the cards' coins on top.
+  const base = claim().loot[0]!;
+  const withCards = (cap: NonNullable<RunClaim['capLoot']>) => claim({ loot: [{ ...base, coins: base.coins + cap.coins, dust: base.dust + cap.dust, components: cap.components, signals: cap.signals }], capLoot: cap });
+
+  test('lo honrado pasa sin banderas y sin recortes', () => {
+    const c = withCards({ picks: 3, coins: 25, dust: 30, components: 9, signals: 1 });
+    expect(checkRun(c, capCtx)).toEqual({ flags: [], claim: c, penalized: false });
+  });
+
+  test('las tarjetas cuentan para los topes del botín: lo que dan las bajas y el tiempo, más lo suyo, no se recorta', () => {
+    // A bag exactly at what 600 kills, its Núcleo and 6 minutes allow, plus the cards' coins and components on top.
+    const coins = Math.floor(600 * cfg.caps.coinsPerKill + cfg.caps.bossCoins + 5) + 40;
+    const components = Math.floor(6 * cfg.caps.componentsPerMinute + 2) + 20;
+    const full = claim({ loot: [{ coins, dust: base.dust, components }], capLoot: { picks: 4, coins: 40, dust: 0, components: 20, signals: 0 } });
+    const out = checkRun(full, capCtx);
+    expect(out.flags).toEqual([]);
+    expect(out.claim.loot[0]).toEqual({ coins, dust: base.dust, components });
+    // Without the cards' bound the same bag is clipped.
+    expect(checkRun(full, ctx).flags).toEqual(expect.arrayContaining(['cap_loot', 'loot_cap']));
+  });
+
+  test('más de lo posible se recorta a lo posible y lleva la bandera, sin castigar la partida', () => {
+    const forged = withCards({ picks: 9, coins: 90, dust: 135, components: 45, signals: 2 });
+    const out = checkRun(forged, capCtx);
+    expect(out.flags).toContain('cap_loot');
+    expect(out.penalized).toBe(false);
+    expect(out.claim.capLoot).toEqual({ picks: 4, coins: 40, dust: 60, components: 20, signals: 1 });
+  });
+});

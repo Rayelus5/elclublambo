@@ -1,3 +1,4 @@
+import type { CapLoot } from '@galaxy/sim';
 import type { RunClaim } from '../api/runs';
 import type { RunsConfig } from './rewards';
 
@@ -9,7 +10,7 @@ import type { RunsConfig } from './rewards';
 // depth and loot to what those kills drop. A cheating flag also pays only the death share. Replaying the inputs
 // comes later (M5).
 
-export type RunFlag = 'too_fast' | 'depth_vs_time' | 'kills_rate' | 'boss_kills' | 'log_mismatch' | 'loot_cap' | 'payout_cap' | 'coop_idle' | 'satellite_cap' | 'debug';
+export type RunFlag = 'too_fast' | 'depth_vs_time' | 'kills_rate' | 'boss_kills' | 'log_mismatch' | 'loot_cap' | 'payout_cap' | 'coop_idle' | 'satellite_cap' | 'cap_loot' | 'debug';
 
 /** The flag of an admin's test run (debug mode, 2026-11-15): it pays and counts for nothing. */
 export const TEST_FLAG = 'debug' satisfies RunFlag;
@@ -30,7 +31,14 @@ export interface RunCheckContext {
    * with the depth and ticks that fit in the real time, never the raw claim: a forged depth cannot widen it.
    */
   bonus?: (depth: number, ticks: number) => { coins: number; dust: number; components: number };
+  /**
+   * The most the resource cards at the level cap could have given (SIM 1.28.0, `capLootUpTo` with the content the run
+   * started with), for the claimed level and the ticks that fit in the real time. Absent: nothing.
+   */
+  capLoot?: (level: number, ticks: number) => CapLoot;
 }
+
+const NO_CAP_LOOT: CapLoot = { picks: 0, coins: 0, dust: 0, components: 0, signals: 0 };
 
 /** Scales every layer down so the total fits `cap` (never up). */
 function clip(values: number[], cap: number): number[] {
@@ -59,10 +67,22 @@ export function checkRun(claim: RunClaim, ctx: RunCheckContext): { flags: RunFla
   const bossKills = Math.min(claim.bossKills, depth);
   const loot = claim.loot.slice(0, depth);
   const bonus = ctx.bonus?.(depth, ticks) ?? { coins: 0, dust: 0, components: 0 };
-  const coinCap = kills * cfg.caps.coinsPerKill + bossKills * cfg.caps.bossCoins + 5 + bonus.coins;
+  // The level cap's cards (SIM 1.28.0): within what the level and the time allow, and then counted in the loot caps.
+  const capBound = ctx.capLoot?.(claim.level, ticks) ?? NO_CAP_LOOT;
+  const capClaim = claim.capLoot ?? NO_CAP_LOOT;
+  const capLoot: CapLoot = {
+    picks: Math.min(capClaim.picks, capBound.picks),
+    coins: Math.min(capClaim.coins, capBound.coins),
+    dust: Math.min(capClaim.dust, capBound.dust),
+    components: Math.min(capClaim.components, capBound.components),
+    signals: Math.min(capClaim.signals, capBound.signals),
+  };
+  const capClipped = (Object.keys(capLoot) as (keyof CapLoot)[]).some((k) => capLoot[k] !== capClaim[k]);
+  if (capClipped) flags.push('cap_loot');
+  const coinCap = kills * cfg.caps.coinsPerKill + bossKills * cfg.caps.bossCoins + 5 + bonus.coins + capLoot.coins;
   const minutes = ticks / 3600;
-  const dustCap = kills * cfg.caps.dustPerKill + bossKills * cfg.caps.bossDust + minutes * cfg.caps.propDustPerMinute + 5 + bonus.dust;
-  const componentCap = minutes * cfg.caps.componentsPerMinute + 2 + bonus.components;
+  const dustCap = kills * cfg.caps.dustPerKill + bossKills * cfg.caps.bossDust + minutes * cfg.caps.propDustPerMinute + 5 + bonus.dust + capLoot.dust;
+  const componentCap = minutes * cfg.caps.componentsPerMinute + 2 + bonus.components + capLoot.components;
   const coins = clip(
     loot.map((l) => l.coins),
     Math.floor(coinCap),
@@ -82,12 +102,20 @@ export function checkRun(claim: RunClaim, ctx: RunCheckContext): { flags: RunFla
   )
     flags.push('loot_cap');
   const same =
-    ticks === claim.ticks && depth === claim.depth && kills === claim.kills && bossKills === claim.bossKills && !flags.includes('loot_cap');
+    ticks === claim.ticks && depth === claim.depth && kills === claim.kills && bossKills === claim.bossKills && !flags.includes('loot_cap') && !capClipped;
   return {
     flags,
     claim: same
       ? claim
-      : { ...claim, ticks, depth, kills, bossKills, loot: loot.map((l, i) => ({ coins: coins[i]!, dust: dust[i]!, components: components[i]!, ...(l.signals ? { signals: l.signals } : {}) })) },
+      : {
+          ...claim,
+          ticks,
+          depth,
+          kills,
+          bossKills,
+          loot: loot.map((l, i) => ({ coins: coins[i]!, dust: dust[i]!, components: components[i]!, ...(l.signals ? { signals: l.signals } : {}) })),
+          ...(claim.capLoot ? { capLoot } : {}),
+        },
     penalized: flags.some((f) => CHEATING.includes(f)),
   };
 }
