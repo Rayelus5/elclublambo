@@ -50,7 +50,6 @@ function Ladder({ live }: { live: GuideLive }) {
             <div className="gd-stepcard">
               <GuideArt tone={s.tone} paint={(x, env) => paintSectorArt(x, env, s, faunaOf(live, s), i)} />
               <b>{s.def.name}</b>
-              <small>{s.def.description}</small>
               <dl>
                 <div>
                   <dt>{t.ladder.life}</dt>
@@ -252,7 +251,7 @@ export function buildSectors(live: GuideLive): ChapterBody {
     hero: 'sectors',
     essentials: t.essentials(live.sectors.length),
     sections: [
-      { slug: 'los-sectores', title: t.ladder.title, icon: 'compass', show: 'open', find: [t.ladder.lead, ...live.sectors.map((s) => `${s.def.name}. ${s.def.description}`)], render: () => <Ladder live={live} /> },
+      { slug: 'los-sectores', title: t.ladder.title, icon: 'compass', show: 'open', find: [t.ladder.lead, ...live.sectors.map((s) => s.def.name)], render: () => <Ladder live={live} /> },
       { slug: 'como-crecen', title: t.growth.title, icon: 'target', show: 'fold', find: [t.growth.lead], render: () => <Growth live={live} /> },
       ...(k
         ? [{ slug: 'la-tregua', title: t.truce.title, icon: 'shield' as const, show: 'fold' as const, find: [t.truce.lead(num(k.hpHoldFrom), num(k.hpHoldUntil), `${num(k.hpDoubleEvery)} min`)], render: () => <Truce live={live} /> }]

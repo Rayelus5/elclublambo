@@ -4,14 +4,17 @@ import { createPortal } from 'react-dom';
 // A modal panel (DESIGN_SYSTEM §7): named by its title, focus moves in (to [data-autofocus] or the first control),
 // Tab stays inside, Escape or a click on the backdrop closes it (unless the dialog says otherwise), and focus goes
 // back where it was. A button disabled while its request runs drops the focus to the page: then Escape and Tab still
-// reach the dialog on top (and only that one).
+// reach the dialog on top (and only that one). Controls inside something hidden (a folded section) are skipped.
 const FOCUSABLE = 'a[href], button:not(:disabled), select:not(:disabled), input:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+/** The controls of `node` a player can reach: the hidden ones left out. */
+const focusables = (node: HTMLElement | null): HTMLElement[] => [...(node?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((el) => !el.closest('[hidden]'));
 
 /** Open dialogs, the last one on top. */
 const open: HTMLElement[] = [];
 
 function focusEdge(node: HTMLElement, last: boolean): void {
-  const items = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  const items = focusables(node);
   ((last ? items[items.length - 1] : items[0]) ?? node).focus();
 }
 
@@ -47,7 +50,7 @@ export function Dialog({
   useEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const node = ref.current;
-    (node?.querySelector<HTMLElement>('[data-autofocus]') ?? node?.querySelector<HTMLElement>(FOCUSABLE) ?? node)?.focus();
+    (node?.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(node)[0] ?? node)?.focus();
     if (node) open.push(node);
     // Focus lost to the page: only the dialog on top answers.
     const stray = (e: globalThis.KeyboardEvent) => {
@@ -76,7 +79,7 @@ export function Dialog({
       return;
     }
     if (e.key !== 'Tab') return;
-    const items = [...(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+    const items = focusables(ref.current);
     if (items.length === 0) return;
     const first = items[0]!;
     const last = items[items.length - 1]!;

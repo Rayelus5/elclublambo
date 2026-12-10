@@ -27,6 +27,18 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     ],
   },
   {
+    id: 'v1-5-guia-ancha',
+    version: '1.5',
+    date: '2026-12-10',
+    title: 'La Guía, a todo lo ancho',
+    summary: 'Los capítulos ocupan toda la pantalla y la Guía de la pausa se lee como la otra',
+    items: [
+      { kind: 'mejora', text: 'Los capítulos de la Guía ocupan todo el ancho. El ejemplo y PERKINS van al lado' },
+      { kind: 'mejora', text: 'Botín y pago, Sectores y dificultad y Capas y Núcleos, con textos mucho más cortos' },
+      { kind: 'mejora', text: 'La Guía de la pausa enseña primero lo que tienes delante y guarda el resto en Detalles' },
+    ],
+  },
+  {
     id: 'v1-4-guia-clara',
     version: '1.4',
     date: '2026-12-10',

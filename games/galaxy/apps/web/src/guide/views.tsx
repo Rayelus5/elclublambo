@@ -14,7 +14,7 @@ import { CHAPTER_ART } from './paint/art';
 import { paintGenericHero, paintLootHero, paintSectorsHero } from './paint/heroes';
 import { type GuideHit, markMatch } from './search';
 import { GuideText } from './text';
-import { Block, CodexLinks, Essentials, Fold, GuideArt, GuideCanvas, LiveFoot, PerkinsTip } from './ui';
+import { Block, CodexLinks, Details, Essentials, GuideArt, GuideCanvas, LiveFoot, PerkinsTip } from './ui';
 
 // The Guide's views (beta 1.2, G1; approved demo «Guía»; Guía limpia, G1): its home (PERKINS's three starters, every
 // chapter as a card with its picture and read mark, the version's news), the search's results and a chapter's page
@@ -297,33 +297,20 @@ export function ChapterPage({ c, body, live, back, focus }: { c: ChapterDef; bod
         <h2>{titleOf(c.id)}</h2>
         <p>{body.lead}</p>
       </Hero>
-      <div className={`gd-cols${side.length ? '' : ' gd-solo'}`}>
+      {/* The chapter takes the panel's whole width: what to read on the left; beside it the example, PERKINS, the
+          Códice and the foot line. */}
+      <div className="gd-cols">
         <div className="gd-reading">
           <Essentials lines={body.essentials} />
           {open.map(block)}
-          {folded.length ? (
-            <section className="gd-details" aria-labelledby="gd-details-t">
-              <h3 className="gd-detailst" id="gd-details-t">
-                {t.details}
-              </h3>
-              {folded.map((s) => (
-                <Fold
-                  key={s.slug}
-                  id={`gd-${s.slug}`}
-                  title={s.title}
-                  open={isOpen(s, focus, toggled)}
-                  onToggle={() => setToggled((m) => ({ ...m, [s.slug]: !isOpen(s, focus, m) }))}
-                >
-                  {s.render()}
-                </Fold>
-              ))}
-            </section>
-          ) : null}
+          <Details sections={folded} open={(s) => isOpen(s, focus, toggled)} onToggle={(s) => setToggled((m) => ({ ...m, [s.slug]: !isOpen(s, focus, m) }))} />
+        </div>
+        <div className="gd-colside">
+          {side.map(block)}
           <PerkinsTip text={body.tip} />
           {body.codex.length ? <CodexLinks links={body.codex} /> : null}
           <LiveFoot />
         </div>
-        {side.length ? <div className="gd-colside">{side.map(block)}</div> : null}
       </div>
       <nav className="gd-pns" aria-label={t.pager}>
         {pager(prev, 'prev')}

@@ -13,7 +13,7 @@ import { buildSocial } from './content/social';
 import { buildStart } from './content/start';
 import { buildStation } from './content/station';
 import { buildUpgrades } from './content/upgrades';
-import type { ChapterDef, ChapterId } from './model';
+import type { ChapterDef, ChapterId, GuideSection } from './model';
 
 // The Guide's chapters in their order (beta 1.2, G1–G2; approved demo «Guía»). The shell reads only this list; each
 // chapter's builder writes it from the live data. Their addresses are also the news cards' and popups' Guide routes
@@ -44,3 +44,6 @@ export const chapterById = (id: ChapterId) => CHAPTERS.find((c) => c.id === id)!
 export const chapterNumber = (id: ChapterId) => CHAPTERS.findIndex((c) => c.id === id) + 1;
 export const titleOf = (id: ChapterId) => copy.guide.chapters[id]?.title ?? id;
 export const hookOf = (id: ChapterId) => copy.guide.chapters[id]?.hook ?? '';
+
+/** Whether a section answers to `slug`: its own, or an old one it took over (its address still opens it). */
+export const sectionIs = (s: GuideSection, slug: string): boolean => s.slug === slug || !!s.aliases?.includes(slug);

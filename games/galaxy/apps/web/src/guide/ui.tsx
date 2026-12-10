@@ -10,7 +10,7 @@ import { usePrefs } from '../settings/prefs';
 import { Icon, type IconName } from '../ui/Icon';
 import { useReducedMotion } from '../ui/motion';
 import { resourceIcon } from '../ui/resources';
-import type { CodexLink } from './model';
+import type { CodexLink, GuideSection } from './model';
 import { ART_H, ART_W } from './paint/art';
 import type { PaintEnv } from './paint/core';
 import { GuideText } from './text';
@@ -161,6 +161,23 @@ export function Block({ title, icon, children, id, className = '' }: { title: st
  * A folded section of «Detalles»: its heading is the button that opens it (named by the title alone), and what it
  * folds stays on the page, hidden, so its address and the search still find it.
  */
+/** «Detalles»: the folded sections, each opened by its title. `open` says which are open, `onToggle` flips one. */
+export function Details({ sections, open, onToggle }: { sections: readonly GuideSection[]; open: (s: GuideSection) => boolean; onToggle: (s: GuideSection) => void }) {
+  if (!sections.length) return null;
+  return (
+    <section className="gd-details" aria-labelledby="gd-details-t">
+      <h3 className="gd-detailst" id="gd-details-t">
+        {t.details}
+      </h3>
+      {sections.map((s) => (
+        <Fold key={s.slug} id={`gd-${s.slug}`} title={s.title} open={open(s)} onToggle={() => onToggle(s)}>
+          {s.render()}
+        </Fold>
+      ))}
+    </section>
+  );
+}
+
 export function Fold({ id, title, open, onToggle, children }: { id: string; title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <section className={`gd-block gd-fold${open ? ' is-open' : ''}`} id={id} aria-labelledby={`${id}-t`}>

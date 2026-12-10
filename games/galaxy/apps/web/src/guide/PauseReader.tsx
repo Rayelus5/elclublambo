@@ -3,19 +3,19 @@ import { errorText } from '../auth/useMe';
 import { copy } from '../copy/es';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
-import { CHAPTERS, chapterById, chapterBySlug, titleOf } from './chapters';
+import { CHAPTERS, chapterById, chapterBySlug, sectionIs, titleOf } from './chapters';
 import type { ChapterBody, ChapterId, GuideSection } from './model';
 import { CHAPTER_ART } from './paint/art';
 import { markPauseGuideSeen, type PauseFocus } from './pause';
 import { markRead } from './read';
-import { GuideText } from './text';
-import { Block, GuideArt, PerkinsTip, ReaderNav } from './ui';
+import { Block, Details, Essentials, GuideArt, PerkinsTip, ReaderNav } from './ui';
 import { useGuideLive } from './useGuideLive';
 
-// The Guide from the run's pause (beta 1.2, G2; approved demo «Guía», «La Guía desde la pausa»): the reader opens in the
-// pause's own overlay, so the run's route and its world stay as they are. It starts on the chapter that fits what the
-// player has in front of them, with those sections open; the side index switches chapter in place, and so do the
-// chapters' own Guide links. Esc and «Volver a la pausa» go back to the pause; «Continuar» resumes the run.
+// The Guide from the run's pause (beta 1.2, G2; Guía limpia, G3; approved demo «La Guía desde la pausa»): the reader
+// opens in the pause's own overlay, so the run's route and its world stay as they are. It starts on the chapter that
+// fits what the player has in front of them, with those sections open first and the rest folded under «Detalles», as
+// on the chapter's page; the side index switches chapter in place, and so do the chapters' own Guide links (the focus
+// then goes to the page). Esc and «Volver a la pausa» go back to the pause; «Continuar» resumes the run.
 
 const t = copy.guide.reader;
 
@@ -32,20 +32,18 @@ function placeOf(href: string, focus: ChapterId): At {
   return c ? { chapter: c.id, section } : { chapter: focus };
 }
 
-function Section({ s }: { s: GuideSection }) {
-  return (
-    <Block title={s.title} icon={s.icon} id={`gd-${s.slug}`}>
-      {s.render()}
-    </Block>
-  );
+/** The sections a reader's page shows open, in order: the ones asked for (what is in front of the player, or a link's section) first, then the chapter's own. */
+export function inFront(sections: readonly GuideSection[], asked: readonly string[]): GuideSection[] {
+  const first = [...asked.flatMap((slug) => sections.filter((s) => sectionIs(s, slug))), ...sections.filter((s) => s.show !== 'fold')];
+  return first.filter((s, i) => first.indexOf(s) === i);
 }
 
-/** One chapter in the reader: what is in front of the player, the art and its line, the essentials, the open sections, PERKINS and the rest. */
+/** One chapter in the reader: what is in front of the player, the art and its line, the essentials, the open sections, «Detalles» and PERKINS. */
 function Page({ id, body, open, now }: { id: ChapterId; body: ChapterBody; open: readonly string[]; now: string | null }) {
-  const [more, setMore] = useState<readonly string[]>([]);
+  const [toggled, setToggled] = useState<Readonly<Record<string, boolean>>>({});
   const c = chapterById(id);
-  const first = open.flatMap((slug) => body.sections.filter((s) => s.slug === slug));
-  const rest = body.sections.filter((s) => !open.includes(s.slug));
+  const first = inFront(body.sections, open);
+  const rest = body.sections.filter((s) => !first.includes(s));
   return (
     <>
       {now ? (
@@ -60,40 +58,14 @@ function Page({ id, body, open, now }: { id: ChapterId; body: ChapterBody; open:
         <GuideArt tone={c.tone} paint={CHAPTER_ART[id]!} small />
         <p>{body.lead}</p>
       </div>
-      <ol className="gd-rlistess">
-        {body.essentials.map((line, i) => (
-          <li key={i}>
-            <em>{i + 1}</em>
-            <p>
-              <GuideText text={line} />
-            </p>
-          </li>
-        ))}
-      </ol>
+      <Essentials lines={body.essentials} />
       {first.map((s) => (
-        <Section key={s.slug} s={s} />
+        <Block key={s.slug} title={s.title} id={`gd-${s.slug}`}>
+          {s.render()}
+        </Block>
       ))}
+      <Details sections={rest} open={(s) => toggled[s.slug] ?? false} onToggle={(s) => setToggled((m) => ({ ...m, [s.slug]: !(m[s.slug] ?? false) }))} />
       <PerkinsTip text={body.tip} />
-      {rest.length ? (
-        <section className="gd-rmore" aria-labelledby="gd-rmore-t">
-          <b id="gd-rmore-t">{t.more}</b>
-          <ul>
-            {rest.map((s) => {
-              const on = more.includes(s.slug);
-              return (
-                <li key={s.slug}>
-                  <button type="button" className="gd-rmoreb" aria-expanded={on} onClick={() => setMore((m) => (on ? m.filter((x) => x !== s.slug) : [...m, s.slug]))}>
-                    <Icon name={s.icon} />
-                    <span>{s.title}</span>
-                    <Icon name={on ? 'up' : 'down'} />
-                  </button>
-                  {on ? <Section s={s} /> : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
     </>
   );
 }
@@ -103,6 +75,8 @@ export function PauseReader({ focus, onBack, onResume }: { focus: PauseFocus; on
   const { built, error, account } = useGuideLive();
   const [at, setAt] = useState<At>({ chapter: focus.chapter });
   const scroll = useRef<HTMLDivElement>(null);
+  /** A link inside the page took the reader somewhere: the link is gone with its page, so the focus goes to the page. */
+  const followed = useRef(false);
   const atFocus = at.chapter === focus.chapter;
   const open = at.section ? [at.section] : atFocus ? focus.sections : [];
   const body = built?.get(at.chapter);
@@ -117,16 +91,16 @@ export function PauseReader({ focus, onBack, onResume }: { focus: PauseFocus; on
     if (!el) return;
     const target = at.section ? el.querySelector<HTMLElement>(`#gd-${CSS.escape(at.section)}`) : null;
     el.scrollTop = target ? target.offsetTop - el.offsetTop - 12 : 0;
+    if (followed.current) {
+      followed.current = false;
+      el.focus({ preventScroll: true });
+    }
   }, [at, ready]);
 
   return (
     <Dialog title={copy.guide.title} hideTitle onClose={onBack} onEscape={onBack} className="gd-reader">
       <div className="gd-root gd-rwrap">
         <header className="gd-rhead">
-          <span className="gd-rbadge">
-            <Icon name="book" />
-            {t.open}
-          </span>
           <h3>{titleOf(at.chapter)}</h3>
           <span className="gd-rpaused">
             <Icon name="pause" />
@@ -138,16 +112,20 @@ export function PauseReader({ focus, onBack, onResume }: { focus: PauseFocus; on
         </header>
         <div className="gd-rbody">
           <nav className="gd-rlist" aria-label={copy.guide.nav}>
-            {CHAPTERS.map((c, i) => (
+            {CHAPTERS.map((c) => (
               <button key={c.id} type="button" className="gd-rrowb" aria-current={c.id === at.chapter ? 'true' : undefined} onClick={() => setAt({ chapter: c.id })}>
-                <em>{i + 1}</em>
                 <span>{titleOf(c.id)}</span>
                 {c.id === focus.chapter ? <i>{t.here}</i> : null}
               </button>
             ))}
           </nav>
           <div className="gd-rscroll" ref={scroll} tabIndex={-1} data-autofocus>
-            <ReaderNav.Provider value={(href) => setAt(placeOf(href, focus.chapter))}>
+            <ReaderNav.Provider
+              value={(href) => {
+                followed.current = true;
+                setAt(placeOf(href, focus.chapter));
+              }}
+            >
               {body ? (
                 <Page key={`${at.chapter}/${at.section ?? ''}`} id={at.chapter} body={body} open={open} now={atFocus ? focus.now : null} />
               ) : error ? (

@@ -4,7 +4,7 @@ import { errorText } from '../auth/useMe';
 import { copy } from '../copy/es';
 import { BackLink } from '../ui/BackLink';
 import { Icon } from '../ui/Icon';
-import { CHAPTERS, chapterBySlug, titleOf } from './chapters';
+import { CHAPTERS, chapterBySlug, sectionIs, titleOf } from './chapters';
 import { markRead, useRead } from './read';
 import { searchGuide } from './search';
 import { useGuideLive } from './useGuideLive';
@@ -30,7 +30,7 @@ export function GuideScreen() {
   const chapter = capitulo ? chapterBySlug(capitulo) : undefined;
   const body = chapter && built ? built.get(chapter.id) : undefined;
   // A section's address (or an old one it took in) opens it, folded or not.
-  const section = seccion && body ? body.sections.find((s) => s.slug === seccion || s.aliases?.includes(seccion)) : undefined;
+  const section = seccion && body ? body.sections.find((s) => sectionIs(s, seccion)) : undefined;
   const view = q ? 'search' : chapter ? 'chapter' : 'home';
   const from = (location.state as FromState | null) ?? {};
 

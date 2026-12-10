@@ -193,6 +193,7 @@ for (const [w, h] of [
     }
     // The page opens on what is in front, with the Núcleo's phases.
     expect(document.querySelector('.gd-rnow')?.textContent).toContain('un Núcleo');
+    expect(document.querySelector('#gd-fases')?.closest('[hidden]'), 'the phases open').toBeNull();
     expect(document.querySelector('#gd-fases')).not.toBeNull();
     const foot = document.querySelector<HTMLElement>('.gd-rfoot')!.getBoundingClientRect();
     expect(foot.bottom).toBeLessThanOrEqual(box.bottom + 1);
