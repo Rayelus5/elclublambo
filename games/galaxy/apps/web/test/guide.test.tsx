@@ -290,7 +290,8 @@ test('Estación: la Refinería y el Laboratorio, nodo a nodo, y el árbol de tem
   expect(screen.getByText('Nodo de prueba')).toBeInTheDocument();
   expect(screen.getByText(t.ch.station.lab.levels(9))).toBeInTheDocument();
   expect(await chip(times(1.5))).not.toHaveLength(0);
-  expect((await chip('37')).length).toBeGreaterThan(1);
+  // The live rate lives in the Refinería's table (under «Detalles» since G5), not in «Lo esencial».
+  expect(await chip('37')).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${t.ch.station.lab.season}`) }));
   expect(screen.getByText(t.ch.station.lab.seasonNone)).toBeInTheDocument();
   expect(screen.queryByText('Nodo de prueba')).toBeNull();

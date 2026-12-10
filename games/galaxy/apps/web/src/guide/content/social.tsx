@@ -35,7 +35,7 @@ export function buildSocial(live: GuideLive): ChapterBody {
     hero: 'generic',
     essentials: t.essentials,
     sections: [
-      { slug: 'mercado', title: t.market.title, icon: 'store', show: 'open', find: market, render: lines(market) },
+      { slug: 'mercado', title: t.market.title, icon: 'store', show: 'fold', find: market, render: lines(market) },
       { slug: 'trueques', title: t.trades.title, icon: 'cards', show: 'fold', find: trades, render: lines(trades) },
       { slug: 'clanes', title: t.clans.title, icon: 'clan', show: 'open', find: clans, render: lines(clans) },
       { slug: 'chat', title: t.chat.title, icon: 'chat', show: 'fold', find: chat, render: lines(chat) },

@@ -5979,10 +5979,9 @@ export const copy = {
     whatsNew: { long: 'Incursiones largas', level: 'Tu nivel de cuenta', max: 'Todo al máximo' },
     ch: {
       start: {
-        essentials: ['Empieza por el [[test de la sonda]] y juega tu [[primera incursión|solar]]', 'En el [[Escáner|solar]] te esperan tus tiradas de bienvenida', 'Repara una sala de la [[estación|solar]] y equipa tu primera [[reliquia|uv]] en el [[Hangar|solar]]'],
+        essentials: ['Empieza por el [[test de la sonda|solar]]', 'Juega una incursión y gasta tus tiradas en el Escáner', 'Repara una sala y equipa tu primera [[reliquia|uv]]'],
         controls: {
           title: 'Tus controles',
-          lead: 'Así juegas con tus teclas de ahora. Si las cambias, la Guía te las enseña como las tengas',
           move: 'Moverte',
           pick: 'Elegir mejora',
           or: 'o',
@@ -5991,38 +5990,37 @@ export const copy = {
         dash: {
           title: 'El dash',
           lead: (charges: number, recharge: string) =>
-            `Un acelerón hacia donde te mueves, o hacia el ratón si estás quieto. Nada te toca mientras dura. Tienes {v:${fmt(charges)}} ${charges === 1 ? 'carga' : 'cargas'} y cada una vuelve en {v:${recharge}}`,
+            `Un acelerón hacia donde vas, o hacia el ratón si estás quieto. Nada te toca mientras dura. Tienes {v:${fmt(charges)}} ${charges === 1 ? 'carga' : 'cargas'} y cada una vuelve en {v:${recharge}}`,
         },
-        view: { title: 'La vista', lead: 'Con la rueda del ratón acercas o alejas la vista. Nunca ves menos de lo que ves al empezar' },
+        view: { title: 'La vista', lead: 'Con la rueda del ratón acercas o alejas la vista. Nunca ves menos que al empezar' },
         firstHour: {
           title: 'Tu primera hora',
           steps: [
-            'Haz el [[test de la sonda]]: aprendes a moverte, a esquivar y a extraer',
-            'Juega tu [[primera incursión|solar]] y extrae en cuanto purgues el Núcleo',
-            'Gasta tus tiradas de bienvenida en el [[Escáner|solar]]',
-            'Repara una sala de la [[estación|solar]] con {res:components}',
-            'Equipa tu primera [[reliquia|uv]] en el [[Hangar|solar]]',
+            'Haz el test de la sonda: aprendes a moverte, a esquivar y a extraer',
+            'Juega tu primera incursión y extrae en cuanto purgues el Núcleo',
+            'Gasta tus tiradas de bienvenida en el Escáner',
+            'Repara una sala de la estación con {res:components}',
+            'Equipa tu primera reliquia en el Hangar',
           ],
         },
-        tip: 'Tu primera incursión: en cuanto purgues el Núcleo, ve a la baliza y extrae. Lo demás ya llegará',
+        tip: 'Extrae en cuanto purgues el Núcleo. Lo demás ya llegará',
       },
       run: {
-        essentials: (recharge: string) => ['Tú te mueves y la sonda [[dispara sola]]', `Con el [[dash]] nada te toca mientras dura. Su carga vuelve en {v:${recharge}}`, 'Los [[datos|terminal]] verdes te suben de nivel. Las {res:coins} y el {res:dust} se cobran al terminar'],
-        play: { title: 'Muévete y deja disparar', lead: 'Tu sonda apunta y dispara sola al enemigo más cercano. Tú esquivas, recoges lo que cae y eliges hacia dónde va la pelea' },
-        levelUp: { title: 'Subir de nivel', lead: 'Los [[datos|terminal]] verdes que sueltan los enemigos llenan tu barra. Al llenarse eliges una mejora entre tres. La incursión espera mientras decides', keys: 'Elige con', mouse: 'o con el ratón' },
-        layers: { title: 'Capas', lead: (len: string) => `Cada capa dura {v:${len}} y acaba con su [[Núcleo|nova]]. Púrgalo y se abre la baliza` },
-        beacon: { title: 'La baliza', lead: (hold: string) => `Al purgar el Núcleo se abre una [[baliza|terminal]]. Entra y aguanta {v:${hold}} dentro para extraer con todo lo que llevas. Si no, bajas a la capa siguiente` },
+        essentials: (recharge: string) => ['Tu sonda [[dispara sola|solar]]. Tú te mueves y esquivas', 'Los [[datos|terminal]] verdes te suben de nivel', `El [[dash]] te hace intocable. Su carga vuelve en {v:${recharge}}`],
+        play: { title: 'Cómo se juega' },
+        levelUp: { title: 'Subir de nivel', lead: 'Los datos verdes que sueltan los enemigos llenan tu barra. Al llenarse eliges una mejora entre tres. La incursión espera mientras decides', keys: 'Elige con', mouse: 'o con el ratón' },
+        layers: { title: 'Capas', lead: (len: string) => `Cada capa dura {v:${len}} y acaba con su Núcleo. Púrgalo y se abre la baliza` },
+        beacon: { title: 'La baliza', lead: (hold: string) => `Al purgar el Núcleo se abre una baliza. Entra y aguanta {v:${hold}} dentro para extraer con todo lo que llevas. Si no, bajas a la capa siguiente` },
         end: { title: 'Al terminar', lead: 'Las {res:coins}, el {res:dust} y lo demás que recoges se cobran al acabar. Cuánto, depende de cómo acabe la incursión', link: 'Ver Botín y pago' },
-        // The Guide from the pause (G2): the third «Lo nuevo» card leads here.
-        pause: { title: 'La Guía en la pausa', lead: 'Con [[Esc]] pausas la incursión. Desde la pausa abres la Guía sin salir de ella: empieza por lo que tienes delante, y [[Esc]] te devuelve a la pausa' },
-        tip: 'El dash te hace intocable un instante. Úsalo para cruzar entre enemigos, no solo para huir',
+        pause: { title: 'La Guía en la pausa', lead: 'Con Esc pausas la incursión y abres la Guía sin salir de ella. Empieza por lo que tienes delante, y Esc te devuelve a la pausa' },
+        tip: 'Usa el dash para cruzar entre enemigos, no solo para huir',
       },
       upgrades: {
-        essentials: (weapons: number, passives: number) => ['Al subir de nivel eliges una mejora. La incursión espera mientras decides', `Llevas hasta {v:${fmt(weapons)}} armas y {v:${fmt(passives)}} pasivas, y cada una sube de nivel`, 'Un arma al máximo con su pasiva [[evoluciona|solar]] en otra mucho más fuerte'],
-        weapons: { title: 'Armas y pasivas', lead: (top: number) => `Las armas disparan solas. Las pasivas mejoran tu sonda: vida, daño, recarga… Un arma sube hasta el nivel {v:${fmt(top)}}`, note: 'Cada sonda empieza con su arma. Las demás te las ofrecen al subir de nivel' },
-        evolutions: { title: 'Evoluciones', lead: 'Sube un arma a su nivel máximo y lleva su pasiva, a cualquier nivel. En la siguiente subida te ofrecerá su evolución', level: (n: number) => `Nivel ${fmt(n)}`, any: 'Cualquier nivel', relic: 'Con una reliquia' },
-        elements: { title: 'Elementos', lead: 'Algunas armas y reliquias llevan un [[elemento|uv]]. Cada golpe suyo añade su efecto' },
-        caps: { title: 'Cómo se suman los bonos', lead: 'Tu sonda, tus pasivas, tus reliquias y el [[Laboratorio|solar]] suman sus bonos. Cada uno tiene un tope que nada supera', cap: 'Como mucho' },
+        essentials: (weapons: number, passives: number) => ['Al subir de nivel eliges una mejora entre tres', `Llevas hasta {v:${fmt(weapons)}} armas y {v:${fmt(passives)}} pasivas`, 'Un arma al máximo con su pasiva [[evoluciona|solar]]'],
+        weapons: { title: 'Armas y pasivas', lead: (top: number) => `Las armas disparan solas y las pasivas mejoran tu sonda. Un arma sube hasta el nivel {v:${fmt(top)}}`, note: 'Cada sonda empieza con su arma' },
+        evolutions: { title: 'Evoluciones', lead: 'Lleva un arma a su nivel máximo y su pasiva a cualquier nivel. En la siguiente subida te ofrece su evolución', level: (n: number) => `Nivel ${fmt(n)}`, any: 'Cualquier nivel', relic: 'Con una reliquia' },
+        elements: { title: 'Elementos', lead: 'Algunas armas y reliquias llevan un elemento. Cada golpe suyo añade su efecto' },
+        caps: { title: 'Cómo se suman los bonos', lead: 'Tu sonda, tus pasivas, tus reliquias y el Laboratorio suman sus bonos. Cada uno tiene un tope que nada supera', cap: 'Como mucho' },
         // SIM 1.28.0 (the owner, 2026-12-10): the cards once everything is at its top. Short: the tiles say the numbers.
         cap: {
           title: 'Todo al máximo',
@@ -6035,7 +6033,7 @@ export const copy = {
           signalMax: (n: number) => `Como mucho ${fmt(n)} por incursión`,
           note: 'No se reducen en las incursiones largas, y en grupo la señal es para todos',
         },
-        tip: 'No cojas todo lo que te ofrezcan. Busca una pareja de arma y pasiva y llévala al máximo',
+        tip: 'No lo cojas todo. Busca una pareja de arma y pasiva y llévala al máximo',
       },
       layers: {
         lead: 'Baja, purga el Núcleo y sal a tiempo',
@@ -6152,11 +6150,11 @@ export const copy = {
         tip: '¿Vas justo de vida? Extrae',
       },
       scanner: {
-        essentials: (cost: number) => [`Cada escaneo gasta {res:signal:${cost}} y te da una galaxia única`, 'La barra de garantía te asegura una [[Legendaria|solar]] antes de llenarse', 'La [[Antena|nova]] de la estación capta señales mientras no juegas'],
-        odds: { title: 'Qué sale', lead: 'Cada galaxia sale con una rareza. Estas son sus probabilidades en cada escaneo', mythic: 'Aparte de las demás' },
+        essentials: (cost: number) => [`Cada escaneo gasta {v:${fmt(cost)}} ${cost === 1 ? 'señal' : 'señales'} y da una galaxia única`, 'La barra de garantía te asegura una [[Legendaria|solar]]', 'La [[Antena|terminal]] capta señales mientras no juegas'],
+        odds: { title: 'Qué sale', mythic: 'Aparte de las demás' },
         luck: {
           title: 'La suerte creciente',
-          lead: (soft: string, hard: string) => `Cada escaneo sin [[Legendaria|solar]] sube tu suerte desde el {v:${soft}}. En el {v:${hard}}, la Legendaria es segura`,
+          lead: (soft: string, hard: string) => `Cada escaneo sin Legendaria sube tu suerte desde el {v:${soft}}. En el {v:${hard}}, la Legendaria es segura`,
           pull: (n: number) => `${n}.º`,
           mine: (name: string, n: number) => `En el ${name} llevas {v:${fmt(n)}} ${n === 1 ? 'escaneo' : 'escaneos'} sin Legendaria`,
           sure: (n: number) => `Garantizada en {v:${fmt(n)}}`,
@@ -6171,16 +6169,16 @@ export const copy = {
         fusion: {
           title: 'Fusión',
           lead: (count: number) => `Junta {v:${fmt(count)}} galaxias distintas de la misma rareza y se funden en una de la rareza siguiente, a cambio de {res:dust}`,
-          auto: 'La [[fusión automática|solar]] lo hace de golpe con todas las que puedas, en cadena. Nunca toca tus favoritas ni las que usas',
+          auto: 'La fusión automática lo hace de golpe con todas las que puedas, en cadena. Nunca toca tus favoritas ni las que usas',
         },
-        tip: '¿Tienes galaxias repetidas de sobra? La fusión automática las junta por ti',
+        tip: '¿Galaxias repetidas? La fusión automática las junta por ti',
       },
       // Chapters 8 to 14 (beta 1.2, G2). Every number comes in as an argument, read live: never written here.
       relics: {
-        essentials: ['Una galaxia equipada en tu sonda es una [[reliquia|uv]] y le da poderes en combate', 'Su familia, su fenómeno y su rareza deciden qué hace y con cuánta fuerza', 'Dos o tres que compartan paleta, tipo, fondo o núcleo activan un [[conjunto|uv]]'],
+        essentials: ['Una galaxia equipada en tu sonda es una [[reliquia|uv]] y le da poderes', 'Su tipo, su fenómeno y su rareza deciden qué hace y cuánto', 'Dos o tres parecidas activan un [[conjunto|solar]]'],
         families: {
           title: 'Su tipo, su familia',
-          lead: 'El tipo de la galaxia decide su familia, que es lo que hace como reliquia',
+          lead: 'El tipo de la galaxia decide qué hace como reliquia',
           echo: (share: string) => `Una de fusión copia la familia de otra reliquia equipada, con el {v:${share}} de su fuerza`,
         },
         phenomena: {
@@ -6217,11 +6215,11 @@ export const copy = {
           lead: (max: number, refund: string) => `Con {res:dust} subes una galaxia hasta el nivel {v:${max}}. Si la fusionas o la desintegras, recuperas el {v:${refund}} de lo que pusiste`,
           to: (n: number) => `Al ${n}`,
         },
-        tip: 'Mira el fenómeno antes de fusionar. Una galaxia común con un buen fenómeno puede valer más que una rara sin él',
+        tip: 'Mira el fenómeno antes de fusionar. Una común con buen fenómeno puede valer más que una rara',
       },
       station: {
-        essentials: (rate: string) => [`La [[Refinería|solar]] convierte {res:material} en {res:components}, {v:${rate}} por hora, aunque no juegues`, 'Con {res:components} reparas y mejoras salas y subes sondas', 'El [[Laboratorio|solar]] da mejoras para siempre a cambio de {res:dust} y {res:components}'],
-        rooms: { title: 'Las salas', lead: 'Cada sala de la estación hace una cosa. Las máquinas se reparan y se mejoran con componentes' },
+        essentials: ['La [[Refinería|solar]] convierte material en componentes', 'Con componentes reparas salas y subes sondas', 'El [[Laboratorio|uv]] da mejoras para siempre'],
+        rooms: { title: 'Las salas', lead: 'Cada sala hace una cosa' },
         refinery: {
           title: 'La Refinería',
           lead: 'Cárgala de {res:material} y lo convierte en {res:components}, uno por uno, mientras no juegas',
@@ -6258,8 +6256,8 @@ export const copy = {
         tip: 'Carga la Refinería antes de irte. Cuando vuelvas tendrás componentes esperando',
       },
       probes: {
-        essentials: (n: number, at: string | null) => ['Cada sonda trae su arma y un rasgo que la hace distinta', `Hay {v:${n}} sondas. El test de la sonda te da una y las demás se ganan jugando`, at ? `Súbelas en el [[Taller|solar]]. ${at}` : 'Súbelas en el [[Taller|solar]]'],
-        variantsAt: (levels: string) => `En los niveles ${levels} su arma gana una variante`,
+        essentials: ['Cada sonda trae su arma y un rasgo propio', 'El test de la sonda te da una. Las demás se ganan jugando', 'Súbelas de nivel en el [[Taller|solar]]'],
+        traits: 'Rasgos y cómo se ganan',
         all: { title: 'Las sondas', weapon: 'Arma', quirk: 'Rasgo', opens: 'Cómo se gana', test: 'El test de la sonda', starter: (how: string) => `El test de la sonda, o ${how.charAt(0).toLowerCase()}${how.slice(1)}`, yours: 'Tuya', always: 'Una de las del test' },
         levels: {
           title: 'Subir de nivel en el Taller',
@@ -6267,7 +6265,7 @@ export const copy = {
           gain: (pct: string, stat: string) => `{v:+${pct}} de ${stat}`,
           to: (n: number) => `Al ${n}`,
         },
-        variants: { title: 'Variantes del arma', lead: 'Al llegar a esos niveles, su arma puede cambiar por una variante. Eliges cuál llevas en el Taller', at: (n: number) => `Nivel ${n}` },
+        variants: { title: 'Variantes del arma', lead: 'En estos niveles, su arma puede cambiar por una variante. Eliges cuál llevas en el Taller', at: (n: number) => `Nivel ${n}` },
         skins: {
           title: 'Skins',
           lead: 'Cambian cómo se ve tu sonda, nunca cómo juega',
@@ -6279,11 +6277,14 @@ export const copy = {
         tip: 'Prueba cada sonda unas cuantas incursiones. Su rasgo cambia más de lo que parece',
       },
       group: {
-        essentials: (mates: number, revive: string) => [`Juega con hasta {v:${mates}} amigos en la misma incursión`, `Si caes, un compañero te levanta quedándose a tu lado {v:${revive}}`, 'Cuantos más seáis, más enemigos y más duros, y cada uno cobra algo menos'],
+        essentials: (mates: number) => [`Juega con hasta {v:${mates}} amigos en la misma incursión`, 'Si caes, un compañero puede levantarte', 'Cuantos más seáis, más duro, y cada uno cobra algo menos'],
         rooms: {
           title: 'Salas',
-          lead: (min: number, max: number, level: number) => `De {v:${min}} a {v:${max}} sondas. Crea una sala pública, privada o solo para amigos, o usa [[Entrar rápido|solar]]. Desde el nivel {v:${level}}, después del tutorial`,
-          leave: (n: number, window: string, wait: string) => `Si dejas {v:${n}} incursiones en grupo en {v:${window}}, esperas {v:${wait}} para volver a jugar en grupo`,
+          lead: (min: number, max: number, level: number) => `De {v:${min}} a {v:${max}} sondas, en una sala pública, privada o de amigos, o con [[Entrar rápido|solar]]. Desde el nivel {v:${level}}, después del tutorial`,
+        },
+        leave: {
+          title: 'Dejar una incursión',
+          lead: (n: number, window: string, wait: string) => `Si dejas {v:${n}} incursiones en grupo en {v:${window}}, te toca esperar. Vuelves a jugar en grupo en {v:${wait}}`,
         },
         size: {
           title: 'Cuantos más, más duro',
@@ -6300,18 +6301,18 @@ export const copy = {
           lead: (down: string, revive: string, hp: string, safe: string) => `Al caer esperas {v:${down}}. Si un compañero se queda a tu lado {v:${revive}}, vuelves con el {v:${hp}} de vida y {v:${safe}} sin que nada te toque. Si nadie llega, vuelves al empezar la capa siguiente`,
         },
         picks: { title: 'Las mejoras en grupo', lead: (s: string) => `El mundo no se para mientras eliges. Tienes {v:${s}} y, si no eliges, se elige sola` },
-        tip: 'Marcad la baliza al purgar el Núcleo. Extraer juntos paga más que caer por separado',
+        tip: 'Marcad la baliza y extraed juntos. Paga más que caer por separado',
       },
       season: {
-        essentials: (currency: string) => ['Cada incursión suma [[puntos de temporada|solar]]. Con ellos subes de tramo', `La ruta da premios, y la incursión, ${currency} para la tienda de temporada`, 'Los eventos traen metas y escáner propio. Los torneos, premios por puesto'],
+        essentials: ['Cada incursión suma [[puntos de temporada|solar]]', 'Con ellos subes de tramo y ganas premios', 'Los eventos y los torneos traen retos con fecha'],
         points: {
           title: 'Los puntos de temporada',
-          lead: (layer: string, core: string, extraction: string, cap: string) => `Cada capa a la que llegas suma {v:${layer}}, cada Núcleo {v:${core}} y extraer {v:${extraction}}. Como mucho {v:${cap}} por minuto de incursión`,
+          lead: (layer: string, core: string, extraction: string, cap: string) => `Cada capa suma {v:${layer}} y cada Núcleo {v:${core}}. Extraer suma {v:${extraction}}, y como mucho ganas {v:${cap}} por minuto de incursión`,
           note: 'Se multiplican por lo que paga el sector. En grupo, algo menos',
           open: (name: string, end: string) => `${name} termina el ${end}`,
           closed: (name: string) => `${name} ya ha terminado. Los puntos vuelven con la próxima temporada`,
         },
-        tiers: { title: 'Los tramos', lead: 'Con tus puntos subes de tramo. Al cerrar la temporada, cada tramo tiene su premio', top: (n: number) => `La clasificación enseña a los {v:${n}} mejores` },
+        tiers: { title: 'Los tramos', lead: 'Al cerrar la temporada, cada tramo tiene su premio', top: (n: number) => `La clasificación enseña a los {v:${n}} mejores` },
         route: {
           title: 'La ruta y la tienda',
           lead: (steps: number, share: string, currency: string, items: number) => `La ruta tiene {v:${steps}} escalones con premios. Cada incursión te paga el {v:${share}} de sus puntos en ${currency}, para los {v:${items}} artículos de la tienda`,
@@ -6335,10 +6336,10 @@ export const copy = {
           measures: 'Se gana por',
           rules: 'Algunos piden inscripción o un nivel mínimo, y todos se revisan antes de pagar los premios',
         },
-        tip: 'Las misiones de temporada dan muchos puntos. Míralas al empezar cada temporada',
+        tip: 'Las misiones de temporada dan muchos puntos',
       },
       social: {
-        essentials: ['Únete a un [[clan|solar]] y habla en su chat', 'Añade amigos para invitarlos a tu grupo', 'Compra y vende galaxias con {res:coins} en [[Comunicaciones|solar]], o cámbialas en [[Trueques|solar]]'],
+        essentials: ['Únete a un [[clan|solar]] y habla en su chat', 'Añade amigos para invitarlos a tu grupo', 'Compra, vende y cambia galaxias en [[Comunicaciones|terminal]]'],
         market: {
           title: 'El mercado',
           lead: (days: number, fee: string) => `Pon galaxias a la venta por {res:coins}. Cada anuncio dura {v:${days}} días y, al venderse, el mercado se queda el {v:${fee}}`,
@@ -6351,21 +6352,21 @@ export const copy = {
           lead: (galaxies: number, days: number) => `Cambia hasta {v:${galaxies}} galaxias por lado, con monedas en un lado si hace falta. Un trueque dura {v:${days}} días y lo que ofreces queda apartado hasta que se cierra`,
           board: (days: number, answers: number) => `En el [[Tablón|solar]] cuentas lo que buscas. Tu anuncio dura {v:${days}} días y admite hasta {v:${answers}} respuestas`,
         },
-        clans: { title: 'Clanes', lead: (members: number, cost: number, level: number) => `Un clan tiene hasta {v:${members}} miembros. Crear uno cuesta {res:coins:${cost}} y pide el nivel {v:${level}}. Unirse a uno, nada`, score: 'Su puntuación es la suma de los puntos de temporada de sus miembros' },
+        clans: { title: 'Clanes', lead: (members: number, cost: number, level: number) => `Hasta {v:${members}} miembros. Crear uno cuesta {v:${fmt(cost)}} monedas y pide el nivel {v:${level}}`, score: 'Su puntuación suma los puntos de temporada de sus miembros' },
         chat: { title: 'El chat', lead: (level: number, per: number, max: number) => `Leer es libre. Escribir pide el nivel {v:${level}}, con hasta {v:${per}} mensajes por minuto de {v:${max}} letras como mucho` },
         friends: { title: 'Amigos', lead: (max: number) => `Hasta {v:${max}} amigos. Los invitas a tu grupo desde su ficha o desde la sala` },
-        tip: 'Antes de vender, mira lo que se paga por galaxias parecidas en el mercado',
+        tip: 'Mira los precios del mercado antes de vender',
       },
       account: {
-        essentials: (min: string) => [`Cada incursión de más de {v:${min}} te da experiencia de cuenta`, 'Las misiones diarias y semanales y los logros dan premios', 'En tu perfil eliges avatar, marco, título y banner'],
+        essentials: (min: string) => [`Cada incursión de más de {v:${min}} te da experiencia`, 'Las misiones y los logros dan premios', 'En tu perfil eliges cómo te ven'],
         xp: {
           title: 'La experiencia',
-          lead: (minute: string, layer: string, core: string, extraction: string, cap: string) => `Cada minuto da {v:${minute}}, cada capa {v:${layer}}, cada Núcleo {v:${core}} y extraer {v:${extraction}}. Como mucho {v:${cap}} por minuto`,
+          lead: (minute: string, layer: string, core: string, extraction: string, cap: string) => `Cada minuto da {v:${minute}} y cada capa {v:${layer}}. Cada Núcleo da {v:${core}} y extraer {v:${extraction}}. Como mucho, {v:${cap}} por minuto`,
           note: 'Se multiplica por lo que paga el sector, y nunca baja por el rendimiento del día ni por jugar en grupo',
         },
         levels: {
           title: 'Los niveles',
-          lead: (max: number) => `Cada nivel pide algo más de experiencia que el anterior, hasta el nivel {v:${max}}`,
+          lead: (max: number) => `Cada nivel pide algo más que el anterior, hasta el {v:${max}}`,
           axis: 'Experiencia para cada nivel',
           mine: (n: number) => `Tú, nivel ${n}`,
         },
@@ -6383,7 +6384,7 @@ export const copy = {
         missions: { title: 'Misiones', lead: (daily: number, weekly: number, season: number) => `Cada día tienes {v:${daily}} misiones nuevas y cada lunes {v:${weekly}} semanales. La temporada trae {v:${season}} propias. Cambian a medianoche, hora de España` },
         achievements: { title: 'Logros', lead: (n: number) => `{v:${n}} logros para siempre, de bronce, plata y oro. Dan señales, títulos, marcos y puntos de temporada` },
         profile: { title: 'Tu perfil', lead: 'Elige tu avatar, tu marco, tu título y tu banner. Se ganan jugando, en eventos y en la tienda' },
-        tip: 'Mira tus misiones antes de jugar. Muchas se completan sin cambiar nada de lo que haces',
+        tip: 'Muchas misiones se completan solas. Míralas antes de jugar',
       },
     },
     // The Guide from the run's pause (beta 1.2, G2; approved demo «Guía», «La Guía desde la pausa»).

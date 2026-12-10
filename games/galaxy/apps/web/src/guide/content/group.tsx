@@ -54,36 +54,29 @@ export function buildGroup(live: GuideLive): ChapterBody {
   const c = live.facts.coop;
   const a = live.content.accountScaling;
   const rooms = t.rooms.lead(c.minPlayers, c.maxPlayers, c.minLevel);
-  const leave = c.abandon.limit > 0 ? t.rooms.leave(c.abandon.limit, mins(c.abandon.windowMinutes), mins(c.abandon.waitMinutes)) : null;
+  const leave = c.abandon.limit > 0 ? t.leave.lead(c.abandon.limit, mins(c.abandon.windowMinutes), mins(c.abandon.waitMinutes)) : null;
   const level = t.level.lead(num(a.from), pct(a.hpPerLevel * a.fauna));
   const revive = t.revive.lead(secs(c.downSeconds), secs(c.reviveSeconds), pct(c.reviveHp), secs(c.reviveInvuln));
   const picks = t.picks.lead(secs(c.pickSeconds));
   return {
     lead: copy.guide.chapters['group']!.hook,
     hero: 'generic',
-    essentials: t.essentials(Math.max(0, c.maxPlayers - 1), secs(c.reviveSeconds)),
+    essentials: t.essentials(Math.max(0, c.maxPlayers - 1)),
     sections: [
       {
         slug: 'salas',
         title: t.rooms.title,
         icon: 'clan',
         show: 'open',
-        find: leave ? [rooms, leave] : [rooms],
+        find: [rooms],
         render: () => (
-          <>
-            <p className="gd-lead">
-              <GuideText text={rooms} />
-            </p>
-            {leave ? (
-              <p className="gd-note">
-                <GuideText text={leave} />
-              </p>
-            ) : null}
-          </>
+          <p className="gd-lead">
+            <GuideText text={rooms} />
+          </p>
         ),
       },
       { slug: 'cuantos-mas', title: t.size.title, icon: 'list', show: 'fold', find: [t.size.lead, t.size.note], render: () => <Size live={live} /> },
-      { slug: 'levantar', title: t.revive.title, icon: 'shield', show: 'open', find: [revive], render: () => <p className="gd-lead"><GuideText text={revive} /></p> },
+      { slug: 'levantar', title: t.revive.title, icon: 'shield', show: 'fold', find: [revive], render: () => <p className="gd-lead"><GuideText text={revive} /></p> },
       {
         slug: 'nivel-del-grupo',
         title: t.level.title,
@@ -104,6 +97,7 @@ export function buildGroup(live: GuideLive): ChapterBody {
         ),
       },
       { slug: 'mejoras-en-grupo', title: t.picks.title, icon: 'up', show: 'fold', find: [picks], render: () => <p className="gd-text"><GuideText text={picks} /></p> },
+      ...(leave ? [{ slug: 'dejar', title: t.leave.title, icon: 'lock' as const, show: 'fold' as const, find: [leave], render: () => <p className="gd-text"><GuideText text={leave} /></p> }] : []),
     ],
     tip: t.tip,
     codex: [],
