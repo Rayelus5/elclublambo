@@ -2,7 +2,7 @@ import { DEFAULT_CONTENT, type Offer } from '@galaxy/sim';
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, test } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { gainRows, offerGains } from '../../src/arena/hud/gains';
 import { LevelUp } from '../../src/arena/hud/LevelUp';
 import '../../src/styles/app.css';
@@ -94,6 +94,12 @@ for (const [width, height] of [
     const border = (el: HTMLElement) => getComputedStyle(el).borderTopColor;
     expect(border(comps!)).not.toBe(border(heal!));
     expect(getComputedStyle(signal!).boxShadow).toContain('rgba(255, 201, 74');
+    // With the pointer on it, it still glows: the generic `.lip:hover` shadow used to wipe the Solar glow (CI, 10/12).
+    await userEvent.hover(signal!);
+    await new Promise((r) => setTimeout(r, 250));
+    expect(signal!.matches(':hover')).toBe(true);
+    expect(getComputedStyle(signal!).boxShadow).toContain('rgba(255, 201, 74');
+    await userEvent.unhover(signal!);
     if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/levelup-al-maximo-${width}.png` });
   }, 30_000);
 }
