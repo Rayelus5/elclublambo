@@ -9,16 +9,17 @@ import { Icon } from '../ui/Icon';
 import { CHAPTERS, chapterNumber, GUIDE_VERSION, hookOf, titleOf } from './chapters';
 import { faunaOf } from './content/sectors';
 import { coinKeep, type GuideLive, num, pct } from './live';
-import type { ChapterBody, ChapterDef, ChapterId, GuideSection, SectionPlace } from './model';
+import type { ChapterBody, ChapterDef, ChapterId, GuideSection } from './model';
 import { CHAPTER_ART } from './paint/art';
 import { paintGenericHero, paintLootHero, paintSectorsHero } from './paint/heroes';
 import { type GuideHit, markMatch } from './search';
 import { GuideText } from './text';
-import { Block, CodexLinks, Essentials, GuideArt, GuideCanvas, LiveNote, PerkinsTip, Tag } from './ui';
+import { Block, CodexLinks, Essentials, Fold, GuideArt, GuideCanvas, LiveFoot, PerkinsTip } from './ui';
 
-// The Guide's views (beta 1.2, G1; approved demo «Guía»): its home (PERKINS's three starters, every chapter as a card
-// with its picture and read mark, the version's news), the search's results and a chapter's page (crumbs, hero, the
-// essentials, the sections in columns, PERKINS, the Códice links, previous and next).
+// The Guide's views (beta 1.2, G1; approved demo «Guía»; Guía limpia, G1): its home (PERKINS's three starters, every
+// chapter as a card with its picture and read mark, the version's news), the search's results and a chapter's page
+// (the way back, the hero, the essentials, its open sections, the rest folded under «Detalles», PERKINS, the Códice
+// links, the line that says the numbers are the game's, previous and next).
 
 const t = copy.guide;
 
@@ -52,7 +53,6 @@ function ChapterCard({ c, read }: { c: ChapterDef; read: boolean }) {
           <Icon name="check" />
         </span>
       ) : null}
-      {c.since ? <span className="gd-new">{t.newIn(c.since)}</span> : null}
     </>
   );
   const style = { ['--tone' as string]: c.tone };
@@ -114,7 +114,7 @@ export function Home({ live, read }: { live: GuideLive; read: readonly string[] 
           ))}
         </div>
       </Block>
-      <Block title={t.news(GUIDE_VERSION)} icon="star" id="gd-news" isNew version={GUIDE_VERSION} className="gd-newsblock">
+      <Block title={t.news(GUIDE_VERSION)} icon="star" id="gd-news" className="gd-newsblock">
         <div className="gd-news">
           {news.map((n) => {
             const c = CHAPTERS.find((x) => x.id === n.id)!;
@@ -198,7 +198,6 @@ export function ChapterNav({ current, read }: { current: ChapterId; read: readon
             <>
               <span className={`gd-navn${done ? ' gd-done' : ''}`}>{done ? <Icon name="check" label={t.read} /> : n}</span>
               <b>{titleOf(c.id)}</b>
-              {c.since ? <span className="gd-dot" role="img" aria-label={t.newDot} /> : null}
             </>
           );
           return (
@@ -253,23 +252,30 @@ function Hero({ c, body, live, children }: { c: ChapterDef; body: ChapterBody; l
   );
 }
 
-function Section({ s }: { s: GuideSection }) {
-  return (
-    <Block title={s.title} icon={s.icon} id={`gd-${s.slug}`} isNew={s.isNew} version={GUIDE_VERSION} className={s.isNew ? 'gd-newblock' : ''}>
+/** Whether a section shows open: as the player left it, else open by the chapter or by its address. */
+export function isOpen(s: GuideSection, focus: string | undefined, toggled: Readonly<Record<string, boolean>>): boolean {
+  return toggled[s.slug] ?? (s.show === 'open' || s.slug === focus);
+}
+
+/**
+ * A chapter's page. `focus` is the section its address names: folded, it shows open. What the player opens or closes
+ * by hand stays as they left it until the address changes (the page is keyed by it), and never changes the address.
+ */
+export function ChapterPage({ c, body, live, back, focus }: { c: ChapterDef; body: ChapterBody; live: GuideLive; back: { to: string; label: string }; focus?: string }) {
+  const { prev, next } = neighbours(c.id);
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const open = body.sections.filter((s) => s.show === 'open');
+  const side = body.sections.filter((s) => s.show === 'side');
+  const folded = body.sections.filter((s) => s.show === 'fold');
+  const block = (s: GuideSection) => (
+    <Block key={s.slug} title={s.title} id={`gd-${s.slug}`}>
       {s.render()}
     </Block>
   );
-}
-
-export function ChapterPage({ c, body, live, back }: { c: ChapterDef; body: ChapterBody; live: GuideLive; back: { to: string; label: string } }) {
-  const n = chapterNumber(c.id);
-  const { prev, next } = neighbours(c.id);
-  const at = (p: SectionPlace) => body.sections.filter((s) => s.place === p).map((s) => <Section key={s.slug} s={s} />);
   const pager = (o: ChapterDef | undefined, dir: 'prev' | 'next') =>
     o ? (
       <Link className={`gd-pn gd-pn-${dir}`} to={chapterHref(o)}>
         {dir === 'prev' ? <Icon name="back" /> : null}
-        <GuideArt tone={o.tone} paint={CHAPTER_ART[o.id]!} small />
         <span>
           <small>{dir === 'prev' ? t.prev : t.next}</small>
           <b>{titleOf(o.id)}</b>
@@ -286,59 +292,39 @@ export function ChapterPage({ c, body, live, back }: { c: ChapterDef; body: Chap
           <Icon name="back" />
           {back.label}
         </Link>
-        <span className="gd-pos">
-          {t.posLabel} <b>{t.pos(n, CHAPTERS.length)}</b>
-        </span>
-        {prev ? (
-          <Link className="lip pill icon-only gd-stepb" to={chapterHref(prev)} aria-label={t.prevLabel} title={titleOf(prev.id)}>
-            <Icon name="back" />
-          </Link>
-        ) : (
-          <span className="lip pill icon-only gd-stepb gd-off" aria-hidden="true">
-            <Icon name="back" />
-          </span>
-        )}
-        {next ? (
-          <Link className="lip pill icon-only gd-stepb" to={chapterHref(next)} aria-label={t.nextLabel} title={titleOf(next.id)}>
-            <Icon name="next" />
-          </Link>
-        ) : (
-          <span className="lip pill icon-only gd-stepb gd-off" aria-hidden="true">
-            <Icon name="next" />
-          </span>
-        )}
       </div>
       <Hero c={c} body={body} live={live}>
-        <div className="gd-tags">
-          <Tag>{t.chapterN(n)}</Tag>
-          {c.since ? <Tag isNew>{t.newIn(c.since)}</Tag> : null}
-        </div>
         <h2>{titleOf(c.id)}</h2>
         <p>{body.lead}</p>
-        {body.cta ? (
-          <Link className="lip pill pill-solar gd-cta" to={chapterHref(c, body.cta)}>
-            {t.seeNew}
-            <Icon name="next" />
-          </Link>
-        ) : null}
       </Hero>
-      <Essentials lines={body.essentials} version={GUIDE_VERSION} />
-      <LiveNote />
-      {at('top')}
-      <div className="gd-cols">
-        <div className="gd-colmain">{at('main')}</div>
-        <div className="gd-colside">
-          {at('side')}
-          <PerkinsTip text={body.tip} />
-          {at('aside')}
-          {body.codex.length ? (
-            <Block title={t.codex} icon="book">
-              <CodexLinks links={body.codex} />
-            </Block>
+      <div className={`gd-cols${side.length ? '' : ' gd-solo'}`}>
+        <div className="gd-reading">
+          <Essentials lines={body.essentials} />
+          {open.map(block)}
+          {folded.length ? (
+            <section className="gd-details" aria-labelledby="gd-details-t">
+              <h3 className="gd-detailst" id="gd-details-t">
+                {t.details}
+              </h3>
+              {folded.map((s) => (
+                <Fold
+                  key={s.slug}
+                  id={`gd-${s.slug}`}
+                  title={s.title}
+                  open={isOpen(s, focus, toggled)}
+                  onToggle={() => setToggled((m) => ({ ...m, [s.slug]: !isOpen(s, focus, m) }))}
+                >
+                  {s.render()}
+                </Fold>
+              ))}
+            </section>
           ) : null}
+          <PerkinsTip text={body.tip} />
+          {body.codex.length ? <CodexLinks links={body.codex} /> : null}
+          <LiveFoot />
         </div>
+        {side.length ? <div className="gd-colside">{side.map(block)}</div> : null}
       </div>
-      {at('bottom')}
       <nav className="gd-pns" aria-label={t.pager}>
         {pager(prev, 'prev')}
         {pager(next, 'next')}

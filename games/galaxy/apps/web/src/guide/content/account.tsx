@@ -87,7 +87,7 @@ export function buildAccount(live: GuideLive): ChapterBody {
         slug: 'experiencia',
         title: t.xp.title,
         icon: 'star',
-        place: 'main',
+        show: 'open',
         find: [xp, t.xp.note],
         render: () => (
           <>
@@ -98,11 +98,11 @@ export function buildAccount(live: GuideLive): ChapterBody {
           </>
         ),
       },
-      { slug: 'niveles', title: t.levels.title, icon: 'up', place: 'main', find: [t.levels.lead(a.maxLevel)], render: () => <Levels live={live} /> },
-      { slug: 'lo-que-abre-tu-nivel', title: t.unlocks.title, icon: 'lock', place: 'main', find: [t.unlocks.lead, t.unlocks.chat, t.unlocks.clan, t.unlocks.market, t.unlocks.coop, t.unlocks.redshift], render: () => <Unlocks live={live} /> },
-      { slug: 'misiones', title: t.missions.title, icon: 'list', place: 'side', find: [missions], render: () => <p className="gd-text"><GuideText text={missions} /></p> },
-      { slug: 'logros', title: t.achievements.title, icon: 'trophy', place: 'side', find: [achievements], render: () => <p className="gd-text"><GuideText text={achievements} /></p> },
-      { slug: 'perfil', title: t.profile.title, icon: 'book', place: 'aside', find: [t.profile.lead], render: () => <p className="gd-text">{t.profile.lead}</p> },
+      { slug: 'niveles', title: t.levels.title, icon: 'up', show: 'open', find: [t.levels.lead(a.maxLevel)], render: () => <Levels live={live} /> },
+      { slug: 'lo-que-abre-tu-nivel', title: t.unlocks.title, icon: 'lock', show: 'fold', find: [t.unlocks.lead, t.unlocks.chat, t.unlocks.clan, t.unlocks.market, t.unlocks.coop, t.unlocks.redshift], render: () => <Unlocks live={live} /> },
+      { slug: 'misiones', title: t.missions.title, icon: 'list', show: 'fold', find: [missions], render: () => <p className="gd-text"><GuideText text={missions} /></p> },
+      { slug: 'logros', title: t.achievements.title, icon: 'trophy', show: 'fold', find: [achievements], render: () => <p className="gd-text"><GuideText text={achievements} /></p> },
+      { slug: 'perfil', title: t.profile.title, icon: 'book', show: 'fold', find: [t.profile.lead], render: () => <p className="gd-text">{t.profile.lead}</p> },
     ],
     tip: t.tip,
     codex: [],

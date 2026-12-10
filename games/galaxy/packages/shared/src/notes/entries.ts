@@ -27,6 +27,17 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     ],
   },
   {
+    id: 'v1-4-guia-clara',
+    version: '1.4',
+    date: '2026-12-10',
+    title: 'Una Guía más clara',
+    summary: 'Cada capítulo de la Guía va a lo esencial y el resto se abre en Detalles',
+    items: [
+      { kind: 'mejora', text: 'Cada capítulo de la Guía enseña lo esencial y una o dos secciones. El resto está en Detalles, a un clic' },
+      { kind: 'mejora', text: 'Los números de la Guía van limpios, sin marcos. Siguen saliendo del juego' },
+    ],
+  },
+  {
     id: 'v1-3-al-maximo',
     version: '1.3',
     date: '2026-12-10',

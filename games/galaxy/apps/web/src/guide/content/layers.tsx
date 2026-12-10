@@ -38,7 +38,7 @@ export function buildLayers(live: GuideLive): ChapterBody {
               slug: 'fases',
               title: t.phases.title,
               icon: 'target' as const,
-              place: 'main' as const,
+              show: 'fold' as const,
               find: [phasesLead],
               render: () => (
                 <>
@@ -76,7 +76,7 @@ export function buildLayers(live: GuideLive): ChapterBody {
               slug: 'combos',
               title: t.combos.title,
               icon: 'alert' as const,
-              place: 'main' as const,
+              show: 'fold' as const,
               find: [t.combos.lead(combo.every, secs(combo.gap))],
               render: () => (
                 <p className="gd-lead">
@@ -86,12 +86,12 @@ export function buildLayers(live: GuideLive): ChapterBody {
             },
           ]
         : []),
-      { slug: 'la-caida', title: t.fall.title, icon: 'down', place: 'main', find: [fall], render: () => <p className="gd-lead"><GuideText text={fall} /></p> },
+      { slug: 'la-caida', title: t.fall.title, icon: 'down', show: 'open', find: [fall], render: () => <p className="gd-lead"><GuideText text={fall} /></p> },
       {
         slug: 'baliza',
         title: copy.guide.ch.run.beacon.title,
         icon: 'shield',
-        place: 'main',
+        show: 'open',
         find: [copy.guide.ch.run.beacon.lead(hold)],
         render: () => (
           <>
@@ -102,14 +102,14 @@ export function buildLayers(live: GuideLive): ChapterBody {
           </>
         ),
       },
-      { slug: 'el-cofre', title: t.chest.title, icon: 'coin', place: 'side', find: [t.chest.lead], render: () => <p className="gd-text"><GuideText text={t.chest.lead} /></p> },
+      { slug: 'el-cofre', title: t.chest.title, icon: 'coin', show: 'fold', find: [t.chest.lead], render: () => <p className="gd-text"><GuideText text={t.chest.lead} /></p> },
       ...(deep && deepBoss && first
         ? [
             {
               slug: 'nucleo-profundo',
               title: t.deep.title,
               icon: 'star' as const,
-              place: 'aside' as const,
+              show: 'fold' as const,
               find: [t.deep.lead(deep.every, deepBoss.name, first.def.name)],
               render: () => (
                 <p className="gd-text">

@@ -51,9 +51,7 @@ function CapRewards({ live }: { live: GuideLive }) {
           <div key={x.id} className={`gd-stat cr-gd-tile ${x.cls}`}>
             <img className="gd-wicon" src={spriteDataUrl(x.sprite, 2)} alt="" draggable={false} />
             <small>{x.name}</small>
-            <span className="gd-v gd-vbig" title={copy.guide.liveTitle}>
-              {x.value}
-            </span>
+            <b className="gd-v gd-vbig">{x.value}</b>
             {x.sub ? <em>{x.sub}</em> : null}
           </div>
         ))}
@@ -102,7 +100,7 @@ export function buildUpgrades(live: GuideLive): ChapterBody {
         slug: 'armas-y-pasivas',
         title: t.weapons.title,
         icon: 'target',
-        place: 'main',
+        show: 'open',
         find: [t.weapons.lead(top), t.weapons.note, ...weapons.map((w) => w.name)],
         render: () => (
           <>
@@ -125,7 +123,7 @@ export function buildUpgrades(live: GuideLive): ChapterBody {
         slug: 'evoluciones',
         title: t.evolutions.title,
         icon: 'up',
-        place: 'main',
+        show: 'open',
         find: [t.evolutions.lead, ...recipes.map((r) => r.evo.name)],
         render: () => (
           <>
@@ -163,7 +161,7 @@ export function buildUpgrades(live: GuideLive): ChapterBody {
         slug: 'al-maximo',
         title: t.cap.title,
         icon: 'coin',
-        place: 'main',
+        show: 'fold',
         find: [t.cap.lead(content.capRewards.cards), t.cap.note],
         render: () => <CapRewards live={live} />,
       },
@@ -171,7 +169,7 @@ export function buildUpgrades(live: GuideLive): ChapterBody {
         slug: 'elementos',
         title: t.elements.title,
         icon: 'star',
-        place: 'side',
+        show: 'fold',
         find: [t.elements.lead, ...elements.map(elementName)],
         render: () => (
           <>
@@ -186,7 +184,7 @@ export function buildUpgrades(live: GuideLive): ChapterBody {
         slug: 'bonos',
         title: t.caps.title,
         icon: 'shield',
-        place: 'main',
+        show: 'fold',
         find: [t.caps.lead],
         render: () => (
           <>
@@ -199,9 +197,7 @@ export function buildUpgrades(live: GuideLive): ChapterBody {
                   <small>
                     {t.caps.cap} {g.statLabel(k)?.toLowerCase() ?? k}
                   </small>
-                  <span className="gd-v gd-vbig" title={copy.guide.liveTitle}>
-                    {g.statValue(k, content.caps[k])}
-                  </span>
+                  <b className="gd-v gd-vbig">{g.statValue(k, content.caps[k])}</b>
                 </div>
               ))}
             </div>

@@ -269,6 +269,9 @@ test('Sondas: cómo se gana cada una y lo que cuesta cada nivel', async () => {
 test('En grupo: la vida por número de sondas, levantarse y dejar incursiones salen de la configuración', async () => {
   open('/guia/en-grupo', { facts: { ...FACTS, coop: { ...FACTS.coop, pickSeconds: 13, enemyHp: [1, 1.7, 2.4, 3.1], abandon: { limit: 3, windowMinutes: 30, waitMinutes: 15 } } } });
   expect(await screen.findByRole('heading', { level: 2, name: t.chapters['group']!.title })).toBeInTheDocument();
+  // Both sections are folded under «Detalles»: the player opens them.
+  fireEvent.click(screen.getByRole('button', { name: t.ch.group.size.title }));
+  fireEvent.click(screen.getByRole('button', { name: t.ch.group.level.title }));
   const table = screen.getByRole('table', { name: t.ch.group.size.title });
   expect(within(table).getAllByRole('columnheader')).toHaveLength(FACTS.coop.maxPlayers + 1);
   expect(within(table).getByText(times(3.1))).toBeInTheDocument();
@@ -304,6 +307,7 @@ test('Tu cuenta: misiones, logros y lo que abre cada nivel, en orden', async () 
   expect(await screen.findByRole('heading', { level: 2, name: t.chapters['account']!.title })).toBeInTheDocument();
   expect(await chip('61')).not.toHaveLength(0);
   expect(await chip('9')).not.toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: t.ch.account.unlocks.title }));
   const unlocks = (await section(t.ch.account.unlocks.title)).closest('section')!;
   const u = t.ch.account.unlocks;
   // chat 2, groups 3, clans 5, market 8, redshift 30.

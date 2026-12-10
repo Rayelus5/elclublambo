@@ -19,7 +19,7 @@ import { resetReadCache } from '../../src/guide/read';
 import { resetPrefs } from '../../src/settings/prefs';
 import '../../src/styles/app.css';
 
-// The Guide in a real browser (beta 1.2, G1–G2; DESIGN_SYSTEM §8 octovicies; approved demo «Guía»): the home, the
+// The Guide in a real browser (beta 1.2, G1–G2; Guía limpia; DESIGN_SYSTEM §8 octovicies; approved demo «Guía»): the home, the
 // results and all fourteen chapters fit every screen with no sideways scroll; on a chapter, from 1600 px the chapters'
 // rail sits beside the page, below it they are tabs on top. VITE_GUIDE_SHOTS=1 saves screenshots.
 
@@ -131,6 +131,21 @@ for (const [w, h] of [
         if (w >= 1600) expect(r.right, `${name}: the rail beside the page`).toBeLessThanOrEqual(main.left);
         else expect(r.bottom, `${name}: the tabs above the page`).toBeLessThanOrEqual(main.top);
       } else expect(nav, `${name}: no rail on the home`).toBeNull();
+      // A section's address opens it even when folded under «Detalles» (Guía limpia): its drawings lay out and paint.
+      const slug = DEEP.find(([n]) => n === name)?.[1].split('/')[3];
+      if (slug) {
+        const sec = document.querySelector<HTMLElement>(`#gd-${slug}`)!;
+        expect(sec.closest('[hidden]'), `${name}: open`).toBeNull();
+        for (const cv of sec.querySelectorAll('canvas')) {
+          expect(cv.clientHeight, `${name}: drawing laid out`).toBeGreaterThan(0);
+          const x = cv.getContext('2d');
+          if (!x || !cv.width || !cv.height) continue;
+          const px = x.getImageData(0, 0, cv.width, cv.height).data;
+          let painted = false;
+          for (let i = 3; i < px.length && !painted; i += 4 * 7) painted = px[i]! > 0;
+          expect(painted, `${name}: drawing painted`).toBe(true);
+        }
+      }
       if (import.meta.env['VITE_GUIDE_SHOTS']) await page.screenshot({ path: `__shots__/guide-${name}-${w}.png` });
       root?.unmount();
       root = null;
