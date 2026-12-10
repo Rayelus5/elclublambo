@@ -34,6 +34,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     summary: 'Con todo al máximo, cada nivel te deja elegir entre reparación y recursos',
     items: [
       { kind: 'nuevo', text: 'Cuando ya lo tienes todo al máximo, cada nivel te deja elegir entre reparación y recursos: monedas, polvo, componentes y, a veces, una señal' },
+      { kind: 'nuevo', text: 'La Guía lo cuenta en Mejoras, con los números del juego' },
     ],
   },
   {
