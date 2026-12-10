@@ -265,12 +265,17 @@ export function ChapterPage({ c, body, live, back, focus }: { c: ChapterDef; bod
   const { prev, next } = neighbours(c.id);
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const open = body.sections.filter((s) => s.show === 'open');
+  const side = body.sections.filter((s) => s.show === 'side');
   const folded = body.sections.filter((s) => s.show === 'fold');
+  const block = (s: GuideSection) => (
+    <Block key={s.slug} title={s.title} id={`gd-${s.slug}`}>
+      {s.render()}
+    </Block>
+  );
   const pager = (o: ChapterDef | undefined, dir: 'prev' | 'next') =>
     o ? (
       <Link className={`gd-pn gd-pn-${dir}`} to={chapterHref(o)}>
         {dir === 'prev' ? <Icon name="back" /> : null}
-        <GuideArt tone={o.tone} paint={CHAPTER_ART[o.id]!} small />
         <span>
           <small>{dir === 'prev' ? t.prev : t.next}</small>
           <b>{titleOf(o.id)}</b>
@@ -292,39 +297,33 @@ export function ChapterPage({ c, body, live, back, focus }: { c: ChapterDef; bod
         <h2>{titleOf(c.id)}</h2>
         <p>{body.lead}</p>
       </Hero>
-      <div className="gd-read">
-        <Essentials lines={body.essentials} />
-        {open.map((s) => (
-          <Block key={s.slug} title={s.title} icon={s.icon} id={`gd-${s.slug}`}>
-            {s.render()}
-          </Block>
-        ))}
-        {folded.length ? (
-          <section className="gd-details" aria-labelledby="gd-details-t">
-            <h3 className="gd-detailst" id="gd-details-t">
-              {t.details}
-            </h3>
-            {folded.map((s) => (
-              <Fold
-                key={s.slug}
-                id={`gd-${s.slug}`}
-                title={s.title}
-                icon={s.icon}
-                open={isOpen(s, focus, toggled)}
-                onToggle={() => setToggled((m) => ({ ...m, [s.slug]: !isOpen(s, focus, m) }))}
-              >
-                {s.render()}
-              </Fold>
-            ))}
-          </section>
-        ) : null}
-        <PerkinsTip text={body.tip} />
-        {body.codex.length ? (
-          <Block title={t.codex} icon="book">
-            <CodexLinks links={body.codex} />
-          </Block>
-        ) : null}
-        <LiveFoot />
+      <div className={`gd-cols${side.length ? '' : ' gd-solo'}`}>
+        <div className="gd-reading">
+          <Essentials lines={body.essentials} />
+          {open.map(block)}
+          {folded.length ? (
+            <section className="gd-details" aria-labelledby="gd-details-t">
+              <h3 className="gd-detailst" id="gd-details-t">
+                {t.details}
+              </h3>
+              {folded.map((s) => (
+                <Fold
+                  key={s.slug}
+                  id={`gd-${s.slug}`}
+                  title={s.title}
+                  open={isOpen(s, focus, toggled)}
+                  onToggle={() => setToggled((m) => ({ ...m, [s.slug]: !isOpen(s, focus, m) }))}
+                >
+                  {s.render()}
+                </Fold>
+              ))}
+            </section>
+          ) : null}
+          <PerkinsTip text={body.tip} />
+          {body.codex.length ? <CodexLinks links={body.codex} /> : null}
+          <LiveFoot />
+        </div>
+        {side.length ? <div className="gd-colside">{side.map(block)}</div> : null}
       </div>
       <nav className="gd-pns" aria-label={t.pager}>
         {pager(prev, 'prev')}

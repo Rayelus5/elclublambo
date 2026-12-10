@@ -9,8 +9,11 @@ import type { GuideLive } from './live';
 
 export type ChapterId = 'start' | 'run' | 'upgrades' | 'layers' | 'sectors' | 'loot' | 'scanner' | 'relics' | 'station' | 'probes' | 'group' | 'season' | 'social' | 'account';
 
-/** How a section shows: open on the page, or folded under «Detalles» until the player (or its address) opens it. */
-export type SectionShow = 'open' | 'fold';
+/**
+ * How a section shows: open in the reading column, open beside it (an example, a checklist; in the column when there is
+ * no room), or folded under «Detalles» until the player (or its address) opens it.
+ */
+export type SectionShow = 'open' | 'side' | 'fold';
 
 export interface GuideSection {
   /** Its address, for good: links from the rest of the game point at it. */

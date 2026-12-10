@@ -145,11 +145,11 @@ export function Tag({ children }: { children: ReactNode }) {
 }
 
 /** A titled block of a page; `id` makes it a deep-link target. */
-export function Block({ title, icon, children, id, className = '' }: { title: string; icon: IconName; children: ReactNode; id?: string; className?: string }) {
+export function Block({ title, icon, children, id, className = '' }: { title: string; icon?: IconName; children: ReactNode; id?: string; className?: string }) {
   return (
     <section className={`gd-block ${className}`} id={id} aria-labelledby={id ? `${id}-t` : undefined}>
       <h3>
-        <Icon name={icon} />
+        {icon ? <Icon name={icon} /> : null}
         <span id={id ? `${id}-t` : undefined}>{title}</span>
       </h3>
       {children}
@@ -161,12 +161,11 @@ export function Block({ title, icon, children, id, className = '' }: { title: st
  * A folded section of «Detalles»: its heading is the button that opens it (named by the title alone), and what it
  * folds stays on the page, hidden, so its address and the search still find it.
  */
-export function Fold({ id, title, icon, open, onToggle, children }: { id: string; title: string; icon: IconName; open: boolean; onToggle: () => void; children: ReactNode }) {
+export function Fold({ id, title, open, onToggle, children }: { id: string; title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <section className={`gd-block gd-fold${open ? ' is-open' : ''}`} id={id} aria-labelledby={`${id}-t`}>
       <h3>
         <button type="button" id={`${id}-t`} className="gd-foldb" aria-expanded={open} aria-controls={`${id}-p`} onClick={onToggle}>
-          <Icon name={icon} />
           <span>{title}</span>
           <Icon name={open ? 'up' : 'down'} className="ico gd-chev" />
         </button>
@@ -204,7 +203,7 @@ export function LiveFoot() {
 /** PERKINS's tip, with his face. */
 export function PerkinsTip({ text }: { text: string }) {
   return (
-    <figure className="lip gd-pk">
+    <figure className="gd-pk">
       <PerkinsPortrait mood="happy" className="gd-pkface" />
       <blockquote>
         <GuideText text={text} />
@@ -221,36 +220,37 @@ export function PerkinsTip({ text }: { text: string }) {
 export const ReaderNav = createContext<((href: string) => void) | null>(null);
 
 /** A link of the Guide: a route on its page; in the pause's reader, a Guide address opens there and any other is left out. */
-export function GuideLink({ to, className, children }: { to: string; className: string; children: ReactNode }) {
+export function GuideLink({ to, className, title, children }: { to: string; className: string; title?: string; children: ReactNode }) {
   const nav = useContext(ReaderNav);
   if (!nav)
     return (
-      <Link className={className} to={to}>
+      <Link className={className} to={to} title={title}>
         {children}
       </Link>
     );
   if (to !== '/guia' && !to.startsWith('/guia/')) return null;
   return (
-    <button type="button" className={className} onClick={() => nav(to)}>
+    <button type="button" className={className} title={title} onClick={() => nav(to)}>
       {children}
     </button>
   );
 }
 
-/** «Ver en el Códice»: rows that open its pages. */
+/** «En el Códice»: a quiet row of links to its pages (each named by the page; where it is, in its title). */
 export function CodexLinks({ links }: { links: CodexLink[] }) {
   return (
-    <ul className="gd-where">
-      {links.map((l) => (
-        <li key={l.to + l.name}>
-          <GuideLink className="gd-link" to={l.to}>
-            <b>{l.name}</b>
-            <span>{l.where}</span>
-            <Icon name="next" />
-          </GuideLink>
-        </li>
-      ))}
-    </ul>
+    <nav className="gd-codexrow" aria-label={t.codex}>
+      <span aria-hidden="true">{t.codex}</span>
+      <ul>
+        {links.map((l) => (
+          <li key={l.to + l.name}>
+            <GuideLink className="gd-codexl" to={l.to} title={l.where}>
+              {l.name}
+            </GuideLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 

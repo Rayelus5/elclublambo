@@ -5927,7 +5927,7 @@ export const copy = {
     essentials: 'Lo esencial',
     details: 'Detalles',
     liveFoot: 'Los números salen del juego y se actualizan solos',
-    codex: 'Ver en el Códice',
+    codex: 'En el Códice',
     perkins: 'PERKINS, en la estación',
     hello: '¿Primera vez por aquí? Empieza por estas tres. Lo demás, cuando te pique la curiosidad',
     starts: 'Para empezar',

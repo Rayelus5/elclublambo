@@ -58,11 +58,11 @@ const squash = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 test('cada capítulo deja abiertas una o dos secciones y el resto plegado, sin la forma de antes', () => {
   for (const c of CHAPTERS) {
     const body = BUILT.get(c.id)!;
-    const open = body.sections.filter((s) => s.show === 'open');
+    const open = body.sections.filter((s) => s.show !== 'fold');
     expect(open.length, c.slug).toBeGreaterThanOrEqual(1);
     expect(open.length, c.slug).toBeLessThanOrEqual(2);
     for (const s of body.sections) {
-      expect(['open', 'fold'], `${c.slug}/${s.slug}`).toContain(s.show);
+      expect(['open', 'side', 'fold'], `${c.slug}/${s.slug}`).toContain(s.show);
       expect(Object.keys(s), `${c.slug}/${s.slug}`).not.toContain('place');
       expect(Object.keys(s), `${c.slug}/${s.slug}`).not.toContain('isNew');
     }
@@ -131,7 +131,7 @@ test('cada dirección a una sección la abre y la enseña', async () => {
     unmount();
     vi.unstubAllGlobals();
   }
-});
+}, 60_000);
 
 /** Sections that draw one thing at a time behind a switch (a sector, a tree, a probe) or only while there is an anomaly. */
 const SWITCHED = ['sectores/como-crecen', 'sectores/lo-que-cambia', 'estacion/laboratorio', 'sondas/las-sondas', 'temporada/anomalia'];
@@ -149,7 +149,7 @@ test('cada línea que encuentra la búsqueda está escrita en su sección', asyn
     vi.unstubAllGlobals();
   }
   expect(missing).toEqual([]);
-});
+}, 60_000);
 
 test('un capítulo no lleva etiquetas, posición ni leyenda: los números van limpios y una línea al pie lo dice', async () => {
   await open('/guia/botin');

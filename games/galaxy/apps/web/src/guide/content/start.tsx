@@ -96,7 +96,7 @@ export function buildStart(live: GuideLive): ChapterBody {
         slug: 'primera-hora',
         title: t.firstHour.title,
         icon: 'compass',
-        show: 'open',
+        show: 'side',
         find: t.firstHour.steps,
         render: () => (
           <ol className="gd-steps">

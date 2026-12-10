@@ -290,7 +290,7 @@ export function buildLoot(live: GuideLive): ChapterBody {
       { slug: 'incursiones-largas', title: t.long.title, icon: 'alert', show: 'fold', find: [longLead, t.long.note], render: () => <LongRuns live={live} /> },
       { slug: 'paga-de-cada-sector', title: t.pay.title, icon: 'compass', show: 'fold', find: [t.pay.note], render: () => <SectorPay live={live} /> },
       { slug: 'rendimiento-del-dia', title: t.day.title, icon: 'list', show: 'fold', find: [t.day.lead, t.day.note], render: () => <Day live={live} /> },
-      { slug: 'un-ejemplo', title: t.example.title, icon: 'star', show: 'open', find: [], render: () => <Receipt live={live} /> },
+      { slug: 'un-ejemplo', title: t.example.title, icon: 'star', show: 'side', find: [], render: () => <Receipt live={live} /> },
     ],
     tip: t.tip,
     codex: [codexEvent('bounty'), codexEvent('wreck'), ...(forge ? [codexSector(forge)] : [])],

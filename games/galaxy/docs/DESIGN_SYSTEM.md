@@ -1495,8 +1495,26 @@ Una enciclopedia del juego (1.1, C1, C2 y C3; demo D0 aprobada). Estilos en `app
 - `/guia/:capitulo/:seccion`: el capítulo abierto en una sección; vuelve al capítulo;
 - `?q=` busca en los capítulos; un resultado abre su sección y vuelve a los resultados.
 
-**Un capítulo:** migas con «Volver» y anterior y siguiente, una cabecera animada en canvas, «Lo esencial» (tres líneas; la nueva de la versión lleva su etiqueta), las secciones en dos columnas, el consejo de PERKINS, «Ver en el Códice» y anterior y siguiente al final. Las flechas del teclado pasan de capítulo y Esc vuelve a la portada.
-- **Datos en directo:** cada número de la Guía sale del juego (`GET /guide`, el contenido publicado, el hangar, el Escáner) y va en un marco discontinuo con una luz que late. Nunca se escribe un número ajustable en el texto.
+**Un capítulo** (Guía limpia, 10/12/2026; demo «Guía y Códice limpios» aprobada). Va en una columna de lectura de 760 px como máximo, centrada en 1180 px. De arriba abajo:
+1. «Volver»;
+2. la cabecera animada, con el título en Bungee y una frase;
+3. «Lo esencial»: tres líneas, cada una con un cuadrado Solar, sin números ni tarjetas;
+4. una o dos secciones abiertas;
+5. **Detalles**: el resto de secciones plegadas;
+6. PERKINS en una línea;
+7. «En el Códice», una fila de enlaces;
+8. la línea «Los números salen del juego y se actualizan solos»;
+9. anterior y siguiente.
+
+Una sección `side` (un ejemplo, una lista de tareas) va abierta al lado de la columna, en 380 px (300 por debajo de 1600). Las flechas del teclado pasan de capítulo y Esc vuelve a la portada.
+- **Títulos:** Bungee solo en el título de la página y del capítulo. Las secciones, en Fredoka 600 de 21 px (19 px por debajo de 1600), sin icono y en minúsculas normales.
+- **Detalles:** el título de cada sección plegada es el botón que la abre (`aria-expanded`; su nombre es solo el título). Lo plegado sigue en la página, oculto, así que su dirección y la búsqueda lo encuentran.
+  - La dirección de una sección (`/guia/<capítulo>/<sección>`) la abre, venga de donde venga: los consejos, la pausa, las novedades, la búsqueda o la propia Guía.
+  - Abrir o cerrar a mano no cambia la dirección.
+  - Una sección que absorbe a otra guarda la dirección vieja en `aliases`.
+- **Sin marcas de versión:** sin «Capítulo N», sin «Novedad» en secciones ni en lo esencial, y sin la posición ni las flechas arriba.
+- **Datos en directo:** cada número de la Guía sale del juego (`GET /guide`, el contenido publicado, el hangar, el Escáner) y va en negrita, sin marco ni luz. Como mucho dos por frase; si hay más, van a una tabla dentro de Detalles. Nunca se escribe un número ajustable en el texto.
+- **Cuánto dice:** un test cuenta las palabras visibles de cada capítulo (sin lo plegado, el índice ni el pie). Antes de la limpieza eran 4.521 en los catorce. Cada capítulo reescrito dice como mucho un tercio de lo que decía, con cuatro palabras de color como mucho y ninguna repetida.
 - **Leídos:** abrir un capítulo lo marca en este dispositivo («N de 14 capítulos leídos»).
 - **Capítulos 8 a 14** (G2), con los mismos datos en directo: familias, fenómenos, factores, conjuntos, ranuras y niveles de reliquia; las salas, la Refinería y la Antena por niveles, y los dos árboles del Laboratorio nodo a nodo (con «Para siempre» o «De temporada» y su rama); cada sonda con su arma, su rasgo, cómo se gana y «Tuya»; la tabla de cuántas sondas por vida, botín y puntos; los tramos en barras, los eventos y multiplicadores de ahora y las medidas de los torneos; el mercado y los clanes; la experiencia, los niveles en barras con el tuyo marcado y lo que abre cada nivel, en orden.
 - **Desde el resto del juego:** las noticias y los avisos enlazan a cualquier capítulo (`/guia/<capítulo>`); los consejos de PERKINS de una pantalla acaban en «Más en la Guía», que lleva a su sección y da el consejo por visto; Ajustes › Ayuda tiene «Abrir la Guía», el inicio del Códice «Las reglas, en la Guía», y en «¿Saltar el tutorial?» la palabra «Guía» es un enlace.
