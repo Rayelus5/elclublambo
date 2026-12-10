@@ -4,6 +4,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { copy } from '../src/copy/es';
+import { plainText } from '../src/guide/text';
 import { GuideScreen } from '../src/guide/GuideScreen';
 import { dayOf } from '../src/guide/content/season';
 import { hrs, mins, num, pct, secs, times } from '../src/guide/live';
@@ -117,6 +118,34 @@ test('en sectores, la vida de cada sector y los Núcleos por nivel de cuenta sal
   expect(within(cores).getByText('Anillos de Escarcha').closest('li')).toHaveTextContent(sp(`Núcleo: +${pct(global)} de vida como mucho`));
   // A season sector out of season is not in the ladder.
   expect(screen.queryByText('Fisura de la Señal')).toBeNull();
+});
+
+// The owner, 2026-12-10 (SIM 1.28.0): what each level gives once everything is at its top, from the live content.
+test('Mejoras: con todo al máximo, la Reparación y los recursos salen del contenido', async () => {
+  const content = structuredClone(DEFAULT_CONTENT);
+  content.capRewards = { heal: 0.4, cards: 2, coins: { min: 7, max: 12, weight: 1 }, dust: { min: 10, max: 15, weight: 1 }, components: { min: 1, max: 5, weight: 0 }, signal: { chance: 0.08, max: 2 } };
+  open('/guia/mejoras/al-maximo', { content });
+  const head = await screen.findByRole('heading', { level: 3, name: new RegExp(`^${t.ch.upgrades.cap.title}`) });
+  const sec = head.closest('section')!;
+  expect(sec).toHaveTextContent(sp(plainText(t.ch.upgrades.cap.lead(2))));
+  expect(sec).toHaveTextContent(sp(pct(0.4)));
+  expect(sec).toHaveTextContent('7–12');
+  expect(sec).toHaveTextContent('10–15');
+  // A resource that never comes (weight 0) is not there.
+  expect(sec).not.toHaveTextContent('Componentes');
+  expect(sec).toHaveTextContent(sp(pct(0.08)));
+  expect(sec).toHaveTextContent(t.ch.upgrades.cap.signalMax(2));
+});
+
+test('Mejoras: sin tarjetas de recursos, al máximo solo queda la Reparación', async () => {
+  const content = structuredClone(DEFAULT_CONTENT);
+  content.capRewards.cards = 0;
+  open('/guia/mejoras/al-maximo', { content });
+  const head = await screen.findByRole('heading', { level: 3, name: new RegExp(`^${t.ch.upgrades.cap.title}`) });
+  const sec = head.closest('section')!;
+  expect(sec).toHaveTextContent(sp(pct(content.capRewards.heal)));
+  expect(sec).not.toHaveTextContent('Monedas');
+  expect(sec).not.toHaveTextContent(t.ch.upgrades.cap.note);
 });
 
 test('un capítulo dice adónde vuelve: al inicio, al capítulo desde una sección y a los resultados desde la búsqueda', async () => {

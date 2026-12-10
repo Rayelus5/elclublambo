@@ -104,6 +104,8 @@ const DEEP: [name: string, path: string][] = [
   ['botin-largas', '/guia/botin/incursiones-largas'],
   ['estacion-laboratorio', '/guia/estacion/laboratorio'],
   ['sondas-niveles', '/guia/sondas/niveles'],
+  // SIM 1.28.0: what each level gives once everything is at its top.
+  ['mejoras-al-maximo', '/guia/mejoras/al-maximo'],
 ];
 
 for (const [w, h] of [

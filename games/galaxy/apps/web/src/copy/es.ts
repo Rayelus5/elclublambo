@@ -6046,6 +6046,18 @@ export const copy = {
         evolutions: { title: 'Evoluciones', lead: 'Sube un arma a su nivel máximo y lleva su pasiva, a cualquier nivel. En la siguiente subida te ofrecerá su evolución', level: (n: number) => `Nivel ${fmt(n)}`, any: 'Cualquier nivel', relic: 'Con una reliquia' },
         elements: { title: 'Elementos', lead: 'Algunas armas y reliquias llevan un [[elemento|uv]]. Cada golpe suyo añade su efecto' },
         caps: { title: 'Cómo se suman los bonos', lead: 'Tu sonda, tus pasivas, tus reliquias y el [[Laboratorio|solar]] suman sus bonos. Cada uno tiene un tope que nada supera', cap: 'Como mucho' },
+        // SIM 1.28.0 (the owner, 2026-12-10): the cards once everything is at its top. Short: the tiles say the numbers.
+        cap: {
+          title: 'Todo al máximo',
+          lead: (cards: number) =>
+            cards > 0
+              ? `Con tus armas y pasivas al máximo, cada nivel te ofrece la [[Reparación|nova]] y {v:${fmt(cards)}} recursos`
+              : 'Con tus armas y pasivas al máximo, cada nivel te ofrece la [[Reparación|nova]]',
+          heal: 'De tu vida',
+          signal: 'Señal',
+          signalMax: (n: number) => `Como mucho ${fmt(n)} por incursión`,
+          note: 'No se reducen en las incursiones largas, y en grupo la señal es para todos',
+        },
         tip: 'No cojas todo lo que te ofrezcan. Busca una pareja de arma y pasiva y llévala al máximo',
       },
       layers: {
@@ -6866,6 +6878,8 @@ export const copy = {
         `PERKINS: Esta zona ya está muy rascada. Los enemigos sueltan un [[${share(1 - keep)}${NB}% menos de monedas|solar]]. Si lo que buscas son monedas, piensa en [[extraer|terminal]]`,
       // Said when the first cards open and heard once they close (the channel waits while you choose).
       levelup: 'PERKINS: Cada vez que subes de nivel eliges una [[mejora|solar]]. Te acompaña hasta el final de la incursión',
+      // SIM 1.28.0: the first cards at the level cap with resources (heard once they close).
+      capRewards: 'PERKINS: Lo tienes todo al [[máximo|solar]]. Desde ahora, cada nivel también da [[recursos|solar]]',
       layer: (n: number) => `PERKINS: [[Capa ${n}|uv]]. Aquí la [[Estática|nova]] muerde más fuerte, y el [[botín|solar]] también`,
       // The first run in each new sector, and the first time each new Core shows up (GDD §15: one line, skippable).
       sectors: {

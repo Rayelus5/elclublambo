@@ -1,9 +1,10 @@
 import type { RunStart } from '@galaxy/shared';
-import { DEFAULT_CONTENT, offerFor, type Sim } from '@galaxy/sim';
+import { DEFAULT_CONTENT, type Offer, offerFor, type Sim } from '@galaxy/sim';
 import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ArenaScreen, type RunEnd } from '../src/arena/ArenaScreen';
 import { OUT_MS, RADIO_MS, radioLine } from '../src/arena/notices';
+import { CARD_GUARD_MS } from '../src/ui/keys';
 import { arenaZoom, markRadioSeen, radioSeen, setArenaZoom } from '../src/arena/settings';
 import { createStage } from '../src/arena/stage/stage';
 import { copy } from '../src/copy/es';
@@ -307,6 +308,37 @@ test('con la elección de mejora o la pausa abiertas el canal de PERKINS se ocul
   // Its time runs out where it stopped, and the line about the cards comes after.
   tick(RADIO_MS - 1000 + OUT_MS);
   expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.levelup));
+});
+
+// The owner, 2026-12-10 (SIM 1.28.0): the first cards at the level cap, PERKINS says what they bring, once.
+test('la primera vez que salen recursos al subir de nivel, PERKINS lo dice una vez', async () => {
+  markRadioSeen('start');
+  markRadioSeen('levelup');
+  markRadioSeen('satellite');
+  await mount();
+  clock.frames(2);
+  tick(1000);
+  const p = sim.probes[0]!;
+  const choose = (offer: Offer[]) => {
+    p.pendingLevels = 1;
+    p.offer = offer;
+    sim.status = 'choosing';
+    // The HUD shows the cards on its next beat; then the cards' guard against a key held from before.
+    tick(150);
+    expect(screen.getAllByRole('radio')).toHaveLength(offer.length);
+    tick(CARD_GUARD_MS + 50);
+    fireEvent.keyDown(window, { key: '1', code: 'Digit1' });
+    clock.frames(2);
+    tick(OUT_MS);
+    expect(sim.status).toBe('running');
+  };
+  // Ordinary cards: nothing about resources.
+  choose(offerFor(sim, p));
+  expect(radioSeen('capRewards')).toBe(false);
+  choose([{ kind: 'heal', id: 'heal', level: 0 }, { kind: 'loot', id: 'coins', level: 0, amount: 7 }, { kind: 'loot', id: 'dust', level: 0, amount: 11 }]);
+  expect(radioSeen('capRewards')).toBe(true);
+  tick(200);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.capRewards));
 });
 
 test('el HUD muestra la vida y el nivel, y anuncia las subidas sin inundar la región viva', async () => {
