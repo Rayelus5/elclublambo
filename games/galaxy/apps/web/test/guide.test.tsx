@@ -72,21 +72,59 @@ const where = () => locationOf(screen.getByTestId('location'));
 /** Testing Library folds the non-breaking spaces of «50 %» into plain ones. */
 const sp = (s: string) => s.replace(/\u00a0/g, ' ');
 
-test('la portada enseña a PERKINS, los catorce capítulos y lo nuevo de la 1.2', async () => {
+test('la portada agrupa los catorce capítulos en Jugar, Progresar y Con otros, sin números, con lo nuevo', async () => {
   open('/guia');
   expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument();
-  expect(await screen.findByText(t.hello)).toBeInTheDocument();
-  // All fourteen chapters open: no «Pronto» left.
-  const all = screen.getByRole('region', { name: t.all });
-  expect(within(all).getAllByRole('link')).toHaveLength(14);
-  expect(within(all).queryAllByRole('button')).toHaveLength(0);
-  expect(within(all).getByRole('link', { name: /Botín y pago/ })).toHaveAttribute('href', '/guia/botin');
-  expect(within(all).getByRole('link', { name: /Tu cuenta/ })).toHaveAttribute('href', '/guia/tu-cuenta');
-  // «Lo nuevo»: straight to the sections, the Guide in the pause too.
-  expect(screen.getByRole('link', { name: new RegExp(t.whatsNew.long.title) })).toHaveAttribute('href', '/guia/botin/incursiones-largas');
-  expect(screen.getByRole('link', { name: new RegExp(t.whatsNew.level.title) })).toHaveAttribute('href', '/guia/sectores/nivel-de-cuenta');
-  expect(screen.getByRole('link', { name: new RegExp(t.whatsNew.pause.title) })).toHaveAttribute('href', '/guia/incursion/la-pausa');
+  // A new player starts with PERKINS and three chapters.
+  const start = await screen.findByRole('region', { name: t.starts });
+  expect(within(start).getByText(t.hello)).toBeInTheDocument();
+  expect(within(start).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/guia/incursion', '/guia/capas-y-nucleos', '/guia/botin']);
+  // The fourteen chapters, in three groups, each a link with its hook.
+  const group = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('link').map((a) => a.getAttribute('href'));
+  expect(group(t.groups.play)).toEqual(['/guia/primeros-pasos', '/guia/incursion', '/guia/mejoras', '/guia/capas-y-nucleos', '/guia/sectores']);
+  expect(group(t.groups.grow)).toEqual(['/guia/botin', '/guia/escaner', '/guia/reliquias', '/guia/estacion', '/guia/sondas', '/guia/tu-cuenta']);
+  expect(group(t.groups.together)).toEqual(['/guia/en-grupo', '/guia/temporada', '/guia/social']);
+  expect(screen.getByRole('link', { name: new RegExp(t.chapters['loot']!.hook) })).toHaveAttribute('href', '/guia/botin');
+  // Nothing read yet: every chapter says so, and no «Capítulo N» anywhere.
+  expect(screen.getAllByText(t.unread).length).toBeGreaterThanOrEqual(14);
+  expect(screen.queryByText(/Capítulo \d/)).toBeNull();
+  // «Lo nuevo»: straight to the sections.
+  const news = screen.getByRole('navigation', { name: t.news });
+  expect(within(news).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+    [t.whatsNew.long, '/guia/botin/incursiones-largas'],
+    [t.whatsNew.level, '/guia/sectores/nivel-de-cuenta'],
+    [t.whatsNew.max, '/guia/mejoras/al-maximo'],
+  ]);
+  // The total read, as plain text.
   expect(screen.getByText(t.count(0, 14))).toBeInTheDocument();
+  expect(document.querySelector('.gd-bar .gd-ring')).toBeNull();
+});
+
+test('con los tres primeros leídos, «Empieza por aquí» se va y los leídos pierden su punto', async () => {
+  localStorage.setItem('galaxy.guide.read', JSON.stringify(['run', 'layers', 'loot']));
+  open('/guia');
+  expect(await screen.findByRole('region', { name: t.groups.play })).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: t.starts })).toBeNull();
+  expect(within(screen.getByRole('link', { name: new RegExp(t.chapters['loot']!.title) })).queryByText(t.unread)).toBeNull();
+  expect(within(screen.getByRole('link', { name: new RegExp(t.chapters['scanner']!.title) })).getByText(t.unread)).toBeInTheDocument();
+});
+
+test('el índice de un capítulo va en grupos, sin números, y marca lo que no has leído', async () => {
+  localStorage.setItem('galaxy.guide.read', JSON.stringify(['start']));
+  open('/guia/botin');
+  expect(await screen.findByRole('heading', { level: 2, name: t.chapters['loot']!.title })).toBeInTheDocument();
+  const nav = screen.getByRole('navigation', { name: t.nav });
+  for (const g of [t.groups.play, t.groups.grow, t.groups.together]) expect(within(nav).getByRole('group', { name: g })).toBeInTheDocument();
+  const links = within(nav).getAllByRole('link');
+  expect(links).toHaveLength(14);
+  for (const a of links) expect(a.textContent).not.toMatch(/\d/);
+  expect(within(nav).getByRole('link', { current: 'page' })).toHaveAttribute('href', '/guia/botin');
+  expect(within(nav).getByRole('link', { name: new RegExp(t.chapters['start']!.title) })).not.toHaveTextContent(t.unread);
+  expect(within(nav).getByRole('link', { name: new RegExp(t.chapters['scanner']!.title) })).toHaveTextContent(t.unread);
+  // Previous and next follow the groups: Sondas, then Tu cuenta, then En grupo.
+  fireEvent.click(within(nav).getByRole('link', { name: new RegExp(t.chapters['account']!.title) }));
+  const pager = await screen.findByRole('navigation', { name: t.pager });
+  expect(within(pager).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/guia/sondas', '/guia/en-grupo']);
 });
 
 test('los números salen del juego en directo: si cambian los datos o el contenido, cambia la Guía', async () => {
@@ -175,6 +213,9 @@ test('la búsqueda encuentra en los capítulos y abre el capítulo en su secció
   expect(await screen.findByRole('heading', { level: 2, name: t.results })).toBeInTheDocument();
   const hits = screen.getAllByRole('link', { name: /baliza/i }).filter((a) => a.classList.contains('gd-row'));
   expect(hits.length).toBeGreaterThan(0);
+  // Each result names its chapter by its title alone.
+  expect(screen.queryByText(/Capítulo \d/)).toBeNull();
+  expect(hits.some((a) => a.textContent?.includes(t.chapters['layers']!.title))).toBe(true);
   await userEvent.click(hits[0]!);
   expect(where().pathname).toMatch(/^\/guia\/[a-z-]+\/[a-z-]+$/);
   expect(where().state).toEqual({ from: 'search', q: 'baliza' });
@@ -189,7 +230,8 @@ test('abrir un capítulo lo marca como leído', async () => {
   vi.unstubAllGlobals();
   open('/guia');
   expect(await screen.findByText(t.count(1, 14))).toBeInTheDocument();
-  expect(within(screen.getByRole('link', { name: /Escáner/ })).getByRole('img', { name: t.read })).toBeInTheDocument();
+  const scanner = within(screen.getByRole('region', { name: t.groups.grow })).getByRole('link', { name: new RegExp(t.chapters['scanner']!.title) });
+  expect(scanner).not.toHaveTextContent(t.unread);
 });
 
 test('las flechas pasan de capítulo y Esc vuelve al inicio de la Guía', async () => {

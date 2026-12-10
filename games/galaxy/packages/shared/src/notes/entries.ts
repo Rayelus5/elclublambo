@@ -26,38 +26,20 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'nuevo', text: 'La Crónica del Códice estrena capítulo, El Gran Frío' },
     ],
   },
-  {
-    id: 'v1-5-guia-ancha',
-    version: '1.5',
-    date: '2026-12-10',
-    title: 'La Guía, a todo lo ancho',
-    summary: 'Los capítulos ocupan toda la pantalla y la Guía de la pausa se lee como la otra',
-    items: [
-      { kind: 'mejora', text: 'Los capítulos de la Guía ocupan todo el ancho. El ejemplo y PERKINS van al lado' },
-      { kind: 'mejora', text: 'Botín y pago, Sectores y dificultad y Capas y Núcleos, con textos mucho más cortos' },
-      { kind: 'mejora', text: 'La Guía de la pausa enseña primero lo que tienes delante y guarda el resto en Detalles' },
-    ],
-  },
-  {
-    id: 'v1-4-guia-clara',
-    version: '1.4',
-    date: '2026-12-10',
-    title: 'Una Guía más clara',
-    summary: 'Cada capítulo de la Guía va a lo esencial y el resto se abre en Detalles',
-    items: [
-      { kind: 'mejora', text: 'Cada capítulo de la Guía enseña lo esencial y una o dos secciones. El resto está en Detalles, a un clic' },
-      { kind: 'mejora', text: 'Los números de la Guía van limpios, sin marcos. Siguen saliendo del juego' },
-    ],
-  },
+  // The owner, 2026-12-10: one note per day. 1.4 and 1.5 (the Guide, the same day) joined this 1.3, and the next one is
+  // the 1.6 (`RETIRED_NOTE_VERSIONS`).
   {
     id: 'v1-3-al-maximo',
     version: '1.3',
     date: '2026-12-10',
-    title: 'Al máximo, recursos',
-    summary: 'Con todo al máximo, cada nivel te deja elegir entre reparación y recursos',
+    title: 'Recursos al máximo y una Guía más clara',
+    summary: 'Con todo al máximo, cada nivel te deja elegir recursos, y la Guía va a lo esencial',
     items: [
-      { kind: 'nuevo', text: 'Cuando ya lo tienes todo al máximo, cada nivel te deja elegir entre reparación y recursos: monedas, polvo, componentes y, a veces, una señal' },
-      { kind: 'nuevo', text: 'La Guía lo cuenta en Mejoras, con los números del juego' },
+      { kind: 'nuevo', text: 'Cuando ya lo tienes todo al máximo, cada nivel te deja elegir entre reparación y recursos: monedas, polvo, componentes y, a veces, una señal. La Guía lo cuenta en Mejoras' },
+      { kind: 'mejora', text: 'Cada capítulo de la Guía enseña lo esencial y una o dos secciones. El resto está en Detalles, a un clic' },
+      { kind: 'mejora', text: 'Los capítulos ocupan todo el ancho, con textos más cortos y los números limpios, sin marcos' },
+      { kind: 'mejora', text: 'La portada agrupa los capítulos en Jugar, Progresar y Con otros, y marca en amarillo los que no has leído' },
+      { kind: 'mejora', text: 'La Guía de la pausa enseña primero lo que tienes delante' },
     ],
   },
   {

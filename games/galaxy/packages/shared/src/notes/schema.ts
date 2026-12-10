@@ -88,7 +88,7 @@ export function nextNoteVersion(versions: readonly string[], date: string): stri
   if (!(year >= FIRST_YEAR_VERSION)) {
     const beta = versions.filter((v) => Number(v.split('.')[0]) < FIRST_YEAR_VERSION % 100);
     if (beta.length === 0) return '1.0';
-    const top = beta.reduce((a, b) => (compareVersions(b, a) > 0 ? b : a));
+    const top = [...beta, ...RETIRED_NOTE_VERSIONS].reduce((a, b) => (compareVersions(b, a) > 0 ? b : a));
     const [major = 1, minor = 0] = top.split('.').map(Number);
     return `${major}.${minor + 1}`;
   }
@@ -97,6 +97,12 @@ export function nextNoteVersion(versions: readonly string[], date: string): stri
   const next = (used.length > 0 ? Math.max(...used) : 0) + 1;
   return `${yy}.${String(next).padStart(2, '0')}`;
 }
+
+/**
+ * Numbers that were out and then joined an older note (the owner, 2026-12-10: one note per day, so 1.4 and 1.5 became
+ * part of the 1.3). Players who had opened them keep that number as the last note read, so the next one goes past them.
+ */
+export const RETIRED_NOTE_VERSIONS: readonly string[] = ['1.4', '1.5'];
 
 /**
  * The beta's notes, 1.0 to 1.68, became a single 1.0 on 2026-12-05 (the owner). The players' old marker of the last

@@ -35,38 +35,25 @@
     .gd-total { font-size: 14px; }
   }
 
-  /* The ring of chapters read. */
-  .gd-ring { position: relative; flex: none; display: grid; place-items: center; inline-size: 38px; block-size: 38px; color: var(--tone); }
-  .gd-ring svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
-  .gd-ring-bg { fill: rgb(0 0 0 / .25); stroke: rgb(255 255 255 / .09); stroke-width: 4; }
-  .gd-ring-fg { fill: none; stroke: var(--tone); stroke-width: 4; stroke-linecap: round; }
-  .gd-ring .ico { position: relative; font-size: 17px; }
-  .gd-ring-l { inline-size: 46px; block-size: 46px; }
-  .gd-ring-l .ico { font-size: 19px; }
-  .gd-ring-plain { border-radius: 50%; background: rgb(0 0 0 / .25); box-shadow: inset 0 0 0 4px rgb(255 255 255 / .09); color: var(--color-ice); }
-
   /* The body: the home and the results are one panel; a chapter adds the chapters' rail. */
   .gd-body { flex: 1; min-block-size: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .gd-body[data-view='chapter'] { grid-template-columns: var(--gd-nav) minmax(0, 1fr); }
   .gd-nav { --r: 22px; --lip-h: 5px; min-block-size: 0; display: flex; flex-direction: column; overflow: hidden; }
-  .gd-navscroll { flex: 1; min-block-size: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 2px; scrollbar-width: none; }
-  .gd-navrow { position: relative; display: flex; align-items: center; gap: 11px; min-block-size: 46px; padding: 4px 10px 4px 6px; border-radius: 14px; color: var(--color-ink); transition: background .15s ease; }
-  .gd-navrow b { flex: 1; min-inline-size: 0; font-weight: 600; font-size: 15.5px; line-height: 1.15; }
-  .gd-navrow small { flex: none; color: var(--color-ink-mute); font-size: 12px; font-weight: 700; }
-  .gd-navrow:hover { background: rgb(255 255 255 / .05); }
-  .gd-navrow[aria-current='page'] { background: var(--color-panel-2); box-shadow: inset 0 0 0 2px var(--color-ice); }
-  .gd-navico, .gd-navn { flex: none; inline-size: 34px; block-size: 34px; display: grid; place-items: center; border-radius: 50%; background: rgb(0 0 0 / .25); color: var(--color-solar); font: 400 14px var(--font-display); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--tone, #fff) 35%, transparent); }
-  .gd-navico { font-size: 17px; box-shadow: none; }
-  .gd-navn { color: var(--color-ink-soft); }
-  .gd-navn.gd-done { color: var(--color-terminal); background: rgb(69 227 166 / .12); box-shadow: inset 0 0 0 2px rgb(69 227 166 / .4); }
-  .gd-navn.gd-done .ico { font-size: 18px; stroke-width: 2.6; }
-  .gd-navrow[aria-current='page'] .gd-navn { background: var(--tone); color: #12102c; box-shadow: none; }
-  .gd-navrow[aria-current='page'] .gd-navn .ico { color: #12102c; }
-  .gd-dot { flex: none; inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--color-nova); box-shadow: 0 0 0 2px var(--color-panel), 0 0 10px var(--color-nova); }
+  .gd-navscroll { position: relative; flex: 1; min-block-size: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 2px; scrollbar-width: none; }
+  .gd-navgroup { display: flex; flex-direction: column; gap: 2px; }
+  .gd-navgroup + .gd-navgroup { margin-block-start: 12px; }
+  .gd-navgt { padding: 6px 12px 4px; color: var(--color-ink-mute); font-size: 13px; font-weight: 600; }
+  .gd-navrow { position: relative; display: flex; align-items: center; gap: 10px; min-block-size: 40px; padding: 4px 12px; border-radius: 12px; color: var(--color-ink-soft); transition: background .15s ease; }
+  .gd-navrow b { flex: 1; min-inline-size: 0; font-weight: 500; font-size: 15.5px; line-height: 1.2; }
+  .gd-navrow:hover { background: rgb(255 255 255 / .05); color: var(--color-ink); }
+  .gd-navrow[aria-current='page'] { background: var(--color-panel-2); color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-ice); }
+  .gd-navrow[aria-current='page'] b { font-weight: 700; }
+  /* Unread: a small Solar square after the name (approved demo). */
+  .gd-dot { flex: none; inline-size: 8px; block-size: 8px; border-radius: 2px; background: var(--color-solar); }
   .gd-main { --r: 22px; --lip-h: 5px; min-block-size: 0; min-inline-size: 0; display: grid; overflow: hidden; }
   .gd-scroll { min-block-size: 0; overflow-x: hidden; overflow-y: auto; padding: 20px 22px 28px; display: flex; flex-direction: column; gap: 18px; outline: 0; scrollbar-width: thin; scrollbar-color: #3b4182 transparent; }
   .gd-scroll > * { flex: none; }
-  :is(.gd-navrow, .gd-card, .gd-startcard, .gd-newcard, .gd-row, .gd-link, .gd-chip, .gd-pn, .gd-seg button, .gd-codexl):focus-visible { outline: 3px solid var(--color-ice); outline-offset: 2px; }
+  :is(.gd-navrow, .gd-card, .gd-startcard, .gd-row, .gd-link, .gd-chip, .gd-pn, .gd-seg button, .gd-codexl):focus-visible { outline: 3px solid var(--color-ice); outline-offset: 2px; }
 
   /* Below 1600 px: the rail is a strip of tabs on top of the page. */
   @media (max-width: 1599px) {
@@ -74,13 +61,12 @@
     .gd-nav { --r: 999px; --lip-h: 4px; }
     .gd-navscroll { flex-direction: row; gap: 4px; padding: 4px; overflow-x: auto; overflow-y: hidden;
       mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
-    .gd-navrow { flex: none; min-block-size: 36px; padding: 0 14px 0 6px; gap: 8px; border-radius: 999px; color: var(--color-ink-mute); white-space: nowrap; }
+    .gd-navgroup { flex-direction: row; gap: 4px; }
+    .gd-navgroup + .gd-navgroup { margin-block-start: 0; margin-inline-start: 4px; padding-inline-start: 8px; border-inline-start: 2px solid rgb(255 255 255 / .08); }
+    .gd-navgt { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
+    .gd-navrow { flex: none; min-block-size: 36px; padding: 0 14px; gap: 8px; border-radius: 999px; color: var(--color-ink-mute); white-space: nowrap; }
     .gd-navrow b { flex: none; font-size: 14px; }
     .gd-navrow[aria-current='page'] { color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-ice), 0 3px 0 var(--color-panel-lip); }
-    .gd-navico, .gd-navn { inline-size: 24px; block-size: 24px; font-size: 12px; }
-    .gd-navico { font-size: 14px; }
-    .gd-navn.gd-done .ico { font-size: 15px; }
-    .gd-dot { inline-size: 8px; block-size: 8px; box-shadow: none; }
     .gd-scroll { padding: 14px 16px 22px; gap: 14px; }
   }
 
@@ -101,66 +87,46 @@
   .gd-v.gd-vbad { color: var(--color-nova); }
   .gd-livefoot { margin: 0; color: var(--color-ink-mute); font-size: 14px; }
 
-  /* The home: PERKINS's hello and the three starters, every chapter as a card, the version's news. */
-  .gd-start { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 14px; align-items: stretch; }
-  .gd-hello { margin: 0; display: flex; align-items: center; gap: 14px; padding: 14px 18px 14px 14px; border-radius: 20px; background: linear-gradient(165deg, #262c74, #171b4a 70%); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .08), inset 0 2px 0 rgb(255 255 255 / .12), 0 5px 0 var(--color-panel-lip); }
-  .gd-hello figcaption { display: grid; gap: 4px; min-inline-size: 0; }
-  .gd-hello small { color: var(--color-terminal); font-size: 13px; font-weight: 800; letter-spacing: .05em; }
-  .gd-hello figcaption > span { font-size: 16px; line-height: 1.45; font-weight: 500; }
-  .gd-starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .gd-startcard { position: relative; display: flex; align-items: center; gap: 14px; padding: 10px 14px 10px 10px; border-radius: 18px; background: var(--color-panel-2); box-shadow: inset 0 2px 0 rgb(255 255 255 / .07), 0 4px 0 var(--color-panel-lip); transition: transform .18s var(--ease-bounce), box-shadow .18s ease; min-inline-size: 0; }
-  .gd-startcard:hover { transform: translateY(-3px); box-shadow: inset 0 2px 0 rgb(255 255 255 / .07), 0 4px 0 var(--color-panel-lip), 0 0 0 2px rgb(255 201 74 / .5); }
-  .gd-starttxt { display: grid; gap: 2px; min-inline-size: 0; justify-items: start; }
-  .gd-stepn { display: grid; place-items: center; inline-size: 26px; block-size: 26px; margin-block-end: 2px; border-radius: 50%; background: linear-gradient(180deg, var(--color-solar), var(--color-solar-2)); color: var(--color-on-solar); font: 400 14px var(--font-display); box-shadow: 0 2px 0 var(--color-solar-lip); }
-  .gd-starttxt b { font-weight: 700; font-size: 16.5px; line-height: 1.2; }
-  .gd-starttxt small { color: var(--color-ink-soft); font-size: 14px; line-height: 1.35; }
-  .gd-starttxt i { display: inline-flex; align-items: center; gap: 5px; margin-block-start: 2px; font-style: normal; color: var(--color-ink-mute); font-size: 12.5px; font-weight: 700; }
-  .gd-starttxt i .ico { color: var(--color-terminal); stroke-width: 2.8; }
+  /* The home (Guía limpia, G4; approved demo): «Empieza por aquí» until the three starters are read, then the chapters in
+     three groups as rows (the small picture, the name with its unread mark, the hook) and «Lo nuevo» as a strip. */
+  .gd-start { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 20px; align-items: center; padding-block-end: 24px; border-block-end: 2px solid rgb(255 255 255 / .06); }
+  .gd-hello { display: flex; align-items: center; gap: 16px; min-inline-size: 0; }
+  .gd-hello .gd-pkface { inline-size: 64px; block-size: 64px; }
+  .gd-hello h2 { margin: 0 0 4px; font: 600 22px/1.2 var(--font-sans); color: var(--color-ink); }
+  .gd-hello p { margin: 0; color: var(--color-ink-soft); font-size: 15.5px; line-height: 1.45; }
+  .gd-starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .gd-startcard { display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 10px; border-radius: 18px; background: var(--color-panel-2); box-shadow: inset 0 2px 0 rgb(255 255 255 / .07), 0 4px 0 var(--color-panel-lip); transition: transform .18s var(--ease-bounce), box-shadow .18s ease; min-inline-size: 0; }
+  .gd-startcard:hover { transform: translateY(-3px); box-shadow: inset 0 2px 0 rgb(255 255 255 / .07), 0 4px 0 var(--color-panel-lip), 0 0 0 2px color-mix(in oklab, var(--tone) 55%, transparent); }
+  .gd-startcard b { min-inline-size: 0; font-weight: 700; font-size: 17px; line-height: 1.25; text-wrap: balance; }
+  .gd-body[data-view='home'] .gd-scroll { gap: 30px; padding: 26px 32px 32px; }
+  .gd-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 40px; align-items: start; }
+  .gd-group { display: flex; flex-direction: column; gap: 14px; min-inline-size: 0; }
+  .gd-group h2 { margin: 0; font: 600 22px/1.2 var(--font-sans); color: var(--color-ink); }
+  .gd-grid { display: flex; flex-direction: column; gap: 6px; }
+  .gd-card { display: flex; align-items: center; gap: 16px; padding: 6px 12px 6px 6px; border-radius: 16px; color: var(--color-ink); min-inline-size: 0; transition: background .15s ease; }
+  .gd-card:hover { background: rgb(255 255 255 / .05); }
+  .gd-cardtxt { display: grid; gap: 3px; min-inline-size: 0; }
+  .gd-cardname { display: flex; align-items: center; gap: 9px; min-inline-size: 0; }
+  .gd-cardname b { font-weight: 700; font-size: 17px; line-height: 1.2; }
+  .gd-cardtxt small { color: var(--color-ink-soft); font-size: 14.5px; line-height: 1.35; text-wrap: pretty; }
+  .gd-news { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-block-start: 22px; border-block-start: 2px solid rgb(255 255 255 / .06); }
+  .gd-news > b { margin-inline-end: 6px; font-weight: 700; font-size: 16px; }
   @media (max-width: 1599px) {
-    .gd-start { grid-template-columns: minmax(0, 1fr); }
-    .gd-hello { padding: 10px 14px 10px 10px; }
-    .gd-starttxt b { font-size: 15px; }
-    .gd-starttxt small { font-size: 13px; }
+    .gd-body[data-view='home'] .gd-scroll { gap: 24px; padding: 18px 20px 24px; }
+    .gd-start { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .gd-groups { gap: 20px 24px; }
+    .gd-card { gap: 12px; }
+    .gd-cardname b { font-size: 15.5px; }
+    .gd-cardtxt small { font-size: 13.5px; }
   }
-  .gd-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
-  .gd-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 8px 12px; border: 0; border-radius: 16px; background: var(--color-panel-2); box-shadow: inset 0 2px 0 rgb(255 255 255 / .07), 0 4px 0 var(--color-panel-lip); color: var(--color-ink); font: inherit; text-align: start; cursor: pointer; transition: transform .18s var(--ease-bounce), box-shadow .18s ease; min-inline-size: 0; }
-  .gd-card:hover { transform: translateY(-3px); box-shadow: inset 0 2px 0 rgb(255 255 255 / .07), 0 4px 0 var(--color-panel-lip), 0 0 0 2px color-mix(in oklab, var(--tone) 55%, transparent), 0 10px 24px rgb(0 0 0 / .35); }
-  .gd-cardtxt { display: grid; gap: 2px; min-inline-size: 0; padding: 0 4px; }
-  .gd-cardtxt i { font-style: normal; color: var(--tone); font-size: 11.5px; font-weight: 800; letter-spacing: .04em; }
-  .gd-cardtxt b { font-weight: 700; font-size: 15.5px; line-height: 1.2; text-wrap: balance; }
-  .gd-cardtxt small { color: var(--color-ink-mute); font-size: 13px; line-height: 1.3; text-wrap: pretty; }
-  .gd-read { position: absolute; inset-inline-end: 13px; inset-block-start: 13px; display: grid; place-items: center; inline-size: 26px; block-size: 26px; border-radius: 50%; background: var(--color-terminal); color: var(--color-on-terminal); box-shadow: 0 2px 0 var(--color-terminal-lip); }
-  .gd-read .ico { font-size: 18px; stroke-width: 3; }
-  .gd-new { position: absolute; inset-inline-start: 14px; inset-block-start: 14px; padding: 2px 9px; border-radius: 99px; background: var(--color-nova); color: #fff; font-size: 11.5px; font-weight: 700; box-shadow: 0 2px 0 var(--color-nova-2), 0 0 12px rgb(255 107 122 / .5); }
-  @media (max-width: 1599px) {
-    .gd-grid { gap: 9px; }
-    .gd-cardtxt b { font-size: 13.5px; }
-    .gd-cardtxt small { font-size: 12px; }
-    .gd-read { inline-size: 22px; block-size: 22px; inset-inline-end: 10px; inset-block-start: 10px; }
-    .gd-new { inset-inline-start: 10px; inset-block-start: 10px; font-size: 10.5px; padding: 1px 7px; }
-  }
-  .gd-news { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .gd-newcard { display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 10px; border: 0; border-radius: 16px; background: linear-gradient(180deg, rgb(255 107 122 / .08), rgb(0 0 0 / .16)); box-shadow: inset 0 0 0 2px rgb(255 107 122 / .22); color: var(--color-ink); font: inherit; text-align: start; cursor: pointer; transition: box-shadow .15s ease, transform .18s var(--ease-bounce); min-inline-size: 0; }
-  .gd-newcard:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 2px rgb(255 107 122 / .55); }
-  .gd-newcard > span:not(.gd-art) { flex: 1; min-inline-size: 0; display: grid; gap: 3px; }
-  .gd-newcard b { font-weight: 700; font-size: 16px; }
-  .gd-newcard small { color: var(--color-ink-soft); font-size: 14px; line-height: 1.55; }
-  .gd-newcard > .ico { flex: none; color: var(--color-nova); font-size: 18px; }
-  @media (max-width: 1599px) { .gd-newcard small { font-size: 13px; } .gd-news { gap: 9px; } }
 
   /* Art boxes: a 64×44 canvas at whole pixels on its tone's glow. */
   .gd-art { position: relative; flex: none; display: grid; place-items: center; border-radius: 12px; overflow: hidden;
     background: radial-gradient(70% 80% at 50% 58%, color-mix(in oklab, var(--tone) 22%, transparent), transparent 75%), linear-gradient(180deg, #0f1233, #0a0c26); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .05); }
-  .gd-card .gd-art { align-self: stretch; }
-  .gd-card .gd-art canvas { max-inline-size: 100%; }
-
   /* The search's results. */
-  .gd-sechead { display: flex; align-items: center; gap: 16px; }
-  .gd-sechead > div { flex: 1; min-inline-size: 0; }
+  .gd-sechead { display: grid; gap: 4px; }
   .gd-sechead h2 { margin: 0; font: 400 30px/1.05 var(--font-display); color: var(--color-ice); text-shadow: 0 3px 0 rgb(0 0 0 / .4); }
-  .gd-sechead p { margin: 2px 0 0; color: var(--color-ink-soft); font-size: 15.5px; }
-  .gd-secn { flex: none; color: var(--color-ink-mute); font-size: 14px; white-space: nowrap; }
-  .gd-secn b { color: var(--color-ink); font-weight: 700; }
+  .gd-sechead p { margin: 0; color: var(--color-ink-soft); font-size: 15.5px; }
   .gd-rows { display: grid; gap: 8px; }
   .gd-row { display: flex; align-items: center; gap: 14px; padding: 8px 16px 8px 8px; border-radius: 14px; background: rgb(0 0 0 / .2); min-inline-size: 0; }
   .gd-row:hover { background: rgb(255 255 255 / .06); }
@@ -589,6 +555,6 @@
   /* Reduced motion: no growing bars, no pulses, no hops. */
   :where(:root[data-motion='reduced']) {
     .gd-root *, .gd-root *::before, .gd-pzguide, .modal.gd-reader { animation: none !important; transition: none !important; }
-    .gd-card:hover, .gd-startcard:hover, .gd-newcard:hover { transform: none; }
+    .gd-startcard:hover { transform: none; }
   }
 }

@@ -101,16 +101,7 @@ export function GuideScreen() {
           <h1>{t.title}</h1>
           {built ? (
             <span className="gd-total">
-              <span className="gd-ring gd-ring-l" style={{ ['--tone' as string]: 'var(--color-terminal)' }}>
-                <svg viewBox="0 0 40 40" aria-hidden="true">
-                  <circle cx="20" cy="20" r="16.5" className="gd-ring-bg" />
-                  <circle cx="20" cy="20" r="16.5" className="gd-ring-fg" pathLength={100} strokeDasharray={`${((readReady / Math.max(1, total)) * 100).toFixed(1)} 100`} transform="rotate(-90 20 20)" />
-                </svg>
-                <Icon name="book" />
-              </span>
-              <span>
-                <b>{t.count(readReady, total)}</b> {t.countTail}
-              </span>
+              <b>{t.count(readReady, total)}</b> {t.countTail}
             </span>
           ) : null}
           <label className="lip gd-search">
@@ -153,7 +144,7 @@ export function GuideScreen() {
                 ) : view === 'chapter' && chapter && body ? (
                   <ChapterPage key={`${chapter.id}/${section?.slug ?? ''}`} c={chapter} body={body} live={live} back={back} focus={section?.slug} />
                 ) : (
-                  <Home live={live} read={read} />
+                  <Home read={read} />
                 )}
               </div>
             </main>
