@@ -162,8 +162,14 @@ export interface Stats {
   movingDamage: number;
 }
 
-/** A level-up card. `evolve`: the evolution `id` replaces its base weapon (GDD §5.3). */
-export type Offer = { kind: 'weapon' | 'passive' | 'heal' | 'evolve'; id: string; level: number };
+/** What a resource card at the level cap gives (SIM 1.28.0). */
+export type LootId = 'coins' | 'dust' | 'components' | 'signal';
+
+/**
+ * A level-up card. `evolve`: the evolution `id` replaces its base weapon (GDD §5.3). `loot` (SIM 1.28.0, at the level
+ * cap beside the repair): `amount` of a resource into the layer's bag.
+ */
+export type Offer = { kind: 'weapon' | 'passive' | 'heal' | 'evolve'; id: string; level: number } | { kind: 'loot'; id: LootId; level: 0; amount: number };
 
 export interface OwnedWeapon {
   id: string;
@@ -383,6 +389,8 @@ export interface Sim {
   blasts: Blast[];
   /** Coins, star dust, components and satellite signals picked up in each layer (index = layer − 1). */
   loot: LayerLoot[];
+  /** What the resource cards at the level cap gave the whole run, every probe's (SIM 1.28.0; also in `loot`). */
+  capLoot: CapLoot;
   /** World events from the seed (SIM 1.10.0): the schedule and the abandoned satellites drifting now. */
   world: WorldState;
   kills: number;
@@ -411,6 +419,17 @@ export interface RunSummary {
   hash: string;
   /** What killed the run's first probe (beta 1.2): null while it has never fallen. Not part of the hash. */
   death: Death | null;
+  /** What the resource cards at the level cap gave (SIM 1.28.0), only when one was picked. Not part of the hash. */
+  capLoot?: CapLoot;
+}
+
+/** The resource cards picked at the level cap (SIM 1.28.0): how many, and what they gave (already in the bags). */
+export interface CapLoot {
+  picks: number;
+  coins: number;
+  dust: number;
+  components: number;
+  signals: number;
 }
 
 export interface LayerLoot {

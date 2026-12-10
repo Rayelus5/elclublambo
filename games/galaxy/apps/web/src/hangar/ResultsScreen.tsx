@@ -7,7 +7,7 @@ import { copy, fmt } from '../copy/es';
 import { Icon } from '../ui/Icon';
 import { emitTour } from '../tour/bus';
 import { useReducedMotion } from '../ui/motion';
-import { resourceIcon } from '../ui/resources';
+import { resourceIcon, resourceLook } from '../ui/resources';
 import { RunLine } from '../tournaments/RunLine';
 
 // The results of a run (GDD §5.1, §11.3 bis): how it ended, what each layer paid at its depth, the half without
@@ -58,6 +58,15 @@ function Paid({ kind, value }: { kind: 'coins' | 'dust' | 'signal' | 'material' 
 }
 
 /** `team`: a group run's results by player, under the run's own numbers (phase 6c). */
+/** What the level cap's resource cards put in the bags (SIM 1.28.0), in words. */
+function capLootLine(c: NonNullable<RunResult['breakdown']['capLoot']>): string {
+  const what = (['coins', 'dust', 'components', 'signal'] as const)
+    .map((id) => ({ id, n: id === 'signal' ? c.signals : c[id] }))
+    .filter((x) => x.n > 0)
+    .map((x) => `+${resourceLook(x.id).amount(x.n)}`);
+  return copy.results.capLoot(what);
+}
+
 export function ResultsScreen({ result, onAgain, team }: { result: RunResult; onAgain: () => void; team?: ReactNode }) {
   // The tour's first run ends here (polish phase 3).
   useEffect(() => emitTour('run:ended'), []);
@@ -137,6 +146,7 @@ export function ResultsScreen({ result, onAgain, team }: { result: RunResult; on
             ))}
           </tbody>
         </table>
+        {r.breakdown.capLoot ? <p className="results-note cr-note">{capLootLine(r.breakdown.capLoot)}</p> : null}
         {r.breakdown.share < 1 && <p className="results-note static">{copy.results.share(Math.round(r.breakdown.share * 100), r.outcome === 'extracted')}</p>}
         {r.breakdown.sector && r.breakdown.sector.factor !== 1 ? <p className="results-note static results-sector">{copy.results.sectorPay(r.breakdown.sector.factor)}</p> : null}
         {(r.breakdown.boosts ?? []).length > 0 && (
@@ -167,6 +177,7 @@ export function ResultsScreen({ result, onAgain, team }: { result: RunResult; on
           <Paid kind="dust" value={r.payout.dust} />
           {r.payout.signals > 0 && <Paid kind="signal" value={r.payout.signals} />}
           {r.payout.satellites ? <span className="result-paid-note">{copy.results.fromSatellites(r.payout.satellites)}</span> : null}
+          {r.payout.levels ? <span className="result-paid-note">{copy.results.fromLevels(r.payout.levels)}</span> : null}
           {r.payout.material > 0 && <Paid kind="material" value={r.payout.material} />}
           {(r.payout.components ?? 0) > 0 && <Paid kind="components" value={r.payout.components ?? 0} />}
         </div>

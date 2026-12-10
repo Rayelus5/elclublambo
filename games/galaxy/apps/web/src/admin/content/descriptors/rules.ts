@@ -193,6 +193,35 @@ export const part: DescriptorPart = {
     'lootDecay.dust[].minute': { label: 'Desde el minuto', hint: 'El minuto de la incursión en el que empieza este escalón; cada escalón, más tarde que el anterior', unit: 'minutes' },
     'lootDecay.dust[].keep': { label: 'Se conserva', hint: 'Qué parte del polvo se sigue soltando desde ese minuto; 100 % es como siempre', unit: 'percent' },
 
+    // SIM 1.28.0 (the owner, 2026-12-10): the cards at the level cap.
+    capRewards: {
+      label: 'Recompensas al máximo de nivel',
+      hint: 'Cuando una sonda tiene todas sus armas y pasivas al máximo y ninguna evolución pendiente, cada nivel le ofrece la Reparación y varios recursos. Lo que elige va al botín de la capa, sin el recorte de las partidas largas',
+    },
+    'capRewards.heal': { label: 'Cura de la Reparación', hint: 'Qué parte de la vida máxima recupera la tarjeta de Reparación', unit: 'percent' },
+    'capRewards.cards': {
+      label: 'Tarjetas de recursos',
+      hint: 'Cuántos recursos distintos salen junto a la Reparación, de 0 a 3; con 0 solo queda la Reparación, como antes',
+    },
+    'capRewards.coins': { label: 'Monedas', hint: 'La tarjeta de monedas: cuántas da y lo a menudo que sale frente a las demás' },
+    'capRewards.dust': { label: 'Polvo', hint: 'La tarjeta de polvo estelar: cuánto da y lo a menudo que sale frente a las demás' },
+    'capRewards.components': { label: 'Componentes', hint: 'La tarjeta de componentes: cuántos da y lo a menudo que sale frente a las demás' },
+    'capRewards.coins.min': { label: 'Como poco', hint: 'Lo menos que da la tarjeta; cada vez sale una cantidad entera entre este valor y el máximo' },
+    'capRewards.coins.max': { label: 'Como mucho', hint: 'Lo más que da la tarjeta; no puede ser menor que el mínimo' },
+    'capRewards.coins.weight': { label: 'Peso', hint: 'Lo a menudo que sale frente a los otros recursos: con el doble de peso, el doble de veces; con 0, nunca' },
+    'capRewards.dust.min': { label: 'Como poco', hint: 'Lo menos que da la tarjeta; cada vez sale una cantidad entera entre este valor y el máximo' },
+    'capRewards.dust.max': { label: 'Como mucho', hint: 'Lo más que da la tarjeta; no puede ser menor que el mínimo' },
+    'capRewards.dust.weight': { label: 'Peso', hint: 'Lo a menudo que sale frente a los otros recursos: con el doble de peso, el doble de veces; con 0, nunca' },
+    'capRewards.components.min': { label: 'Como poco', hint: 'Lo menos que da la tarjeta; cada vez sale una cantidad entera entre este valor y el máximo' },
+    'capRewards.components.max': { label: 'Como mucho', hint: 'Lo más que da la tarjeta; no puede ser menor que el mínimo' },
+    'capRewards.components.weight': { label: 'Peso', hint: 'Lo a menudo que sale frente a los otros recursos: con el doble de peso, el doble de veces; con 0, nunca' },
+    'capRewards.signal': {
+      label: 'Señal',
+      hint: 'A veces uno de los recursos es una señal de galaxia. En grupo, una sola por grupo y para todos, como las de los satélites',
+    },
+    'capRewards.signal.chance': { label: 'Probabilidad', hint: 'La probabilidad, en cada subida de nivel al máximo, de que uno de los recursos sea una señal', unit: 'percent' },
+    'capRewards.signal.max': { label: 'Como mucho por partida', hint: 'Cuántas señales se pueden ganar así en una partida, de 0 a 3; con 0 no sale nunca' },
+
     // The player's dash.
     dash: {
       label: 'Dash',

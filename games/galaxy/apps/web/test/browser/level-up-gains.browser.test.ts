@@ -63,3 +63,37 @@ for (const [width, height] of [
     }, 30_000);
   }
 }
+
+// The cards at the level cap (SIM 1.28.0): the repair and two resources, one a rare signal, each in its colour.
+const capped: Offer[] = [
+  { kind: 'heal', id: 'heal', level: 0 },
+  { kind: 'loot', id: 'components', level: 0, amount: 4 },
+  { kind: 'loot', id: 'signal', level: 0, amount: 1 },
+];
+for (const [width, height] of [
+  [1280, 720],
+  [1600, 900],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`al máximo de nivel, la Reparación y los recursos caben y cada uno va en su color a ${width}×${height}`, async () => {
+    await page.viewport(width, height);
+    await gameFonts();
+    document.body.style.margin = '0';
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    root.render(createElement(LevelUp, { offer: capped, content: DEFAULT_CONTENT, onPick: () => {} }));
+    await new Promise((r) => setTimeout(r, 500));
+    const modal = document.querySelector<HTMLElement>('.modal.levelup')!;
+    expect(modal.getBoundingClientRect().bottom).toBeLessThanOrEqual(height);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    const [heal, comps, signal] = [...document.querySelectorAll<HTMLElement>('.levelup-card')];
+    for (const c of [heal, comps, signal]) expect(c!.scrollWidth).toBeLessThanOrEqual(c!.clientWidth + 1);
+    // Each resource paints its border in its own colour; the signal glows in Solar.
+    const border = (el: HTMLElement) => getComputedStyle(el).borderTopColor;
+    expect(border(comps!)).not.toBe(border(heal!));
+    expect(getComputedStyle(signal!).boxShadow).toContain('rgba(255, 201, 74');
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/levelup-al-maximo-${width}.png` });
+  }, 30_000);
+}

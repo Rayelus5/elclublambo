@@ -125,7 +125,7 @@ export function CoopCards({
                 cards.current[i] = el;
               }}
               type="button"
-              className={`lip panel coop-card${o.kind === 'evolve' ? ' evolve' : o.level === 1 && o.kind !== 'heal' ? ' fresh' : ''}${taken?.index === i ? ' chosen' : ''}`}
+              className={`lip panel coop-card${o.kind === 'evolve' ? ' evolve' : o.level === 1 && o.kind !== 'heal' ? ' fresh' : ''}${d.className ? ` ${d.className}` : ''}${taken?.index === i ? ' chosen' : ''}`}
               onClick={() => take(i)}
               aria-pressed={taken ? taken.index === i : undefined}
               title={d.text}

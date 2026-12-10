@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ENGINE_VERSION } from '@galaxy/engine';
 import { generateGalaxy, type FinishRunRequest, levelOf, parseConfig, PROBE_TEST, type RunResult, type RunStart, type Wallet } from '@galaxy/shared';
-import { DEFAULT_CONTENT, encodeLog, eventLootUpTo, SIM_VERSION, toBase64, worldSchedule } from '@galaxy/sim';
+import { capFloor, DEFAULT_CONTENT, encodeLog, eventLootUpTo, SIM_VERSION, toBase64, worldSchedule } from '@galaxy/sim';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { madridDay } from '../../src/economy/day';
@@ -386,6 +386,34 @@ test('las señales de satélite solo se pagan si la semilla de la partida trajo 
   };
   expect(await paid(seedWith(0))).toBe(0);
   expect(await paid(seedWith(1))).toBe(1);
+});
+
+// Rewards at the level cap (SIM 1.28.0): a solo run is not replayed, so its cards are bounded by the level and the time,
+// and their signal is paid apart from the satellites'.
+test('al máximo de nivel: la señal de una tarjeta se cobra aparte de los satélites, y pedir más de lo posible se recorta', async () => {
+  const T = DEFAULT_CONTENT.satellites;
+  let seed = '';
+  for (let k = 1; !seed; k++) if (worldSchedule(String(k), T).length === 0) seed = String(k);
+  const floor = capFloor(DEFAULT_CONTENT);
+  const paid = async (level: number, capLoot: NonNullable<FinishRunRequest['capLoot']>) => {
+    const p = await player();
+    const run = await played(p.cookie, 7);
+    await ctx.db.updateTable('galaxy.runs').set({ seed }).where('id', '=', run.id).execute();
+    const loot = [{ coins: 40 + capLoot.coins, dust: 12 + capLoot.dust, components: capLoot.components, signals: capLoot.signals }];
+    const res = await finish(p.cookie, run.id, body({ level, loot, capLoot }));
+    expect(res.statusCode, res.body).toBe(200);
+    const row = await ctx.db.selectFrom('galaxy.runs').select('flags').where('id', '=', run.id).executeTakeFirstOrThrow();
+    return { payout: (res.json() as RunResult).payout, flags: row.flags };
+  };
+  const honest = await paid(floor + 3, { picks: 3, coins: 16, dust: 24, components: 4, signals: 1 });
+  expect(honest.payout.levels).toBe(1);
+  expect(honest.payout.satellites).toBe(0);
+  expect(honest.flags).not.toContain('satellite_cap');
+  expect(honest.flags).not.toContain('cap_loot');
+  // At the floor no card was possible yet: its signal is not paid, and the run is marked.
+  const forged = await paid(floor, { picks: 2, coins: 20, dust: 30, components: 10, signals: 1 });
+  expect(forged.payout.levels ?? 0).toBe(0);
+  expect(forged.flags).toContain('cap_loot');
 });
 
 test('una partida que acaba antes de la hora de su satélite no cobra su señal, y pedir más de las que hubo se marca', async () => {

@@ -31,7 +31,7 @@ Si algo no está claro, pregunta. No inventes el diseño.
 ## 2. Datos
 
 Todo en `packages/sim/src/content/default.ts`:
-1. **Arma:** un `WeaponDef` en `weapons`, con `levels({...})`. Da 5 niveles por defecto; para otro número, `levels({...}, n)` (de 1 a 8). Los campos que no use, a 0.
+1. **Arma:** un `WeaponDef` en `weapons`, con `levels({...})`. Da 5 niveles por defecto; para otro número, `levels({...}, n)` (de 1 a 8). Los campos que no use, a 0. Una escalera más corta que 5 baja `capFloor` (el nivel desde el que el servidor admite tarjetas de recursos al máximo de nivel, SIM 1.28.0, `capRewards`): es a propósito, el tope solo se afloja.
 2. **Evolución:** un nivel (`levels({...}, 1)`), el mismo `kind`, `special`, `evolution: { from, requires: { passive } | { element } }` e icono `'<icono base>-evo'`.
 3. **Variantes:** si es un arma inicial, filas en la tabla `VARIANTS` al final (`variantOf`, `VariantSpec`, `unlockAt: 4 | 8`).
 4. **Pasiva:** `{ id, name, icon, description, stat, levels }` en `passives`. `levels` es el valor total en cada nivel.

@@ -2012,3 +2012,27 @@ Con `from` 5, todos llegan a su tope en el nivel de cuenta 30. La Nebulosa da me
 **Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
 
 **Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.26.0 dejan de poder comprobarse (`sim_version`): el panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio su OK a esta subida durante el torneo.
+
+## Recompensas al máximo de nivel (SIM 1.28.0)
+
+**Por qué.** El propietario pidió el 10/12/2026 que, cuando una sonda lo tiene todo al máximo (6 armas y 6 pasivas en su nivel tope, sin evoluciones pendientes), subir de nivel siga valiendo la pena. Hasta ahora solo salía una tarjeta, la Reparación, que curaba un 30 % fijo en el código.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.28.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **`content.capRewards`**, clave nueva en la raíz, con `.default()`. El contenido publicado antes la recibe con los valores por defecto en cuanto se despliega:
+  - la Reparación cura `heal`;
+  - `cards` recursos distintos salen a su lado, entre monedas, polvo y componentes, cada uno con su cantidad y su peso;
+  - con `signal.chance`, el último es una señal, como mucho `signal.max` por partida (por grupo en cooperativo, y para todos).
+- **Las tarjetas van al botín de la capa**, sin el recorte de `lootDecay`. Las cobran la parte de muerte, la profundidad, el rendimiento diario, el sector y los topes de siempre.
+- **Servidor:** la partida en solitario lleva `capLoot` en su fin (opcional).
+  - `checkRun` lo acota con `capLootUpTo`: una tarjeta por nivel pasado `capFloor`, como mucho una cada 20 s, cada recurso a su máximo. Además lo suma a los topes de botín. Lo que se pase se recorta y lleva la bandera `cap_loot` («Más recursos de los que dan los niveles»), que no castiga la partida.
+  - Las señales de los niveles se pagan aparte de las de los satélites, en `payout.levels`.
+  - En grupo, el árbitro da la cuenta.
+  - Los resultados enseñan lo que dieron las tarjetas (`breakdown.capLoot`).
+- **Admin:** Contenido › Reglas › «Recompensas al máximo de nivel». Con `cards` a 0 vuelve la tarjeta única de antes.
+- **Nota de versión 1.3.** Las partidas de referencia no llegan al máximo y no se mueven.
+
+**Valores** en `ops/launch/2026-12-10-recompensas-nivel/`: se publican de forma explícita nada más desplegar, con el OK que el propietario dio al aprobar el plan.
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.27.0 dejan de poder comprobarse (`sim_version`): el panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio su OK a esta subida durante el torneo.

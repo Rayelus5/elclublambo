@@ -6,6 +6,7 @@ import { gainRows, offerGains } from './gains';
 import { GainRows } from './GainRows';
 import { spriteDataUrl } from '../sprites';
 import { CARD_GUARD_MS, cardKey, typing } from '../../ui/keys';
+import { resourceLook } from '../../ui/resources';
 import { isAction, useKeyLabels } from '../../settings/keybinds';
 
 // The level-up choice (GDD §5.1): 1 of 3. The pick keys (1, 2, 3 by default) take a card at once, as in a group run;
@@ -14,8 +15,31 @@ import { isAction, useKeyLabels } from '../../settings/keybinds';
 // counts in the first CARD_GUARD_MS. With a gamepad the D-pad or the left stick moves and A confirms (on the press,
 // not while held). The world is frozen until the choice is made (the simulation waits), so Escape does nothing here.
 
-export function describeOffer(content: Content, o: Offer): { name: string; icon: string; tag: string; text: string } {
-  if (o.kind === 'heal') return { name: copy.arena.heal, icon: 'repair', tag: '', text: copy.arena.healDescription };
+/** The pixel sprite of each resource card at the level cap (arena/sprites/items.ts). */
+const LOOT_SPRITE = { coins: 'coin', dust: 'dust', components: 'component', signal: 'signal-ticket' } as const;
+
+export interface OfferLook {
+  name: string;
+  icon: string;
+  tag: string;
+  text: string;
+  /** A resource card at the level cap (SIM 1.28.0): its classes, the resource's colour (`res-<tone>`) and `cr-rare`. */
+  className?: string;
+}
+
+export function describeOffer(content: Content, o: Offer): OfferLook {
+  if (o.kind === 'heal') return { name: copy.arena.heal, icon: 'repair', tag: '', text: copy.arena.healDescription(content.capRewards.heal) };
+  if (o.kind === 'loot') {
+    const look = resourceLook(o.id);
+    const rare = o.id === 'signal';
+    return {
+      name: rare ? look.one : look.many,
+      icon: LOOT_SPRITE[o.id],
+      tag: rare ? copy.arena.capLoot.rare : copy.arena.capLoot.tag,
+      text: copy.arena.capLoot.text(look.amount(o.amount)),
+      className: `cr-loot ${look.className}${rare ? ' cr-rare' : ''}`,
+    };
+  }
   if (o.kind === 'evolve') {
     const evo = content.weapons.find((w) => w.id === o.id);
     const base = content.weapons.find((w) => w.id === evo?.evolution?.from);
@@ -133,7 +157,7 @@ export function LevelUp({ offer, content, onPick }: { offer: Offer[]; content: C
               type="button"
               role="radio"
               aria-checked={sel === i}
-              className={`lip panel levelup-card${sel === i ? ' selected' : ''}${o.kind === 'evolve' ? ' evolve' : o.level === 1 && o.kind !== 'heal' ? ' fresh' : ''}`}
+              className={`lip panel levelup-card${sel === i ? ' selected' : ''}${o.kind === 'evolve' ? ' evolve' : o.level === 1 && o.kind !== 'heal' ? ' fresh' : ''}${d.className ? ` ${d.className}` : ''}`}
               onClick={() => pickRef.current(i)}
               onFocus={() => setSel(i)}
               data-autofocus={i === 0 ? true : undefined}

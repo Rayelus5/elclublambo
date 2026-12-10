@@ -93,6 +93,7 @@ export function createSim(opts: SimOptions): Sim {
     blasts: [],
     beacon: null,
     loot: [{ coins: 0, dust: 0, components: 0, signals: 0 }],
+    capLoot: { picks: 0, coins: 0, dust: 0, components: 0, signals: 0 },
     world: createWorld(opts.seed, content.satellites),
     kills: 0,
     bossKills: 0,

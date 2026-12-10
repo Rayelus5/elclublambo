@@ -41,9 +41,9 @@ export const AREAS: readonly AreaDesc[] = [
   {
     id: 'reglas',
     title: 'Reglas de la incursión',
-    summary: 'Experiencia, topes de estadísticas, críticos, curación, la Estática, el dash, los objetos del suelo, la dificultad por nivel de cuenta, el botín de las partidas largas y las anomalías',
+    summary: 'Experiencia, topes de estadísticas, críticos, curación, la Estática, el dash, los objetos del suelo, la dificultad por nivel de cuenta, el botín de las partidas largas, las recompensas al máximo de nivel y las anomalías',
     icon: 'sliders',
-    keys: ['xp', 'caps', 'crit', 'hitCap', 'healing', 'stillness', 'dash', 'pickups', 'accountScaling', 'lootDecay', 'anomalies'],
+    keys: ['xp', 'caps', 'crit', 'hitCap', 'healing', 'stillness', 'dash', 'pickups', 'accountScaling', 'lootDecay', 'capRewards', 'anomalies'],
   },
   { id: 'tecnico', title: 'Técnico', summary: 'Tamaños de la vista y límites del motor. Tócalos solo si sabes lo que haces', icon: 'gear', keys: ['arena', 'limits'] },
 ];
