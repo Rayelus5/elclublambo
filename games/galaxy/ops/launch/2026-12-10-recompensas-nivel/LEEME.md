@@ -35,4 +35,8 @@ Para quitar las tarjetas de recursos, se publica `capRewards` con `cards` a 0: s
 
 ## Publicado
 
-Pendiente.
+El 10/12/2026 a las 12:13, con SIM 1.28.0 desplegada (#351):
+- `check-config` dijo «Sin cambios en content (v25)»: el contenido vivo ya leía `capRewards` con los valores por defecto del código, que son estos;
+- `publish-config content` con el motivo «Recompensas al maximo de nivel (SIM 1.28.0)» dejó **content v26**, que guarda la clave de forma explícita;
+- `show-config content --data` da los valores de la tabla, la salud está bien y el log no tiene errores;
+- `antes/content.json` es el contenido vivo de la v25 tal como se leía, ya con los valores por defecto.
