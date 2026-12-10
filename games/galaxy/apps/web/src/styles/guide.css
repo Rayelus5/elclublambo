@@ -303,12 +303,12 @@
   .gd-dmore .gd-dbar b { margin-block-start: 44%; font: 400 15px var(--font-display); color: var(--color-solar); }
   @media (max-width: 1599px) { .gd-depth { block-size: 150px; gap: 6px; } .gd-dbar .gd-v { font-size: 12px; padding: 0 5px; } }
   .gd-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-  .gd-lstep { display: grid; gap: 3px; align-content: start; padding: 10px 12px; border-radius: 12px; background: rgb(0 0 0 / .25); box-shadow: inset 3px 0 0 rgb(255 201 74 / .5); min-inline-size: 0; }
+  .gd-lstep { display: grid; gap: 3px; align-content: start; padding: 10px 12px; border-radius: 12px; background: rgb(0 0 0 / .25); min-inline-size: 0; }
   .gd-lstep small { color: var(--color-ink-mute); font-size: 12.5px; font-weight: 700; line-height: 1.6; }
   .gd-lstep small .gd-v { font-size: 12px; block-size: 1.5em; }
   .gd-lstep b { font-weight: 400; }
   .gd-lstep span { color: var(--color-ink-soft); font-size: 13px; line-height: 1.35; }
-  .gd-lstep.gd-lchest { box-shadow: inset 3px 0 0 #f3f5ff; background: rgb(243 245 255 / .06); }
+  .gd-lstep.gd-lchest { background: rgb(243 245 255 / .08); }
   .gd-pays { display: grid; gap: 6px; }
   .gd-payrow { display: grid; grid-template-columns: 40px minmax(0, 190px) minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 12px 6px 6px; border-radius: 12px; background: rgb(0 0 0 / .2); }
   .gd-payrow b { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -105,6 +105,8 @@ Cambios frente a la demo aprobada, para cumplir 4,5:1 con texto pequeño: el tex
 
 Ambas son OFL y se **autoalojan** en `apps/web/public/fonts/` (la CSP no permite fuentes externas). Cubren ñ, ¿ y ¡.
 
+**En la Guía** (Guía y Códice limpios, 10/12/2026): Bungee solo en el título de la página y del capítulo. Los títulos de sección van en Fredoka 600, en minúsculas normales y sin icono delante, como en la Colección y el Hangar. Ningún párrafo en Bungee. El Códice se queda como está (el propietario comparó las dos versiones y eligió la actual).
+
 **Escala** (px; la interfaz escala en pantallas grandes, ver §6):
 
 | Paso | Tamaño | Uso |
@@ -1523,7 +1525,7 @@ Al final, anterior y siguiente. Las flechas del teclado pasan de capítulo y Esc
   - Una sección que absorbe a otra guarda la dirección vieja en `aliases`.
 - **Sin marcas de versión:** sin «Capítulo N», sin «Novedad» en secciones ni en lo esencial, y sin la posición ni las flechas arriba.
 - **Datos en directo:** cada número de la Guía sale del juego (`GET /guide`, el contenido publicado, el hangar, el Escáner) y va en negrita, sin marco ni luz. Como mucho dos por frase; si hay más, van a una tabla dentro de Detalles. Nunca se escribe un número ajustable en el texto.
-- **Cuánto dice:** un test cuenta las palabras visibles de cada capítulo (sin lo plegado, el índice ni el pie). Antes de la limpieza eran 4.521 en los catorce. Cada capítulo reescrito dice como mucho un tercio de lo que decía, con cuatro palabras de color como mucho y ninguna repetida.
+- **Cuánto dice:** un test cuenta las palabras visibles de cada capítulo (sin lo plegado, el índice ni el pie). Antes de la limpieza eran 4.521 en los catorce; ahora son 1.210. Cada capítulo dice como mucho un tercio de lo que decía, con cuatro palabras de color como mucho, ninguna repetida y ninguna etiqueta visible.
 - **Leídos:** abrir un capítulo lo marca en este dispositivo («N de 14 capítulos leídos»).
 - **Capítulos 8 a 14** (G2), con los mismos datos en directo: familias, fenómenos, factores, conjuntos, ranuras y niveles de reliquia; las salas, la Refinería y la Antena por niveles, y los dos árboles del Laboratorio nodo a nodo (con «Para siempre» o «De temporada» y su rama); cada sonda con su arma, su rasgo, cómo se gana y «Tuya»; la tabla de cuántas sondas por vida, botín y puntos; los tramos en barras, los eventos y multiplicadores de ahora y las medidas de los torneos; el mercado y los clanes; la experiencia, los niveles en barras con el tuyo marcado y lo que abre cada nivel, en orden.
 - **Desde el resto del juego:** las noticias y los avisos enlazan a cualquier capítulo (`/guia/<capítulo>`); los consejos de PERKINS de una pantalla acaban en «Más en la Guía», que lleva a su sección y da el consejo por visto; Ajustes › Ayuda tiene «Abrir la Guía», el inicio del Códice «Las reglas, en la Guía», y en «¿Saltar el tutorial?» la palabra «Guía» es un enlace.
