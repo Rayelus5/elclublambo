@@ -89,7 +89,7 @@ Los dos scripts de render bajan la prioridad y comparten un candado: nunca corre
 - **El montaje:** cada plano, texto y momento de la escarcha está en `src/s3/edit.ts`.
   - Los planos se anclan a los momentos que las capturas apuntan en `src/s3/marks-arena.json` y `marks-ui.json`.
   - Para mover un plano, cambia el momento o su `off` (los fotogramas que tarda en llegar ese momento).
-- **El sonido:** `tools/s3_sfx.py` sintetiza los efectos según `src/s3/sfx.json`. `capture/sfx.capture.tsx` graba los sonidos del propio juego con un `OfflineAudioContext`.
+- **El sonido:** `tools/s3_sfx.py` sintetiza los efectos según `src/s3/sfx.json`. Su `master` sube o baja todos los efectos a la vez (0,4 desde que el propietario los pidió más discretos). `capture/sfx.capture.tsx` graba los sonidos del propio juego con un `OfflineAudioContext`.
 - **Las capturas:** todas pasan por `tools/capture.sh`, que se encarga del candado, la prioridad baja, la codificación y el borrado de los PNG.
   - **Partidas:** solo el lienzo, en las dos formas, con la misma escala de píxel: 3×, y 6× en los primeros planos.
   - **Menús:** solo 16:9 con `CAPTURE_SCALE=1.5`. El vertical enseña un cuadrado de 1080 donde marca `square`.
@@ -102,6 +102,7 @@ CAPTURE_SCALE=1.5 VITE_EPOCH=2027-01-03T19:00:00Z bash tools/capture.sh ui s3-sh
 bash tools/s3_stills.sh 0.5 Temporada3:h:480,960 Temporada3V:v:480,960   # fotos para revisar en out/s3
 bash tools/s3_render.sh Temporada3 out/s3/galaxy-survivor-temporada-3-1080.mp4
 bash tools/s3_render.sh Temporada3V out/s3/galaxy-survivor-temporada-3-vertical.mp4
+AUDIO_ONLY=1 bash tools/s3_render.sh Temporada3 out/s3/galaxy-survivor-temporada-3-1080.mp4   # solo el sonido, sobre la imagen que ya hay
 ```
 
 `s3_render.sh` renderiza los fotogramas, saca el audio aparte y lo lleva a -14 LUFS con picos por debajo de -1 dBTP (ganancia y un limitador suave). Después codifica en H.264 con AAC a 320 kb/s.

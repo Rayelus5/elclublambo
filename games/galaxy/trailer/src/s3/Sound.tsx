@@ -11,6 +11,7 @@ type Cue = { sfx: string; at: number[]; vol: number; from?: number };
 
 export function Sound() {
   const files = sheet.files as Files;
+  const master = (sheet as { master?: number }).master ?? 1;
   const present = new Set(getStaticFiles().map((f) => f.name.replace(/\\/g, '/')));
   return (
     <>
@@ -21,7 +22,7 @@ export function Sound() {
         const skip = c.from ?? 0;
         return c.at.map((hitAt, j) => (
           <Sequence key={`${i}-${j}`} from={hitAt - Math.round((f.hit - skip) * FPS)} durationInFrames={Math.ceil((f.len - skip) * FPS)} layout="none" name={`sfx ${c.sfx}`}>
-            <Audio src={staticFile(`s3/sfx/${c.sfx}.wav`)} trimBefore={Math.round(skip * FPS)} volume={c.vol} />
+            <Audio src={staticFile(`s3/sfx/${c.sfx}.wav`)} trimBefore={Math.round(skip * FPS)} volume={c.vol * master} />
           </Sequence>
         ));
       })}

@@ -444,7 +444,7 @@ def check():
             print(f"check: {c['sfx']} is not there (the game's sounds: tools/capture.sh sfx game); the edit leaves it out")
             continue
         start_in = c.get("from", 0)
-        x = read(path)[int(start_in * SR):] * c["vol"]
+        x = read(path)[int(start_in * SR):] * c["vol"] * SHEET.get("master", 1)
         for hit in c["at"]:
             if hit % 15:
                 print(f"check: {c['sfx']} at {hit} is off the grid (not a multiple of 15 frames)")
