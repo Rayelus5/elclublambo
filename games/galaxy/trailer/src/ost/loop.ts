@@ -2,8 +2,9 @@
 // frame number alone, and every motion repeats over the loop, so frame 1800 is frame 0 again.
 //
 // Rules for every file in src/ost:
-//  - Periods go through `period(p)`: it throws unless p divides LOOP (1800). Beat 30, eighth 15, bar 120, 2 bars 240,
-//    3 bars 360, 600 (10 s), 900, 1800 are all fine; 7.5 (a sixteenth) is not.
+//  - Periods go through `period(p)`: it throws unless p divides LOOP (1800). Beat 30, eighth 15, bar 120, 3 bars 360,
+//    5 bars 600, 900, 1800 are fine; 2 bars (240), 4 bars (480) and a sixteenth (7.5) are not (15 bars is odd).
+//    Something that only lives inside one section counts from its start instead: age(f, start) / length.
 //  - Anything that travels does whole laps per loop (x0 + k * W * f / LOOP, k an integer), or goes through `phase`.
 //  - Something with a lifetime uses `age(f, start)`, so it can cross the seam.
 //  - No Math.random, no Date, no trig on the raw frame: use `wave`, `hop`, `kick`, `phase` and `rand`.

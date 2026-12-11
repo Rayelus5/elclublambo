@@ -11,7 +11,7 @@
 import { VH, VW } from './loop';
 
 export const WINDOW = { x0: 16, x1: 200, y0: 8, y1: 48 } as const;
-export const BALL = { x: 108, y: 28, r: 14 } as const;
+export const BALL = { x: 108, y: 28, r: 16 } as const;
 export const CANS = [28, 74, 142, 188].map((x) => ({ x, y: 3 }));
 export const EQ = { y0: 54, y1: 88 } as const;
 export const BOOTH = { x0: 72, x1: 144, top: 96, bottom: 120 } as const;

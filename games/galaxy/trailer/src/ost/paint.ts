@@ -66,7 +66,7 @@ export function paint(out: CanvasRenderingContext2D, x: number, y: number, scale
     out.drawImage(b.tight, x, y, size, size);
     out.globalCompositeOperation = 'source-over';
     if (e.dropHit > 0.01) {
-      out.globalAlpha = 0.5 * e.dropHit;
+      out.globalAlpha = 0.3 * e.dropHit;
       out.fillStyle = '#fff4d6';
       out.fillRect(x, y, size, size);
     }

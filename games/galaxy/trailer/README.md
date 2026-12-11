@@ -58,6 +58,27 @@ npm run render                  # out/galaxy-survivor-trailer.mp4
 npm run render:vertical         # out/galaxy-survivor-vertical.mp4
 ```
 
+## Bucle del OST: «Club espacial»
+
+Vídeo de 30 s en bucle, cuadrado (1080×1080, 60 fps), sin sonido y sin texto, para presentar el álbum de la banda sonora. La sala de la estación convertida en club: suelo de baldosas de luz, bola de espejos hecha de galaxia, focos con los colores del juego, sondas y enemigos bailando juntos y PERKINS pinchando. Va a 120 BPM fijos (60 tiempos, 15 compases), así que cualquier pista a 120 BPM encaja al publicarlo.
+
+- Todo está en `src/ost/`.
+  - `loop.ts` es el reloj: tiempo, compás, el arco y la paleta. El arco es groove, subida, drop y bajón, y vuelve al principio.
+  - Cada capa pinta un lienzo de 216×216 a partir del número de fotograma.
+  - `paint.ts` lo amplía ×5 sin suavizar y le pone el brillo.
+  - Cada movimiento se repite en un divisor de 1800 fotogramas, así que el 1800 es el 0.
+- Los sprites salen del kit de marca a 1×: `python -I tools/ost_art.py` escribe `public/ost/*.png` y `src/ost/art.json`.
+- `OstSheet` es una hoja de 16 momentos para revisar. Su prop `frames` elige cuáles.
+
+```bash
+tools/ost_still.sh OstSheet out/ost/sheet.png out/ost/props.json      # props: {"bloom":true} o {"only":["floor","crowd"]}
+tools/ost_still.sh OstLoop out/ost/f960.png out/ost/props.json 960    # un fotograma a 1080
+python -I tools/ost_check.py same out/ost/a.png out/ost/b.png         # la costura: offset 0 contra offset 1800
+tools/ost_render.sh                                                    # 1800 PNG, el MP4 y una copia con 3 vueltas
+```
+
+Los dos scripts de render bajan la prioridad y comparten un candado: nunca corren dos Chrome a la vez.
+
 ## Qué no se sube al repositorio
 
 Los fotogramas, los clips, los vídeos renderizados y la música no se suben (`.gitignore`): pesan mucho y la música viene del vídeo del propietario, sin confirmar sus derechos. Para cambiarla, sustituye `public/music.wav` y vuelve a analizar el ritmo.
