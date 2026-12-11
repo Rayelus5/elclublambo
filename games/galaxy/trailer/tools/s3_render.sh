@@ -19,14 +19,14 @@ first=$(ls "$work/frames" | head -1)
 pad=$(( ${#first} - 6 ))   # f-0000.png
 echo "s3_render: $comp audio"
 MSYS_NO_PATHCONV=1 cmd /c start "" /low /b /wait cmd /c npx remotion render src/index.ts "$comp" "$work/mix.wav" --codec=wav --log=error < /dev/null
-# Loudness: -14 LUFS with true peaks under -1 dBTP. Gain into a gentle limiter at -1.5 dBFS (a static loudnorm would
+# Loudness: -14 LUFS with true peaks under -1 dBTP. Gain into a gentle limiter at -1.9 dBFS (AAC adds a few tenths) (a static loudnorm would
 # push the peaks over), measured and corrected up to three times.
 measure() { ffmpeg -hide_banner -nostats -i "$1" -af loudnorm=I=-14:TP=-1:print_format=json -f null - 2>&1 | sed -n '/^{/,/^}/p'; }
 field() { echo "$1" | sed -n "s/.*\"$2\" : \"\([^\"]*\)\".*/\1/p"; }
 raw=$(measure "$work/mix.wav")
 gain=$(python -c "print(round(-14 - float('$(field "$raw" input_i)') + 0.6, 2))")
 for pass in 1 2 3; do
-  ffmpeg -v error -y -i "$work/mix.wav" -af "volume=${gain}dB,alimiter=limit=0.84:attack=1:release=60:level=false:asc=1,aresample=48000:resampler=soxr" -c:a pcm_s24le "$work/mix-norm.wav"
+  ffmpeg -v error -y -i "$work/mix.wav" -af "volume=${gain}dB,alimiter=limit=0.80:attack=1:release=60:level=false:asc=1,aresample=48000:resampler=soxr" -c:a pcm_s24le "$work/mix-norm.wav"
   got=$(measure "$work/mix-norm.wav")
   i=$(field "$got" input_i); tp=$(field "$got" input_tp)
   echo "s3_render: loudness pass $pass gain ${gain} dB -> I=$i LUFS TP=$tp dBTP (mix was $(field "$raw" input_i) LUFS)"
