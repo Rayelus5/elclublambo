@@ -13,7 +13,7 @@
 
 import { type Art, type SpriteId, SPRITES } from './art';
 import { CONGA, type Footprint, GUESTS, SOLO_SPOT } from './layout';
-import { age, BAR, BEAT, clamp, EIGHTH, type Env, hop, lerp, LOOP, mod, P, phase, rand, smooth, wave } from './loop';
+import { age, BAR, BEAT, clamp, EIGHTH, type Env, hop, lerp, LOOP, mix, mod, P, phase, rand, smooth, wave } from './loop';
 import { blitFeet, type Draw, ellipse } from './px';
 
 type Kind = 'probe' | 'enemy' | 'tiny';
@@ -34,51 +34,53 @@ interface Spec {
   cw: number;
 }
 
-// Back to front, left to right. The back row (feet < 145) bounces on the off-beat; big ones stand further back.
+// Back to front, left to right. The probes are the stars: six of them line the front in a smile, sentinel and spark
+// dance in the middle; the small ones fill the back row, which bounces on the off-beat (feet < 145).
 const CAST: readonly Spec[] = [
-  { id: 'enemy-medusa-de-bruma', kind: 'enemy', style: 'bounce', x: 64, y: 140, color: P.lilac, pad: 0, off: 0, cw: 12 },
-  { id: 'probe-sentinel', kind: 'probe', style: 'flipper', x: 87, y: 141, color: P.terminal, pad: 2, off: -1, cw: 18 },
-  { id: 'enemy-eco-errante', kind: 'enemy', style: 'stomp', x: 110, y: 138, color: P.uv, pad: 1, off: 0, cw: 12 },
-  { id: 'probe-prism', kind: 'probe', style: 'bounce', x: 134, y: 142, color: P.ice, pad: 2, off: -1, cw: 22 },
-  { id: 'enemy-golem-de-escoria', kind: 'enemy', style: 'stomp', x: 157, y: 139, color: P.solar3, pad: 1, off: 0, cw: 14 },
+  { id: 'enemy-medusa-de-bruma', kind: 'enemy', style: 'bounce', x: 60, y: 140, color: P.lilac, pad: 0, off: 0, cw: 12 },
+  { id: 'enemy-ascua', kind: 'tiny', style: 'double', x: 86, y: 141, color: P.solar2, pad: 0, off: 0, cw: 8 },
+  { id: 'enemy-eco-errante', kind: 'enemy', style: 'stomp', x: 108, y: 138, color: P.uv, pad: 1, off: 0, cw: 12 },
+  { id: 'enemy-glitch', kind: 'tiny', style: 'double', x: 128, y: 141, color: P.pink, pad: 0, off: 0, cw: 8 },
+  { id: 'enemy-coral-artillero', kind: 'enemy', style: 'flipper', x: 156, y: 140, color: P.solar2, pad: 0, off: 0, cw: 12 },
 
-  { id: 'probe-bastion', kind: 'probe', style: 'bounce', x: 48, y: 162, color: P.solar, pad: 2, off: -0.5, cw: 21 },
-  { id: 'enemy-colonia', kind: 'enemy', style: 'flipper', x: 73, y: 159, color: P.nova, pad: 1, off: 0, cw: 14 },
-  { id: 'probe-spark', kind: 'probe', style: 'flipper', x: 99, y: 163, color: P.uvSoft, pad: 3, off: 0, cw: 18 },
-  { id: 'enemy-anguila-voltaica', kind: 'enemy', style: 'bounce', x: 123, y: 160, color: P.solar, pad: 1, off: 0, cw: 16 },
-  { id: 'probe-anchor', kind: 'probe', style: 'bounce', x: 148, y: 163, color: P.lilac, pad: 2, off: -1, cw: 22 },
-  { id: 'enemy-coral-artillero', kind: 'enemy', style: 'flipper', x: 171, y: 159, color: P.solar2, pad: 0, off: 0, cw: 12 },
+  { id: 'enemy-golem-de-escoria', kind: 'enemy', style: 'stomp', x: 42, y: 159, color: P.solar3, pad: 1, off: 0, cw: 14 },
+  { id: 'probe-sentinel', kind: 'probe', style: 'flipper', x: 74, y: 162, color: P.terminal, pad: 2, off: -1, cw: 18 },
+  { id: 'enemy-anguila-voltaica', kind: 'enemy', style: 'bounce', x: 108, y: 160, color: P.solar, pad: 1, off: 0, cw: 16 },
+  { id: 'probe-spark', kind: 'probe', style: 'flipper', x: 141, y: 162, color: P.uvSoft, pad: 3, off: 0, cw: 18 },
+  { id: 'enemy-narval-de-escarcha', kind: 'enemy', style: 'bounce', x: 175, y: 159, color: P.ice, pad: 1, off: 0, cw: 16 },
 
-  { id: 'enemy-manta-de-vacio', kind: 'enemy', style: 'flipper', x: 32, y: 186, color: P.sky, pad: 0, off: -0.5, cw: 13 },
-  { id: 'enemy-ascua', kind: 'tiny', style: 'double', x: 82, y: 187, color: P.solar2, pad: 0, off: 0, cw: 8 },
-  { id: 'enemy-glitch', kind: 'tiny', style: 'double', x: 134, y: 187, color: P.pink, pad: 0, off: 0, cw: 8 },
-  { id: 'enemy-narval-de-escarcha', kind: 'enemy', style: 'bounce', x: 186, y: 186, color: P.ice, pad: 1, off: 0, cw: 16 },
+  { id: 'enemy-manta-de-vacio', kind: 'enemy', style: 'flipper', x: 40, y: 182, color: P.sky, pad: 0, off: -0.5, cw: 13 },
+  { id: 'enemy-colonia', kind: 'enemy', style: 'flipper', x: 176, y: 182, color: P.nova, pad: 1, off: 0, cw: 14 },
 
-  { id: 'probe-comet', kind: 'probe', style: 'bounce', x: 60, y: 207, color: P.cyan, pad: 6, off: -0.5, cw: 21 },
-  { id: 'probe-lumen', kind: 'probe', style: 'bounce', x: 108, y: 197, color: P.ink, pad: 2, off: -0.5, cw: 19 },
-  { id: 'probe-echo', kind: 'probe', style: 'flipper', x: 157, y: 207, color: P.solar2, pad: 2, off: -1, cw: 20 },
+  { id: 'probe-prism', kind: 'probe', style: 'bounce', x: 23, y: 199, color: P.ice, pad: 2, off: -1, cw: 22 },
+  { id: 'probe-bastion', kind: 'probe', style: 'bounce', x: 57, y: 205, color: P.solar, pad: 2, off: -0.5, cw: 21 },
+  { id: 'probe-lumen', kind: 'probe', style: 'bounce', x: 91, y: 207, color: P.ink, pad: 2, off: -0.5, cw: 19 },
+  { id: 'probe-echo', kind: 'probe', style: 'flipper', x: 125, y: 207, color: P.solar2, pad: 2, off: -1, cw: 20 },
+  { id: 'probe-anchor', kind: 'probe', style: 'bounce', x: 159, y: 205, color: P.lilac, pad: 2, off: -1, cw: 22 },
+  { id: 'probe-comet', kind: 'probe', style: 'bounce', x: 193, y: 199, color: P.cyan, pad: 6, off: -0.5, cw: 21 },
 ];
 
-/** The slow dance's couples (a probe with an enemy); eco-errante and glitch dance alone. */
-const COUPLES: readonly (readonly [SpriteId, SpriteId])[] = [
-  ['probe-sentinel', 'enemy-medusa-de-bruma'],
-  ['probe-prism', 'enemy-golem-de-escoria'],
-  ['probe-bastion', 'enemy-colonia'],
-  ['probe-spark', 'enemy-anguila-voltaica'],
-  ['probe-anchor', 'enemy-coral-artillero'],
-  ['probe-comet', 'enemy-manta-de-vacio'],
-  ['probe-echo', 'enemy-narval-de-escarcha'],
-  ['probe-lumen', 'enemy-ascua'],
+/**
+ * The slow dance's couples (a probe with an enemy) and where each couple meets: spread over the floor in three loose
+ * rows, each within a short walk of both homes. Eco-errante and ascua dance alone.
+ */
+const COUPLES: readonly (readonly [SpriteId, SpriteId, number, number])[] = [
+  ['probe-sentinel', 'enemy-medusa-de-bruma', 64, 152],
+  ['probe-spark', 'enemy-coral-artillero', 152, 152],
+  ['probe-prism', 'enemy-golem-de-escoria', 36, 176],
+  ['probe-lumen', 'enemy-anguila-voltaica', 92, 180],
+  ['probe-echo', 'enemy-glitch', 128, 172],
+  ['probe-comet', 'enemy-narval-de-escarcha', 182, 176],
+  ['probe-bastion', 'enemy-manta-de-vacio', 62, 202],
+  ['probe-anchor', 'enemy-colonia', 158, 202],
 ];
 
-/** The drop's soloists, one per bar 9, 10, 11 (SOLO_BARS). The last one, lumen, lives next to the spot. */
+/** The drop's soloists, one per bar 9, 10, 11 (SOLO_BARS): from the middle, then the two front ones by the spot. */
 const SOLOISTS: readonly SpriteId[] = ['probe-sentinel', 'probe-echo', 'probe-lumen'];
-/** Room made around the spot in the solo bars: lumen steps to the front-left until its own solo, the tiny ones widen. */
+/** Room made round the spot in the solo bars: the two front probes either side of it step out. */
 const ROOM: Partial<Record<SpriteId, readonly [number, number]>> = {
-  'probe-lumen': [-26, 11],
-  'probe-comet': [-6, 0],
-  'enemy-ascua': [-6, 0],
-  'enemy-glitch': [6, 0],
+  'probe-lumen': [-6, 0],
+  'probe-echo': [6, 0],
 };
 
 const GUEST_SPECS = [
@@ -108,6 +110,8 @@ interface Dancer extends Spec {
   group: number;
   ripple: number;
   partner: number;
+  /** Where its couple meets in the slow dance. */
+  meet: { x: number; y: number };
   slot: number;
   frames: number;
 }
@@ -180,14 +184,16 @@ const DANCERS: readonly Dancer[] = (() => {
     group: i % 2,
     ripple: byX.findIndex((p) => p[1] === i) * 4,
     partner: -1,
+    meet: { x: s.x, y: s.y },
     slot: 0,
     frames: SPRITES[s.id].frames,
   }));
-  for (const [a, b] of COUPLES) {
+  for (const [a, b, x, y] of COUPLES) {
     const ia = ds.findIndex((d) => d.id === a);
     const ib = ds.findIndex((d) => d.id === b);
     ds[ia]!.partner = ib;
     ds[ib]!.partner = ia;
+    ds[ia]!.meet = ds[ib]!.meet = { x, y };
   }
   // Slots: each dancer walks to the slot that passes near home as the line forms (and comes back round to it in bar
   // 7). Start from the order round the ellipse, then swap any two dancers whose walks get shorter: no crossings.
@@ -303,7 +309,7 @@ function groove(d: Dancer, f: number): St {
   let flip = d.face;
   if (d.style === 'stomp') {
     lift += arc(ph, 1.5, 0.25);
-    dy = ph < 0.12 ? -2 : ph < 0.25 ? -1 : ph > 0.45 && ph < 0.7 ? 1 : 0;
+    dy = ph < 0.034 ? 0 : ph < 0.12 ? -2 : ph < 0.25 ? -1 : ph > 0.45 && ph < 0.7 ? 1 : 0;
   } else if (d.style === 'double') {
     const p8 = phase(f, EIGHTH);
     lift += arc(p8, amp, 0.2);
@@ -381,8 +387,7 @@ function roomOffset(d: Dancer, f: number) {
   const r = ROOM[d.id];
   if (!r) return { x: 0, y: 0 };
   const inW = smooth((f - 9 * BAR) / BEAT);
-  // Lumen stays aside until its own solo (bar 11) takes it back to the spot; the tiny ones close in again at the end.
-  const outW = d.id === SOLOISTS[2] ? 0 : smooth((f - (12 * BAR - BEAT)) / BEAT);
+  const outW = smooth((f - (12 * BAR - BEAT)) / BEAT);
   const w = inW * (1 - outW);
   return { x: r[0] * w, y: r[1] * w };
 }
@@ -400,6 +405,9 @@ function pogo(d: Dancer, f: number): St {
     // The drop: straight up from the crouch, no ground time.
     h = big;
     contact = 0;
+  } else if (b >= 9 && (bt === 1 || bt === 2)) {
+    // A soloist is rolling in the spot: everyone else keeps it low and watches.
+    h = 2;
   } else if (b === 8) h = d.kind === 'probe' ? 8 : 6;
   else if (b === 11) h = bt === 3 ? big - 2 : d.kind === 'probe' ? 8 : 6;
   else {
@@ -415,18 +423,19 @@ function pogo(d: Dancer, f: number): St {
   if (d.kind === 'tiny' && a >= BEAT) {
     // The little ones bounce on every eighth.
     const p8 = phase(f, EIGHTH);
-    lift = d.hover + arc(p8, 5, 0.2);
-    dy = sq(p8, 5, 0.2);
+    const h8 = b >= 9 && (bt === 1 || bt === 2) ? 2 : 5;
+    lift = d.hover + arc(p8, h8, 0.2);
+    dy = sq(p8, h8, 0.2);
   }
   const r = roomOffset(d, f);
   return { x: d.x + r.x, y: d.y + r.y, lift, dy, flip, rot: 0, glow: 0 };
 }
 
 /** The soloist's bar: leap to the spot (beat 1), barrel rolls on the eighths (beats 2-3), spin home (beat 4). */
-function solo(d: Dancer, f: number, bar: number, rest: St): St {
+function solo(d: Dancer, f: number, bar: number, rest: St, after: St): St {
   const a = f - bar * BAR;
   const spot = { x: SOLO_SPOT.x, y: SOLO_SPOT.y };
-  const home = { x: d.x, y: d.y };
+  const home = { x: after.x, y: after.y };
   const from = { x: rest.x, y: rest.y };
   if (a < BEAT) {
     const t = a / BEAT;
@@ -473,7 +482,7 @@ function solo(d: Dancer, f: number, bar: number, rest: St): St {
 function jump(d: Dancer, f: number): St {
   const bar = Math.floor(f / BAR);
   const s = SOLO_OF.indexOf(d.i);
-  if (s >= 0 && bar === 9 + s) return solo(d, f, bar, pogo(d, bar * BAR));
+  if (s >= 0 && bar === 9 + s) return solo(d, f, bar, pogo(d, bar * BAR), pogo(d, (bar + 1) * BAR));
   return pogo(d, f);
 }
 
@@ -491,16 +500,17 @@ function slow(d: Dancer, f: number): St {
   if (d.partner >= 0) {
     const p = DANCERS[d.partner]!;
     const left = d.x < p.x;
-    tx = (d.x + p.x) / 2 + (left ? -1 : 1) * ((d.cw + p.cw) / 4 + 0.5);
-    ty = (d.y + p.y) / 2;
+    tx = d.meet.x + (left ? -1 : 1) * ((d.cw + p.cw) / 4 - 1.5);
+    ty = d.meet.y;
     flip = !left;
     rock = Math.min(d.ripple, p.ripple);
     if (d.kind !== 'probe' && f >= 13 * BAR + 2 * BEAT && f < 13 * BAR + 3 * BEAT) flip = !flip;
-  } else if (d.kind === 'tiny') {
-    // glitch, alone: a 1 px jitter.
+  }
+  if (d.id === 'enemy-glitch') {
+    // glitch: a 1 px jitter.
     tx += rand(Math.floor(f / 5), 91) < 0.3 ? (rand(Math.floor(f / 5), 92) < 0.5 ? -1 : 1) : 0;
   }
-  const sway = wave(f, BAR, rock) * (d.partner >= 0 ? 1.5 : 2);
+  const sway = wave(f, BAR, rock) * (d.partner >= 0 ? 2.5 : 2);
   const bob = hop(f, 2 * BEAT, d.ripple) > 0.5 ? 1 : 0;
   const ghost = d.partner < 0 && d.kind !== 'tiny' ? 2 * hop(f, BAR, d.ripple) : 0;
   const st: St = {
@@ -537,7 +547,8 @@ function guestState(g: number, f: number): St {
   const halfTime = (st: St) => {
     const ph = phase(f, 2 * BEAT, g * BEAT);
     st.lift = arc(ph, 2, 0.2);
-    st.dy = ph < 0.1 ? -2 : ph < 0.2 ? -1 : 0;
+    // Squashed just after the landing frame, like the dancers (the cover shows the art whole).
+    st.dy = ph < 0.017 ? 0 : ph < 0.1 ? -2 : ph < 0.2 ? -1 : 0;
     st.x = home.x + wave(f, BAR, g * 2 * BEAT);
     return st;
   };
@@ -598,6 +609,37 @@ export interface Pose {
   color: string;
   glow: number;
   big: boolean;
+  /** A wash over the sprite (or, at tintAlpha 1, its silhouette). */
+  tint?: string;
+  tintAlpha: number;
+}
+
+/** The drop's hit: on its first 2 frames every dancer is a solid white silhouette. */
+const FLASH = '#ffffff';
+const flashAt = (f: number) => f >= DROP && f < DROP + 2;
+
+/** The breakdown's mood: everyone washed toward deep violet in bars 12-13, clearing across the bar-14 riser. */
+function moodAlpha(f: number) {
+  if (f < SLOW) return 0;
+  return 0.3 * smooth((f - SLOW) / 12) * (1 - smooth((f - HOME_AGAIN) / BAR));
+}
+
+/**
+ * The Núcleos are guests at the back: washed toward the wall (0.25, 0.45 in the breakdown), except for 6 frames on
+ * each of their own half-time stomps (left on beats 1 and 3, right on 2 and 4), when they light up. The landing frame
+ * itself stays washed, so both match on the cover.
+ */
+function guestDim(g: number, f: number) {
+  const slowW = f < SLOW ? 0 : smooth((f - SLOW) / BEAT) * (1 - smooth((f - HOME_AGAIN) / BAR));
+  const stomps = f < CROUCH || (f >= DROP && f < SLOW) || f >= HOME_AGAIN + 2 * BEAT;
+  const k = mod(f - g * BEAT, 2 * BEAT);
+  return lerp(0.25, 0.45, slowW) * (stomps && k >= 1 ? clamp((k - 6) / 4) : 1);
+}
+
+/** Two washes laid one over the other, as one tint. */
+function stack(c1: string, a1: number, c2: string, a2: number) {
+  const a = 1 - (1 - a1) * (1 - a2);
+  return { tint: a > 0 ? mix(c1, c2, a2 / a) : c1, alpha: a };
 }
 
 function spriteFrame(id: SpriteId, frames: number, i: number, f: number, fast: boolean): number {
@@ -609,6 +651,8 @@ function spriteFrame(id: SpriteId, frames: number, i: number, f: number, fast: b
 export function poses(e: Env): Pose[] {
   const f = e.f;
   const hot = f >= DROP && f < SLOW;
+  const flash = flashAt(f);
+  const mood = moodAlpha(f);
   const out: Pose[] = [];
   for (const d of DANCERS) {
     const st = dancerState(d, f);
@@ -630,11 +674,14 @@ export function poses(e: Env): Pose[] {
       color: d.color,
       glow: st.glow,
       big: false,
+      tint: flash ? FLASH : mood > 0 ? P.uv3 : undefined,
+      tintAlpha: flash ? 1 : mood,
     });
   }
   GUEST_SPECS.forEach((g, gi) => {
     const st = guestState(gi, f);
     const dy = Math.round(st.dy);
+    const wash = stack(P.panel, guestDim(gi, f), P.uv3, mood);
     out.push({
       id: g.id,
       frame: Math.floor(f / (hot ? EIGHTH : BEAT)) % 2,
@@ -652,6 +699,8 @@ export function poses(e: Env): Pose[] {
       color: g.color,
       glow: 0,
       big: true,
+      tint: flash ? FLASH : wash.alpha > 0.005 ? wash.tint : undefined,
+      tintAlpha: flash ? 1 : wash.alpha,
     });
   });
   return out.sort((a, b) => a.y - b.y || a.x - b.x);
@@ -675,13 +724,11 @@ export function drawCrowd(d: Draw, e: Env, art: Art) {
     const ry = p.big ? 3 : p.cw > 10 ? 2 : 1.5;
     ellipse(d.base, p.x, p.y, rx, ry, P.lip, 0.42 * (1 - 0.4 * up));
   }
-  // The drop's first frames: the dancers' silhouettes flash white, a beat-hit sparkle under the room's own flash.
-  const flash = e.dropHit > 0.75 ? 0.65 * e.dropHit : 0;
   for (const p of ps) {
     const cx = p.x - (p.rot ? 0 : p.flip ? -p.off : p.off);
     const feet = p.y - p.lift + p.pad;
-    const o = { flip: p.flip, rot: p.rot, dy: p.dy, dx: p.dx, tint: flash ? P.ink : undefined, tintAlpha: flash };
-    blitFeet(d.base, art, p.id, p.frame, cx, feet, o);
+    const o = { flip: p.flip, rot: p.rot, dy: p.dy, dx: p.dx };
+    blitFeet(d.base, art, p.id, p.frame, cx, feet, p.tint ? { ...o, tint: p.tint, tintAlpha: p.tintAlpha } : o);
     if (p.glow > 0) blitFeet(d.emit, art, p.id, p.frame, cx, feet, { ...o, alpha: p.glow });
   }
 }

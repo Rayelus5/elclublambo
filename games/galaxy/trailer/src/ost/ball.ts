@@ -9,9 +9,11 @@ import { BEAT, clamp, eighth, type Env, lerp, LOOP, mix, mod, P, phase, rand } f
 import { both, disc, dot, type Draw, rect } from './px';
 
 const TAU = Math.PI * 2;
-const NROW = 11;
+/** Facets of about 4 px (3 px of mirror and 1 px of grout): an odd number of rows, so one runs along the equator. */
+const ROWS_EVEN = Math.round((Math.PI * BALL.r) / 4);
+const NROW = ROWS_EVEN % 2 ? ROWS_EVEN : ROWS_EVEN - 1;
 /** Facets round the equator; rows nearer the poles have fewer. */
-const NCOL = 22;
+const NCOL = Math.round((TAU * BALL.r) / 4);
 const D_LAT = Math.PI / NROW;
 const rowLat = (row: number) => (row + 0.5) * D_LAT - Math.PI / 2;
 const colsOf = (row: number) => Math.max(4, Math.round(NCOL * Math.cos(rowLat(row))));
@@ -88,12 +90,12 @@ function texel(id: number, lon: number, lat: number): { ramp: Ramp; level: numbe
     if (rho < 0.36) return { ramp: g.ramp, level: 3 };
     // Two arms winding outwards.
     const arm = Math.cos(2 * g.spin * Math.atan2(dv, du) - 7 * rho);
-    if (arm > 0.2) return { ramp: g.ramp, level: rho < 0.7 ? 3 : 2 };
-    return { ramp: g.ramp, level: rho < 0.8 ? 2 : 1 };
+    if (arm > 0.2) return { ramp: g.ramp, level: 3 };
+    return { ramp: g.ramp, level: rho < 0.85 ? 2 : 1 };
   }
   // Plain mirror tiles, each catching a different bit of the room.
   const r = rand(id, 7);
-  return { ramp: 'space', level: r < 0.06 ? 4 : r < 0.24 ? 3 : r < 0.66 ? 2 : 1 };
+  return { ramp: 'space', level: r < 0.12 ? 4 : r < 0.4 ? 3 : r < 0.75 ? 2 : 1 };
 }
 
 interface Facet {
@@ -110,7 +112,7 @@ const turnOf = (f: number) => TAU * phase(f, LOOP / 3);
 /** Which galaxy faces the room: 1 for the UV one, 0 for the Nova one. */
 const uvFacing = (f: number) => (1 + Math.cos(turnOf(f))) / 2;
 
-function facet(row: number, col: number, turn: number, hiId: number): Facet {
+function facet(row: number, col: number, turn: number, hiId: number, lift: number): Facet {
   const n = colsOf(row);
   const id = row * 64 + col;
   const lonBall = ((col + 0.5) * TAU) / n;
@@ -125,11 +127,11 @@ function facet(row: number, col: number, turn: number, hiId: number): Facet {
   if (id === hiId) return { color: P.ink, glow: 1, x, y, nz };
   const t = texel(id, lonBall, lat);
   const lambert = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2];
-  // The shadow side drops one step, never to black: the ball must hold its shape against the dark glass.
-  const shift = lambert < 0.3 ? -1 : lambert > 0.85 && t.level < 4 ? 1 : 0;
-  const level = clamp(t.level + shift, 1, 4);
+  // A thin shadow crescent drops one step, never to black; the lit side and the drop's hit lift one.
+  const shift = lambert < 0.12 ? -1 : lambert > 0.8 ? 1 : 0;
+  const level = clamp(t.level + shift + lift, 1, 4);
   const color = RAMPS[t.ramp][level]!;
-  const glow = level >= 4 ? 0.55 : level === 3 && t.ramp !== 'space' ? 0.3 : 0;
+  const glow = level >= 4 ? 0.6 : level === 3 ? 0.3 : 0;
   return { color, glow, x, y, nz };
 }
 
@@ -152,7 +154,7 @@ function sphere(d: Draw, e: Env) {
   const facetOf = (id: number) => {
     let fc = facets.get(id);
     if (!fc) {
-      fc = facet(Math.floor(id / 64), id % 64, turn, hiId);
+      fc = facet(Math.floor(id / 64), id % 64, turn, hiId, e.dropHit > 0.3 ? 1 : 0);
       facets.set(id, fc);
     }
     return fc;
@@ -171,8 +173,8 @@ function sphere(d: Draw, e: Env) {
     dot(d.base, p.x, p.y, fc.color);
     if (fc.glow > 0) dot(d.emit, p.x, p.y, fc.color, fc.glow);
   }
-  // A faint glow round the whole ball in the colour of the galaxy facing us, so it stands off the dark glass.
-  disc(d.emit, BALL.x, BALL.y, BALL.r - 2, mix(P.nova, P.uvSoft, uvFacing(e.f)), 0.12);
+  // A halo in the colour of the galaxy facing us: the ball is the top half's light, and it flares on the drop.
+  disc(d.emit, BALL.x, BALL.y, BALL.r + 4, mix(P.nova, P.uvSoft, uvFacing(e.f)), 0.22 + 0.4 * e.dropHit);
   return { facets: facetOf, ids: new Set(ids.values()) };
 }
 
@@ -245,10 +247,14 @@ function specks(d: Draw, e: Env) {
   const { n, a, big, glow } = speckSetting(e);
   const uvFront = uvFacing(f);
   const n8 = eighth(f);
+  // In the breakdown the specks are the room's light: every one at least 2 x 2 (3 x 2 on the front of the floor),
+  // shrinking back one by one through bar 14.
+  const bloom = e.section === 'breakdown' ? 1 - e.riser : 0;
   for (let i = 0; i < SPECKS; i++) {
     if (rand(i, 40) * SPECKS >= n) continue;
     const onFloor = rand(i, 41) < 0.42;
     const large = rand(i, 49) < big;
+    const full = rand(i, 55) < bloom;
     let x: number;
     let y: number;
     let w = 1;
@@ -261,10 +267,14 @@ function specks(d: Draw, e: Env) {
       y = Math.floor(floorPoint(0.5, v).y);
       if (v > 0.4 || large) w = 2;
       if (v > 0.7 && large) h = 2;
+      if (full) {
+        w = v > 0.5 ? 3 : 2;
+        h = 2;
+      }
     } else {
       x = -4 + Math.floor(mod(rand(i, 43) * ROOM_W - (2 * ROOM_W * f) / LOOP, ROOM_W));
       y = 50 + Math.floor(rand(i, 47) * 56);
-      if (large) {
+      if (large || full) {
         w = 2;
         h = 2;
       }
@@ -275,8 +285,16 @@ function specks(d: Draw, e: Env) {
     const r = rand(i, 51);
     const uv = uvFront > rand(i, 53);
     const tone = r < 0.5 ? P.ink : r < 0.8 ? (uv ? P.ice : P.solar) : uv ? P.lilac : P.nova;
-    const shimmer = 0.7 + 0.3 * rand(i, n8 + 900);
-    both(d, (c) => rect(c, x, y, w, h, tone, a * shimmer), glow);
+    const k = a * (0.7 + 0.3 * rand(i, n8 + 900));
+    both(d, (c) => {
+      if (w * h === 1) {
+        dot(c, x, y, tone, k);
+        return;
+      }
+      // A bigger speck is a soft body round a hot core, so it reads as light and not as dust.
+      rect(c, x, y, w, h, tone, 0.7 * k);
+      dot(c, x + Math.floor((w - 1) / 2), y, P.ink, k);
+    }, glow);
   }
 }
 

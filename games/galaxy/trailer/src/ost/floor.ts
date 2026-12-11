@@ -3,12 +3,13 @@
 // 1-px highlight row at the back, a darker front lip) inside 1 px of grout. The lights follow the bar's pattern
 // (`e.floor`), the tiles under the dancers take their colour, and the drop lights every tile at once.
 //
-// Lit tiles keep a medium value (the light mixed towards the void), so the dancers read on top of them, and
-// they go to `emit` at a modest alpha, so the floor glows without whiting out.
+// Every light is drawn from its own game ramp (X1 bright, X2, X3 deep), never mixed towards grey: unlit tiles are dark
+// glass, a dim tile is dark glass with an X3 edge, a lit tile is X3 with an X2 edge, a bright one steps up to X2 with
+// an X1 edge. Lit tiles go to `emit` at a modest alpha, so the floor glows without whiting out.
 
 import type { Art } from './art';
 import { colX, FLOOR, type Footprint, ROW_Y, SOLO_BARS, SOLO_SPOT, tileOf } from './layout';
-import { BAR, BARS, BARS_SPEC, BEAT, clamp, EIGHTH, type Env, hop, kick, mix, mod, P, phase, rand } from './loop';
+import { age, BAR, BARS, BARS_SPEC, BEAT, clamp, EIGHTH, type Env, hop, kick, mix, mod, P, phase, rand, SECTION_START } from './loop';
 import { type Ctx, type Draw, rect } from './px';
 
 const ROWS = FLOOR.rows.length;
@@ -44,12 +45,11 @@ const fromFront = (row: number, col: number) => Math.hypot(col - MID, (FRONT - r
 // ---------------------------------------------------------------------------------------------------------------
 // Patterns, one per bar (`e.floor`).
 
-/** Alternating lit tiles in the pair colours; the lit half swaps on every beat and punches on it. */
+/** Alternating lit tiles in the pair colours; the lit half swaps on every beat. */
 function checker(e: Env, pair: Pair, row: number, col: number): Lit {
   const on = mod(row + col + e.beat, 2) === 0;
-  if (on) return { c: pair[mod((col - row - e.beat) / 2, 2)]!, t: 0.3 + 0.65 * kick(e.f, BEAT, 8) };
-  // The half that was lit a beat ago lets go over a few frames.
-  return { c: pair[mod((col - row - e.beat + 1) / 2, 2)]!, t: 0.45 * kick(e.f, BEAT, 3) };
+  // The lit half flashes bright on the beat and holds lit; the other half is dark glass.
+  return on ? { c: pair[mod((col - row - e.beat) / 2, 2)]!, t: 0.5 + 0.45 * kick(e.f, BEAT, 10) } : OFF;
 }
 
 /** A diagonal band travelling one tile per eighth, with a short trail; it sweeps from the other corner every bar. */
@@ -75,7 +75,7 @@ function rings(e: Env, pair: Pair, row: number, col: number): Lit {
   const n = eighthOf(e.f);
   for (let k = 0; k < 4; k++) {
     if (Math.floor(rand(n, 40 + k) * ROWS * COLS) !== row * COLS + col) continue;
-    lit = brighter(lit, { c: mix(pair[1], P.ink, 0.35), t: 0.95 * kick(e.f, EIGHTH, 5) });
+    lit = brighter(lit, { c: pair[1], t: 0.95 * kick(e.f, EIGHTH, 5) });
   }
   // Every bar of the drop lands with the whole floor.
   return brighter(lit, { c: pair[0], t: 0.35 * kick(e.f, BAR, 7) });
@@ -119,17 +119,82 @@ function fill(e: Env, pair: Pair, row: number, col: number): Lit {
 
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Light stepped to eighths, so a fade reads as a few flat tones rather than a smear. */
-const quant = (t: number) => Math.round(clamp(t) * 8) / 8;
+/** A light's game ramp: X1 bright, X2, X3 deep. */
+type Ramp = readonly [string, string, string];
+const RAMP = {
+  solar: [P.solar, P.solar2, P.solar3],
+  nova: [P.nova, P.nova2, P.nova3],
+  terminal: [P.terminal, P.terminal2, P.terminal3],
+  uv: [P.uv, P.uv2, P.uv3],
+  sky: [P.cyan, P.sky, P.uv2],
+} as const satisfies Record<string, Ramp>;
+type RampKey = keyof typeof RAMP;
+
+/** The palette's lights on the ramps: the pastels (uvSoft, lilac, pink, ice, cyan) and white join uv or sky. */
+const RAMP_OF = new Map<string, RampKey>(
+  (
+    [
+      ['solar', 'solar'],
+      ['solar2', 'solar'],
+      ['solar3', 'solar'],
+      ['nova', 'nova'],
+      ['nova2', 'nova'],
+      ['nova3', 'nova'],
+      ['static', 'nova'],
+      ['terminal', 'terminal'],
+      ['terminal2', 'terminal'],
+      ['terminal3', 'terminal'],
+      ['uv', 'uv'],
+      ['uv2', 'uv'],
+      ['uv3', 'uv'],
+      ['uvSoft', 'uv'],
+      ['lilac', 'uv'],
+      ['pink', 'uv'],
+      ['sky', 'sky'],
+      ['ice', 'sky'],
+      ['cyan', 'sky'],
+      ['ink', 'sky'],
+    ] as const
+  ).map(([tone, ramp]) => [P[tone], ramp]),
+);
+
+/** Any other colour goes to the ramp nearest its hue (greys to sky). */
+function rampByHue(hex: string): RampKey {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  const hi = Math.max(r, g, b);
+  const lo = Math.min(r, g, b);
+  if (hi - lo < 32) return 'sky';
+  const d = hi - lo;
+  const h = 60 * (hi === r ? mod((g - b) / d, 6) : hi === g ? (b - r) / d + 2 : (r - g) / d + 4);
+  if (h < 20 || h >= 330) return 'nova';
+  if (h < 70) return 'solar';
+  if (h < 185) return 'terminal';
+  if (h < 238) return 'sky';
+  return 'uv';
+}
+const rampOf = (hex: string): Ramp => RAMP[RAMP_OF.get(hex) ?? rampByHue(hex)];
+
+/** The tile's step on its ramp: 0 off, 1 dim (dark glass with a lit edge), 2 lit, 3 bright. */
+const stepOf = (t: number) => (t >= 0.8 ? 3 : t >= 0.45 ? 2 : t >= 0.15 ? 1 : 0);
+const EMIT_FILL = [0, 0.06, 0.16, 0.28];
+const EMIT_TOP = [0, 0.3, 0.45, 0.6];
 
 function tones(l: Lit) {
-  const t = quant(l.t);
-  return {
-    t,
-    fill: mix(P.panel, mix(l.c, P.void, 0.45), t),
-    top: mix(P.panel2, mix(l.c, P.ink, 0.3), t),
-    lip: mix(P.outline, mix(l.c, P.lip, 0.6), t),
-  };
+  const step = stepOf(l.t);
+  const [x1, x2, x3] = rampOf(l.c);
+  switch (step) {
+    case 0:
+      return { step, glow: x2, fill: P.panel, top: P.panel2, lip: P.outline };
+    case 1:
+      return { step, glow: x2, fill: P.panel, top: x3, lip: P.outline };
+    case 2:
+      return { step, glow: x2, fill: x3, top: x2, lip: mix(x3, P.lip, 0.5) };
+    default:
+      return { step, glow: x2, fill: x2, top: x1, lip: x3 };
+  }
 }
 
 /** One tile, scanline by scanline: 1 px of grout on its back and left edges, then its three tones. */
@@ -162,11 +227,11 @@ function skirting(d: Draw) {
  * steady full light under each one would bury the patterns in a patchwork.
  */
 const footstep = (e: Env, strength: number) =>
-  clamp(strength) * (0.2 + 0.5 * kick(e.f, BEAT, 9)) * (0.3 + 0.7 * e.energy) * (hushed(e) ? 0.35 : 1);
+  clamp(strength) * (0.2 + 0.45 * kick(e.f, BEAT, 9)) * (0.25 + 0.65 * e.energy) * (hushed(e) ? 0.35 : 1);
 
-/** The soloist's tile (bars 9-11) stays a quiet Solar under the spotlight's cones and pool, whatever else is lit. */
+/** The soloist's tile (bars 9-11) holds a lit Solar under the spotlight's cones and pool, whatever else is lit. */
 const SOLO_TILE = tileOf(SOLO_SPOT.x, SOLO_SPOT.y)!;
-const soloTile = (e: Env): Lit => ({ c: P.solar, t: Math.max(0.25, 0.35 * kick(e.f, BAR, 7)) });
+const soloTile = (): Lit => ({ c: P.solar, t: 0.6 });
 
 export function drawFloor(d: Draw, e: Env, _art: Art, feet: readonly Footprint[]) {
   // The dancers' tiles: the strongest footprint on each tile wins it.
@@ -181,9 +246,12 @@ export function drawFloor(d: Draw, e: Env, _art: Art, feet: readonly Footprint[]
   const pattern = PATTERNS[e.floor];
   const pair = pairOf(e.bar);
   const next = pairOf(e.bar + 1);
-  const drop = e.dropHit;
-  const flash = mix(pair[0], P.ink, 0.5);
+  // The drop: every tile flashes in the bar's first colour, gone within a few frames.
+  const dropAge = age(e.f, SECTION_START.drop * BAR);
+  const flash = dropAge < BAR ? Math.exp(-dropAge / 5) : 0;
   const solo = SOLO_BARS.includes(e.bar);
+  // Beats 2-3 of the solo bars belong to the soloist's spot: everything else calms down.
+  const calm = solo && (e.beatInBar === 1 || e.beatInBar === 2) ? 0.4 : 1;
 
   rect(d.base, -8, FLOOR.y0, 232, FLOOR.y1 - FLOOR.y0 + 8, P.lip);
   for (let row = 0; row < ROWS; row++) {
@@ -191,20 +259,21 @@ export function drawFloor(d: Draw, e: Env, _art: Art, feet: readonly Footprint[]
       let l = brighter(pattern(e, pair, row, col), fill(e, next, row, col));
       const p = under.get(row * COLS + col);
       if (p) {
-        // The dancer's colour wins the tile; a tile the pattern lights more keeps its light and leans to the dancer.
+        // The dancer's colour wins the tile when its footstep outshines the pattern.
         const s = footstep(e, p.strength);
-        l = s >= l.t ? { c: p.color, t: s } : { c: mix(l.c, p.color, 0.45), t: l.t };
+        if (s >= l.t) l = { c: p.color, t: s };
       }
-      if (drop > 0) l = { c: mix(l.c, flash, drop), t: Math.max(l.t, drop) };
-      if (solo && row === SOLO_TILE.row && col === SOLO_TILE.col) l = soloTile(e);
+      if (flash > l.t) l = { c: pair[0], t: flash };
+      if (solo && row === SOLO_TILE.row && col === SOLO_TILE.col) l = soloTile();
+      else l = { c: l.c, t: l.t * calm };
       const k = tones(l);
       tile(d.base, row, col, k.fill, k.top, k.lip);
-      if (k.t > 0) {
-        tile(d.emit, row, col, l.c, l.c, l.c, 0.22 * k.t);
+      if (k.step > 0) {
+        tile(d.emit, row, col, k.glow, k.glow, k.glow, EMIT_FILL[k.step]! + 0.3 * flash);
         const ya = ROW_Y[row]! + 1;
         const xl = Math.round(colX(col, ya + 0.5)) + 1;
         const xr = Math.round(colX(col + 1, ya + 0.5));
-        rect(d.emit, xl, ya, xr - xl, 1, mix(l.c, P.ink, 0.3), 0.5 * k.t);
+        rect(d.emit, xl, ya, xr - xl, 1, k.top, EMIT_TOP[k.step]!);
       }
     }
   }

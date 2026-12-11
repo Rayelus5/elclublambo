@@ -11,7 +11,7 @@
 import { VH, VW } from './loop';
 
 export const WINDOW = { x0: 16, x1: 200, y0: 8, y1: 48 } as const;
-export const BALL = { x: 108, y: 28, r: 16 } as const;
+export const BALL = { x: 108, y: 29, r: 18 } as const;
 export const CANS = [28, 74, 142, 188].map((x) => ({ x, y: 3 }));
 export const EQ = { y0: 54, y1: 88 } as const;
 export const BOOTH = { x0: 72, x1: 144, top: 96, bottom: 120 } as const;
@@ -71,7 +71,7 @@ export interface Footprint {
 export const SOLO_SPOT = { x: 108, y: 192 } as const;
 export const SOLO_BARS: readonly number[] = [9, 10, 11];
 /** The conga line's ellipse (feet positions), bars 4-7. */
-export const CONGA = { cx: 108, cy: 168, rx: 78, ry: 22 } as const;
+export const CONGA = { cx: 108, cy: 168, rx: 68, ry: 22 } as const;
 /** The two Núcleos at the back corners (feet, centre x). */
 export const GUESTS = [
   { x: 25, feet: 146 },

@@ -46,7 +46,8 @@ function shot(i: number, at: number, bit: Bit, power: number): Shot {
   const vt = heavy ? 2.2 + 0.6 * r(2) : bit === 'dust' ? 0.8 + 0.4 * r(2) : 0.7 + 0.3 * r(2);
   // Up and inwards: the higher ones land further in.
   const vy = -power * (heavy ? 9.5 + 2.2 * r(3) : 11.5 + 3 * r(3));
-  const vx = side * power * (heavy ? 2 + 4.6 * r(4) : 2 + 7 * r(4));
+  // Each side keeps to its own ~85 px, so the booth's column (and PERKINS's face) stays clear.
+  const vx = side * power * (heavy ? 1.2 + 2.4 * r(4) : 1.5 + 3.5 * r(4));
   return {
     at: at + Math.floor(r(5) * 9),
     side,

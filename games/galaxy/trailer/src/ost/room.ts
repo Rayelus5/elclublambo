@@ -6,7 +6,7 @@
 // mirror is pixel 215 - p.
 
 import type { Art } from './art';
-import { BOOTH, CANS, EQ, SOLO_BARS, SOLO_SPOT, WINDOW } from './layout';
+import { BALL, BOOTH, CANS, EQ, SOLO_BARS, SOLO_SPOT, WINDOW } from './layout';
 import { age, BARS_SPEC, BEAT, clamp, EIGHTH, eighth, env, type Env, kick, lerp, LOOP, mod, P, phase, rand, smooth, type Tone, wave } from './loop';
 import { both, type Ctx, dot, type Draw, ellipse, line, poly, rect, span } from './px';
 
@@ -174,8 +174,10 @@ const LED_TOP = EQ.y0 + 2;
 const ledX = (i: number) => EQ_X + 3 + 4 * i;
 const ledY = (r: number) => LED_TOP + (EQ_ROWS - 1 - r) * 3;
 const HOT: readonly Tone[] = ['terminal', 'terminal', 'terminal', 'terminal', 'terminal', 'solar', 'solar', 'solar', 'nova', 'nova'];
-/** The same rows a step down, for the groove and the build: only each column's top LED is in the bright tone. */
+/** The same rows a step down: the drop's body, and the cap of each column in the groove and the build. */
 const WARM: readonly Tone[] = ['terminal2', 'terminal2', 'terminal2', 'terminal2', 'terminal2', 'solar2', 'solar2', 'solar2', 'nova2', 'nova2'];
+/** Two steps down: the body of each column in the groove and the build, a backdrop and never a wall of light. */
+const DIM: readonly Tone[] = ['terminal3', 'terminal3', 'terminal3', 'terminal3', 'terminal3', 'solar3', 'solar3', 'solar3', 'nova3', 'nova3'];
 const COLD: readonly Tone[] = ['uv2', 'uv2', 'uv2', 'uv', 'uv', 'uv', 'uvSoft', 'uvSoft', 'lilac', 'lilac'];
 
 /** Column c's level at frame `fr` (c 0 is the bass, next to the booth), in LEDs, 0..EQ_ROWS. */
@@ -195,9 +197,10 @@ function eqLevel(fr: number, c: number): number {
     // The drop runs near the top.
     if (e.section === 'drop') h += 0.14;
   }
-  // The risers fill every column; landing on frame 0 the meters slam full and settle.
-  if (e.riser > 0) h = Math.max(h, Math.pow(e.riser, 1.4) * (0.95 + 0.05 * b));
-  h = Math.max(h, Math.exp(-age(f, 0) / 18) * (0.9 + 0.1 * b));
+  // The risers and the landing on frame 0 lift the columns in a slope, the bass highest: never one flat block.
+  const slope = 0.5 + 0.45 * b;
+  if (e.riser > 0) h = Math.max(h, Math.pow(e.riser, 1.4) * slope);
+  h = Math.max(h, Math.exp(-age(f, 0) / 18) * slope);
   return clamp(h) * EQ_ROWS;
 }
 
@@ -223,9 +226,9 @@ function eqWall(d: Draw, e: Env) {
   eqHousing(d.base, EQ_X);
   eqHousing(d.base, mirror(EQ_X + EQ_W - 1));
   const cold = e.section === 'breakdown';
-  const glow = cold ? 0.3 : 0.3 + 0.55 * clamp((e.energy - 0.6) / 0.4);
-  // Full brightness in the drop, the risers and the landing on frame 0; a step down elsewhere.
-  const full = e.section === 'drop' || e.riser > 0.5 || age(e.f, 0) < 30;
+  const glow = cold ? 0.2 : 0.15 + 0.35 * clamp((e.energy - 0.6) / 0.4);
+  // The drop: bright caps on a mid body. Elsewhere: mid caps on a dim body.
+  const drop = e.section === 'drop';
   for (let i = 0; i < EQ_COLS; i++) {
     const c = EQ_COLS - 1 - i;
     const xs = [ledX(i), mirror(ledX(i) + 2)];
@@ -238,10 +241,12 @@ function eqWall(d: Draw, e: Env) {
         if (r < lit) {
           // In the breakdown's riser the fill climbs back in the hot colours over the cold noise.
           const hot = !cold || (e.riser > 0 && r < Math.pow(e.riser, 1.4) * EQ_ROWS);
-          const tone = P[(!hot ? COLD : full || r === lit - 1 ? HOT : WARM)[r]!];
-          both(d, (k) => rect(k, x, y, 3, 2, tone), hot ? glow : 0.3);
+          const cap = r === lit - 1;
+          const tone = P[(!hot ? COLD : drop ? (cap ? HOT : WARM) : cap ? WARM : DIM)[r]!];
+          both(d, (k) => rect(k, x, y, 3, 2, tone), hot ? glow : 0.2);
         } else if (r === peak - 1 && r >= 1) {
-          both(d, (k) => rect(k, x, y, 3, 2, cold && e.riser === 0 ? P.lilac : P.ink, 0.9), glow);
+          const tone = cold && e.riser === 0 ? P.lilac : drop ? P.ink : P.steel4;
+          both(d, (k) => rect(k, x, y, 3, 2, tone, 0.85), glow);
         } else {
           rect(d.base, x, y, 3, 2, P.outline);
         }
@@ -301,10 +306,13 @@ function can(d: Draw, x: number, lens: string, power: number, flash: number) {
 
 function cans(d: Draw, e: Env) {
   const lights = spots(e);
-  const strobe = e.riser > 0 ? e.riser * kick(e.f, EIGHTH, 3) : 0;
+  const strobe = e.bar === 7 ? e.riser * kick(e.f, EIGHTH, 3) : 0;
+  const pin = pinSpot(e);
   CANS.forEach((c, i) => {
     const s = lights[i]!;
-    can(d, c.x, s.color, clamp(s.a), e.bar === 7 ? strobe : 0);
+    // The drop's hit flashes every lens white; in the breakdown the pin-spot can glows ice.
+    if (i === PIN_CAN && pin > 0) can(d, c.x, P.ice, Math.max(s.a, 0.9 * pin), 0);
+    else can(d, c.x, s.color, clamp(s.a), Math.max(strobe, e.dropHit));
   });
 }
 
@@ -322,6 +330,13 @@ interface Spot {
   a: number;
   solo: boolean;
 }
+
+/** The solo's own beats (2 and 3 of bars 9-11), when the soloist rolls on the spot: the rest of the room steps back. */
+const soloFocus = (e: Env) => SOLO_BARS.includes(e.bar) && (e.beatInBar === 1 || e.beatInBar === 2);
+
+/** The breakdown's pin spot, from the left inner can onto the ball: on in bars 12-13, fading out through bar 14. */
+const PIN_CAN = 1;
+const pinSpot = (e: Env) => (e.section !== 'breakdown' ? 0 : e.bar === 14 ? 1 - smooth(e.riser * 1.5) : 1);
 
 /**
  * The bar's light pair, switched on the downbeat. The cans and lasers do not use the crossfaded `e.pair`: a fade
@@ -370,7 +385,7 @@ function spots(e: Env): Spot[] {
       y = SOLO_SPOT.y;
       color = P.solar;
       a = 1;
-    } else if (solo) a *= 0.75;
+    } else if (solo) a *= soloFocus(e) ? 0.35 : 0.75;
     const rx = isSolo ? 22 : 9 + 0.12 * (y - FLOOR_TOP);
     const ry = isSolo ? 8 : rx * (0.28 + (0.18 * (y - FLOOR_TOP)) / 104);
     return { x, y, rx, ry, color, a, solo: isSolo };
@@ -391,7 +406,7 @@ export function drawRoom(d: Draw, e: Env, _art: Art) {
 }
 
 function pool(d: Draw, s: Spot) {
-  const k = s.solo ? 1.7 : 1;
+  const k = s.solo ? 2.5 : 1;
   ellipse(d.base, s.x, s.y, s.rx, s.ry, s.color, 0.13 * s.a * k);
   ellipse(d.base, s.x, s.y, s.rx * 0.62, s.ry * 0.62, s.color, 0.15 * s.a * k);
   ellipse(d.emit, s.x, s.y, s.rx, s.ry, s.color, 0.07 * s.a * k);
@@ -452,8 +467,15 @@ const CONE_STEPS = [
   [0.72, 1, 0.32],
 ] as const;
 
+/** The solo's cones are twice as strong overhead but no stronger on the soloist. */
+const SOLO_STEPS = [
+  [0, 0.45, 1],
+  [0.45, 0.72, 0.5],
+  [0.72, 1, 0.16],
+] as const;
+
 function cone(c: Ctx, lx: number, s: Spot, top: number, bottom: number, color: string, alpha: number) {
-  for (const [t0, t1, m] of CONE_STEPS) {
+  for (const [t0, t1, m] of s.solo ? SOLO_STEPS : CONE_STEPS) {
     const ya = lerp(LENS_Y, s.y, t0);
     const yb = lerp(LENS_Y, s.y, t1);
     const xa = lerp(lx, s.x, t0);
@@ -471,12 +493,31 @@ export function drawBeams(d: Draw, e: Env, _art: Art) {
   if (cones > 0) {
     CANS.forEach((c, i) => {
       const s = lights[i]!;
-      const a = s.a * cones * (s.solo ? 1.25 : 1) + 0.6 * strobe;
+      const a = s.a * cones * (s.solo ? 2.5 : 1) + 0.6 * strobe + 0.8 * e.dropHit;
       if (a < 0.02) return;
       cone(d.base, c.x, s, 2, 0.9, s.color, 0.08 * a);
       cone(d.base, c.x, s, 1, 0.4, s.color, 0.06 * a);
       cone(d.emit, c.x, s, 2, 0.9, s.color, 0.06 * a);
     });
+  }
+  const pin = pinSpot(e);
+  if (pin > 0) {
+    // A narrow beam from the lens to the ball (the ball covers its far end), the source of the breakdown's specks.
+    const lx = CANS[PIN_CAN]!.x;
+    const dx = BALL.x - lx;
+    const dy = BALL.y - LENS_Y;
+    const len = Math.hypot(dx, dy);
+    const px = -dy / len;
+    const py = dx / len;
+    const w = BALL.r * 0.55;
+    const beam: [number, number][] = [
+      [lx - px, LENS_Y - py],
+      [lx + px, LENS_Y + py],
+      [BALL.x + px * w, BALL.y + py * w],
+      [BALL.x - px * w, BALL.y - py * w],
+    ];
+    poly(d.base, beam, P.ice, 0.1 * pin);
+    poly(d.emit, beam, P.ice, 0.12 * pin);
   }
   if (e.section === 'drop') lasers(d, e);
 }

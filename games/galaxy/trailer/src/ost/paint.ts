@@ -1,5 +1,6 @@
 // Puts one frame on screen: the 216 x 216 picture upscaled by a whole number with no smoothing, then the bloom (the
-// light layer blurred twice and laid on with `screen`), the drop's flash and a vignette. `bloom: false` leaves only
+// light layer blurred twice and laid on with `screen`) and a vignette. The drop's flash is the layers' own (white
+// silhouettes, a saturated floor), not a wash over the frame. `bloom: false` leaves only
 // the crisp picture (for the pixel-grid check).
 
 import type { Art } from './art';
@@ -65,11 +66,6 @@ export function paint(out: CanvasRenderingContext2D, x: number, y: number, scale
     out.globalAlpha = 0.6 * strength;
     out.drawImage(b.tight, x, y, size, size);
     out.globalCompositeOperation = 'source-over';
-    if (e.dropHit > 0.01) {
-      out.globalAlpha = 0.3 * e.dropHit;
-      out.fillStyle = '#fff4d6';
-      out.fillRect(x, y, size, size);
-    }
     out.globalAlpha = 1;
     const g = out.createRadialGradient(x + size / 2, y + size / 2, size * 0.34, x + size / 2, y + size / 2, size * 0.76);
     g.addColorStop(0, 'rgba(7,10,28,0)');
