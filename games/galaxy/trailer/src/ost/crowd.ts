@@ -625,7 +625,7 @@ function moodAlpha(f: number) {
 }
 
 /**
- * The Núcleos are guests at the back: washed toward the wall (0.25, 0.45 in the breakdown), except for 6 frames on
+ * The Núcleos are guests at the back: washed toward the wall (0.25, 0.3 in the breakdown), except for 6 frames on
  * each of their own half-time stomps (left on beats 1 and 3, right on 2 and 4), when they light up. The landing frame
  * itself stays washed, so both match on the cover.
  */
@@ -633,7 +633,7 @@ function guestDim(g: number, f: number) {
   const slowW = f < SLOW ? 0 : smooth((f - SLOW) / BEAT) * (1 - smooth((f - HOME_AGAIN) / BAR));
   const stomps = f < CROUCH || (f >= DROP && f < SLOW) || f >= HOME_AGAIN + 2 * BEAT;
   const k = mod(f - g * BEAT, 2 * BEAT);
-  return lerp(0.25, 0.45, slowW) * (stomps && k >= 1 ? clamp((k - 6) / 4) : 1);
+  return lerp(0.25, 0.3, slowW) * (stomps && k >= 1 ? clamp((k - 6) / 4) : 1);
 }
 
 /** Two washes laid one over the other, as one tint. */

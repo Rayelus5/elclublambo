@@ -3,9 +3,10 @@
 // 1-px highlight row at the back, a darker front lip) inside 1 px of grout. The lights follow the bar's pattern
 // (`e.floor`), the tiles under the dancers take their colour, and the drop lights every tile at once.
 //
-// Every light is drawn from its own game ramp (X1 bright, X2, X3 deep), never mixed towards grey: unlit tiles are dark
-// glass, a dim tile is dark glass with an X3 edge, a lit tile is X3 with an X2 edge, a bright one steps up to X2 with
-// an X1 edge. Lit tiles go to `emit` at a modest alpha, so the floor glows without whiting out.
+// Every light is drawn from its own game ramp (X1 bright, X2, X3 deep), never mixed towards grey. A tile steps up the
+// ramp: dark glass, a lit edge, deep tinted glass at rest, X3 lit, X2 bright. Outside the drop and the risers the
+// floor never goes past lit, and it rests dark between kicks, so it pulses under the dancers without outshining them;
+// every dancer stands on a dark pad. Lit tiles go to `emit` at a modest alpha, so the floor glows without whiting out.
 
 import type { Art } from './art';
 import { colX, FLOOR, type Footprint, ROW_Y, SOLO_BARS, SOLO_SPOT, tileOf } from './layout';
@@ -48,8 +49,8 @@ const fromFront = (row: number, col: number) => Math.hypot(col - MID, (FRONT - r
 /** Alternating lit tiles in the pair colours; the lit half swaps on every beat. */
 function checker(e: Env, pair: Pair, row: number, col: number): Lit {
   const on = mod(row + col + e.beat, 2) === 0;
-  // The lit half flashes bright on the beat and holds lit; the other half is dark glass.
-  return on ? { c: pair[mod((col - row - e.beat) / 2, 2)]!, t: 0.5 + 0.45 * kick(e.f, BEAT, 10) } : OFF;
+  // The lit half rests as deep tinted glass and flashes on the kick; the other half is dark glass.
+  return on ? { c: pair[mod((col - row - e.beat) / 2, 2)]!, t: 0.25 + 0.7 * kick(e.f, BEAT, 4) } : OFF;
 }
 
 /** A diagonal band travelling one tile per eighth, with a short trail; it sweeps from the other corner every bar. */
@@ -59,9 +60,10 @@ function wave(e: Env, pair: Pair, row: number, col: number): Lit {
   const gap = e.bar === 7 ? [10, 8, 6, 4][e.beatInBar]! : 12;
   const s = (e.bar % 2 ? COLS - 1 - col : col) + row;
   const k = mod(step - s, gap);
-  if (k === 0) return { c: pair[0], t: 0.75 + 0.25 * kick(e.f, EIGHTH, 5) };
-  if (k === 1) return { c: pair[1], t: 0.55 };
-  if (k === 2) return { c: pair[1], t: 0.25 };
+  const riser = e.bar === 7;
+  if (k === 0) return { c: pair[0], t: 0.55 + 0.4 * kick(e.f, EIGHTH, 5) };
+  if (k === 1) return { c: pair[1], t: riser ? 0.55 : 0.3 };
+  if (k === 2) return { c: pair[1], t: riser ? 0.25 : 0.15 };
   return OFF;
 }
 
@@ -69,9 +71,9 @@ function wave(e: Env, pair: Pair, row: number, col: number): Lit {
 function rings(e: Env, pair: Pair, row: number, col: number): Lit {
   const r = phase(e.f, BEAT) * 9.5;
   const ring = clamp(1 - Math.abs(fromFront(row, col) - r) / 1.15);
-  let lit: Lit = { c: pair[e.beat % 2]!, t: ring * (1 - 0.35 * phase(e.f, BEAT)) };
+  let lit: Lit = { c: pair[e.beat % 2]!, t: ring * (0.35 + 0.6 * kick(e.f, BEAT, 10)) };
   // The source tile holds a little light between the rings.
-  if (row === FRONT && col === MID) lit = brighter(lit, { c: pair[e.beat % 2]!, t: 0.35 + 0.65 * kick(e.f, BEAT, 8) });
+  if (row === FRONT && col === MID) lit = brighter(lit, { c: pair[e.beat % 2]!, t: 0.2 + 0.75 * kick(e.f, BEAT, 8) });
   const n = eighthOf(e.f);
   for (let k = 0; k < 4; k++) {
     if (Math.floor(rand(n, 40 + k) * ROWS * COLS) !== row * COLS + col) continue;
@@ -177,10 +179,15 @@ function rampByHue(hex: string): RampKey {
 }
 const rampOf = (hex: string): Ramp => RAMP[RAMP_OF.get(hex) ?? rampByHue(hex)];
 
-/** The tile's step on its ramp: 0 off, 1 dim (dark glass with a lit edge), 2 lit, 3 bright. */
-const stepOf = (t: number) => (t >= 0.8 ? 3 : t >= 0.45 ? 2 : t >= 0.15 ? 1 : 0);
-const EMIT_FILL = [0, 0.06, 0.16, 0.28];
-const EMIT_TOP = [0, 0.3, 0.45, 0.6];
+/** The tile's step on its ramp: 0 off, 1 edge (dark glass, lit edge), 2 rest (deep tinted glass), 3 lit, 4 bright. */
+const stepOf = (t: number) => (t >= 0.75 ? 4 : t >= 0.4 ? 3 : t >= 0.2 ? 2 : t >= 0.1 ? 1 : 0);
+const EMIT_FILL = [0, 0.03, 0.07, 0.16, 0.28];
+const EMIT_TOP = [0, 0.25, 0.3, 0.45, 0.6];
+/** Outside the drop (bars 8-11) and the risers (bars 7 and 14) the floor stops at lit. */
+const CAP = 0.55;
+const uncapped = (e: Env) => (e.bar >= 7 && e.bar <= 11) || e.bar === 14;
+/** A dancer's tile never goes past rest, so every sprite stands on a dark pad. */
+const PAD = 0.35;
 
 function tones(l: Lit) {
   const step = stepOf(l.t);
@@ -191,6 +198,8 @@ function tones(l: Lit) {
     case 1:
       return { step, glow: x2, fill: P.panel, top: x3, lip: P.outline };
     case 2:
+      return { step, glow: x2, fill: mix(x3, P.panel, 0.55), top: x3, lip: mix(x3, P.lip, 0.7) };
+    case 3:
       return { step, glow: x2, fill: x3, top: x2, lip: mix(x3, P.lip, 0.5) };
     default:
       return { step, glow: x2, fill: x2, top: x1, lip: x3 };
@@ -222,12 +231,11 @@ function skirting(d: Draw) {
 }
 
 /**
- * How brightly a dancer's tile lights: a footstep on every beat that lets go within the beat, scaled by the dancer's
- * `strength` and by the bar's energy (so the breakdown stays dim). Many dancers stand on the floor at once, so a
- * steady full light under each one would bury the patterns in a patchwork.
+ * A dancer's footstep: a faint edge in its colour on the beat (the edge step), scaled by `strength` and the bar's
+ * energy, and gone in the hush of the breakdown. It only shows where the tile under the dancer is darker still.
  */
 const footstep = (e: Env, strength: number) =>
-  clamp(strength) * (0.2 + 0.45 * kick(e.f, BEAT, 9)) * (0.25 + 0.65 * e.energy) * (hushed(e) ? 0.35 : 1);
+  clamp(strength) * (0.08 + 0.12 * kick(e.f, BEAT, 9)) * (0.4 + 0.6 * e.energy) * (hushed(e) ? 0 : 1);
 
 /** The soloist's tile (bars 9-11) holds a lit Solar under the spotlight's cones and pool, whatever else is lit. */
 const SOLO_TILE = tileOf(SOLO_SPOT.x, SOLO_SPOT.y)!;
@@ -250,19 +258,25 @@ export function drawFloor(d: Draw, e: Env, _art: Art, feet: readonly Footprint[]
   const dropAge = age(e.f, SECTION_START.drop * BAR);
   const flash = dropAge < BAR ? Math.exp(-dropAge / 5) : 0;
   const solo = SOLO_BARS.includes(e.bar);
+  const open = uncapped(e);
   // Beats 2-3 of the solo bars belong to the soloist's spot: everything else calms down.
   const calm = solo && (e.beatInBar === 1 || e.beatInBar === 2) ? 0.4 : 1;
 
   rect(d.base, -8, FLOOR.y0, 232, FLOOR.y1 - FLOOR.y0 + 8, P.lip);
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
-      let l = brighter(pattern(e, pair, row, col), fill(e, next, row, col));
+      let l = pattern(e, pair, row, col);
+      if (!open) l = { c: l.c, t: Math.min(l.t, CAP) };
+      // The phrase fills are flourishes: they keep their full light.
+      l = brighter(l, fill(e, next, row, col));
       const p = under.get(row * COLS + col);
       if (p) {
-        // The dancer's colour wins the tile when its footstep outshines the pattern.
+        // A dark pad under the dancer, its edge tinted in the dancer's colour on the beat.
+        l = { c: l.c, t: Math.min(l.t, PAD) };
         const s = footstep(e, p.strength);
         if (s >= l.t) l = { c: p.color, t: s };
       }
+      // The drop floods every tile, pads included.
       if (flash > l.t) l = { c: pair[0], t: flash };
       if (solo && row === SOLO_TILE.row && col === SOLO_TILE.col) l = soloTile();
       else l = { c: l.c, t: l.t * calm };
