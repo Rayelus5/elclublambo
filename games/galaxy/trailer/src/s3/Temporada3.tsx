@@ -3,7 +3,7 @@ import { AbsoluteFill, Sequence, useCurrentFrame } from 'remotion';
 import { Fonts } from '../parts';
 import { C } from '../theme';
 import { DURATION } from './beats';
-import { Caption, ColdTitle, DropTitle, EndBack, EndCard, IceFlash, Showcase, SkinTag, SquareBackdrop, SquareFrame } from './cards';
+import { Caption, ColdTitle, DropTitle, EndBack, EndCard, IceFlash, Showcase, SquareBackdrop, SquareFrame } from './cards';
 import { at, type Shot, SHATTERS, SHOTS, SKIN_BARS, WORDS } from './edit';
 import { Frost } from './frost';
 import { Footage, Pixels, useVertical } from './layers';
@@ -113,7 +113,7 @@ function Trailer3() {
         </Sequence>
         <Frost />
       </Shake>
-      <Sequence from={at(1)} durationInFrames={at(4) - at(1)} name="Temporada 3">
+      <Sequence from={0} durationInFrames={at(4)} name="Temporada 3">
         <ColdTitle />
       </Sequence>
       <Sequence from={at(4)} durationInFrames={at(5) - at(4)} name="El Gran Frío">
@@ -122,11 +122,6 @@ function Trailer3() {
       {WORDS.map((w, i) => (
         <Sequence key={i} from={w.from} durationInFrames={w.to - w.from} name={w.lines.join(' / ')}>
           <Caption w={w} clip={shotAt(w.from)?.clip} />
-        </Sequence>
-      ))}
-      {SKIN_BARS.map((s) => (
-        <Sequence key={s.id} from={s.to} durationInFrames={s.to - s.from} name={`${s.name} (run)`}>
-          <SkinTag name={s.name} />
         </Sequence>
       ))}
       <Sequence from={at(26)} durationInFrames={DURATION - at(26)} name="end card words">

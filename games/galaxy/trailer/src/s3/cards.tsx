@@ -4,7 +4,7 @@ import { Logo } from '../parts';
 import { OUTLINE, Skin } from '../promo/kit';
 import { C, DISPLAY, SANS } from '../theme';
 import { BEAT } from './beats';
-import type { Words } from './edit';
+import { SHOTS, type Words } from './edit';
 import { Pixels, SQUARE_TOP, useVertical } from './layers';
 import { paintFlake, paintSnow, paintStars, px } from './pixels';
 import { COPY, FOOTAGE, type FootageId, type Probe } from './plan';
@@ -57,6 +57,14 @@ const bungeeEms = (text: string) => [...text].reduce((w, ch) => w + (ch === ' ' 
 /** The biggest size up to `base` at which a line of Bungee fits `width`. */
 export const fitSize = (text: string, base: number, width: number) => Math.min(base, Math.floor(width / bungeeEms(text)));
 
+/** The biggest size up to `base` at which `text` sets in two lines of `width` at most (split where they balance). */
+const fitTwoLines = (text: string, base: number, width: number) => {
+  const words = text.split(' ');
+  let ems = bungeeEms(text);
+  for (let k = 1; k < words.length; k++) ems = Math.min(ems, Math.max(bungeeEms(words.slice(0, k).join(' ')), bungeeEms(words.slice(k).join(' '))));
+  return Math.min(base, Math.floor(width / ems));
+};
+
 /** A slam from frame `at`: in fast and big, settling with a little overshoot. Hidden before. */
 export function useSlam(at: number, strength = 1): CSSProperties {
   const frame = useCurrentFrame();
@@ -76,19 +84,19 @@ export function Caption({ w, clip }: { w: Words; clip?: FootageId }) {
   const v = useVertical();
   const menu = clip ? FOOTAGE[clip].shapes === 'h' : false;
   const second = w.second ?? BEAT;
-  const sizes = v ? (menu ? [96, 50] : [112, 58]) : w.band ? [116, 58] : [128, 64];
+  const sizes = v ? (menu ? [96, 50] : [112, 58]) : w.band ? [96, 48] : [128, 64];
   const line = (i: 0 | 1) => {
     const text = w.lines[i];
     if (!text) return null;
     const isBig = w.big === 'both' || w.big === i;
     const base = w.big === 'both' ? Math.round(sizes[0] * 0.86) : sizes[0];
-    // One line, shrunk to fit; over the vertical's arena, wrapped in balanced lines inside the safe width (above its
+    // One line, shrunk to fit; over the vertical's arena, two balanced lines at most inside the safe width (above its
     // menu square there is room for one line only, below the top 10 %).
     const wrap = v && !menu;
     const color = i === 1 && w.big === 'both' ? C.ice : C.ink;
     const style = isBig
       ? wrap
-        ? { ...big(fitSize(text.split(' ').sort((a, b) => b.length - a.length)[0], base, 960), color), whiteSpace: 'normal' as const, maxWidth: 980, textWrap: 'balance' as const }
+        ? { ...big(fitTwoLines(text, base, 960), color), whiteSpace: 'normal' as const, maxWidth: 980, textWrap: 'balance' as const }
         : big(fitSize(text, base, v ? 940 : 1700), color)
       : small(sizes[1]);
     return (
@@ -98,15 +106,17 @@ export function Caption({ w, clip }: { w: Words; clip?: FootageId }) {
     );
   };
   // Where: the vertical's menu square has its words above it, its arena words sit in the lower third (both inside the
-  // platforms' safe area: clear of the top 10 % and the bottom 20 %); in 16:9, on the frost band over a menu, or low.
+  // platforms' safe area: clear of the top 10 % and the bottom 20 %); in 16:9, centred on the frozen bar over a menu
+  // (the shot's `bars`), or low.
+  const bars = SHOTS.find((s) => w.from >= s.from && w.from < s.to)?.bars;
   const box: CSSProperties = v
     ? menu
       ? { bottom: 1920 - SQUARE_TOP + 34 }
       : { bottom: 1920 - 1490 }
-    : w.band === 'top'
-      ? { top: 36 }
-      : w.band === 'bottom'
-        ? { bottom: 44 }
+    : w.band === 'top' && bars?.top
+      ? { top: 0, height: bars.top, justifyContent: 'center' }
+      : w.band === 'bottom' && bars?.bottom
+        ? { top: bars.bottom, height: 1080 - bars.bottom, justifyContent: 'center' }
         : { bottom: 96 };
   return (
     <AbsoluteFill style={{ pointerEvents: 'none' }}>
@@ -118,7 +128,7 @@ export function Caption({ w, clip }: { w: Words; clip?: FootageId }) {
   );
 }
 
-/** The cold open's «Temporada 3», thin and wide, its letters freezing in one by one. */
+/** The cold open's «Temporada 3», thin and wide, there from the first frame with a glint running along it. */
 export function ColdTitle() {
   const frame = useCurrentFrame();
   const v = useVertical();
@@ -127,9 +137,11 @@ export function ColdTitle() {
     <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ fontFamily: SANS, fontWeight: 300, fontSize: v ? 70 : 84, letterSpacing: '0.42em', marginRight: '-0.42em', whiteSpace: 'nowrap' }}>
         {[...text].map((ch, i) => {
+          // Readable from the first frame (the hook); a glint runs along it.
           const t = frame - i * 3;
+          const glint = t >= 0 && t < 4;
           return (
-            <span key={i} style={{ color: t < 4 ? '#ffffff' : C.ice, opacity: t < 0 ? 0 : 1, textShadow: t >= 0 && t < 4 ? '0 0 18px rgba(191,230,255,.9)' : 'none' }}>
+            <span key={i} style={{ color: glint ? '#ffffff' : C.ice, textShadow: glint ? '0 0 18px rgba(191,230,255,.9)' : 'none' }}>
               {ch}
             </span>
           );
@@ -159,19 +171,6 @@ export function DropTitle() {
             <div style={icy(fitSize(COPY.title, 212, 1720))}>{COPY.title}</div>
           )}
         </Line>
-      </div>
-    </AbsoluteFill>
-  );
-}
-
-/** A small tag with the skin's name while its run plays. */
-export function SkinTag({ name }: { name: string }) {
-  const v = useVertical();
-  const style = useSlam(0, 0.3);
-  return (
-    <AbsoluteFill style={{ pointerEvents: 'none' }}>
-      <div style={{ position: 'absolute', ...(v ? { left: 0, right: 0, bottom: 1920 - 1490, textAlign: 'center' } : { left: 64, bottom: 56 }), ...style, transformOrigin: v ? '50% 50%' : '0 100%' }}>
-        <span style={small(v ? 56 : 50, C.ink)}>{name}</span>
       </div>
     </AbsoluteFill>
   );
@@ -271,51 +270,44 @@ export function EndBack() {
   );
 }
 
-/** The end card: the logo with no sticker, the season and its title, «Ya disponible» and where to play. */
+/**
+ * The end card: the logo with no sticker; the season, its title and «Ya disponible» landing together; where to play a
+ * beat later (with the chime). The vertical centres it in the platforms' safe area and sets the title in two lines,
+ * far enough apart that the accent of «Frío» stays clear of «Gran».
+ */
 export function EndCard() {
   const v = useVertical();
   const logo = useSlam(0, 0.6);
   const title = COPY.title.split(' ');
   return (
     <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: v ? -60 : -10 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: v ? -192 : -24 }}>
         <div style={{ ...logo, transformOrigin: '50% 50%' }}>
-          <Logo scale={0.5} braille={1} sticker={null} />
+          <Logo scale={v ? 0.5 : 0.42} braille={1} sticker={null} />
         </div>
         <Line at={BEAT * 2} strength={0.5}>
-          <div style={{ ...small(v ? 50 : 48), letterSpacing: '0.24em', marginRight: '-0.24em', marginTop: v ? 70 : 46 }}>{COPY.season}</div>
+          <div style={{ ...small(v ? 50 : 44), letterSpacing: '0.24em', marginRight: '-0.24em', marginTop: v ? 56 : 30 }}>{COPY.season}</div>
         </Line>
         <Line at={BEAT * 2} strength={1}>
-          <div style={{ position: 'relative', marginTop: v ? 22 : 14 }}>
-            {v ? (
-              <>
-                <div style={icy(150)}>{title.slice(0, -1).join(' ')}</div>
-                <div style={{ ...icy(190), marginTop: 6 }}>{title[title.length - 1]}</div>
-              </>
-            ) : (
-              <div style={icy(fitSize(COPY.title, 150, 1500))}>{COPY.title}</div>
-            )}
-            <div style={{ position: 'absolute', ...(v ? { right: -40, bottom: -62 } : { right: -128, top: -58 }) }}>
-              <Line at={BEAT * 4} strength={0.8}>
-                <Tag text={COPY.out} size={v ? 46 : 42} />
-              </Line>
-            </div>
-          </div>
+          {v ? (
+            <>
+              <div style={{ ...icy(150), marginTop: 22 }}>{title.slice(0, -1).join(' ')}</div>
+              <div style={{ ...icy(190), marginTop: 56 }}>{title[title.length - 1]}</div>
+            </>
+          ) : (
+            <div style={{ ...icy(fitSize(COPY.title, 140, 1500)), marginTop: 14 }}>{COPY.title}</div>
+          )}
         </Line>
-        <Line at={BEAT * 6} strength={0.6}>
-          <div style={{ marginTop: v ? 96 : 62 }}>
-            <Pill text={COPY.play} size={v ? 50 : 44} />
+        <Line at={BEAT * 2} strength={0.8}>
+          <div style={{ ...big(fitSize(COPY.out, v ? 120 : 110, v ? 960 : 1500), C.ice), marginTop: v ? 60 : 44 }}>{COPY.out}</div>
+        </Line>
+        <Line at={BEAT * 3} strength={0.6}>
+          <div style={{ marginTop: v ? 72 : 48 }}>
+            <Pill text={COPY.play} size={v ? 72 : 64} />
           </div>
         </Line>
       </div>
     </AbsoluteFill>
-  );
-}
-
-/** A tilted ice sticker («Ya disponible»), like the logo's old sticker but in the season's ice. */
-function Tag({ text, size }: { text: string; size: number }) {
-  return (
-    <div style={{ display: 'inline-block', whiteSpace: 'nowrap', transform: 'rotate(-6deg)', fontFamily: SANS, fontWeight: 700, fontSize: size, lineHeight: 1, color: C.outline, background: C.ice, padding: `${size * 0.26}px ${size * 0.6}px`, borderRadius: size * 0.5, boxShadow: `0 ${size * 0.2}px 0 ${ICE_LIP}, 0 0 0 ${size * 0.1}px ${C.outline}` }}>{text}</div>
   );
 }
 

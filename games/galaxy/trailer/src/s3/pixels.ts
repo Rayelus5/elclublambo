@@ -163,40 +163,91 @@ export function frostField(cols: number, rows: number): Field {
   return f;
 }
 
-/** A band of frost grown in from one edge (`k` 0–1: how far), behind words over a busy picture. */
-export interface Band {
-  side: 'top' | 'bottom';
-  k: number;
-}
-
-/** The frost at amount `p` (0: none, past 1: the whole frame), over whatever is in `buf`; `band` thickens one edge. */
-export function paintFrost(buf: Uint32Array, f: Field, p: number, band?: Band | null): void {
-  const { T, kind, facet, cols, rows } = f;
-  // How far the frost has got on each row: the same everywhere, plus the band near its edge.
-  const at = new Float32Array(rows).fill(p);
-  if (band && band.k > 0) {
-    for (let y = 0; y < rows; y++) {
-      const d = band.side === 'bottom' ? (rows - 1 - y) / rows : y / rows;
-      const w = Math.max(0, 1 - d / 0.42);
-      at[y] += band.k * 1.15 * w ** 1.1;
-    }
-  }
-  let any = false;
-  for (let y = 0; y < rows; y++) if (at[y] > 0) any = true;
-  if (!any) return;
+/** The frost at amount `p` (0: none, past 1: the whole frame), over whatever is in `buf`. */
+export function paintFrost(buf: Uint32Array, f: Field, p: number): void {
+  if (p <= 0) return;
+  const { T, kind, facet, cols } = f;
   const n = T.length;
   for (let i = 0; i < n; i++) {
-    const y = (i / cols) | 0;
-    const q = at[y];
     const t = T[i];
-    if (t <= q) {
-      const age = q - t;
+    if (t <= p) {
+      const age = p - t;
       // Crystals are bright while they grow, then settle into the ice (stems stay as faint lines in it).
       if (kind[i]) buf[i] = age < 0.012 ? ICE.tip : age < 0.14 ? (kind[i] === 1 ? ICE.light : ICE.mid) : kind[i] === 1 ? ICE.mid : ICE.deep[facet[i]];
       else buf[i] = age < 0.01 ? ICE.light : age < 0.035 ? ICE.mid : ICE.deep[facet[i]];
     } else {
-      const x = i - y * cols;
-      if ((x > 0 && T[i - 1] <= q) || (x < cols - 1 && T[i + 1] <= q) || (y > 0 && T[i - cols] <= at[y - 1]) || (y < rows - 1 && T[i + cols] <= at[y + 1])) buf[i] = ICE.outline;
+      const x = i % cols;
+      if ((x > 0 && T[i - 1] <= p) || (x < cols - 1 && T[i + 1] <= p) || (i >= cols && T[i - cols] <= p) || (i + cols < n && T[i + cols] <= p)) buf[i] = ICE.outline;
+    }
+  }
+}
+
+/**
+ * Frozen bars over a menu: rows [from, top) and [bottom, to) are solid ice (from the frame's edges in 16:9, from the
+ * edges of the vertical's menu square there); `p` is the rim already painted.
+ */
+export interface Bars {
+  /** The row after the top bar (`from`: none). */
+  top: number;
+  /** The first row of the bottom bar (`to`: none). */
+  bottom: number;
+  /** Where the top bar starts (default 0). */
+  from?: number;
+  /** The row after the bottom bar (default: the frame's foot). */
+  to?: number;
+  /** The top bar's icicles (× their length; 0: a flat edge, where something sits right under it). */
+  hang?: number;
+}
+
+/** How far each column's icicles hang past a bar's edge, in cells (0–3), the same every frame. */
+const icicles = new Map<number, Uint8Array>();
+function icicleRow(cols: number, seed: number): Uint8Array {
+  const key = cols * 16 + seed;
+  const hit = icicles.get(key);
+  if (hit) return hit;
+  const rnd = mulberry(4100 + seed);
+  const n = noise(cols, 1, 9, rnd);
+  const out = new Uint8Array(cols);
+  for (let x = 0; x < cols; x++) {
+    const spike = rnd() < 0.14 ? 1 : 0;
+    out[x] = Math.max(0, Math.min(3, Math.round(1 + 1.3 * n[x] + spike)));
+  }
+  icicles.set(key, out);
+  return out;
+}
+
+/**
+ * Solid bars of ice at the top and bottom of the frame, a clean edge that covers a menu's header (the words sit on
+ * them): the frost's facets inside, a lit lip, icicles of 0–3 cells past the edge and the outline round them.
+ */
+export function paintBars(buf: Uint32Array, f: Field, p: number, bars: Bars): void {
+  const { T, kind, facet, cols, rows } = f;
+  const from = bars.from ?? 0;
+  const to = bars.to ?? rows;
+  const scale = bars.hang ?? 1;
+  const hang = icicleRow(cols, 1);
+  const rise = icicleRow(cols, 2);
+  const hasTop = bars.top > from;
+  const hasBot = bars.bottom < to;
+  const edgeTop = new Int16Array(cols);
+  const edgeBot = new Int16Array(cols);
+  for (let x = 0; x < cols; x++) {
+    edgeTop[x] = hasTop ? bars.top + Math.round(hang[x] * scale) : from;
+    edgeBot[x] = hasBot ? bars.bottom - rise[x] : to;
+  }
+  const iced = (x: number, y: number) => (y >= from && y < edgeTop[x]) || (y >= edgeBot[x] && y < to);
+  // Outside [from, to) (the vertical's square) the picture is left alone.
+  for (let y = Math.max(0, from); y < Math.min(rows, to); y++) {
+    for (let x = 0; x < cols; x++) {
+      const i = y * cols + x;
+      if (iced(x, y)) {
+        // The cell at the bar's edge (or an icicle's tip) catches the light.
+        const lip = y === edgeTop[x] - 1 || y === edgeBot[x];
+        const icicle = (hasTop && y >= bars.top && y < edgeTop[x]) || (hasBot && y < bars.bottom && y >= edgeBot[x]);
+        buf[i] = lip ? (icicle ? ICE.tip : ICE.light) : icicle ? ICE.mid : kind[i] === 1 ? ICE.mid : ICE.deep[facet[i]];
+      } else if (T[i] > p && ((x > 0 && iced(x - 1, y)) || (x < cols - 1 && iced(x + 1, y)) || (y > 0 && iced(x, y - 1)) || (y < rows - 1 && iced(x, y + 1)))) {
+        buf[i] = ICE.outline;
+      }
     }
   }
 }

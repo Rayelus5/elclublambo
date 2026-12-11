@@ -198,7 +198,11 @@ def whoosh(length, hit, seed, bright=1.0):
     return fit(pan(sig, p), length, 0.7)
 
 
-def crack(length, seed, pitch=1.0, delay=BEHIND * 0.8):
+# The track's kick peaks 10-25 ms after each beat: a crack on its own starts past that, while the kick is falling.
+CRACK_BEHIND = 0.055
+
+
+def crack(length, seed, pitch=1.0, delay=CRACK_BEHIND):
     rng = np.random.default_rng(seed)
     n = int(length * SR)
     buf = np.zeros((n, 2))

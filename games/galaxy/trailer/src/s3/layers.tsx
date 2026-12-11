@@ -32,13 +32,17 @@ export function Pixels({ paint, style }: { paint: (buf: Uint32Array, cols: numbe
   return <canvas ref={ref} width={cols} height={rows} style={{ position: 'absolute', left: 0, top: 0, width, height, imageRendering: 'pixelated', pointerEvents: 'none', ...style }} />;
 }
 
+/** The kick on a cut, frame by frame: whole-pixel steps up and down, settling. */
+const KICK = [-12, -12, 8, 8, -4, -4, 2, 0];
+
 /** The vertical's menu square: 1080×1080 of the 1920×1080 menu clip at 1×, its top at this y. */
 export const SQUARE_TOP = 440;
 
 /**
  * A footage clip from clip frame `start`, at a whole-number scale. In the vertical, arena clips use their own portrait
  * recording and menu clips show the marked 1080×1080 square at SQUARE_TOP. Past the clip's end it holds the last
- * frame. `punch`: the cut lands a touch closer and settles in 8 frames.
+ * frame. `punch`: the cut lands with a kick, a jolt in whole pixels that settles in 8 frames (a scale would blur the
+ * pixel art).
  */
 export function Footage({ id, start, zoom = 1, punch = false }: { id: FootageId; start: number; zoom?: 1 | 2; punch?: boolean }) {
   const frame = useCurrentFrame();
@@ -48,8 +52,9 @@ export function Footage({ id, start, zoom = 1, punch = false }: { id: FootageId;
   const frames = clipFrames(id, portrait);
   const from = Math.max(0, Math.min(frames - 1, Math.round(start)));
   const last = frames - 1 - from;
-  const kick = punch && frame < 8 ? 1 + 0.045 * (1 - frame / 8) ** 2 : 1;
-  const scale = (menu ? 1 : zoom) * kick;
+  const ky = punch && frame < KICK.length ? KICK[frame] : 0;
+  const scale = menu ? 1 : zoom;
+  const transform = [ky ? `translate(0px, ${ky}px)` : '', scale !== 1 ? `scale(${scale})` : ''].join(' ').trim() || undefined;
   const [w, h] = portrait ? [1080, 1920] : [1920, 1080];
   const video = (
     <OffthreadVideo
@@ -66,14 +71,14 @@ export function Footage({ id, start, zoom = 1, punch = false }: { id: FootageId;
     return (
       <AbsoluteFill>
         <div style={{ position: 'absolute', left: 0, top: SQUARE_TOP, width: 1080, height: 1080, overflow: 'hidden', background: C.void }}>
-          <div style={{ position: 'absolute', left: -sq.x, top: -sq.y, width: w, height: h, transform: scale !== 1 ? `scale(${scale})` : undefined, transformOrigin: `${sq.x + 540}px ${sq.y + 540}px` }}>{held}</div>
+          <div style={{ position: 'absolute', left: -sq.x, top: -sq.y, width: w, height: h, transform, transformOrigin: `${sq.x + 540}px ${sq.y + 540}px` }}>{held}</div>
         </div>
       </AbsoluteFill>
     );
   }
   return (
     <AbsoluteFill style={{ background: C.void, overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, transform: scale !== 1 ? `scale(${scale})` : undefined, transformOrigin: '50% 50%' }}>{held}</div>
+      <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, transform, transformOrigin: '50% 50%' }}>{held}</div>
     </AbsoluteFill>
   );
 }
