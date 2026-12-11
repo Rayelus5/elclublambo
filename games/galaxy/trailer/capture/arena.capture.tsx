@@ -43,6 +43,9 @@ const run = (over: Partial<RunStart> = {}): RunStart => ({
   bonuses: [],
   variant: null,
   anomaly: null,
+  skin: null,
+  // Under 5, so the fauna keeps its base life (accountScaling).
+  accountLevel: 1,
   content: DEFAULT_CONTENT,
   contentVersion: 0,
   startedAt: '2026-11-12T19:00:00.000Z',
@@ -86,8 +89,8 @@ async function mount(vt: VirtualTime, start: RunStart, setup: (sim: Sim) => void
   setArenaZoom(Number(import.meta.env['VITE_ZOOM'] ?? 0));
   document.body.style.margin = '0';
   const css = document.createElement('style');
-  // The trailer shows the run, not PERKINS' radio lines.
-  css.textContent = '.hud-radio { display: none !important; }';
+  // The trailer shows the run: no PERKINS (radio lines, Comms cards, world pins), no Estática notice, no test badge.
+  css.textContent = '.hud-radio, .rn-wrap, .pin-layer, .hud-static, .arena-test-badge { display: none !important; }';
   document.head.appendChild(css);
   const host = document.createElement('div');
   document.body.appendChild(host);

@@ -3,6 +3,7 @@ import { commands } from 'vitest/browser';
 declare module 'vitest/browser' {
   interface BrowserCommands {
     shot(path: string): Promise<void>;
+    save(path: string, base64: string, append?: boolean): Promise<void>;
   }
 }
 
@@ -53,7 +54,8 @@ export function installVirtualTime(start = 1000): VirtualTime {
   };
   w.cancelAnimationFrame = (id: number) => void frames.delete(id);
   performance.now = () => now;
-  const epoch = Date.parse('2026-11-12T19:00:00.000Z');
+  // The wall clock the screens see (VITE_EPOCH): countdowns and «live» states follow it.
+  const epoch = Date.parse(import.meta.env['VITE_EPOCH'] ?? '2026-11-12T19:00:00.000Z');
   Date.now = () => epoch + now;
 
   // CSS animations and transitions: paused when first seen and set to the virtual clock from then on.

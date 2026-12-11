@@ -8,9 +8,8 @@ conc="${1:-3}"
 frames=out/ost/frames
 video=out/ost/galaxy-survivor-ost-club-1080.mp4
 mkdir -p out/ost
-lock=out/ost/.render-lock
-until mkdir "$lock" 2>/dev/null; do sleep 3; done
-trap 'rmdir "$lock" 2>/dev/null || true' EXIT
+source tools/lock.sh
+take_lock
 rm -rf "$frames"
 mkdir -p "$frames"
 echo "ost_render: frames (concurrency $conc, low priority)"

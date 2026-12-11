@@ -67,9 +67,9 @@ export const PROBES = ['lumen', 'bastion', 'spark', 'sentinel', 'anchor', 'prism
 export type Probe = (typeof PROBES)[number];
 export const PROBE_NAME: Record<Probe, string> = { lumen: 'Lumen', bastion: 'Bastión', spark: 'Chispa', sentinel: 'Vigía', anchor: 'Áncora', prism: 'Prisma', comet: 'Cometa', echo: 'Eco' };
 
-/** A probe in a skin line: Aurora strips have 6 cells, Navidad 8. */
-export function Skin({ probe, line, scale, frame, style }: { probe: Probe; line: 'aurora' | 'navidad'; scale: number; frame?: number; style?: CSSProperties }) {
-  return <Sprite file={`${probe}-${line}`} frames={line === 'aurora' ? 6 : 8} frame={frame ?? 2} cell={24} scale={scale} style={style} />;
+/** A probe in a skin line: Aurora and Escarcha strips have 6 cells, Navidad 8. */
+export function Skin({ probe, line, scale, frame, style }: { probe: Probe; line: 'aurora' | 'navidad' | 'escarcha'; scale: number; frame?: number; style?: CSSProperties }) {
+  return <Sprite file={`${probe}-${line}`} frames={line === 'navidad' ? 8 : 6} frame={frame ?? 2} cell={24} scale={scale} style={style} />;
 }
 
 /** A profile frame (48 px, 6 cells) around the default pilot (32 px at 8,8), as the game shows a frame. */
