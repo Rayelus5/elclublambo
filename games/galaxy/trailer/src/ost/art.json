@@ -1,0 +1,342 @@
+{
+ "boss-el-coro-abisal": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-el-eco-profundo": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-el-huevo-de-escarcha": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-el-martinete": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-el-nido-voraz": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-el-reflejo-profundo": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-el-yunque": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-la-anemona-rey": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-la-boca-del-arrecife": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-la-colmena-rota": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-la-flor-de-esporas": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-la-fragua-ciega": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-la-hija-del-glaciar": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-la-madre-glaciar": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-la-onda-portadora": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-la-reina-falsa": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-la-respuesta": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "boss-la-senal": {
+  "frames": 2,
+  "h": 40,
+  "w": 40
+ },
+ "enemy-acaro-de-estatica": {
+  "frames": 2,
+  "h": 8,
+  "w": 8
+ },
+ "enemy-anguila-voltaica": {
+  "frames": 2,
+  "h": 12,
+  "w": 16
+ },
+ "enemy-ariete": {
+  "frames": 2,
+  "h": 12,
+  "w": 16
+ },
+ "enemy-ascua": {
+  "frames": 2,
+  "h": 8,
+  "w": 8
+ },
+ "enemy-cantor-de-estatica": {
+  "frames": 2,
+  "h": 12,
+  "w": 12
+ },
+ "enemy-caparazon": {
+  "frames": 2,
+  "h": 16,
+  "w": 16
+ },
+ "enemy-celula-partida": {
+  "frames": 2,
+  "h": 12,
+  "w": 12
+ },
+ "enemy-celulita": {
+  "frames": 2,
+  "h": 7,
+  "w": 7
+ },
+ "enemy-colonia": {
+  "frames": 2,
+  "h": 16,
+  "w": 16
+ },
+ "enemy-coral-artillero": {
+  "frames": 2,
+  "h": 12,
+  "w": 12
+ },
+ "enemy-crisol": {
+  "frames": 2,
+  "h": 12,
+  "w": 12
+ },
+ "enemy-eco-errante": {
+  "frames": 2,
+  "h": 16,
+  "w": 16
+ },
+ "enemy-erizo": {
+  "frames": 2,
+  "h": 12,
+  "w": 12
+ },
+ "enemy-esquirla": {
+  "frames": 2,
+  "h": 8,
+  "w": 8
+ },
+ "enemy-faro-gelido": {
+  "frames": 2,
+  "h": 12,
+  "w": 12
+ },
+ "enemy-geoda": {
+  "frames": 2,
+  "h": 12,
+  "w": 12
+ },
+ "enemy-glitch": {
+  "frames": 2,
+  "h": 8,
+  "w": 8
+ },
+ "enemy-golem-de-escoria": {
+  "frames": 2,
+  "h": 16,
+  "w": 16
+ },
+ "enemy-manta-de-vacio": {
+  "frames": 2,
+  "h": 12,
+  "w": 16
+ },
+ "enemy-medusa-de-bruma": {
+  "frames": 2,
+  "h": 12,
+  "w": 12
+ },
+ "enemy-narval-de-escarcha": {
+  "frames": 2,
+  "h": 12,
+  "w": 16
+ },
+ "enemy-polipo": {
+  "frames": 2,
+  "h": 8,
+  "w": 8
+ },
+ "enemy-soldadora": {
+  "frames": 2,
+  "h": 12,
+  "w": 12
+ },
+ "enemy-tempano": {
+  "frames": 2,
+  "h": 16,
+  "w": 16
+ },
+ "enemy-torreta-corrupta": {
+  "frames": 2,
+  "h": 12,
+  "w": 12
+ },
+ "obj-arc": {
+  "frames": 2,
+  "h": 6,
+  "w": 6
+ },
+ "obj-chaos": {
+  "frames": 2,
+  "h": 5,
+  "w": 5
+ },
+ "obj-coin": {
+  "frames": 2,
+  "h": 7,
+  "w": 7
+ },
+ "obj-disc": {
+  "frames": 4,
+  "h": 9,
+  "w": 9
+ },
+ "obj-drone": {
+  "frames": 2,
+  "h": 8,
+  "w": 8
+ },
+ "obj-dust": {
+  "frames": 2,
+  "h": 5,
+  "w": 5
+ },
+ "obj-foe-bullet": {
+  "frames": 2,
+  "h": 7,
+  "w": 7
+ },
+ "obj-magnet": {
+  "frames": 2,
+  "h": 8,
+  "w": 9
+ },
+ "obj-mine": {
+  "frames": 2,
+  "h": 9,
+  "w": 9
+ },
+ "obj-missile": {
+  "frames": 2,
+  "h": 5,
+  "w": 9
+ },
+ "obj-mortar-shell": {
+  "frames": 2,
+  "h": 7,
+  "w": 7
+ },
+ "obj-satellite": {
+  "frames": 2,
+  "h": 9,
+  "w": 21
+ },
+ "obj-signal-ticket": {
+  "frames": 2,
+  "h": 7,
+  "w": 7
+ },
+ "obj-strike-mark": {
+  "frames": 2,
+  "h": 11,
+  "w": 11
+ },
+ "obj-stun-star": {
+  "frames": 2,
+  "h": 5,
+  "w": 5
+ },
+ "obj-turret": {
+  "frames": 2,
+  "h": 9,
+  "w": 11
+ },
+ "perkins": {
+  "frames": 8,
+  "h": 32,
+  "w": 32
+ },
+ "probe-anchor": {
+  "frames": 4,
+  "h": 24,
+  "w": 24
+ },
+ "probe-bastion": {
+  "frames": 4,
+  "h": 24,
+  "w": 24
+ },
+ "probe-comet": {
+  "frames": 4,
+  "h": 24,
+  "w": 24
+ },
+ "probe-echo": {
+  "frames": 4,
+  "h": 24,
+  "w": 24
+ },
+ "probe-lumen": {
+  "frames": 4,
+  "h": 24,
+  "w": 24
+ },
+ "probe-prism": {
+  "frames": 4,
+  "h": 24,
+  "w": 24
+ },
+ "probe-sentinel": {
+  "frames": 4,
+  "h": 24,
+  "w": 24
+ },
+ "probe-spark": {
+  "frames": 4,
+  "h": 24,
+  "w": 24
+ }
+}

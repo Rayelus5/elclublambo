@@ -1,4 +1,7 @@
 import { Composition } from 'remotion';
+import { OstLoop } from './ost/OstLoop';
+import { OstSheet, SHEET_SIZE } from './ost/OstSheet';
+import { FPS as OST_FPS, LOOP } from './ost/loop';
 import { fr, MUSIC_SECONDS } from './theme';
 import { NavidadBanner, NavidadDetalles, NavidadH, NavidadPremiosH, NavidadPremiosV, NavidadV } from './promo/Navidad';
 import { RecompensasH, RecompensasV, T2H, T2V } from './promo/Temporada2';
@@ -29,6 +32,9 @@ export function RemotionRoot() {
       <Composition id="NavidadPremiosV" component={NavidadPremiosV} durationInFrames={1} fps={60} width={1080} height={1920} />
       <Composition id="NavidadBanner" component={NavidadBanner} durationInFrames={1} fps={60} width={1600} height={600} />
       <Composition id="NavidadDetalles" component={NavidadDetalles} durationInFrames={1} fps={60} width={1600} height={900} />
+      {/* The OST album's loop: «Club espacial», 1:1, 30 s at 120 BPM, silent (src/ost). */}
+      <Composition id="OstLoop" component={OstLoop} durationInFrames={LOOP} fps={OST_FPS} width={1080} height={1080} defaultProps={{ offset: 0, bloom: true }} />
+      <Composition id="OstSheet" component={OstSheet} durationInFrames={1} fps={OST_FPS} width={SHEET_SIZE} height={SHEET_SIZE} defaultProps={{ bloom: true }} />
     </>
   );
 }
