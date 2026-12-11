@@ -1,7 +1,7 @@
 import { configIssues } from '@galaxy/shared';
-import { DEFAULT_CONTENT } from '@galaxy/sim';
+import { contentWarnings, DEFAULT_CONTENT } from '@galaxy/sim';
 import { expect, test } from 'vitest';
-import { issueText } from '../src/admin/forms/issues';
+import { issueText, warningText } from '../src/admin/forms/issues';
 
 // The run content's own checks (the content editor, 2026-11-16, P4) arrive as codes; an admin reads them in Spanish, with
 // the thing that is wrong named.
@@ -28,12 +28,23 @@ test('cada código del contenido tiene su frase en español', () => {
     'satellites_chances',
     'events_slot',
     'dash_too_fast',
+    'pickups_fade',
+    'loot_decay_order',
     'content_art:icon-zz',
   ]) {
     const text = issueText(code, DEFAULT_CONTENT);
     expect(text, code).not.toBe(code);
     expect(text, code).not.toMatch(/content_|_/);
   }
+});
+
+// Beta 1.2 S2: a sector whose Núcleo grows less with the account level than the one before's says which one.
+test('el aviso del Núcleo según el nivel de cuenta nombra el sector anterior', () => {
+  const c = structuredClone(DEFAULT_CONTENT);
+  c.sectors[0]!.coreAccount = { hpPerLevel: 0.02, hpMax: 0.5, damagePerLevel: 0.01, damageMax: 0.25 };
+  c.sectors[1]!.coreAccount = { hpPerLevel: 0.01, hpMax: 0.5, damagePerLevel: 0.01, damageMax: 0.25 };
+  const w = contentWarnings(c).find((x) => x.code === 'sector_core_account_order')!;
+  expect(warningText(w)).toBe(`Su Núcleo crece menos con el nivel de cuenta que en ${c.sectors[0]!.name}, el sector anterior`);
 });
 
 test('«Qué cambia» y los problemas nombran los campos con las descripciones del editor', async () => {

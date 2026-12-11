@@ -21,6 +21,7 @@ import { errorText } from "../auth/useMe";
 import { copy, fmt } from "../copy/es";
 import { WalletBar } from "../hub/WalletBar";
 import { Icon } from "../ui/Icon";
+import { resourceIcon } from "../ui/resources";
 import { againPlan } from "./again";
 import { preloadProCinema } from "./pro/ProShell";
 import { RevealStage } from "./RevealStage";
@@ -28,6 +29,7 @@ import { useRevealMode } from "./useRevealMode";
 import { BackLink } from "../ui/BackLink";
 import { emitTour } from "../tour/bus";
 import { tourActive, useTutorial } from "../api/tutorial";
+import { useMusicScene } from "../audio/music";
 
 // The deep scan (GDD §9): everything the player needs to decide is visible BEFORE paying — the odds of each tier on
 // the next scan (rising luck included), how far the guaranteed Legendary is, the welcome luck — then scan with the
@@ -229,7 +231,7 @@ function PullButton({
         ×{count}
       </span>
       <span className="pull-price" aria-hidden="true">
-        <Icon name={pay === "signal" ? "ticket" : "coin"} />
+        <Icon name={resourceIcon(pay)} />
         {fmt(cost)}
       </span>
     </button>
@@ -284,6 +286,8 @@ function PullRow({
 }
 
 export function ScannerScreen() {
+  // The scanner's own piece in the OST (lote 1.1), before scanning (the reveal holds it and plays its own).
+  useMusicScene({ kind: 'scanner' });
   const gacha = useGacha();
   const findsQuery = useFinds();
   const finds = findsQuery.data;
@@ -313,15 +317,29 @@ export function ScannerScreen() {
     const timer = setTimeout(preloadProCinema, 1200);
     return () => clearTimeout(timer);
   }, [mode]);
-  // `?tipo=evento` (from the event's missions tab) opens on the event scanner.
-  const [params] = useSearchParams();
+  // The address says which kind of scanner is on screen: `?tipo=evento` the event's, none the deep one. The tabs write
+  // it, so the wallet's chips (the event signals lead to the event's, the signals to the deep one) and the event's
+  // missions tab land on theirs from anywhere, this screen's other tab included (the owner, 2026-12-04). Among several
+  // of a kind, the one chosen by hand.
+  const [params, setParams] = useSearchParams();
   const view = gacha.data;
-  const wanted =
-    params.get("tipo") === "evento"
-      ? view?.banners.find((b) => b.kind === "event")
-      : undefined;
+  const kind = params.get("tipo") === "evento" ? "event" : "standard";
   const banner =
-    view?.banners.find((b) => b.id === bannerId) ?? wanted ?? view?.banners[0];
+    view?.banners.find((b) => b.id === bannerId && b.kind === kind) ??
+    view?.banners.find((b) => b.kind === kind) ??
+    view?.banners[0];
+  function choose(b: { id: string; kind: string }) {
+    setBannerId(b.id);
+    setParams(
+      (now) => {
+        const next = new URLSearchParams(now);
+        if (b.kind === "event") next.set("tipo", "evento");
+        else next.delete("tipo");
+        return next;
+      },
+      { replace: true },
+    );
+  }
   const isEvent = banner?.kind === "event";
   const wallet = view?.wallet;
 
@@ -397,7 +415,7 @@ export function ScannerScreen() {
                 type="button"
                 className={`lip scanner-tab tab-${b.kind}`}
                 aria-pressed={b.id === banner?.id}
-                onClick={() => setBannerId(b.id)}
+                onClick={() => choose(b)}
               >
                 <Icon name={b.kind === "event" ? "starOn" : "radar"} />
                 <span className="scanner-tab-name">

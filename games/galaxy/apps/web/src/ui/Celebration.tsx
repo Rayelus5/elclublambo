@@ -1,11 +1,26 @@
-import { useEffect, useRef } from 'react';
+import { type CSSProperties, useEffect, useRef } from 'react';
 
 /**
- * A moment of triumph over whatever it covers (a probe levelling up in the workshop, a galaxy in the collection):
- * sparks burst from below the middle, a ring of light, and a banner with what happened. Its parent removes it after
- * a while (2.6 s fits the banner). Reduced motion: the banner alone. `hot` and `cold` tint the sparks.
+ * A moment of triumph over whatever it covers (a probe levelling up in the workshop, a galaxy in the collection, a room
+ * of the station repaired): sparks burst from below the middle, or from `at` (px in its box: where it happened), a
+ * flash there, and a banner with what happened. Its parent removes it after a while (2.6 s fits the banner). Reduced
+ * motion: the banner alone. `hot` and `cold` tint the sparks.
  */
-export function Celebration({ title, subtitle, reduced, hot = ['#fff8e0', '#ffc94a'], cold = '#6fe3ff' }: { title: string; subtitle: string; reduced: boolean; hot?: [string, string]; cold?: string }) {
+export function Celebration({
+  title,
+  subtitle,
+  reduced,
+  hot = ['#fff8e0', '#ffc94a'],
+  cold = '#6fe3ff',
+  at,
+}: {
+  title: string;
+  subtitle: string;
+  reduced: boolean;
+  hot?: [string, string];
+  cold?: string;
+  at?: { x: number; y: number };
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (reduced) return;
@@ -14,10 +29,12 @@ export function Celebration({ title, subtitle, reduced, hot = ['#fff8e0', '#ffc9
     if (!c || !ctx) return;
     const w = (c.width = c.clientWidth);
     const h = (c.height = c.clientHeight);
+    const x0 = at?.x ?? w / 2;
+    const y0 = at?.y ?? h * 0.55;
     const sparks = Array.from({ length: 90 }, () => {
       const a = Math.random() * Math.PI * 2;
       const s = 120 + Math.random() * 360;
-      return { x: w / 2, y: h * 0.55, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120, life: 0, max: 0.5 + Math.random() * 0.7, hot: Math.random() < 0.6 };
+      return { x: x0, y: y0, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120, life: 0, max: 0.5 + Math.random() * 0.7, hot: Math.random() < 0.6 };
     });
     let last = performance.now();
     let raf = 0;
@@ -42,13 +59,19 @@ export function Celebration({ title, subtitle, reduced, hot = ['#fff8e0', '#ffc9
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-    // The colours are read once, when it starts.
+    // The colours and the point are read once, when it starts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduced]);
+  // Where it happened, for the flash (the CSS reads it; the middle without it).
+  const place = at ? ({ '--celebrate-x': `${at.x}px`, '--celebrate-y': `${at.y}px` } as CSSProperties) : undefined;
   return (
-    <div className="celebrate" role="status">
-      <span className="celebrate-flash" aria-hidden="true" />
-      <canvas ref={canvas} className="celebrate-sparks" aria-hidden="true" />
+    <div className="celebrate" role="status" style={place}>
+      {reduced ? null : (
+        <>
+          <span className="celebrate-flash" aria-hidden="true" />
+          <canvas ref={canvas} className="celebrate-sparks" aria-hidden="true" />
+        </>
+      )}
       <span className="celebrate-banner">
         <b>{title}</b>
         <small>{subtitle}</small>

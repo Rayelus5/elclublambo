@@ -1,17 +1,20 @@
 import { type CoopGate, type CoopRunStart, type CoopServerMessage, coopRulesOf, parseConfig } from '@galaxy/shared';
 import { DEFAULT_CONTENT, encodeLog, gainXp, type Sim, toBase64 } from '@galaxy/sim';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { describeOffer } from '../src/arena/hud/LevelUp';
+import { radioLine } from '../src/arena/notices';
 import { CoopArena } from '../src/coop/CoopArena';
 import { copy } from '../src/copy/es';
+import { parseRich } from '../src/perkins/rich';
+import { richPlain } from '../src/perkins/RichText';
 
 // A co-op run in the browser (multiplayer plan, phase 6): the play socket's hello builds the run, the world advances
 // only up to the tick the server closed, my input goes out only when it changes, the cards are picked with a number
 // key without pausing, and a run that is gone says so. The PixiJS stage is replaced (jsdom has no WebGL).
 
 const stageFollow = vi.hoisted(() => vi.fn());
-const sfx = vi.hoisted(() => ({ playEvents: vi.fn() }));
+const sfx = vi.hoisted(() => ({ playEvents: vi.fn(), fallSound: vi.fn(), createBeaconClock: () => ({ update: vi.fn() }) }));
 vi.mock('../src/arena/arena-sfx', () => sfx);
 vi.mock('../src/arena/stage/stage', () => ({
   TEAM_TINT: [0xffc94a, 0x45e3a6, 0xbfe3ff, 0xff6b7a],
@@ -21,6 +24,8 @@ vi.mock('../src/arena/stage/stage', () => ({
     feed: vi.fn(),
     resize: vi.fn(),
     camera: () => ({ zoom: 2, worldW: 640, worldH: 360, bars: 0, x: 0, y: 0 }),
+    aimShift: () => ({ x: 0, y: 0 }),
+    view: () => ({ zoom: 2, posX: 640, posY: 360, w: 1280, h: 720, camX: 0, camY: 0, bars: 0 }),
     destroy: vi.fn(),
     follow: stageFollow,
     setInsets: vi.fn(),
@@ -242,6 +247,33 @@ test('fuera hasta la siguiente capa, la cámara sigue a un compañero en pie (fa
   expect(stageFollow).toHaveBeenLastCalledWith(0);
 });
 
+// Plan del lote 1.1, PR4: the lockstep stops with the world, but the stage keeps drawing while the ending fades in, so
+// the beacon's lift-off plays out as in a solo run; then it stops.
+test('al extraer, el escenario sigue dibujando un momento para que se vea el despegue', async () => {
+  const { createStage } = await import('../src/arena/stage/stage');
+  const { clock, ws, sim } = await mount();
+  const drawn = (await vi.mocked(createStage).mock.results.at(-1)!.value) as { render: ReturnType<typeof vi.fn> };
+  ws.push({ t: 'f', to: 20, ev: [] });
+  clock.frames(30);
+  expect(sim().tick).toBe(20);
+  // A beacon round the whole team, one tick from full.
+  act(() => {
+    const p = sim().probes[0]!;
+    sim().phase = 'beacon';
+    sim().beacon = { x: p.x, y: p.y, t: 600, hold: 479, holdNeeded: 480, radius: 2000 };
+  });
+  ws.push({ t: 'f', to: 21, ev: [] });
+  clock.frames(3);
+  expect(sim().status).toBe('extracted');
+  drawn.render.mockClear();
+  clock.frames(30);
+  expect(drawn.render.mock.calls.length).toBeGreaterThanOrEqual(25);
+  clock.frames(90);
+  drawn.render.mockClear();
+  clock.frames(10);
+  expect(drawn.render).not.toHaveBeenCalled();
+});
+
 test('cada 5 s manda la huella de su mundo y, si el árbitro dice que no coincide, se reconstruye desde el registro', async () => {
   const { clock, ws, sim } = await mount();
   ws.push({ t: 'f', to: 400, ev: [3, 1, 0, 127, 0, -1] });
@@ -293,6 +325,38 @@ test('un admin mira en directo: su socket es el de mirar, no manda nada, cambia 
   expect(screen.getByRole('table', { name: copy.coop.results.title })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: t.watchBack }));
   expect(exit).toHaveBeenCalled();
+});
+
+// Lote 1.1: PERKINS's channel in a group, as in solo. His line once per player, only at the live edge; staff watching
+// never get his lines.
+test('en grupo PERKINS habla por su canal al ponerse al día, una sola vez por jugador', async () => {
+  localStorage.clear();
+  const first = await mount();
+  first.ws.push({ t: 'f', to: 40, ev: [] });
+  first.clock.frames(60);
+  const heard = richPlain(parseRich(radioLine(copy.arena.radio.start).text));
+  await waitFor(() => expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard));
+  cleanup();
+  const again = await mount();
+  again.ws.push({ t: 'f', to: 40, ev: [] });
+  again.clock.frames(60);
+  await act(() => new Promise((r) => setTimeout(r, 100)));
+  expect(document.querySelector('.rn-wrap')).toBeInTheDocument();
+  expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
+});
+
+test('quien mira en directo no oye la radio de PERKINS', async () => {
+  localStorage.clear();
+  const clock = manualClock();
+  render(<CoopArena runId={RUN} viewer onExit={() => {}} onAbandon={() => {}} clock={clock} />);
+  await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const ws = FakeSocket.last!;
+  ws.push({ t: 'hello', start, log: toBase64(encodeLog({ probes: 2, events: [] })), to: 0 });
+  await act(async () => {});
+  ws.push({ t: 'f', to: 40, ev: [] });
+  clock.frames(60);
+  await act(() => new Promise((r) => setTimeout(r, 100)));
+  expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
 });
 
 test('una partida que ya no está lo dice y deja volver a la sala', async () => {

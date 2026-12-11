@@ -3,6 +3,7 @@ import { IDLE, type ProbeInput, type ProbeState, type Sim } from '../types';
 import { ticks } from '../version';
 import { PROBE_RADIUS } from './probes';
 import { refreshStats } from './stats';
+import { resetStill } from './stillness';
 import { applyOffer, offerFor } from './upgrades';
 
 // The co-op rules inside the run (multiplayer plan, phase 4). Nothing here runs in solo (sim.coop is null), so a solo
@@ -34,6 +35,8 @@ function stand(sim: Sim, p: ProbeState, hpFraction: number): void {
   p.reviveT = 0;
   p.hp = Math.max(1, p.stats.maxHp * hpFraction);
   p.invulnT = ticks(sim.coop!.reviveInvuln);
+  // A4 (SIM 1.24.0): back on its feet, the Static counts from where it stands (it may come back during a fall).
+  resetStill(sim, p);
 }
 
 /** At the start of a co-op tick: presence changes, then the picks that name the offer still open. */
@@ -76,9 +79,12 @@ function take(sim: Sim, p: ProbeState, index: number): void {
   open(sim, p);
 }
 
-/** Opens a probe's next offer when it has levels pending (with a new sequence number and deadline). */
+/**
+ * Opens a probe's next offer when it has levels pending (with a new sequence number and deadline). Not while a Núcleo
+ * falls (systems/fall.ts): the next one waits for its burst.
+ */
 function open(sim: Sim, p: ProbeState): void {
-  if (p.pendingLevels <= 0 || p.offer || p.life === 'left') return;
+  if (p.pendingLevels <= 0 || p.offer || p.life === 'left' || sim.phase === 'fall') return;
   p.offer = offerFor(sim, p);
   p.offerSeq++;
   p.offerUntil = sim.tick + ticks(sim.coop!.pickSeconds);
@@ -110,7 +116,8 @@ export function downProbe(sim: Sim, p: ProbeState): void {
 
 /**
  * Fallen probes: a standing teammate within reach fills the revive (and holds the countdown); alone, the revive
- * drains and the countdown runs. Filled: back on its feet. Run out: out until the next layer.
+ * drains and the countdown runs. Filled: back on its feet. Run out: out until the next layer. While a Núcleo falls
+ * (systems/fall.ts) a revive still fills, but nothing drains and the countdown stands still.
  */
 export function updateDowned(sim: Sim): void {
   const c = sim.coop;
@@ -138,6 +145,7 @@ export function updateDowned(sim: Sim): void {
       }
       continue;
     }
+    if (sim.phase === 'fall') continue;
     if (p.reviveT > 0) p.reviveT--;
     p.downT--;
     if (p.downT <= 0) {

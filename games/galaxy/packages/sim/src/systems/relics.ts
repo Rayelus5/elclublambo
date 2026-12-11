@@ -35,7 +35,8 @@ export interface RelicSkill {
 /** The mythic tier's index (RelicInput.tier). */
 const MYTHIC_TIER = 5;
 
-const TYPE_FAMILY: Record<string, FamilyId> = {
+/** The family each galaxy type gives its relic (any other type: chaos). */
+export const TYPE_FAMILY: Readonly<Record<string, FamilyId>> = {
   spiral: 'blades',
   barred_spiral: 'ray',
   elliptical: 'shield',
@@ -321,6 +322,23 @@ export function cometHit(sim: Sim, p: ProbeState, e: number): void {
   dealDamage(sim, e, sim.content.relics.phenomena.comet.damage * m * p.stats.damage, source(p, best, skillsOf(sim, p)[best]!));
 }
 
+/** A probe's supernovas (beta 1.2, SIM 1.27.0): how many, and the strongest (the first of equals in slot order). */
+function supernovas(sim: Sim, p: ProbeState): { lead: number; count: number } {
+  let lead = -1;
+  let top = -Infinity;
+  let count = 0;
+  skillsOf(sim, p).forEach((r, ri) => {
+    if (r.skill.phenomenon !== 'supernova') return;
+    count++;
+    const { m } = effective(r);
+    if (m > top) {
+      top = m;
+      lead = ri;
+    }
+  });
+  return { lead, count };
+}
+
 function runPhenomenon(sim: Sim, p: ProbeState, ri: number, r: Runtime): void {
   const ph = r.skill.phenomenon;
   if (!ph) return;
@@ -342,15 +360,22 @@ function runPhenomenon(sim: Sim, p: ProbeState, ri: number, r: Runtime): void {
     default:
       break;
   }
+  // Beta 1.2 (SIM 1.27.0): with `extra`, only the strongest supernova keeps a clock; the others add to its blast.
+  const nova = ph === 'supernova' && P.supernova.extra !== undefined ? supernovas(sim, p) : null;
+  if (nova && nova.lead !== ri) return;
   if (r.phenT > 0) r.phenT--;
   if (r.phenT > 0) return;
   const src = source(p, ri, r);
   switch (ph) {
-    case 'supernova':
-      hitArea(sim, p.x, p.y, P.supernova.radius * rs, P.supernova.damage * m * p.stats.damage, src);
-      spawnArea(sim, p, AREA.supernova, p.x, p.y, P.supernova.radius * rs, { ttl: 24, follow: true, srcKind: 1, srcIdx: ri, element });
-      r.phenT = cooldown(p, r, P.supernova.cooldown);
+    case 'supernova': {
+      const S = P.supernova;
+      const power = m * (1 + (S.extra ?? 0) * ((nova?.count ?? 1) - 1));
+      const radius = Math.min(S.radius * rs, S.maxRadius ?? Infinity);
+      hitArea(sim, p.x, p.y, radius, S.damage * power * p.stats.damage, src);
+      spawnArea(sim, p, AREA.supernova, p.x, p.y, radius, { ttl: 24, follow: true, srcKind: 1, srcIdx: ri, element });
+      r.phenT = cooldown(p, r, S.cooldown);
       break;
+    }
     case 'relativistic_jets': {
       const J = P.relativistic_jets;
       const ttl = Math.ceil((450 / Math.max(J.speed, 1)) * 60);

@@ -2,6 +2,7 @@ import type { LabNodeView, LabView } from '@galaxy/shared';
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { copy, fmt } from '../../copy/es';
 import { Icon } from '../../ui/Icon';
+import { resourceLook } from '../../ui/resources';
 import { labIconUrl } from '../icons';
 import { between, type Cam, centered, fitted, lodOf, nearestIn, zoomed } from './camera';
 import { burst, playLevel, playOpen, playSelect } from './fx';
@@ -17,6 +18,9 @@ import { boundsOf, layoutBoard, NODE_RADIUS, type Point } from './layout';
 
 const t = copy.lab;
 const tb = copy.lab.board;
+// What a node costs, drawn as everywhere else (DESIGN_SYSTEM §2.1 «Recursos»).
+const DUST = resourceLook('dust');
+const COMPONENTS = resourceLook('components');
 export const BRANCH_COLOR: Record<LabNodeView['branch'], string> = { probe: '#45e3a6', relics: '#9b86ff', station: '#6fb7ff', extraction: '#ffc94a' };
 type Core = 'permanent' | 'season';
 type State = 'locked' | 'available' | 'affordable' | 'maxed';
@@ -542,9 +546,7 @@ function NodePanel({ node, view, parentName, pending, onUpgrade, onClose }: { no
           <small>{tb.now}</small>
           <b>{tb.gain(node.effect.kind, node.now)}</b>
         </div>
-        <span className="lab-side-arrow" aria-hidden="true">
-          ➜
-        </span>
+        <Icon name="arrow" className="ico lab-side-arrow" />
         <div>
           <small>{tb.next}</small>
           <b>{next ? tb.gain(node.effect.kind, node.now + node.nextGain) : t.maxed}</b>
@@ -552,13 +554,13 @@ function NodePanel({ node, view, parentName, pending, onUpgrade, onClose }: { no
       </div>
       {next ? (
         <div className="lab-side-cost" aria-label={t.cost(next.dust, next.components)}>
-          <span className={short && short.dust > 0 ? 'short' : undefined}>
-            <Icon name="dust" />
+          <span className={`${DUST.className}${short && short.dust > 0 ? ' short' : ''}`}>
+            <Icon name={DUST.icon} />
             {fmt(next.dust)}
           </span>
           {next.components > 0 ? (
-            <span className={short && short.components > 0 ? 'short' : undefined}>
-              <Icon name="wrench" />
+            <span className={`${COMPONENTS.className}${short && short.components > 0 ? ' short' : ''}`}>
+              <Icon name={COMPONENTS.icon} />
               {fmt(next.components)}
             </span>
           ) : null}

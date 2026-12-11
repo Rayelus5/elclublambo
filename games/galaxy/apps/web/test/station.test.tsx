@@ -2,11 +2,20 @@ import type { StationView } from '@galaxy/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { copy } from '../src/copy/es';
+import { playPerkins } from '../src/perkins/perkins-sfx';
+import { setPrefs } from '../src/settings/prefs';
+import { isStationCelebrating } from '../src/station/celebrating';
+import { playPowerUp } from '../src/station/sfx';
 import { StationScreen } from '../src/station/StationScreen';
+import { playLevelUp } from '../src/workshop/sfx';
 import { jsonResponse, mockApi, renderAt } from './render';
 
 // The station (GDD §10): the rooms as the menu, the broken ones in sight, the refinery and the antenna in their panels,
 // every action sent once with its key and answered with the new view.
+
+vi.mock('../src/perkins/perkins-sfx', () => ({ playPerkins: vi.fn() }));
+vi.mock('../src/workshop/sfx', () => ({ playLevelUp: vi.fn(), playEquip: vi.fn(), playLaunch: vi.fn() }));
+vi.mock('../src/station/sfx', () => ({ playPowerUp: vi.fn(), playLightOn: vi.fn() }));
 
 const t = copy.station;
 
@@ -36,6 +45,8 @@ function open(v = view(), routes: Record<string, (b: unknown) => Response> = {})
 }
 afterEach(() => {
   vi.useRealTimers();
+  vi.clearAllMocks();
+  setPrefs({ motion: 'system' });
 });
 /** Pins the browser clock (local time) without faking timers, so queries and waits still run. */
 const at = (local: string) => {
@@ -85,10 +96,16 @@ test('reparar la Antena envía la mejora con su clave y enseña la vista nueva',
     antenna: { level: 1, rate: 0.125, capHours: 8, accrued: 0, fullAt: '2026-11-07T18:00:00.000Z' },
     wallet: { ...view().wallet, components: 0 },
   });
+  // Without motion the new view is there at once (with motion the room shows it when its lights come on).
+  setPrefs({ motion: 'reduced' });
   const fetch = open(view({ wallet: { ...view().wallet, components: 30 } }), { 'POST /galaxy/api/station/rooms/antenna/upgrade': () => jsonResponse(200, repaired) });
   fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.antenna) }));
   fireEvent.click(within(screen.getByRole('dialog', { name: t.rooms.antenna })).getByRole('button', { name: new RegExp(t.repair) }));
-  expect(await screen.findByText(t.antenna.accrued(0))).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText(t.rooms.antenna).closest('li')!).toHaveTextContent(t.level(1)));
+  // The panel closes so the room can be seen; opened again, it says what it waits for.
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(t.rooms.antenna) }));
+  expect(screen.getByRole('dialog', { name: t.rooms.antenna })).toHaveTextContent(t.antenna.accrued(0));
   const call = sent(fetch, 'rooms/antenna/upgrade')[0]!;
   expect((call[1]!.headers as Record<string, string>)['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
   // It says which level it expects, so a stale view never buys the next one.
@@ -115,9 +132,11 @@ test('la refinería: su ritmo, su cola, cargar lo que cabe, recoger lo listo y m
   // Nothing left in hand: the loader goes away.
   expect(within(dialog).queryByRole('slider')).toBeNull();
   expect(JSON.parse(String(sent(fetch, 'refinery/load')[0]![1]!.body))).toEqual({ amount: 45 });
-  fireEvent.click(within(dialog).getByRole('button', { name: t.refinery.collect(20) }));
-  expect(await screen.findByRole('img', { name: t.resource.components(32) })).toBeInTheDocument();
   expect(within(dialog).getByRole('button', { name: `${t.upgrade(2)}: ${t.cost(40, 500)}` })).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button', { name: t.refinery.collect(20) }));
+  // Collecting closes the panel (the components fly from the room to the bar) and the bar counts them in.
+  expect(await screen.findByRole('img', { name: t.resource.components(32) }, { timeout: 3000 })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 test('un error del servidor se dice en el panel', async () => {
@@ -145,7 +164,7 @@ test('la Antena funcionando: lo que espera, su ritmo, cuándo se llena y recoger
   expect(dialog).toHaveTextContent(t.antenna.fullAt('18:00', 'today'));
   expect(within(dialog).getByRole('progressbar', { name: t.antenna.fill })).toHaveAttribute('aria-valuenow', '1');
   fireEvent.click(within(dialog).getByRole('button', { name: t.antenna.collectN(3) }));
-  expect(await screen.findByRole('link', { name: new RegExp(copy.hub.resource.signal(7)) })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: new RegExp(copy.hub.resource.signal(7)) }, { timeout: 3000 })).toBeInTheDocument();
   expect(sent(fetch, 'antenna/collect')).toHaveLength(1);
 });
 
@@ -228,4 +247,235 @@ test('Comunicaciones abre su panel con Mercado, Trueques, Buzón, Comunidad y Cl
   expect(within(dialog).getByRole('button', { name: new RegExp(t.comms.mail) })).toBeInTheDocument();
   expect(within(dialog).getByRole('button', { name: new RegExp(t.comms.community) })).toBeInTheDocument();
   expect(within(dialog).getByRole('link', { name: new RegExp(t.comms.clans) })).toHaveAttribute('href', '/clanes');
+});
+
+// Station effects (lote 1.1, PR8; the approved demo): a repair is celebrated (the room lights up light by light,
+// confetti, a banner, PERKINS pleased, a power-up and the level-up's chord), what the refinery and the antenna give
+// flies to the bar, which counts it in as it lands, and an upgrade is a smaller celebration with its new level.
+// Reduced motion: only the banner and the sound. The amounts come from the answer, never written by hand.
+
+const repairedAntenna = (base: StationView) =>
+  ({
+    ...base,
+    rooms: base.rooms.map((r) => (r.id === 'antenna' ? { ...r, state: 'working', level: 1, next: { cost: { components: 40, coins: 400 } } } : r)),
+    antenna: { level: 1, rate: 0.125, capHours: 8, accrued: 0, fullAt: '2026-11-07T18:00:00.000Z' },
+    wallet: { ...base.wallet, components: base.wallet['components']! - 30 },
+  }) as StationView;
+const plate = (id: keyof typeof t.rooms) => screen.getByText(t.rooms[id]).closest('li')!;
+const roomEl = (id: string) => document.querySelector<HTMLElement>(`[data-room="${id}"]`)!;
+
+async function repairAntenna(routes: Record<string, (b: unknown) => Response> = {}) {
+  const before = view({ wallet: { ...view().wallet, components: 30 } });
+  open(before, { 'POST /galaxy/api/station/rooms/antenna/upgrade': () => jsonResponse(200, repairedAntenna(before)), ...routes });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.antenna) }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: t.rooms.antenna })).getByRole('button', { name: new RegExp(t.repair) }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
+
+test('la barra de la estación está marcada con data-wallet: lo recogido vuela a ella', async () => {
+  open();
+  await screen.findByRole('list', { name: t.title });
+  expect(document.querySelector('.station-wallet[data-wallet] .res.components')).not.toBeNull();
+});
+
+test('reparar la Antena se celebra: se enciende luz a luz, después el cartel, el confeti y PERKINS contento', async () => {
+  await repairAntenna();
+  // The lights coming on: the room in the spotlight, still as it was (broken) until the flash, and the power-up.
+  expect(roomEl('antenna')).toHaveClass('repair-focus');
+  expect(document.querySelector('.repair-veil.on')).not.toBeNull();
+  expect(document.querySelector('.repair-lightup')).not.toBeNull();
+  expect(plate('antenna')).toHaveTextContent(t.broken);
+  expect(playPowerUp).toHaveBeenCalledTimes(1);
+  expect(playLevelUp).not.toHaveBeenCalled();
+  expect(isStationCelebrating()).toBe(true);
+  // The flash: the room works, the banner says so over confetti, the level-up's chord.
+  const banner = await screen.findByRole('status', {}, { timeout: 4000 });
+  expect(banner).toHaveTextContent(`${t.fx.repaired.antenna}${t.fx.repairedSub.antenna}`);
+  expect(plate('antenna')).toHaveTextContent(t.level(1));
+  expect(roomEl('antenna')).toHaveClass('repair-lit');
+  expect(document.querySelector('.repair-confetti')).not.toBeNull();
+  expect(playLevelUp).toHaveBeenCalledTimes(1);
+  // Then PERKINS, pleased, with his line.
+  await waitFor(() => expect(document.querySelector('.repair-pk .sr-only')).toHaveTextContent(t.fx.perkins.antenna!), { timeout: 3000 });
+  expect(document.querySelector('.repair-pk .pk-face')).not.toBeNull();
+}, 10_000);
+
+test('con movimiento reducido, reparar solo enseña el cartel y suena', async () => {
+  setPrefs({ motion: 'reduced' });
+  await repairAntenna();
+  expect(await screen.findByRole('status')).toHaveTextContent(t.fx.repaired.antenna);
+  expect(plate('antenna')).toHaveTextContent(t.level(1));
+  expect(playLevelUp).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('.repair-veil.on, .repair-lightup, .repair-confetti, .repair-pk, .celebrate-sparks')).toBeNull();
+  expect(roomEl('antenna')).not.toHaveClass('repair-focus');
+});
+
+test('durante el tutorial, la reparación se celebra sin la tarjeta de PERKINS (ya habla el tutorial)', async () => {
+  await repairAntenna({
+    'GET /galaxy/api/tutorial': () => jsonResponse(200, { status: 'active', chapter: 'station', gift: 30, step: 'station-repair', rush: true, tips: [], stationOffer: false, replay: null }),
+  });
+  await screen.findByRole('status', {}, { timeout: 4000 });
+  await new Promise((r) => setTimeout(r, 900));
+  expect(document.querySelector('.repair-pk')).toBeNull();
+}, 10_000);
+
+test('reparar el Laboratorio lo celebra con su propio cartel', async () => {
+  setPrefs({ motion: 'reduced' });
+  const broken = view({
+    rooms: view().rooms.map((r) => (r.id === 'lab' ? { id: 'lab', state: 'broken', level: 0, maxLevel: 1, next: { cost: { components: 50, coins: 300 } } } : r)),
+    wallet: { ...view().wallet, components: 50 },
+  });
+  const fixed = view({ rooms: view().rooms.map((r) => (r.id === 'lab' ? { id: 'lab', state: 'working', level: 1, maxLevel: 1, next: null } : r)), wallet: { ...view().wallet, components: 0, coins: 0 } });
+  open(broken, { 'POST /galaxy/api/station/rooms/lab/upgrade': () => jsonResponse(200, fixed) });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.lab) }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: t.rooms.lab })).getByRole('button', { name: new RegExp(t.repair) }));
+  expect(await screen.findByRole('status')).toHaveTextContent(`${t.fx.repaired.lab}${t.fx.repairedSub.lab}`);
+});
+
+test('recoger en la refinería: el panel se cierra, los componentes vuelan de la sala a la barra y cuentan al llegar', async () => {
+  // The panel said 5, but the refinery made one more since: the answer says 6.
+  const before = view({ refinery: { ...view().refinery, ready: 5 }, wallet: { ...view().wallet, components: 12 } });
+  open(before, { 'POST /galaxy/api/station/refinery/collect': () => jsonResponse(200, view({ refinery: { ...view().refinery, ready: 0 }, wallet: { ...view().wallet, components: 18 } })) });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.refinery) }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: t.rooms.refinery })).getByRole('button', { name: t.refinery.collect(5) }));
+  await waitFor(() => expect(document.querySelectorAll('.claim-chip.components')).toHaveLength(6));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(roomEl('refinery')).toHaveClass('st-fx-pulse');
+  expect(playPerkins).toHaveBeenCalledWith('fly');
+  // The bar keeps its number until the first chip lands, then counts them in.
+  expect(screen.getByRole('img', { name: t.resource.components(12) })).toBeInTheDocument();
+  expect(playPerkins).not.toHaveBeenCalledWith('collect');
+  expect(await screen.findByRole('img', { name: t.resource.components(18) }, { timeout: 3000 })).toBeInTheDocument();
+  expect(playPerkins).toHaveBeenCalledWith('collect');
+});
+
+test('recoger en la Antena hace volar las señales a su ticket', async () => {
+  const working = view({
+    rooms: view().rooms.map((r) => (r.id === 'antenna' ? { ...r, state: 'working', level: 1, next: { cost: { components: 40, coins: 400 } } } : r)),
+    antenna: { level: 1, rate: 0.125, capHours: 8, accrued: 3, fullAt: '2026-11-07T18:00:00.000Z' },
+  });
+  open(working, { 'POST /galaxy/api/station/antenna/collect': () => jsonResponse(200, { ...working, antenna: { ...working.antenna, accrued: 0 }, wallet: { ...working.wallet, signal: 7 } }) });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.antenna) }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: t.rooms.antenna })).getByRole('button', { name: t.antenna.collectN(3) }));
+  await waitFor(() => expect(document.querySelectorAll('.claim-chip.signal').length).toBeGreaterThan(0));
+  expect(document.querySelector('.claim-chip.components')).toBeNull();
+});
+
+test('con movimiento reducido, recoger no hace volar nada: suena y la barra cambia', async () => {
+  setPrefs({ motion: 'reduced' });
+  open(view(), { 'POST /galaxy/api/station/refinery/collect': () => jsonResponse(200, view({ refinery: { ...view().refinery, ready: 0 }, wallet: { ...view().wallet, components: 32 } })) });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.refinery) }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: t.rooms.refinery })).getByRole('button', { name: t.refinery.collect(20) }));
+  expect(await screen.findByRole('img', { name: t.resource.components(32) })).toBeInTheDocument();
+  expect(document.querySelector('.claim-chip')).toBeNull();
+  expect(playPerkins).toHaveBeenCalledWith('collect');
+});
+
+test('mejorar la refinería es una celebración pequeña: chispas y su nivel nuevo sobre la sala, sin cartel', async () => {
+  const before = view({ wallet: { ...view().wallet, components: 40, coins: 500 } });
+  const after = view({
+    rooms: view().rooms.map((r) => (r.id === 'refinery' ? { ...r, level: 2, next: { cost: { components: 90, coins: 1200 } } } : r)),
+    refinery: { ...view().refinery, level: 2, rate: 30, capacity: 150 },
+    wallet: { ...view().wallet, components: 0, coins: 0 },
+  });
+  open(before, { 'POST /galaxy/api/station/rooms/refinery/upgrade': () => jsonResponse(200, after) });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.refinery) }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: t.rooms.refinery })).getByRole('button', { name: new RegExp(t.upgrade(2)) }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(roomEl('refinery')).toHaveClass('st-fx-zap');
+  expect(playLevelUp).toHaveBeenCalledTimes(1);
+  expect(await screen.findByText(t.level(2), { selector: '.st-fx-pop b' })).toBeInTheDocument();
+  expect(document.querySelector('.st-fx-sparks')).not.toBeNull();
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(playPowerUp).not.toHaveBeenCalled();
+});
+
+// Beta 1.2, M2: the celebration hung on the panel, so closing it while the request was on its way lost it. It belongs to
+// the station: the answer is celebrated even with the panel closed.
+/** A route whose answer waits until the test gives it. */
+function held(): { route: (b: unknown) => Response; answer: (r: Response) => void } {
+  let answer: (r: Response) => void = () => {};
+  const pending = new Promise<Response>((r) => (answer = r));
+  return { route: (() => pending) as unknown as (b: unknown) => Response, answer: (r) => answer(r) };
+}
+
+test('si cierras el panel a media reparación, la reparación se celebra igual al llegar la respuesta', async () => {
+  setPrefs({ motion: 'reduced' });
+  const before = view({ wallet: { ...view().wallet, components: 30 } });
+  const late = held();
+  open(before, { 'POST /galaxy/api/station/rooms/antenna/upgrade': late.route });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.antenna) }));
+  const dialog = screen.getByRole('dialog', { name: t.rooms.antenna });
+  fireEvent.click(within(dialog).getByRole('button', { name: new RegExp(t.repair) }));
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  late.answer(jsonResponse(200, repairedAntenna(before)));
+  expect(await screen.findByRole('status')).toHaveTextContent(t.fx.repaired.antenna);
+  expect(playLevelUp).toHaveBeenCalledTimes(1);
+});
+
+test('si cierras la refinería mientras recoges, lo recogido llega igual', async () => {
+  setPrefs({ motion: 'reduced' });
+  const late = held();
+  open(view(), { 'POST /galaxy/api/station/refinery/collect': late.route });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.refinery) }));
+  const dialog = screen.getByRole('dialog', { name: t.rooms.refinery });
+  fireEvent.click(within(dialog).getByRole('button', { name: t.refinery.collect(20) }));
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  late.answer(jsonResponse(200, view({ refinery: { ...view().refinery, ready: 0 }, wallet: { ...view().wallet, components: 32 } })));
+  await waitFor(() => expect(playPerkins).toHaveBeenCalledWith('collect'));
+});
+
+test('si sales de la estación a media petición, no se celebra después', async () => {
+  setPrefs({ motion: 'reduced' });
+  const before = view({ wallet: { ...view().wallet, components: 30 } });
+  const late = held();
+  open(before, { 'POST /galaxy/api/station/rooms/antenna/upgrade': late.route });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.antenna) }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: t.rooms.antenna })).getByRole('button', { name: new RegExp(t.repair) }));
+  cleanup();
+  late.answer(jsonResponse(200, repairedAntenna(before)));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(playLevelUp).not.toHaveBeenCalled();
+  expect(isStationCelebrating()).toBe(false);
+});
+
+// Beta 1.2, M2: the rooms' loops (their strips, the «Listo» glow) stop while the page is hidden.
+test('con la página oculta, las animaciones de la estación se paran', async () => {
+  open();
+  await screen.findByRole('list', { name: t.title });
+  const hull = document.querySelector('.station-hull')!;
+  expect(hull).not.toHaveClass('station-paused');
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  try {
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(hull).toHaveClass('station-paused'));
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(hull).not.toHaveClass('station-paused'));
+  } finally {
+    hidden.mockRestore();
+  }
+});
+
+// Leaving the station mid-moment takes its timers with it: nothing sounds, counts or celebrates once it is gone.
+test('si sales de la estación a media reparación, ni suena el acorde ni se queda celebrando', async () => {
+  await repairAntenna();
+  expect(isStationCelebrating()).toBe(true);
+  cleanup();
+  expect(isStationCelebrating()).toBe(false);
+  await new Promise((r) => setTimeout(r, 2300));
+  expect(playLevelUp).not.toHaveBeenCalled();
+});
+
+test('si sales de la estación con los componentes en el aire, no suena su llegada', async () => {
+  open(view(), { 'POST /galaxy/api/station/refinery/collect': () => jsonResponse(200, view({ refinery: { ...view().refinery, ready: 0 }, wallet: { ...view().wallet, components: 32 } })) });
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(t.rooms.refinery) }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: t.rooms.refinery })).getByRole('button', { name: t.refinery.collect(20) }));
+  await waitFor(() => expect(playPerkins).toHaveBeenCalledWith('fly'));
+  cleanup();
+  await new Promise((r) => setTimeout(r, 1300));
+  expect(playPerkins).not.toHaveBeenCalledWith('collect');
+  expect(document.querySelector('.claim-chip')).toBeNull();
 });

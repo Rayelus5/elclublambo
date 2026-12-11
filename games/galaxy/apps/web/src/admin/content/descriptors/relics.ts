@@ -221,6 +221,13 @@ export const part: DescriptorPart = {
     'relics.phenomena.supernova.cooldown': { label: 'Tiempo entre estallidos', hint: `Cada cuánto estalla; ${sooner}`, unit: 'seconds' },
     'relics.phenomena.supernova.damage': { label: 'Daño del estallido', hint: `Lo que quita a cada enemigo que alcanza; ${grows}` },
     'relics.phenomena.supernova.radius': { label: 'Radio del estallido', hint: `Hasta dónde llega; ${wider}` },
+    // Beta 1.2 (SIM 1.27.0): one clock for all of a probe's supernovas, and a top to their reach.
+    'relics.phenomena.supernova.extra': {
+      label: 'Fuerza de cada supernova más',
+      unit: 'percent',
+      hint: 'Con varias supernovas equipadas estalla solo la más fuerte, con su propio reloj, y cada una de las demás le suma esta parte de su daño. Sin valor, cada supernova estalla por su cuenta',
+    },
+    'relics.phenomena.supernova.maxRadius': { label: 'Radio máximo', hint: 'Hasta dónde puede llegar el estallido como mucho, con la potencia y el área de la sonda incluidas. Sin valor, no tiene tope' },
 
     'relics.phenomena.satellite_galaxy': {
       label: 'Galaxia satélite',

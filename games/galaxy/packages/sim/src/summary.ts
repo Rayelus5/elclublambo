@@ -26,7 +26,7 @@ class Fnv {
 }
 
 const STATUS = { running: 0, choosing: 1, extracted: 2, dead: 3 } as const;
-const PHASE = { waves: 0, boss: 1, beacon: 2 } as const;
+const PHASE = { waves: 0, boss: 1, beacon: 2, fall: 3 } as const;
 
 export function stateHash(sim: Sim): string {
   const h = new Fnv();
@@ -88,6 +88,8 @@ export function stateHash(sim: Sim): string {
     h.num(en.reactT[i]!);
     h.num(en.vulnT[i]!);
     h.num(en.freezeT[i]!);
+    // The Escarcha anomaly (SIM 1.22.0): only with it, so a run without it hashes the same.
+    if (sim.frost) h.num(en.frost[i]!);
   }
   for (const pool of [sim.shots, sim.foeShots, sim.pickups, sim.areas]) {
     h.num(pool.count);
@@ -130,6 +132,21 @@ export function stateHash(sim: Sim): string {
     h.num(b.y);
     h.num(b.at);
   }
+  // The Núcleo's fall and the Escarcha's ice (SIM 1.22.0).
+  if (sim.fall) {
+    h.num(sim.fall.x);
+    h.num(sim.fall.y);
+    h.num(sim.fall.start);
+    h.num(sim.fall.total);
+  }
+  if (sim.frost) {
+    h.num(sim.frost.next);
+    for (const patch of sim.frost.patches) {
+      h.num(patch.x);
+      h.num(patch.y);
+      h.num(patch.born);
+    }
+  }
   if (sim.beacon) {
     h.num(sim.beacon.t);
     h.num(sim.beacon.hold);
@@ -147,5 +164,9 @@ export function runSummary(sim: Sim): RunSummary {
     level: sim.probes.reduce((m, p) => Math.max(m, p.level), 1),
     loot: sim.loot.map((l) => ({ coins: l.coins, dust: l.dust, components: l.components, signals: l.signals })),
     hash: stateHash(sim),
+    // Beta 1.2: what took the first probe's life (a solo run's; a group's referee reads each probe's own).
+    death: sim.probes[0]?.death ? { ...sim.probes[0].death } : null,
+    // SIM 1.28.0: what the resource cards at the level cap gave, only when one was picked.
+    ...(sim.capLoot.picks > 0 ? { capLoot: { ...sim.capLoot } } : {}),
   };
 }

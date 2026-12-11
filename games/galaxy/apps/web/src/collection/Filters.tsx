@@ -123,7 +123,7 @@ export function Filters({
         ))}
       </div>
       {actions ? (
-        <div className="filters-actions" role="group" aria-label={copy.collection.actions}>
+        <div className="filters-actions" role="group" aria-label={copy.collection.actions} data-tour="collider-actions">
           {actions}
         </div>
       ) : null}

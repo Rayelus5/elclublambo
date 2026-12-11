@@ -14,8 +14,19 @@ export { readContent, singularityOf } from './content-read';
 
 export const CONTENT_KEY = ['content'] as const;
 
-export function useLiveContent(): Content {
+/** `enabled` false: what is cached, or the built-in content, without asking (a screen that may not need it). */
+export function useLiveContent(enabled = true): Content {
+  return useLiveContentState(enabled).content;
+}
+
+/**
+ * The same, and whether it has settled (the published content arrived, or it could not and the built-in one stands): a
+ * screen that resolves addresses against the content waits for it, or a record that only the published content has
+ * would be lost on a cold load.
+ */
+export function useLiveContentState(enabled = true): { content: Content; settled: boolean } {
   const q = useQuery({
+    enabled,
     queryKey: CONTENT_KEY,
     queryFn: async () => {
       const view = await api<LiveContentView>('/content');
@@ -24,5 +35,5 @@ export function useLiveContent(): Content {
     staleTime: 5 * 60_000,
     retry: false,
   });
-  return q.data?.content ?? DEFAULT_CONTENT;
+  return { content: q.data?.content ?? DEFAULT_CONTENT, settled: !enabled || q.status !== 'pending' };
 }

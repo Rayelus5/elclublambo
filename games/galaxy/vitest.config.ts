@@ -13,6 +13,10 @@ const webReact = {
   'react-dom': dirname(fromWeb.resolve('react-dom/package.json')),
 };
 
+// CI's flag for the browser tests' pages (Vite hands them every VITE_ variable of the environment, as VITE_ARENA_SHOTS):
+// wall-clock bars such as the arena's frame time are asserted locally and only logged on CI's shared runners.
+process.env['VITE_CI'] ??= process.env['CI'] ? '1' : '';
+
 // Proyectos: unit (node), web (jsdom + React), integration (node, contra la BD local) y browser (Chromium real con
 // WebGL2, para el posprocesado del motor).
 export default defineConfig({
@@ -54,7 +58,7 @@ export default defineConfig({
         resolve: { alias: webReact, dedupe: ['react', 'react-dom'] },
         // three.js is only imported dynamically (the inspector): declare it so Vite does not reload the page mid-test.
         // React Query and React Router are pre-bundled with the same React as the components (one copy of React).
-        optimizeDeps: { include: ['three', 'gsap', 'pixi.js', 'react', 'react-dom', 'react-dom/client', '@tanstack/react-query', 'react-router'] },
+        optimizeDeps: { include: ['three', 'three/addons/utils/BufferGeometryUtils.js', 'gsap', 'pixi.js', 'react', 'react-dom', 'react-dom/client', '@tanstack/react-query', 'react-router'] },
         test: {
           name: 'browser',
           include: ['packages/*/test/browser/**/*.browser.test.ts', 'apps/web/test/browser/**/*.browser.test.ts'],
@@ -68,8 +72,12 @@ export default defineConfig({
           browser: {
             enabled: true,
             // Software WebGL (SwiftShader) everywhere: CI runners have no GPU, and the same renderer locally keeps
-            // the image comparison with the Python PNGs reproducible.
-            provider: playwright({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } }),
+            // the image comparison with the Python PNGs reproducible. The page itself is composited without it
+            // (`--disable-gpu-compositing`, as Chrome does on a computer without a GPU): otherwise every CSS animation,
+            // card and canvas of every page of a shard was painted through that one software GPU, which then froze the
+            // pages beside it for whole seconds (a click waiting a minute for two frames). On a shard it cut the GPU
+            // process's work by two thirds and its time by half; WebGL still draws with SwiftShader.
+            provider: playwright({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-compositing'] } }),
             headless: true,
             instances: [{ browser: 'chromium' }],
           },

@@ -1,25 +1,40 @@
-import { type ClanRow, type GroupRow, type LeaderRow, type LeaderTab, SEASON_TIERS } from '@galaxy/shared';
+import { type ClanRow, type GroupRow, type LeaderRow, type LeaderTab } from '@galaxy/shared';
+import { useId } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useLeaderboard } from '../api/social';
-import { errorText } from '../auth/useMe';
+import { useLeaderboard, useSeasonsHistory } from '../api/social';
+import { errorText, isAdmin, useMe } from '../auth/useMe';
 import { copy, fmt } from '../copy/es';
 import { clockText } from '../arena/hud/Hud';
 import { probeDrawing, spriteDataUrl } from '../arena/sprites';
 import { ClanEmblem } from '../clans/ClanEmblem';
 import { Avatar } from '../hub/Avatar';
 import { Icon } from '../ui/Icon';
-import { daysLeft, Podium, TierEmblem, tierOf } from './parts';
+import { Podium } from './parts';
+import { SeasonCard } from './SeasonCard';
 import { HomeLink } from '../ui/BackLink';
 import { useContentNames } from '../api/content-names';
+import { PreviewBanner, seasonSpan } from '../season/SeasonPreview';
+import { Select, type SelectOption } from '../ui/Select';
+import { PastBoard } from './PastSeason';
+import { TournamentsSideCard } from '../tournaments/SideCard';
 
 // The season leaderboard (GDD §14.1, §4; DESIGN_SYSTEM §8 undecies): the tabs live in the address (?pestana=) so a
-// view can be shared; the podium holds the top three and the table the rest; your row is marked, and pinned below
-// when it is out of the top; beside them, the season's name, the days left, the players and the tiers with yours.
+// view can be shared; the podium holds the top three and the table the rest (in General with each player's runs and
+// best layer, 2026-11-21), scrolling inside its own box; your row is marked, and pinned below when it is out of the
+// top; beside them, the season card (SeasonCard), which leads to the season's route and shop, and the tournaments
+// running now with my place in each. A selector chooses the
+// season (plan «temporadas como fichas», histórico, 2026-11-22), also in the address (?temporada=): the current one, or
+// a closed one with its final General ranking (PastSeason.tsx; the other tabs are not kept). An admin with a season
+// still to come in the address sees its preview: its card as it will open, with nobody on it, and a way back to the
+// panel. For players, a season that is neither closed nor current in the address just shows the current one.
 
 const t = copy.social;
 const SLUG: Record<LeaderTab, string | null> = { general: null, depth: 'profundidad', purges: 'purgas', clans: 'clanes', groups: 'grupo' };
 const tabOf = (slug: string | null): LeaderTab =>
   slug === 'profundidad' ? 'depth' : slug === 'purgas' ? 'purges' : slug === 'clanes' ? 'clans' : slug === 'grupo' ? 'groups' : 'general';
+
+/** The General tab adds each player's runs and best layer; the columns hide when the table is narrow (app.css). */
+const hasExtra = (tab: LeaderTab) => tab === 'general';
 
 function Row({ r, tab, mine }: { r: LeaderRow; tab: LeaderTab; mine: boolean }) {
   return (
@@ -31,8 +46,38 @@ function Row({ r, tab, mine }: { r: LeaderRow; tab: LeaderTab; mine: boolean }) 
         {mine ? <span className="lb-you">{t.you}</span> : null}
       </th>
       <td className="lb-level">{fmt(r.level)}</td>
+      {hasExtra(tab) ? (
+        <>
+          <td className="lb-extra">{fmt(r.runs ?? 0)}</td>
+          <td className="lb-extra">{fmt(r.bestDepth ?? 0)}</td>
+        </>
+      ) : null}
       <td className="lb-value">{t.value[tab](r.value)}</td>
     </tr>
+  );
+}
+
+/** The solo tabs' column heads (only for screen readers in the pinned row, which sits under the table's). */
+function SoloHead({ tab, hidden = false }: { tab: LeaderTab; hidden?: boolean }) {
+  return (
+    <thead className={hidden ? 'sr-only' : undefined}>
+      <tr>
+        <th scope="col">{t.columns.rank}</th>
+        <th scope="col">{t.columns.player}</th>
+        <th scope="col">{t.columns.level}</th>
+        {hasExtra(tab) ? (
+          <>
+            <th scope="col" className="lb-extra">
+              {t.columns.runs}
+            </th>
+            <th scope="col" className="lb-extra">
+              {t.columns.bestDepth}
+            </th>
+          </>
+        ) : null}
+        <th scope="col">{t.columns.value[tab]}</th>
+      </tr>
+    </thead>
   );
 }
 
@@ -144,40 +189,59 @@ function ClanTable({ clans, mine }: { clans: ClanRow[]; mine: ClanRow | null }) 
   );
 }
 
-function Tiers({ tiers, score }: { tiers: number[]; score: number | null }) {
-  const mine = score === null ? null : tierOf(score, tiers);
-  return (
-    <section className="lip panel lb-tiers" aria-labelledby="lb-tiers-title">
-      <h2 id="lb-tiers-title">{t.tiersTitle}</h2>
-      <ul aria-label={t.tiersTitle}>
-        {[...SEASON_TIERS].reverse().map((tier) => {
-          const at = tiers[SEASON_TIERS.indexOf(tier)] ?? 0;
-          return (
-            <li key={tier} data-tier={tier} aria-current={tier === mine ? 'true' : undefined}>
-              <TierEmblem tier={tier} scale={1} />
-              <span>
-                <b>{t.tier[tier]}</b>
-                <small>{t.tierFrom(at)}</small>
-              </span>
-              {tier === mine ? <span className="lb-you">{t.yourTier}</span> : null}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
+/** What the leaderboard shows: the current season, a closed one, an admin's preview, or not known yet. */
+export type BoardMode = 'live' | 'past' | 'preview' | 'loading';
+
+/**
+ * The mode for the season in the address (`wanted`): closed seasons (`past`), the current one's id (`liveId`, null
+ * between seasons) and whether the viewer is an admin with TOTP; `undefined` while that is still loading.
+ */
+export function boardMode({ wanted, past, liveId, admin }: { wanted: string | null; past: readonly string[] | undefined; liveId: string | null | undefined; admin: boolean | undefined }): BoardMode {
+  if (!wanted) return 'live';
+  if (past === undefined) return 'loading';
+  if (past.includes(wanted)) return 'past';
+  if (liveId === undefined) return 'loading';
+  if (wanted === liveId) return 'live';
+  if (admin === undefined) return 'loading';
+  return admin ? 'preview' : 'live';
 }
 
+const wait = (
+  <p className="planetarium-wait" role="status" aria-label={copy.loading}>
+    ⠋⠙⠹
+  </p>
+);
+
 export function LeaderboardScreen() {
-  const [params] = useSearchParams();
-  const tab = tabOf(params.get('pestana'));
-  const board = useLeaderboard(tab);
-  // The tiers go by the season's score, whatever the tab.
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get('temporada') || null;
+  const viewer = useMe();
+  const history = useSeasonsHistory();
+  // The season card goes by the season's score and players, whatever the tab.
   const general = useLeaderboard('general');
+  const mode = boardMode({
+    wanted,
+    past: history.data ? history.data.seasons.map((s) => s.id) : history.error ? [] : undefined,
+    liveId: general.data ? (general.data.season?.id ?? null) : general.error ? null : undefined,
+    admin: !wanted ? false : viewer.data !== undefined ? isAdmin(viewer.data) && !!viewer.data?.mfa : viewer.error ? false : undefined,
+  });
+  // A past season keeps only its General ranking: a tab in the address waits for the current season.
+  const tab = mode === 'live' ? tabOf(params.get('pestana')) : 'general';
+  const board = useLeaderboard(tab, { enabled: mode === 'live' });
+  const preview = useLeaderboard('general', { season: wanted, enabled: mode === 'preview' });
   const v = board.data;
   const me = v?.me ?? null;
   const inTable = me !== null && v!.rows.some((r) => r.username === me.username);
-  const error = errorText(board.error, copy.errors);
+  const error = errorText(mode === 'preview' ? preview.error : mode === 'live' ? board.error : null, copy.errors);
+  const note = useId();
+  const pastSeasons = history.data?.seasons ?? [];
+  const shown = mode === 'live' ? '' : (wanted ?? '');
+  const ahead = mode === 'preview' ? preview.data?.season : null;
+  const options: SelectOption[] = [
+    { value: '', label: t.currentSeason },
+    ...(ahead ? [{ value: ahead.id, label: ahead.name, hint: copy.season.preview.option }] : []),
+    ...pastSeasons.map((s) => ({ value: s.id, label: s.name, hint: seasonSpan(s.startsAt, s.endsAt) })),
+  ];
 
   return (
     <div className="screen-root leaderboard-root">
@@ -188,29 +252,71 @@ export function LeaderboardScreen() {
             <span>{t.back}</span>
           </HomeLink>
           <h1>{t.leaderboard}</h1>
+          {pastSeasons.length > 0 || ahead ? (
+            <Select className="lb-pick" size="sm" aria-label={t.seasonPick} value={shown} options={options} onChange={(id) => setParams(id ? { temporada: id } : {})} />
+          ) : null}
           <Link to="/trofeos#salon" className="lip pill small lb-hall">
             <Icon name="trophy" />
             <span>{copy.trophies.open}</span>
           </Link>
         </header>
-        <nav className="tabs lb-tabs" aria-label={t.tabsLabel}>
-          {(['general', 'depth', 'purges', 'clans', 'groups'] as const).map((k) => (
-            <Link key={k} to={SLUG[k] ? `/clasificacion?pestana=${SLUG[k]}` : '/clasificacion'} aria-current={k === tab ? 'page' : undefined}>
-              {t.tabs[k]}
-            </Link>
-          ))}
-        </nav>
+        {mode === 'live' ? (
+          <nav className="tabs lb-tabs" aria-label={t.tabsLabel}>
+            {(['general', 'depth', 'purges', 'clans', 'groups'] as const).map((k) => (
+              <Link key={k} to={SLUG[k] ? `/clasificacion?pestana=${SLUG[k]}` : '/clasificacion'} aria-current={k === tab ? 'page' : undefined}>
+                {t.tabs[k]}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+        {mode === 'past' && wanted ? (
+          <div className="lb-past-tabs">
+            <nav className="tabs lb-tabs" aria-label={t.tabsLabel} aria-describedby={note}>
+              {(['general', 'depth', 'purges', 'clans', 'groups'] as const).map((k) =>
+                k === 'general' ? (
+                  <Link key={k} to={`/clasificacion?temporada=${encodeURIComponent(wanted)}`} aria-current="page">
+                    {t.tabs[k]}
+                  </Link>
+                ) : (
+                  <button key={k} type="button" disabled>
+                    {t.tabs[k]}
+                  </button>
+                ),
+              )}
+            </nav>
+            <p id={note} className="lb-past-note">
+              <Icon name="info" />
+              <span>{t.past.onlyGeneral}</span>
+            </p>
+          </div>
+        ) : null}
+        {ahead ? <PreviewBanner name={ahead.name} startsAt={ahead.startsAt} endsAt={ahead.endsAt} hint={copy.season.preview.boardHint} /> : null}
         {error ? (
           <p className="field-error" role="alert">
             {error}
           </p>
         ) : null}
-        {!v ? (
-          board.isPending ? (
-            <p className="planetarium-wait" role="status" aria-label={copy.loading}>
-              ⠋⠙⠹
-            </p>
-          ) : null
+        {mode === 'loading' ? (
+          wait
+        ) : mode === 'past' && wanted ? (
+          <PastBoard id={wanted} />
+        ) : mode === 'preview' ? (
+          !ahead ? (
+            preview.isPending ? wait : null
+          ) : (
+            <div className="lb-body">
+              <main className="lb-main">
+                <div className="lip panel lb-empty">
+                  <p>{copy.social.noPoints}</p>
+                </div>
+              </main>
+              <aside className="lb-side">
+                <SeasonCard season={ahead} me={null} total={0} preview />
+              </aside>
+            </div>
+          )
+        ) : !v ? (
+          board.isPending ? wait : null
         ) : !v.season ? (
           <div className="lip panel lb-empty">
             <p>{copy.errors.season_closed}</p>
@@ -234,33 +340,21 @@ export function LeaderboardScreen() {
                 <>
                   <Podium rows={v.rows} tab={tab} me={me?.username} large />
                   {v.rows.length > 3 ? (
-                    <table className="lip panel lb-table" aria-label={t.leaderboard}>
-                      <thead>
-                        <tr>
-                          <th scope="col">{t.columns.rank}</th>
-                          <th scope="col">{t.columns.player}</th>
-                          <th scope="col">{t.columns.level}</th>
-                          <th scope="col">{t.columns.value[tab]}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {v.rows.slice(3).map((r) => (
-                          <Row key={r.username} r={r} tab={tab} mine={r.username === me?.username} />
-                        ))}
-                      </tbody>
-                    </table>
+                    <div className="lip panel lb-scroll">
+                      <table className="lb-table" aria-label={t.leaderboard}>
+                        <SoloHead tab={tab} />
+                        <tbody>
+                          {v.rows.slice(3).map((r) => (
+                            <Row key={r.username} r={r} tab={tab} mine={r.username === me?.username} />
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   ) : null}
                   {me && !inTable ? (
                     <section className="lip panel lb-pinned" aria-label={t.yourRow}>
                       <table>
-                        <thead className="sr-only">
-                          <tr>
-                            <th scope="col">{t.columns.rank}</th>
-                            <th scope="col">{t.columns.player}</th>
-                            <th scope="col">{t.columns.level}</th>
-                            <th scope="col">{t.columns.value[tab]}</th>
-                          </tr>
-                        </thead>
+                        <SoloHead tab={tab} hidden />
                         <tbody>
                           <Row r={me} tab={tab} mine />
                         </tbody>
@@ -271,13 +365,10 @@ export function LeaderboardScreen() {
               )}
             </main>
             <aside className="lb-side">
-              <section className="lip panel lb-season" aria-labelledby="lb-season-title">
-                <h2 id="lb-season-title">{v.season.name}</h2>
-                <p className="lb-ends">{t.endsIn(daysLeft(v.season.endsAt))}</p>
-                {/* The season's players, whatever the tab (Purgas only counts those with a Core). */}
-                <p className="lb-players">{t.players(general.data?.total ?? v.total)}</p>
-              </section>
-              <Tiers tiers={v.season.tiers} score={general.data?.me?.value ?? null} />
+              {/* Your score and the season's players, whatever the tab (Purgas only counts those with a Core). */}
+              <SeasonCard season={v.season} me={general.data?.me ?? null} total={general.data?.total ?? v.total} />
+              {/* The tournaments running now, with my place in each (plan «temporadas como fichas», part 5). */}
+              <TournamentsSideCard />
             </aside>
           </div>
         )}

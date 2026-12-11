@@ -1,4 +1,4 @@
-import { RELEASE_NOTES } from '@galaxy/shared';
+import { LANDING_NOTES_CLOSE, LANDING_NOTES_OPEN, notesOut, RELEASE_NOTES, type ReleaseNote } from '@galaxy/shared';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import type { LegalKey } from '../i18n/types';
 import { SITE } from '../site';
@@ -27,6 +27,11 @@ export interface SiteFile {
   role?: 'moved';
   /** Written as it is: not a page of the site that goes through Vite (the notice and its stylesheet). */
   raw?: boolean;
+  /**
+   * Strings the built file must still hold, once each (scripts/finish.mjs fails the build otherwise): the home's
+   * «Novedades» markers, between which the server fills the notes on each request (beta 1.2, L1).
+   */
+  keep?: readonly string[];
 }
 
 const LEGAL: { route: string; file: string; key: LegalKey }[] = [
@@ -50,8 +55,8 @@ function notFound(l: Locale): string {
   return page({ locale: l, title: n.title, description: n.description, path: null, main, bodyClass: 'doc' });
 }
 
-function sitemap(l: Locale): string {
-  const home = RELEASE_NOTES[0]?.date ?? '2026-11-17';
+function sitemap(l: Locale, notes: readonly ReleaseNote[]): string {
+  const home = notes[0]?.date ?? '2026-11-17';
   const urls = [{ path: '/', lastmod: home }, ...LEGAL.map((p) => ({ path: p.route, lastmod: l.dict.legal.pages[p.key].updated }))];
   const body = urls.map((u) => `  <url>\n    <loc>${SITE.origin}${l.prefix}${u.path}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n  </url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
@@ -67,12 +72,16 @@ function securityTxt(now: Date): string {
 
 export function renderSite({ now }: { now: Date }): SiteFile[] {
   const l = DEFAULT_LOCALE;
+  // The notes out when it is built (a note dated ahead, like the 27.01 of Season 3, stays out). The server fills the
+  // home's «Novedades» again on each request with the notes out then (beta 1.2, L1); this block is what it serves if it
+  // cannot read them. The sitemap keeps the build's date.
+  const notes = notesOut(RELEASE_NOTES, now);
   return [
-    { route: '/', file: 'index.html', type: HTML, body: homePage(l), indexable: true },
+    { route: '/', file: 'index.html', type: HTML, body: homePage(l, notes), indexable: true, keep: [LANDING_NOTES_OPEN, LANDING_NOTES_CLOSE] },
     ...LEGAL.map((p) => ({ route: p.route, file: p.file, type: HTML, body: legalPage(l, p.key, p.route), indexable: true })),
     { route: null, file: '404.html', type: HTML, body: notFound(l), indexable: false },
     { route: '/robots.txt', file: 'robots.txt', type: 'text/plain; charset=utf-8', body: robots(), indexable: false },
-    { route: '/sitemap.xml', file: 'sitemap.xml', type: 'application/xml; charset=utf-8', body: sitemap(l), indexable: false },
+    { route: '/sitemap.xml', file: 'sitemap.xml', type: 'application/xml; charset=utf-8', body: sitemap(l, notes), indexable: false },
     { route: '/.well-known/security.txt', file: '.well-known/security.txt', type: 'text/plain; charset=utf-8', body: securityTxt(now), indexable: false },
     { route: null, file: 'moved.html', type: HTML, body: movedPage(l), indexable: false, role: 'moved', raw: true },
     { route: '/galaxy/mudanza.css', file: 'moved.css', type: 'text/css; charset=utf-8', body: MOVED_CSS, indexable: false, raw: true },

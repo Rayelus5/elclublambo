@@ -31,7 +31,7 @@ Si algo no está claro, pregunta. No inventes el diseño.
 ## 2. Datos
 
 Todo en `packages/sim/src/content/default.ts`:
-1. **Arma:** un `WeaponDef` en `weapons`, con `levels({...})`. Da 5 niveles por defecto; para otro número, `levels({...}, n)` (de 1 a 8). Los campos que no use, a 0.
+1. **Arma:** un `WeaponDef` en `weapons`, con `levels({...})`. Da 5 niveles por defecto; para otro número, `levels({...}, n)` (de 1 a 8). Los campos que no use, a 0. Una escalera más corta que 5 baja `capFloor` (el nivel desde el que el servidor admite tarjetas de recursos al máximo de nivel, SIM 1.28.0, `capRewards`): es a propósito, el tope solo se afloja.
 2. **Evolución:** un nivel (`levels({...}, 1)`), el mismo `kind`, `special`, `evolution: { from, requires: { passive } | { element } }` e icono `'<icono base>-evo'`.
 3. **Variantes:** si es un arma inicial, filas en la tabla `VARIANTS` al final (`variantOf`, `VariantSpec`, `unlockAt: 4 | 8`).
 4. **Pasiva:** `{ id, name, icon, description, stat, levels }` en `passives`. `levels` es el valor total en cada nivel.
@@ -49,8 +49,11 @@ Todo en `packages/sim/src/content/default.ts`:
 - en la web:
   - `SHOT_SPRITE` en `apps/web/src/arena/stage/stage.ts`, donde el índice debe ser el valor de `SHOT`;
   - `ROTATES`, `drawShots` o `drawAreas`;
+  - un láser, con `drawRay` y la textura de `stage/beams.ts`, que se deshace en su punta (nunca una línea con final sólido);
+  - si salta de enemigo en enemigo: el golpe del salto lleva `fx` y `fy` en su `HitSource` (y `fe`, su elemento). Es solo dibujo, no sube `SIM_VERSION`, y la arena dibuja el rayo con `stage/zaps.ts`;
   - partículas en `fx.ts`;
-  - el sprite del disparo en `arena/sprites/items.ts`.
+  - el sprite del disparo en `arena/sprites/items.ts`, sin rojo ni naranja (son de los enemigos). Añade su id a la lista del test «los sprites de las armas del jugador» de `apps/web/test/weapon-style.test.ts`;
+  - **su estilo** (beta 1.2): todo tipo nuevo declara su aspecto en `LOOK_BY_KIND` de `apps/web/src/arena/stage/weapon-style.ts` (uno de los de `WeaponLook`, como `well`, `bolt`, `strike` o `decoy`; `weapon-style.test.ts` falla si falta. `polished` es solo para los cuatro que ya tenían su aspecto en la arena), y `weaponStyleOf` le da sus colores, su rampa de luz y el tamaño de su explosión. Un aspecto propio se dibuja en `stage/weapon-fx.ts` y `stage/arsenal-fx.ts` con el kit de `stage/player-fx.ts` (luz que se suma, chispas, estelas, retículas que giran, la explosión compartida y el presupuesto de partículas). Un compañero lo ve más ligero: deja fuera su luz más amplia (`Paint.mine`).
 
 **Stat nueva:** está en `referencia.md`, incluida la trampa de `caps`.
 
@@ -62,7 +65,7 @@ Ambos casos suben `SIM_VERSION` (`CONTENIDO.md` A3).
   - El arma base va además en la lista `EVOLVING`, que genera el icono dorado `-evo`.
   - Las variantes van en la tabla `VARIANTS` del mismo archivo (marca `twin|wide|chain|rapid`, o elemento).
 - **Arte del Hangar** (solo armas iniciales y sus variantes): un pintor en `art/weapons/paint-weapons.lua`, que se ejecuta con el MCP de Aseprite o con el comando de `CONTENIDO.md` A6. Genera la tira de 128×32 en `apps/web/src/hangar/weapons/<id>.png`.
-- Reglas de estilo en `docs/DESIGN_SYSTEM.md` §8 ter y §8 quater.
+- Reglas de estilo en `docs/DESIGN_SYSTEM.md` §8 ter y §8 quater. Lee «Lenguaje visual de los ataques» (§8 quater): tus armas van en hielo, cian, blanco y oro Solar teñidos del elemento, con luz que se suma; nunca en rojo, y en naranja solo la quemadura, con el centro blanco. Los anillos que se cierran son de los enemigos.
 
 ## 5. Tests (TDD: primero el que falla)
 
@@ -87,7 +90,7 @@ pnpm -C games/galaxy typecheck && pnpm -C games/galaxy lint
 ## 6. Verificación
 
 - **Mira las capturas** de `apps/web/test/browser/__shots__/arsenal-*.png` (caso B): el disparo se ve y contrasta con el fondo. En los dos casos, el icono se lee en `sprites.png`.
-- **Comprueba la carta de mejora:** el nombre y la descripción (sin punto final). La carta de evolución dice «Evoluciona tu <arma>» y la descripción de la evolución; no muestra qué la activa, así que la descripción puede decirlo.
+- **Comprueba la carta de mejora:** el nombre y la descripción (sin punto final). Lo que da cada nivel (las filas verdes de antes y después) sale solo de `levels`: no hay que escribirlo, pero cada nivel debe cambiar algún número que su tipo lea (`WEAPON_FIELDS`), o la carta no tendrá filas; `apps/web/test/gains.test.ts` lo comprueba con el contenido por defecto. Una stat nueva necesita su frase y su nombre en `copy.arena.gains` (`STAT_GAIN` y `ROW_STAT` en `es.ts`): el compilador lo pide. La carta de evolución dice «Evoluciona tu <arma>» y la descripción de la evolución; no muestra qué la activa, así que la descripción puede decirlo.
 - **Si subiste `SIM_VERSION`**, añade la entrada en `docs/DEPLOY_PRE.md`.
 
 ## 7. Entrega y publicación

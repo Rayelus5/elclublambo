@@ -19,7 +19,7 @@ import {
   stateHash,
   step,
 } from '../src/index';
-import { quietSim, run } from './fixtures';
+import { quietSim, run, HIT } from './fixtures';
 
 // Probes (GDD §6): each one has a quirk of its own. The numbers are data; what each quirk does is code.
 
@@ -70,11 +70,11 @@ describe('peculiaridades', () => {
   test('segundo aliento: al caer vuelve con el 30 % de la vida, una sola vez', () => {
     const sim = withQuirk({ kind: 'second-wind', hp: 0.3 });
     const p = sim.probes[0]!;
-    hurtProbe(sim, p, 500);
+    hurtProbe(sim, p, 500, HIT);
     expect(p.alive).toBe(true);
     expect(p.hp).toBeCloseTo(30, 9);
     run(sim, 200);
-    hurtProbe(sim, p, 500);
+    hurtProbe(sim, p, 500, HIT);
     expect(p.alive).toBe(false);
     expect(sim.status).toBe('dead');
   });

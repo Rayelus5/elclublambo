@@ -1,23 +1,25 @@
 import { COOP_SUM_EVERY, type CoopGate, type CoopRunStart, type CoopServerMessage, coopSimOptions, type RunResult } from '@galaxy/shared';
-import { CoopFeed, createSim, decodeLog, fromBase64, hudSnapshot, type HudSnapshot, relicVision, type Sim, type SimEvent, stateHash, step } from '@galaxy/sim';
+import { CoopFeed, createSim, decodeLog, fallProgress, fromBase64, hudSnapshot, type HudSnapshot, relicVision, type Sim, type SimEvent, stateHash, step } from '@galaxy/sim';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddFriendButton } from '../social/AddFriendButton';
-import { hudInsets } from './hud-insets';
+import { measureHud } from './hud-insets';
 import { announceFor } from '../arena/announce';
-import { createNoticeQueue, noticesFor, type RunNotice as Notice } from '../arena/notices';
-import { RunNotice } from '../arena/hud/RunNotice';
-import { playEvents } from '../arena/arena-sfx';
-import { musicStinger, setMusicScene, startMusic } from '../audio/music';
+import { createComms, noticesFor, radioFor, radioLine } from '../arena/notices';
+import { Comms } from '../arena/hud/Comms';
+import { createBeaconClock, fallSound, playEvents } from '../arena/arena-sfx';
+import { claimMusicScene, musicStinger, startMusic } from '../audio/music';
 import { deepLayer, runScene } from '../audio/music/state';
-import { BeaconMarker, BossBar, EventMarkers } from '../arena/hud/Overlays';
+import { BossBar, FallBar } from '../arena/hud/Overlays';
+import { createWorldPins, type PinCard, pinCards } from '../arena/hud/pins';
+import { WorldPins } from '../arena/hud/WorldPins';
 import { Hud } from '../arena/hud/Hud';
 import { PauseMenu } from '../arena/hud/PauseMenu';
 import { DASH_BUTTONS, dashWaits, emptyInput, mouseCode, pointerAngle, readInput } from '../arena/input';
 import { actionOf, isAction } from '../settings/keybinds';
 import { createLockstep, type Lockstep } from '../arena/lockstep';
-import { arenaZoom, manualAim as storedAim, setManualAim } from '../arena/settings';
+import { arenaZoom, manualAim as storedAim, markRadioSeen, radioSeen, setManualAim } from '../arena/settings';
+import { sectorRadio } from '../codex/texts';
 import { useWheelZoom } from '../arena/zoom';
-import type { Camera } from '../arena/stage/camera';
 import { createStage, type Stage } from '../arena/stage/stage';
 import { retryDelay } from '../chat/useChatSocket';
 import { copy } from '../copy/es';
@@ -28,7 +30,7 @@ import { useReducedMotion } from '../ui/motion';
 import type { CoopMark } from '@galaxy/shared';
 import { CoopCards, LifeNotice, SpectateBar, spectateTarget, TeamPanel } from './CoopHud';
 import { CoopLoading, LOADING_FADE_MS, LOADING_MIN_MS, type LoadingStep } from './CoopLoading';
-import { CoopMarks, MARK_SHOW_MS, markFrom, MarkWheel, type ShownMark, toWorld } from './Marks';
+import { MARK_SHOW_MS, markFrom, MarkWheel, type ShownMark, toWorld } from './Marks';
 import { playMark } from './sfx';
 import { ReportDialog } from './ReportDialog';
 import { TeamResults, teamRows } from './TeamResults';
@@ -42,6 +44,8 @@ import { usePrefs } from '../settings/prefs';
 // from the start. At the end the server says what I was paid, and the room waits again.
 
 const HUD_EVERY_MS = 100;
+/** How long a burst Núcleo's bar stays fading out (its CSS fade ends before). */
+const PURGED_MS = 900;
 /** Ticks behind the last closed one that still count as playing live (the start's loading screen goes there). */
 const LIVE_EDGE = 4;
 const END_DELAY_MS = 1500;
@@ -342,12 +346,29 @@ function CoopWorld({
   const colorVision = usePrefs((p) => p.colorVision);
   const probeGlow = usePrefs((p) => p.probeGlow);
   const [hud, setHud] = useState<HudSnapshot>(() => hudSnapshot(sim, slot));
-  // Centre-screen notices (2026-11-16): mine (my pickups, my Static) and the run's.
+  /** Lote 1.1: the Núcleo just burst, its bar fading out (its name), for a moment. */
+  const [purged, setPurged] = useState<string | null>(null);
+  useEffect(() => {
+    if (purged === null) return;
+    const id = setTimeout(() => setPurged(null), PURGED_MS);
+    return () => clearTimeout(id);
+  }, [purged]);
+  // PERKINS's channel (lote 1.1, arena/notices.ts): the run's alerts (mine: my pickups, my Static) and his radio, as in
+  // solo. Each radio line once per player; staff watching get the alerts, never his lines.
   const runNotices = usePrefs((p) => p.runNotices);
-  const [notices] = useState(createNoticeQueue);
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [camera, setCamera] = useState<Camera | null>(null);
-  const [size, setSize] = useState({ w: 1280, h: 720 });
+  const [comms] = useState(createComms);
+  const say = useCallback(
+    (id: string, text: string) => {
+      if (viewer || radioSeen(id)) return;
+      markRadioSeen(id);
+      comms.push([radioLine(text, id)]);
+    },
+    [comms, viewer],
+  );
+  // The world cards (plan del lote 1.1, PR2): what they say with the HUD, where they sit every frame (pins.ts).
+  const [pins] = useState(createWorldPins);
+  const [cards, setCards] = useState<PinCard[]>([]);
+  useEffect(() => () => pins.destroy(), [pins]);
   const [menu, setMenu] = useState(false);
   // The menu open (over the running world): the dash keys belong to it then.
   const menuRef = useRef(false);
@@ -394,7 +415,9 @@ function CoopWorld({
     if (now - sentAt.current < 15) return;
     const cam = stageRef.current?.camera();
     const rect = canvasRef.current?.getBoundingClientRect();
-    const aimFrom = cam && rect ? { x: rect.left + cam.bars + (cam.worldW * cam.zoom) / 2, y: rect.top + rect.height / 2 } : undefined;
+    // The mouse aims from the probe: off the centre while the camera leans towards a falling Núcleo (lote 1.1).
+    const shift = stageRef.current?.aimShift() ?? { x: 0, y: 0 };
+    const aimFrom = cam && rect ? { x: rect.left + cam.bars + (cam.worldW * cam.zoom) / 2 + shift.x, y: rect.top + rect.height / 2 + shift.y } : undefined;
     const i = readInput(input.current, { manualAim: aimRef.current }, aimFrom);
     const key = `${i.mx},${i.my},${i.aim}`;
     if (key === lastSent.current) return;
@@ -406,7 +429,7 @@ function CoopWorld({
   // The world: stage and the lockstep loop.
   useEffect(() => {
     let disposed = false;
-    const onEvents = (events: readonly SimEvent[]) => {
+    const onEvents = (events: readonly SimEvent[], live: boolean) => {
       stageRef.current?.feed(events, sim.tick);
       playEvents(events, slot);
       // The music's stingers (plan «banda sonora»): a new layer, the extraction (never for staff watching).
@@ -414,13 +437,23 @@ function CoopWorld({
         for (const e of events) {
           if (e.t === 'layer') musicStinger('layer');
           else if (e.t === 'extracted') musicStinger('extract');
+          // Lote 1.1: a Núcleo's fall, its blow and its burst.
+          else if (e.t === 'bossDown') musicStinger('coreFall');
+          else if (e.t === 'coreBurst') musicStinger('coreDown');
         }
       }
+      for (const e of events) if (e.t === 'coreBurst') setPurged(start.content.bosses.find((b) => b.id === e.boss)?.name ?? '');
       const said = announceFor(events, start.content, seenReactions.current, slot);
       if (said) setAnnounce(said);
-      notices.push(noticesFor(events, slot, start.content, sim.sector.id), Date.now());
+      // Only at the live edge: what a reconnect replays already happened (the alert first, then his line about it).
+      if (live) {
+        comms.push(noticesFor(events, slot, start.content, sim.sector.id));
+        for (const line of radioFor(events, start.content)) say(line.id, line.text);
+      }
     };
     let wentLive = false;
+    // The beacon's chimes and its countdown's ticks (plan del lote 1.1): silent while catching up, so none are owed.
+    const beaconClock = createBeaconClock();
     const loop = createLockstep({
       now: clock.now,
       schedule: clock.schedule,
@@ -428,23 +461,47 @@ function CoopWorld({
       closed: () => closed.current,
       step: () => {
         step(sim, feed.inputsFor(sim.tick + 1));
+        beaconClock.update(sim.beacon, closed.current - sim.tick <= LIVE_EDGE + 8);
         // At the live edge, or the world already over (it ended while catching up): the start's screen goes.
         const over = sim.status === 'dead' || sim.status === 'extracted';
         if (!wentLive && ((sim.tick >= 1 && closed.current - sim.tick <= LIVE_EDGE) || over)) {
           wentLive = true;
           onLive?.();
+          // PERKINS's opening, as in solo: the controls the first time ever, else a new sector's line once.
+          if (!over) {
+            const intro = sectorRadio(start.content, start.sector);
+            if (!radioSeen('start')) say('start', copy.arena.radio.start);
+            else if (intro) say(`sector:${start.sector}`, intro);
+          }
         }
         // My world's hash for the referee (phase 6c), only near the live edge (not while catching up).
         if (sim.tick % COOP_SUM_EVERY === 0 && closed.current - sim.tick < COOP_SUM_EVERY) send({ t: 'sum', tick: sim.tick, h: stateHash(sim) });
-        if (sim.events.length) onEvents(sim.events);
+        if (sim.events.length) onEvents(sim.events, closed.current - sim.tick <= LIVE_EDGE + 8);
         if (sim.status === 'dead' || sim.status === 'extracted') {
           loop.stop();
+          // The team down for good has its stinger too, as in solo.
+          if (sim.status === 'dead' && !viewer) musicStinger('death');
           setEnding(sim.status === 'extracted' ? 'extracted' : 'died');
+          // The world stops, but the stage keeps drawing while the ending fades in: the beacon's lift-off (plan del
+          // lote 1.1, stage/beacon.ts) and the last sparks play out, as in a solo run.
+          const until = clock.now() + END_DELAY_MS;
+          const tail = (now: number) => {
+            if (disposed || now > until) return;
+            stageRef.current?.render(sim, 1);
+            pins.frame(sim, 1, stageRef.current?.view() ?? null);
+            clock.schedule(tail);
+          };
+          clock.schedule(tail);
         }
       },
       render: (alpha) => {
         sendInput();
-        stageRef.current?.render(sim, sim.status === 'running' ? alpha : 1);
+        const a = sim.status === 'running' ? alpha : 1;
+        const stage = stageRef.current;
+        stage?.render(sim, a);
+        pins.frame(sim, a, stage?.view() ?? null);
+        // A Núcleo's fall hums as it fills with light (lote 1.1).
+        fallSound(sim.fall && sim.status === 'running' ? fallProgress(sim) : null);
       },
     });
     loopRef.current = loop;
@@ -456,7 +513,6 @@ function CoopWorld({
       canvas.width = w;
       canvas.height = h;
       stageRef.current?.resize(w, h);
-      setSize({ w, h });
     };
     const biome = start.content.sectors.find((s) => s.id === start.sector)?.biome ?? 'nebula';
     void createStage(canvas, start.content, {
@@ -486,6 +542,7 @@ function CoopWorld({
     return () => {
       disposed = true;
       loop.stop();
+      fallSound(null);
       ro?.disconnect();
       stageRef.current?.destroy();
       stageRef.current = null;
@@ -499,10 +556,37 @@ function CoopWorld({
   useEffect(() => stageRef.current?.setColorVision(colorVision), [colorVision]);
   useEffect(() => stageRef.current?.setProbeGlow(probeGlow), [probeGlow]);
 
+  // What the world cards say, measured from where the camera looks (a teammate's probe while I watch them). The quick
+  // marks are cards too: they are placed every frame like the rest, redrawn as they come and go, and the newest one is
+  // said aloud for screen readers. The marks and the palette are read through refs, so a change of either never restarts
+  // the HUD's loop below (nor its music).
+  const marksRef = useRef(marks);
+  const visionRef = useRef(colorVision);
+  useEffect(() => {
+    visionRef.current = colorVision;
+  }, [colorVision]);
+  const showCards = useCallback(() => {
+    const view = stageRef.current?.view();
+    setCards(pinCards({ sim, focus: view ? { x: view.camX, y: view.camY } : sim.probes[slot]!, marks: marksRef.current, players: start.players, me: slot, colorVision: visionRef.current }));
+  }, [sim, slot, start.players]);
+  const lastMark = useRef(0);
+  useEffect(() => {
+    marksRef.current = marks;
+    pins.setMarks(marks);
+    showCards();
+    const newest = marks.at(-1);
+    if (newest && newest.id > lastMark.current) {
+      lastMark.current = newest.id;
+      const who = newest.slot === slot ? copy.coop.arena.you : (start.players[newest.slot]?.username ?? '');
+      setAnnounce(copy.coop.marks.label(who, copy.coop.marks.kinds[newest.kind]));
+    }
+  }, [marks, pins, showCards, slot, start.players]);
+
   // The HUD a few times per second; friends see the layer.
   useEffect(() => {
+    // The run's music context, over the lobby's (lote 1.1); staff watching claim none.
+    const music = viewer ? null : claimMusicScene(null);
     const id = setInterval(() => {
-      setNotice(notices.current(Date.now()));
       const h = hudSnapshot(sim, slot);
       hudRef.current = h;
       setHud(h);
@@ -510,25 +594,30 @@ function CoopWorld({
       if (!viewer) {
         // Once the run is over the results' piece takes over (runScene says nothing then).
         const scene = runScene({ hp: h.hp, maxHp: h.maxHp, phase: h.phase, layer: h.layer, status: h.status, boss: h.boss ? { phase: h.boss.phase } : null }, sim.sector.biome, deepLayer(sim), false);
-        if (scene) setMusicScene(scene);
+        if (scene) music?.set(scene);
       }
+      // My first cards ever (M7c): PERKINS says what they are, once.
+      if (h.offer) say('levelup', copy.arena.radio.levelup);
+      // My first cards at the level cap with resources (SIM 1.28.0): what they bring, once.
+      if (h.offer?.some((o) => o.kind === 'loot')) say('capRewards', copy.arena.radio.capRewards);
       watch(spectateTarget(h, slot, watchingRef.current));
-      setCamera(stageRef.current?.camera() ?? null);
+      showCards();
       setBehind(loopRef.current?.behind() ?? 0);
-      // Where the HUD covers the arena: the teammates' arrows keep out of it (Nov plan A2 review).
+      // Where the HUD covers the arena: the teammates' arrows and the world cards keep out of it (Nov plan A2 review).
       const canvas = canvasRef.current;
       const box = canvas?.parentElement;
       if (canvas && box) {
-        const at = (sel: string) => box.querySelector(sel)?.getBoundingClientRect() ?? null;
-        stageRef.current?.setInsets(hudInsets(canvas.getBoundingClientRect(), { top: at('.hud-top'), team: at('.coop-team'), kit: at('.hud-kit'), cards: at('.coop-cards') }));
+        const insets = measureHud(box, canvas);
+        stageRef.current?.setInsets(insets);
+        pins.setInsets(insets);
       }
     }, HUD_EVERY_MS);
     if (!viewer) startMusic();
     return () => {
       clearInterval(id);
-      if (!viewer) setMusicScene({ kind: 'menu' });
+      music?.release();
     };
-  }, [sim, slot, watch, viewer, notices]);
+  }, [sim, slot, watch, viewer, say, pins, showCards]);
   useEffect(() => {
     useLive.getState().setRun({ layer: hud.layer });
   }, [hud.layer]);
@@ -738,6 +827,7 @@ function CoopWorld({
   return (
     <div className={`arena coop-arena${reduced ? ' reduced' : ''}`}>
       <canvas ref={canvasRef} className="arena-canvas" aria-label={copy.arena.loading} />
+      <WorldPins pins={pins} cards={cards} />
       <Hud hud={hud} content={start.content} onPause={viewer ? undefined : () => setMenu(true)} announce={announce} />
       {viewer ? (
         <div className="coop-viewer">
@@ -766,10 +856,8 @@ function CoopWorld({
       ) : null}
       <TeamPanel hud={hud} players={start.players} slot={slot} />
       {hud.boss && <BossBar boss={hud.boss} />}
-      {runNotices ? <RunNotice notice={notice} /> : null}
-      {hud.beacon && <BeaconMarker beacon={hud.beacon} camera={camera} width={size.w} height={size.h} />}
-      <EventMarkers hud={hud} sector={sim.sector.id} camera={camera} width={size.w} height={size.h} />
-      <CoopMarks marks={marks} camera={camera} width={size.w} height={size.h} players={start.players} me={slot} />
+      {hud.fall ? <FallBar fall={hud.fall} /> : purged !== null ? <FallBar fall={{ name: purged, title: '', progress: 1 }} gone /> : null}
+      <Comms comms={comms} hidden={!!ending} alertsOff={!runNotices} />
       {wheel ? <MarkWheel at={wheel} choice={wheel.choice} /> : null}
       <LifeNotice hud={hud} downSeconds={start.rules.downSeconds} />
       {watching !== null && !ending ? <SpectateBar hud={hud} players={start.players} me={slot} watching={watching} onWatch={watch} /> : null}

@@ -7,7 +7,8 @@ import { NewsCard } from '../news/NewsCard';
 import { useReducedMotion } from '../ui/motion';
 import { copy } from '../copy/es';
 import { Dialog } from '../ui/Dialog';
-import { Icon, type IconName } from '../ui/Icon';
+import { Icon } from '../ui/Icon';
+import { resourceLook } from '../ui/resources';
 
 // Noticias (open beta; a board since the owner's ask of 2026-11-14): behind a button of the top bar, next to Comunidad
 // and Amigos, which says how many things are new to this browser. It opens the news board: the team's notices (an
@@ -22,7 +23,6 @@ const KEY = 'gs.news.seen';
 const endDay = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 const endTime = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
 const ends = (iso: string) => t.until(endDay.format(new Date(iso)).replace(',', ''), endTime.format(new Date(iso)));
-const CURRENCY_ICON: Record<string, IconName> = { coins: 'coin', dust: 'dust', signal: 'radar', material: 'station' };
 const seasonDay = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long' });
 
 type Boost = BoostsView['boosts'][number];
@@ -238,12 +238,16 @@ export function BoostCards({ groups, isNew }: { groups: BoostGroup[]; isNew?: (g
             {isNew?.(g) ? <span className="news-tag fresh">{t.fresh}</span> : null}
           </p>
           <ul className="news-rates">
-            {g.items.map((b) => (
-              <li key={b.id} className={`news-rate ${b.currency}`}>
-                <Icon name={CURRENCY_ICON[b.currency] ?? 'star'} />
-                <span>{t.rate(b.currency, b.factor)}</span>
-              </li>
-            ))}
+            {/* Each currency with its icon and colour, as in the wallet (DESIGN_SYSTEM §2.1 «Recursos»). */}
+            {g.items.map((b) => {
+              const look = resourceLook(b.currency);
+              return (
+                <li key={b.id} className={`news-rate ${b.currency} ${look.className}`}>
+                  <Icon name={look.icon} />
+                  <span>{t.rate(b.currency, b.factor)}</span>
+                </li>
+              );
+            })}
           </ul>
           <p className="news-until">{ends(g.endsAt)}</p>
         </li>

@@ -1,5 +1,7 @@
 import { dashRules } from './systems/dash';
 import { layerSeconds } from './systems/director';
+import { fallProgress } from './systems/fall';
+import { lootKeep } from './systems/loot-decay';
 import type { Offer, Phase, ProbeState, Sim, SimStatus } from './types';
 import type { EventKind } from './content/types';
 
@@ -20,7 +22,10 @@ export interface HudSnapshot {
   loot: { coins: number; dust: number; components: number; signals: number };
   weapons: { id: string; level: number; evolved: boolean }[];
   passives: { id: string; level: number }[];
-  boss: { name: string; title: string; hp: number; maxHp: number; phase: number } | null;
+  /** The Núcleo in play; `combo` (lote 1.1, SIM 1.23.0) while it chains two attacks (the bar's chip). */
+  boss: { name: string; title: string; hp: number; maxHp: number; phase: number; combo: boolean } | null;
+  /** The Núcleo falling (lote 1.1, SIM 1.22.0): its name and title, and how far the fall has gone (0–1). */
+  fall: { name: string; title: string; progress: number } | null;
   /** The beacon relative to the probe (dx, dy), how long it has been held and how long is left (seconds). */
   beacon: { x: number; y: number; dx: number; dy: number; hold: number; holdNeeded: number; left: number } | null;
   /** The nearest abandoned satellite drifting by, relative to the probe (SIM 1.10.0), for its arrow at the edge. */
@@ -49,6 +54,8 @@ export interface HudSnapshot {
   still: { level: 0 | 1 | 2; left: number; x: number; y: number; radius: number };
   /** In-run events going on (2026-11-16): where (from my probe), how far along (0–1) and the seconds left. */
   events: { kind: EventKind; dx: number; dy: number; progress: number; left: number; radius: number }[];
+  /** Beta 1.2: what the enemies' coins and dust keep now with the run's time (1: all of it). */
+  keep: { coins: number; dust: number };
 }
 
 function nearestSatellite(sim: Sim, x: number, y: number): HudSnapshot['satellite'] {
@@ -82,7 +89,13 @@ export function hudSnapshot(sim: Sim, probe: number): HudSnapshot {
   if (sim.boss) {
     const def = sim.content.bosses.find((b) => b.id === sim.boss!.def);
     const i = sim.boss.index;
-    if (def) boss = { name: def.name, title: def.title, hp: Math.max(0, sim.enemies.hp[i]!), maxHp: sim.enemies.maxHp[i]!, phase: sim.boss.phase };
+    if (def) boss = { name: def.name, title: def.title, hp: Math.max(0, sim.enemies.hp[i]!), maxHp: sim.enemies.maxHp[i]!, phase: sim.boss.phase, combo: sim.boss.chain };
+  }
+  let fall: HudSnapshot['fall'] = null;
+  if (sim.fall) {
+    const id = sim.fall.boss;
+    const def = sim.content.bosses.find((x) => x.id === id);
+    fall = { name: def?.name ?? '', title: def?.title ?? '', progress: fallProgress(sim) };
   }
   const b = sim.beacon;
   const dash = dashRules(sim, p);
@@ -102,6 +115,7 @@ export function hudSnapshot(sim: Sim, probe: number): HudSnapshot {
     weapons: p.weapons.map((w) => ({ id: w.id, level: w.level, evolved: !!sim.content.weapons.find((d) => d.id === w.id)?.evolution })),
     passives: p.passives.map((s) => ({ id: s.id, level: s.level })),
     boss,
+    fall,
     beacon: b ? { x: b.x, y: b.y, dx: b.x - p.x, dy: b.y - p.y, hold: b.hold / 60, holdNeeded: b.holdNeeded / 60, left: b.t / 60 } : null,
     satellite: nearestSatellite(sim, p.x, p.y),
     still: stillOf(sim, p),
@@ -114,6 +128,7 @@ export function hudSnapshot(sim: Sim, probe: number): HudSnapshot {
       radius: ev.kind === 'storm' ? sim.content.events.storm.radius : ev.kind === 'well' ? sim.content.events.well.radius : ev.kind === 'ambush' ? sim.content.events.ambush.distance : 0,
       left: ev.t / 60,
     })),
+    keep: { coins: lootKeep(sim, 'coins'), dust: lootKeep(sim, 'dust') },
     offer: p.offer,
     status: sim.status,
     dash: {

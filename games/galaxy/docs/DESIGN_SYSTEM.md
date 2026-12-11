@@ -34,12 +34,31 @@ Es distinta de la web de ElClub a propósito: nada de Base Blue, Cerulean ni Arc
 | `--on-terminal` | `#04281c` | Tinta sobre Terminal |
 | `--uv` / `--uv-2` / `--uv-lip` | `#7259ee` / `#5a43d6` / `#3a2a9a` | Eventos |
 | `--sky` / `--sky-2` / `--sky-lip` | `#4767f2` / `#3a58e0` / `#26389a` | Acciones secundarias de navegación («Ver clasificación completa») |
-| `--ice` | `#bfe3ff` | Galaxia braille, foco, polvo estelar |
+| `--ice` | `#bfe3ff` | Galaxia braille, foco |
 | `--static` | `#ff4d6d` | Errores, la Estática |
-| `--uv-soft` | `#9b86ff` | Iconos UV sobre paneles oscuros (el UV de superficie es demasiado oscuro ahí) |
+| `--uv-soft` | `#9b86ff` | Iconos UV sobre paneles oscuros (el UV de superficie es demasiado oscuro ahí) y el polvo estelar |
+| `--res-coins` / `--res-dust` / `--res-signal` / `--res-material` / `--res-components` / `--res-shards` / `--res-shards-text` | ver «Recursos» | El color de cada recurso, el mismo en todo el juego |
 | `--tier-common` / `--tier-uncommon` / `--tier-rare` / `--tier-epic` / `--tier-legendary` | `#c9d0ea` / `#45e3a6` / `#6fb7ff` / `#b39dff` / `#ffc94a` | Rarezas de las galaxias. Cualquier elemento con `data-tier` recibe su color en `--tc` |
 
 **Regla de tinta:** las superficies brillantes (Solar, Nova, Terminal) llevan **tinta oscura** (`--on-*`); las profundas (UV, Sky) llevan **blanco**. Ningún componente usa hex sueltos: solo tokens.
+
+**Recursos [U, 2026-12-04].** Cada recurso tiene **un color y un icono**, los mismos en todo el juego: la barra de recursos, los resultados, la tienda, los regalos y el buzón, las misiones, la ruta de temporada, los torneos, el Laboratorio, la estación, el HUD de la incursión, las noticias y el tutorial. Esta es la única tabla; las demás secciones remiten aquí.
+
+| Recurso | Clave | Token | Color | Icono |
+|---|---|---|---|---|
+| Monedas | `coins` | `--res-coins` (Solar) | `#ffc94a` | `coin` |
+| Polvo estelar | `dust` | `--res-dust` (`--uv-soft`, el morado de la tienda) | `#9b86ff` | `dust` |
+| Señales de galaxia | `signal` | `--res-signal` (Nova) | `#ff6b7a` | `ticket`, siempre |
+| Señales de evento | `signal:<id>` | `--res-event-signal` (`--uv-soft`, morado como siempre, con un brillo UV), con una estrella Solar en la esquina del ticket | `#9b86ff` | `ticket` |
+| Material en bruto | `material` | `--res-material` (`--solar-2`) | `#ff9a3c` | `cube`, siempre |
+| Componentes | `components` | `--res-components` (Terminal) | `#45e3a6` | `nut` |
+| Moneda de temporada (Esquirlas) | `season:<id>` | `--res-shards` (Sky) y, para su texto sobre fondo oscuro, `--res-shards-text` | `#4767f2` / `#8ea4ff` | `shard` |
+
+- **El registro** es `apps/web/src/ui/resources.ts`: `resourceLook(moneda)` da el tono, el icono, el token, la clase `res-<tono>`, el nombre en singular y en plural (de `copy.resources` en `es.ts`) y `amount(n)`; `resourceIcon(moneda)` da solo el icono. Ninguna pantalla guarda su propio mapa de moneda a icono.
+- **En el CSS:** el chip del monedero es `.res.<tono>` (el icono lleva el color y la cifra sigue en tinta); cualquier otra ficha, coste, estadística o regalo lleva `res-<tono>`, que pone el color en `--k`. Los tokens siguen a su familia, así que las paletas para daltonismo (§2.1 bis) también los cambian.
+- **Las señales de evento, moradas** (el propietario, 2026-12-04): junto a las señales de galaxia en Nova nunca se confunden. Comparten el morado con el polvo, pero no el icono (el ticket con su estrella frente al destello).
+- **Cada ficha de señales lleva a su escáner:** las señales al Escáner profundo, las de evento al de evento, también desde la otra pestaña del escáner. La pestaña elegida va en la dirección (`?tipo=evento`), así que la ficha del escáner en pantalla no es enlace.
+- **La tuerca** (`nut`), el icono nuevo de los componentes: una tuerca hexagonal de lado plano arriba, con su agujero, en la rejilla de 24×24 y el trazo de 2,2 de todos los iconos (relleno al 22 % y contorno). Es la pieza que cae en las incursiones. **La llave** (`wrench`) queda solo para las acciones «Reparar» y «Mejorar».
 
 ### 2.1 bis Visión del color
 
@@ -82,9 +101,11 @@ Cambios frente a la demo aprobada, para cumplir 4,5:1 con texto pequeño: el tex
 |---|---|---|
 | **Bungee** | Logo, la palabra «Jugar», cabeceras de temporada. Siempre en mayúsculas (es su diseño), nunca en párrafos | 400 |
 | **Fredoka** | Todo lo demás | 400, 500, 600, 700 |
-| Braille | Glifos del bloque Unicode U+2800 con la pila `'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans'` | — |
+| Braille | Glifos del bloque Unicode U+2800 con la pila `'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans'`, para las esperas (⠋⠙⠹) y los adornos de texto. **El relieve del reverso de las cartas no usa fuente:** en esas fuentes los glifos braille no son monoespaciados (en Segoe UI Symbol el blanco U+2800 mide 0,651 em y las otras 255 celdas 0,753 em) y el texto se salía de su cuadrado y se torcía. Se pinta punto a punto en una rejilla calculada desde la caja (`cards/braille-dots.ts`: el paso sale de las 48 columnas y las 24 líneas, nunca de una fuente), así llena la caja y nunca se sale | — |
 
 Ambas son OFL y se **autoalojan** en `apps/web/public/fonts/` (la CSP no permite fuentes externas). Cubren ñ, ¿ y ¡.
+
+**En la Guía** (Guía y Códice limpios, 10/12/2026): Bungee solo en el título de la página y del capítulo. Los títulos de sección van en Fredoka 600, en minúsculas normales y sin icono delante, como en la Colección y el Hangar. Ningún párrafo en Bungee. El Códice se queda como está (el propietario comparó las dos versiones y eligió la actual).
 
 **Escala** (px; la interfaz escala en pantallas grandes, ver §6):
 
@@ -155,7 +176,7 @@ box-shadow:
 
 ## 6. Composición y pantallas anchas
 
-- **Mínimo** 1280×720 con puntero fino; por debajo se muestra la pantalla «Galaxy Survivor se juega en ordenador».
+- **Diseñado para** 1280×720 en adelante; una ventana más pequeña en un ordenador juega con scroll. **Solo ordenador:** lo decide el dispositivo, no el tamaño de la pantalla (2026-11-27). En un móvil o una tablet sale el aviso: la partida de fondo moviéndose despacio, el logo, tres sondas flotando con su llama detrás y una tarjeta con «Solo en ordenador» en Solar, «Galaxy Survivor se juega en ordenador», la dirección del juego para apuntarla, «Enviarme el enlace» (la hoja de compartir del móvil) y «Copiar el enlace», y «Conoce el juego» a la portada. En vertical es una columna; tumbado, el logo y la flota a la izquierda y la tarjeta a la derecha.
 - **Anclajes:** la columna principal se ancla al borde izquierdo (56 px de margen) y los paneles laterales al derecho (40 px). El centro es de la escena: allí viven la estación y la galaxia.
 - **Anchas (21:9, 32:9):** los paneles no se estiran; crece el cielo. A partir de 2560 px de ancho la interfaz escala con `clamp()` hasta un 125 %.
 - **En la arena de combate** la zona jugable tiene un tope de 21:9 y lo que sobra es decoración (GDD §17.2).
@@ -186,11 +207,11 @@ Todos los controles: área mínima 44×44, `cursor: pointer`, foco visible con a
 | **Error de formulario** | resumen arriba + errores en línea | Tras enviar con errores, el foco va al resumen; cada error enlaza a su campo |
 
 | **Bloqueado** (en desarrollo) | `mini` (candado en la esquina), `tag` (candado y texto), `text` (solo texto) | Lo que llega en otro hito se ve pero no se pulsa: su color con `saturate(.6) brightness(.84)`, sin labio ni hover, `disabled` y el texto «En desarrollo» siempre presente (en `mini`, solo para lectores de pantalla y en el `title`) |
-| **Barra superior** | accesos (izquierda), operador y saldo (derecha) | Escáner en píldora Solar con la insignia «Tirada gratis» cuando toca. Saldo: polvo (`--ice`), monedas (`--solar`) y señales (`--nova`), cada uno con `role="img"` y un `aria-label` que dice la frase entera («1250 monedas»). Por debajo de 1600 px los accesos bloqueados se quedan en icono |
+| **Barra superior** | accesos (izquierda), operador y saldo (derecha) | Escáner en píldora Solar; con la tirada gratis del día lleva una bolita Nova en la esquina de arriba a la derecha (y «Tirada gratis» para lectores de pantalla y en el `title`), así el botón mide lo mismo con ella y sin ella. Saldo: polvo, monedas y señales, cada uno con su color y su icono de «Recursos» (§2.1), `role="img"` y un `aria-label` que dice la frase entera («1250 monedas»). Por debajo de 1600 px los accesos bloqueados se quedan en icono. En el lobby, «Volver» es solo la flecha (su nombre sigue en el `aria-label` y el `title`). **La misma altura en todas las pantallas:** cada página deja encima de su barra el mismo hueco que el inicio (`--bar-top`) y la barra mide al menos 52 px, así los botones y el monedero no saltan al cambiar de pantalla; desde 2560 px la barra crece un cuarto, como la del inicio, también en las páginas que no crecen enteras. El monedero cierra la barra por la derecha |
 | **Menú principal** | Jugar (héroe Solar), modos (Nova, Terminal), evento (UV), misiones (panel), seis losas y pie | Las losas llevan un icono del color de su sección y una línea debajo (dato o «En desarrollo») |
-| **Carta de galaxia** | anverso, reverso; acabados Normal, Holo, Prismático, Relieve braille, Corrupto | 5:7, todo en `cqw` (igual a cualquier ancho). Marco del color de su rareza (`data-tier`) con el relieve de siempre; Épica y Legendaria brillan. Ventana cuadrada con la imagen del motor, nivel («Nv 3», «Nivel 3» para lectores) y acabado arriba; placa oscura con nombre, designación y rareza. Interactiva: se inclina hasta 11° hacia el puntero y el brillo lo sigue; con movimiento reducido no se mueve. El acabado vive entre el marco y la placa, que siempre queda limpia: Holo, bandas de arcoíris finas que se deslizan; Prismático, espectro que gira y puntos de luz; Relieve braille, el marco y la placa con puntos en relieve; Corrupto, líneas de escaneo, sangrado rojo y cian y un fallo solo mientras el puntero está encima. La imagen se carga solo cerca de la pantalla (máximo 12 peticiones al Worker) y se suelta al salir. Reverso: el braille de 48 columnas de su semilla en relieve y los nueve rasgos |
-| **Inspector 3D** | WebGL2, plano | Se abre desde el detalle («Inspeccionar en 3D», Solar). three.js llega solo entonces (su propio fragmento) y al cerrar devuelve el contexto WebGL. La carta son capas en profundidad: campo de estrellas lejos, la galaxia en mezcla aditiva (las estrellas se ven a través de su negro), el marco con su ventana y la luz del acabado encima; se inclina hasta unos 19° con el puntero (5° con movimiento reducido, sin balanceo) y «Ver el reverso» la gira. Luz por acabado en un shader: brillo que sigue al puntero; Holo, bandas de arcoíris; Prismático, espectro y destellos que titilan; Relieve braille, los puntos captan la luz; Corrupto, líneas y filas que fallan. Sin WebGL2, la carta plana por las dos caras con un aviso |
-| **Ficha de reliquia** (`hangar/RelicSheet.tsx`) | equipar, ver | Plan «escáner pro», parte D. A la izquierda la carta en 3D (`InspectorView`); a la derecha la rareza, el acabado, la designación, el nivel y, al equipar, «Va a la ranura N» o «Sustituye a X». «Lo que hace» con cada poder y sus números de la configuración viva (`GET /content`): pasiva y su potencia, proyectiles, forma, frecuencia, elemento, fenómeno, núcleo cuásar o doble y fondo. Después los conjuntos (los que estrena, «Nuevo») y el aviso de apilado. La columna de poderes se desplaza por dentro, así «Equipar» y «Volver a la lista» quedan siempre a mano. Se abre al elegir una galaxia en el selector de reliquias (que filtra por fenómeno y rareza) y al pulsar la carta del detalle de la colección (solo ver) |
+| **Carta de galaxia** | anverso, reverso; acabados Normal, Holo, Prismático, Relieve braille, Corrupto | 5:7, todo en `cqw` (igual a cualquier ancho). Marco del color de su rareza (`data-tier`) con el relieve de siempre; Épica y Legendaria brillan. Ventana cuadrada con la imagen del motor, nivel («Nv 3», «Nivel 3» para lectores) y acabado arriba; placa oscura con nombre, designación y rareza. Interactiva: se inclina hasta 11° hacia el puntero y el brillo lo sigue; con movimiento reducido no se mueve. El acabado vive entre el marco y la placa, que siempre queda limpia: Holo, bandas de arcoíris finas que se deslizan; Prismático, espectro que gira y puntos de luz; Relieve braille, el marco y la placa con puntos en relieve; Corrupto, líneas de escaneo, sangrado rojo y cian y un fallo solo mientras el puntero está encima. La imagen se carga solo cerca de la pantalla (máximo 12 peticiones al Worker) y se suelta al salir. Desde 240 px de ancho (`BIG_CARD`: el detalle de la colección, el revelado del escáner y la carta plana del inspector) la galaxia se dibuja a 192 columnas, con el doble de detalle; las rejillas y las cartas pequeñas, a 96, más baratas (2026-11-29, tras la demo). Reverso (2026-11-28): el marco de su rareza con una ranura grabada, un remache en cada esquina y un brillo que lo cruza. Arriba, una ventana hundida en un bisel de su metal con el braille de 48 columnas de su semilla en relieve, pintado como puntos (no con la fuente, §3) en una rejilla de 96 × 96 que llena la caja sin salirse: celdas de 2 × 4 con su separación, cada punto alzado con luz arriba a la izquierda, su sombra, el color de su rareza (las cuatro tonalidades de la Mítica, repartidas en giro) y un leve resplandor; las posiciones vacías son marcas hundidas apenas visibles, como papel gofrado. Papel oscuro con un halo de su color detrás de la galaxia, o papel claro con los puntos en tinta si su paleta es Antimateria. El lienzo se pinta a los píxeles reales de la pantalla y se repinta si cambia de tamaño; el texto braille sigue en la página, oculto, para lectores de pantalla y líneas braille. Debajo, la placa oscura del anverso con el sello de Galaxy Survivor (una moneda de su metal, con el canto estriado y los seis puntos de la marca), el nombre en tinta clara (legible en todas las rarezas, también sobre el vacío de la Mítica), la designación, la rareza y los nueve rasgos unidos por guías de puntos; lo que no cabe acaba en puntos suspensivos. El inspector 3D pinta el mismo reverso en su textura (`inspector/textures.ts`, `drawBack`), y `drawBrailleNormal` da la misma rejilla como mapa de normales, con el que la luz del estudio levanta sus puntos |
+| **Inspector 3D** | WebGL2 pro, clásico, plano | Se abre desde el detalle («Inspeccionar en 3D», Solar). three.js llega solo entonces (su propio fragmento) y al cerrar devuelve el contexto WebGL. Desde el 2026-11-28 es una carta física (`inspector/card-body.ts`): un bloque de 5 × 7 y 0,12 de grosor, con el canto biselado en el metal de su rareza (el de la Mítica, iridiscente) y el anverso y el reverso impresos bajo un barniz suave. La ventana es un portal (`inspector/card-window.ts`): escribe su forma en el stencil y lo de dentro solo se pinta ahí, así que nada asoma fuera de la carta en ningún ángulo ni al girarla. Dentro, de la superficie al fondo: el filo cortado de la ventana (paredes oscuras con un hilo de luz de su rareza en el borde), motas de polvo, el resplandor de la galaxia, la galaxia en su plano (mezcla aditiva), una bruma en los colores de su paleta, estrellas a varias profundidades y una cúpula de espacio que cierra cualquier mirada, sin franjas vacías. Cada capa tiene su paralaje. Antimateria: papel blanco cálido (`#ECE8DF`, el del motor), paredes claras, motas oscuras en lugar de estrellas, y la galaxia y su bruma como imagen. Luz de estudio hecha en código (`inspector/studio.ts`, sin archivos de fuera por la CSP): un mapa de entorno con cajas de luz suaves da los reflejos del barniz, del canto y de un cristal tenue sobre la ventana (no sobre el papel de Antimateria, cuya tinta agrisaría), pequeños y suaves, que se mueven al inclinarla. Ningún reflejo sale de un punto de luz, que quemaba la ventana de blanco. Una luz de cielo desde arriba a la izquierda ilumina la impresión y levanta el relieve, que se lee por su sombra. Tone mapping Neutral, que respeta los colores de la impresión. Detrás, un halo de su rareza y su sombra suave. Cámara de 24°. Se inclina hasta unos 19° con el puntero (5° con movimiento reducido), entra con un leve giro (sin él con movimiento reducido) y descansa un poco girada, nunca de frente, para que su acabado coja la luz y se vea su canto (2026-11-29). «Ver el reverso» la gira. Se mueve por tiempo, no por fotograma, y deja de dibujar en cuanto está quieta; vuelve con cualquier gesto. Acabados en un shader que depende del ángulo de la mirada y del puntero, delante de toda la carta como la película de una carta holográfica: a toda su fuerza en el marco, al 85 % sobre el cristal de la ventana y al 30 % sobre la placa, para que su texto se lea (nada sobre el papel de Antimateria). El 2026-11-29 el propietario los vio apagados («los acabados no se aprecian… tiene que estar en primer plano») y son la primera capa de la carta, también de frente: Holo, un arcoíris de difracción con su cresta brillante que se desliza al inclinarla o mover el ratón; Prismático, purpurina cuyas motas destellan cuando la carta se inclina hacia ellas; Relieve braille, celdas braille completas en relieve con un mapa de normales y solo un leve brillo cálido; Corrupto, líneas de escaneo y filas que fallan partidas en magenta y cian (más con el puntero); Fisura, estática violeta y vetas de cristal que se encienden al inclinarla. Si el equipo no puede crear la vista pro, la clásica: la misma carta con luces simples, sin reflejos, bruma, resplandor ni polvo. Sin WebGL2, la carta plana por las dos caras con un aviso |
+| **Ficha de reliquia** (`hangar/RelicSheet.tsx`) | equipar, ver | Plan «escáner pro», parte D. A la izquierda la carta en 3D (`InspectorView`); a la derecha la rareza, el acabado, la designación, el nivel y, al equipar, «Va a la ranura N» o «Sustituye a X». «Lo que hace» con cada poder y sus números de la configuración viva (`GET /content`): pasiva y su potencia, proyectiles, forma, frecuencia, elemento, fenómeno, núcleo cuásar o doble y fondo. Después los conjuntos (los que estrena, «Nuevo») y el aviso de apilado. La columna de poderes se desplaza por dentro, así «Equipar» y «Volver a la lista» quedan siempre a mano. Se abre al elegir una galaxia en el selector de reliquias (que filtra por fenómeno y rareza) y al pulsar la carta del detalle de la colección (solo ver). Desde el lote 1.1 también la abren el chip de poderes de una reliquia equipada (solo ver, contada con el equipo en el que está: sus conjuntos y su apilado), la vista previa del mercado y las cartas de los trueques y del Tablón (§8 quindecies) |
 | **Filtros** | chips de rareza, botón «Filtros», selector de orden, acciones | Una barra de dos filas (2026-11-14). Arriba, chips de 40 px con su rombo y su recuento; el pulsado lleva el borde de su rareza (`aria-pressed`). Debajo, a la izquierda: «Filtros», con el número de activos en una pastilla solar, que abre una fila con Tipo, Paleta, Fenómeno, Acabado, Favoritas y «Limpiar filtros»; y el orden en nuestro desplegable («Más raras» por defecto, Más nuevas, Más antiguas, Más polvo, Menos polvo, Nombre A–Z y Z–A). A la derecha, las acciones Fusionar (solar), Automática y Desintegrar. La pista del modo activo va tras el orden. Todo vive en la URL (`?tier=rare&sort=new`; «Más raras» no se escribe). La fila de filtros se abre sola si la dirección ya trae alguno |
 | **Rejilla de cartas** | normal, elegir | Cartas de 200 px, huecos de 24–30 px, anclada a la izquierda; páginas de 30 con «Cargar más». La acción cubre la carta dentro de su inclinación (enlace al detalle o botón de elegir con `aria-pressed`); elegida: anillo Solar y marca; no elegible: velada y `disabled` |
 | **Bandeja de fusión** | — | Fija abajo y centrada: «3 de 5», de qué nivel a cuál, el coste en polvo (en `--static` y «No tienes bastante polvo estelar» si falta), Cancelar y «Fusionar ahora» (Solar), deshabilitado hasta que todo cuadra. Todo se ve antes de pedir nada |
@@ -296,13 +317,46 @@ Plan «escáner pro», parte B. Activada por defecto [U, 2026-11-12]; se apaga e
 
 **Ensayo** (`/admin/escaner-ensayo`): la reproduce con tiradas inventadas, para dirigirla. Detalle en el plan.
 
+## 8 ter bis. Fondo del lobby
+
+El fondo de `/incursion` (2026-11-28, el propietario: «muchísimo más currado y animado para cada sector»). Es un lienzo 2D (`hangar/LobbyScene.tsx`) de unas 360 filas escalado por un número entero, con todos los fotogramas de cada sprite y a 30 fotogramas por segundo. Se pausa con la pestaña oculta.
+
+- **El arte de cada sector** se pinta en Aseprite (`art/lobby/paint-<bioma>.lua`, librería `art/lobby/lib.lua`) y se exporta a `hangar/lobby-art/<bioma>/`. Solo se carga el del sector elegido. Cada sector lleva:
+  - **panorámicas de 960×360**, más anchas que la vista para el paralaje y las pantallas ultrapanorámicas:
+    - el cielo (`sky`);
+    - una capa delantera que enmarca la plataforma (`front`);
+    - opcional, una luz que respira (`breathe`, con su brillo animado);
+  - **su hito animado** (`landmark`): su Núcleo, colosal y a lo lejos;
+  - **sus destellos** (`flash`);
+  - **rocas en primer plano** (`rocks`);
+  - opcional, **criaturas o restos a la deriva** (`drifter`);
+  - **motas** de su color y su viento.
+
+  Cómo se anima cada tira (fotogramas, ritmo, sitio del hito) está en `SCENE_SPEC` (`hangar/lobby-scene/art.ts`). Un bioma aún sin arte usa el cielo pintado en código.
+- **Los cinco sectores:**
+
+  | Sector | Cielo y luz | Capa delantera | Hito | Destellos y deriva |
+  | --- | --- | --- | --- | --- |
+  | **Nebulosa Exterior** | nubes violetas con la emisión rosa tras la sonda | pilares de polvo | la Colmena, con una ola de luz en sus celdas y el núcleo latiendo | relámpagos violetas |
+  | **Anillos de Escarcha** | noche azul con hielos a la deriva; aurora verde y violeta que respira | agujas de cristal de tres caras con luz fría por dentro | el gigante helado con sus anillos girando | destellos en el hielo |
+  | **Arrecife Hueco** | abismo violeta y verde azulado con redes cáusticas, el arrecife hueco en el horizonte (arcos con luz y chimeneas); haces de luz que respiran | coral cuerno de ciervo, esponjas de tubo con la boca encendida, coral cerebro y abanicos | la Anémona, con su corona de tentáculos meciéndose y las puntas encendidas por turnos | pulsos de esporas; medusas que suben |
+  | **Forja Rota** | humo y ceniza sobre un horizonte fundido, la rueda rota y las chimeneas en silueta; el resplandor de la forja respira | un pilar roto con grúa y un engranaje colosal medio enterrado, con grietas de metal fundido | el Yunque, con su núcleo fundido latiendo y un martillo que cuelga de lo alto y golpea con chispas | chispas lejanas; trozos de engranaje que giran |
+  | **Fisura de la Señal** | vacío violeta con líneas de barrido rasgado por la Fisura (blanca, con bordes cian y magenta); bandas de estática que parpadean | torres de antena rotas y monolitos de la señal | la Señal, que emite anillos, late y se rompe en franjas | ráfagas de fallo; fragmentos de señal |
+
+- **Composición:** la luz del bioma brilla detrás de la plataforma, la capa delantera la enmarca y el hito queda arriba a la derecha del escenario. Las flotas vuelan por encima de la plataforma, nunca detrás de la sonda del jugador. La galaxia de la reliquia queda arriba a la izquierda.
+- **El director** (`hangar/lobby-scene/director.ts`, con semilla) decide qué pasa y cuándo. Nunca pasa lo mismo dos veces seguidas.
+  - **Flotas:** en formación de V, línea o escolta, con sondas distintas: las del jugador, con sus skins, mezcladas con el resto. Van separadas al menos su ancho más 6 px y a escala entera (×1, o ×2 si pasan cerca), cada una con su llama y su estela, en tres profundidades y en los dos sentidos.
+  - **Además:** convoyes lejanos de luces, naves que salen del hiperespacio, cometas y los destellos del bioma.
+  - **La escaramuza:** la fauna del sector contra tres sondas, a la derecha de la plataforma.
+- **Movimiento reducido:** una imagen fija compuesta con una flota y la escaramuza, que se vuelve a pintar cuando llega el arte o cambia el tamaño.
+
 ## 8 ter. Hangar y resultados
 
 Antes y después de cada incursión (GDD §5.1, §8.4, §11.3 bis). Consulta de ui-ux-pro-max: indicador de carga accesible en la acción principal, números con formato español, tablas estrechas y conteos que desaceleran al llegar.
 
 - **Hangar:** la misma cabecera que la colección (volver, título y saldo) y tres paneles (en dos columnas por debajo de 1400 px, con las reliquias debajo):
   - **Sector** (M3b-3, GDD §5.5).
-    - **Arriba, el elegido:** nombre, la insignia «Temporada» en Ultravioleta si lo es, la descripción, el Núcleo con su sprite en una caja roja suave, la fauna en losas de 56 px y «Capas de 5 min, con su Núcleo y su extracción».
+    - **Arriba, el elegido:** nombre, la insignia «Temporada» en Ultravioleta si lo es, la descripción, el Núcleo con su sprite en una caja roja suave y la fauna en losas de 56 px.
     - **Debajo, las losas de los 5 sectores:** las mismas que las de las sondas, con el sprite de su Núcleo a 1× (40 px).
       - **Abiertos:** su línea es «Elegido» (Solar), «Temporada» (Ultravioleta suave) o «N especies».
       - **Cerrados:** lo que los abre, «Derrota a <Núcleo del sector anterior>», con su barra 0/1. Una temporada cerrada dice «Fuera de temporada», sin barra.
@@ -360,6 +414,7 @@ La pantalla del juego en sí (GDD §5, §17.2–17.3). PixiJS v8 solo dibuja la 
   - **Fauna de la Estática:** cada especie con su tono para reconocerla al vuelo, con acentos magenta y cian de la Estática. Ácaro: magenta. Célula: violeta. Manta: azul tinta con bordes magenta. Coral: coral y naranja. Caparazón: placas acero con núcleo magenta, y su frente blindado es un arco claro visible. Jefe: colmena de 40 px con celdas, grietas y núcleo que late.
   - **Proyectiles:** los propios son claros y fríos (hielo, Solar, violeta del arco); los enemigos son círculos `--static` con centro blanco y contorno, siempre distinguibles por forma y color de los propios.
   - **Botín:** fragmentos de datos como gemas braille en **verde Terminal** (1 y 5; el 25 en Solar), lo único verde del suelo. Monedas Solar, polvo hielo centelleante, kit de reparación rojo Nova con cruz blanca, **imán** de herradura roja con puntas blancas que parpadean (al recogerlo, onda verde y todos los datos del mapa vuelan hacia quien lo cogió) y **componente** como tuerca de acero con núcleo Terminal.
+  - **Botín que caduca** (2026-11-22, SIM 1.21.0): un fragmento de datos o un kit de reparación que nadie recoge avisa en sus últimos `pickups.fadeSeconds` antes de desaparecer. Parpadea suave y cada vez más deprisa (de menos de 1 a menos de 3 veces por segundo) mientras se apaga hasta un tercio. Con movimiento reducido solo se apaga, sin parpadeo. El resto del botín, y lo que ya vuela hacia una sonda, no cambia. Lo que queda fuera de la vista no se dibuja.
   - **Dash** (el del jugador, SIM 1.12.0: SHIFT, Espacio, A o RB): la sonda recorre su distancia en 0,15 s, deja 5 imágenes fantasma cian (o del color de su skin) que se apagan en 0,28 s, chispas en el origen y el destino y un «whoosh» de ruido filtrado, más largo con un Cometa. La invulnerabilidad es un brillo suave con un aro cian, no un parpadeo. Con movimiento reducido no hay estela.
   - **Medidor del dash** (HUD, junto a la vida): la primera tecla del dash del jugador («SHIFT» por defecto) y un rombo por carga en el cian del dash, encendido si está lista. La siguiente se llena de abajo arriba mientras vuelve (se desliza entre lecturas del HUD) y salta un poco al llegar. Durante la pausa entre dos dashes las listas se atenúan y la tecla se apaga. Para lectores de pantalla dice «Dash con SHIFT o Clic izquierdo: 1 de 2 cargas, la siguiente en 3 s», con sus teclas. Con movimiento reducido no hay saltos ni deslizamientos.
   - **Carta elegida en grupo:** brilla en solar, crece, sube un poco y vuela al kit (abajo a la izquierda) en 0,52 s mientras las otras se apagan y la tira se desvanece; suena la confirmación. Con movimiento reducido, solo un fundido de 0,16 s.
@@ -371,6 +426,7 @@ La pantalla del juego en sí (GDD §5, §17.2–17.3). PixiJS v8 solo dibuja la 
 
     Al volver a una partida en marcha no hay cuenta atrás: se va al ponerse al día. Es un `status` con `aria-busy`; con movimiento reducido no hay animaciones.
   - **Controles (Ajustes › Incursión):** una cuadrícula de dos columnas con cada acción y sus dos huecos. Al pulsar un hueco, se vuelve solar y dice «Pulsa una tecla»; Esc cancela. La línea de estado avisa si una tecla se quitó de otra acción. La × de cada hueco aparece al pasar el ratón o con el foco. En la pausa se ocultan la ayuda y la línea del mando.
+- **Lienzos que solo se leen** (lote 1.1): un sprite que se vuelve imagen (`spriteDataUrl`, `spriteSilhouetteUrl`: el glifo de las tarjetas del mundo, el hangar, el Códice) y la tira de una sala que se enciende al repararla (`stripPixels`) se pintan en un lienzo en memoria (`willReadFrequently`). Leer uno de la GPU espera a que acabe todo lo que tiene en cola: con la arena dibujando, la tarjeta de la baliza congelaba la página varios segundos en una GPU por software. Los lienzos que se vuelven a dibujar en pantalla siguen en la GPU. También viven en memoria las caras del inspector 3D (`inspectorFaces`: frente, chips, relieves, dorso, máscara y bruma, que solo se suben a WebGL como texturas), las capas de trabajo del relieve braille cuando el lienzo en que se dibujan está en memoria (en una carta en pantalla siguen en la GPU) y el polvo del fondo de acceso (`dustImage`). En una GPU por software, las caras tardaban más de un segundo en cada ficha y frenaban las demás páginas.
 - **Capas:** suelo → decoración → recogidas → áreas (charcos, novas, auras, campo lento) → avisos → enemigos → sondas → disparos → efectos y números.
 - ***Juice*:**
   - **Golpe:** destello blanco de 6 ticks y número de daño (Fredoka 700 blanco con contorno oscuro; crítico Solar y más grande) que sube 18 px y se apaga en 0,6 s. Como mucho 60 números a la vez; los demás se suman al último.
@@ -398,40 +454,127 @@ La pantalla del juego en sí (GDD §5, §17.2–17.3). PixiJS v8 solo dibuja la 
   - **Arrecife Hueco:** violeta y turquesa, con corales rosa y turquesa.
   - **Forja Rota:** humo pardo con estrellas de brasa y escoria con ascuas, lejos del rojo de los avisos.
   - **Fisura de la Señal:** estática violeta y esquirlas flotantes.
-- **Tormenta del Núcleo** (plan «banda sonora, skins, perfil y entorno», parte E): solo dibujo, en un registro de efectos de entorno (`arena/stage/environment.ts`) donde cada evento del mundo futuro es una entrada más. Mientras hay un Núcleo, el fondo entra en tormenta en 2 s y sale en 2 s cuando cae; el nivel sale de la fase de la simulación, así que una repetición que salta se ve bien. La nebulosa vira al color de peligro de la paleta activa, el velo oscurece, salen ondas de choque lejanas del Núcleo, las estrellas se estiran un poco hacia él y los bordes laten en rojo (un latido cada 2,6 s). Cada bioma añade lo suyo: relámpagos violeta (Nebulosa Exterior), ventisca de esquirlas (Anillos de Escarcha), pulsos bioluminiscentes (Arrecife Hueco), lluvia de ascuas (Forja Rota) y desgarros de glitch (Fisura de la Señal). Vive bajo el mundo, en luz que se suma, y nada tapa la fauna ni los disparos.
+- **Tormenta del Núcleo** (plan «banda sonora, skins, perfil y entorno», parte E): solo dibujo, en un registro de efectos de entorno (`arena/stage/environment.ts`) donde cada evento del mundo futuro es una entrada más. Mientras hay un Núcleo, el fondo entra en tormenta en 2 s y sale en los 2 primeros segundos de su caída (lote 1.1), antes de que estalle; el nivel sale de la fase de la simulación, así que una repetición que salta se ve bien. La nebulosa vira al color de peligro de la paleta activa, el velo oscurece, salen ondas de choque lejanas del Núcleo, las estrellas se estiran un poco hacia él y los bordes laten en rojo (un latido cada 2,6 s). Cada bioma añade lo suyo: relámpagos violeta (Nebulosa Exterior), ventisca de esquirlas (Anillos de Escarcha), pulsos bioluminiscentes (Arrecife Hueco), lluvia de ascuas (Forja Rota) y desgarros de glitch (Fisura de la Señal). Vive bajo el mundo, en luz que se suma, y nada tapa la fauna ni los disparos.
   - **Fotosensibilidad:** como mucho 2 destellos en un segundo, nada por encima de 0,35 de opacidad y nunca rojo a pantalla completa.
   - **Movimiento reducido:** solo el tinte y la viñeta, quietos.
-- **Fauna y Núcleos de M3b-3:** se dibujan por regla con la forma, tres tonos del bioma con luz arriba a la izquierda, rasgos a mano y un contorno de 1 px. Llevan dos fotogramas, y los Núcleos miden 40×40 como la Colmena. PERKINS presenta cada sector y cada Núcleo nuevos la primera vez, con una línea.
-- **Baliza de extracción:** anillo Terminal con puntos braille que giran, haz vertical y arco de progreso mientras estás dentro.
+- **Fauna y Núcleos de M3b-3:** se dibujan por regla con la forma, tres tonos del bioma con luz arriba a la izquierda, rasgos a mano y un contorno de 1 px. Llevan dos fotogramas, y los Núcleos se pintan en 40×40 como la Colmena. En la arena, cada Núcleo se escala para que el lado mayor de su dibujo (su caja opaca, la de todos sus fotogramas) mida el diámetro de su cuerpo en píxeles de pantalla enteros, centrado en esa caja; el anillo de peligro y las copias de glitch siguen la misma escala (lote 1.1, `stage/boss-scale.ts`). PERKINS presenta cada sector y cada Núcleo nuevos la primera vez, con una línea.
+- **Baliza de extracción (lote 1.1, `stage/beacon.ts`):** llega del cielo con un haz que cae en 0,35 s y una onda de choque en el suelo; su plataforma se despliega por 12 segmentos, con un anillo braille que gira y 8 luces de aterrizaje. Una columna de luz Terminal (las texturas de rayo de `beams.ts`) sube de ella con motas; cada sonda dentro le manda un hilo de luz, y al aguantar los segmentos se llenan en el sentido de las agujas del reloj y la columna se ensancha. En sus últimos 10 s los segmentos parpadean en rojo, las luces corren y la columna titubea (como mucho 2 bajadas por segundo). Al extraer, la columna estalla en blanco y la sonda sube por ella; si se cierra sin nadie, se apaga en medio segundo. Con movimiento reducido aparece entera y quieta: sin haz que cae, sin giro, sin motas ni parpadeo y sin despegue.
+- **Sonidos de la baliza:** al llegar, un silbido que cae, un golpe al posarse, un tic por segmento al desplegarse y una campanilla; cada segmento que se llena suena una nota más aguda; en sus últimos 10 s, un tic por segundo, más agudo en los 3 últimos; al extraer, un silbido que sube sobre el arpegio.
+- **Caída del Núcleo** (lote 1.1, SIM 1.22.0; `arena/stage/core-fall.ts`, la demo «caída» que aprobó el propietario). El golpe final ya no suelta el botín: la simulación para la pelea `coreFall.seconds` (`deepSeconds` en un Núcleo profundo) y el escenario hace el espectáculo en la cámara del juego y a su escala de píxel:
+  - **Golpe:** el Núcleo se queda blanco 0,14 s, un anillo blanco y chispas Solar y Nova, y una sacudida de 7 px.
+  - **Onda:** un anillo de luz sale del Núcleo a la velocidad de la simulación (`coreFall.wave`). Cada enemigo que alcanza se deshace en sus propios píxeles (sin el contorno), que flotan y se apagan; no dan botín.
+  - **Estelas:** el Núcleo se llena de luz blanca y tiembla. Lanza anillos del color del bioma, estelas blancas que se deshacen en la punta como los rayos (`beams.ts`) y pequeños estallidos pintados en Aseprite (`fx-boom`, 6 fotogramas de 16 px, teñidos del bioma). Un velo oscuro de 0,2 cubre el campo para que la luz se lea, y la cámara se inclina un 35 % del camino de la sonda al Núcleo, 120 unidades como mucho, para que una sonda lejos del Núcleo, en grupo, no salga de su pantalla (la puntería sigue saliendo de la sonda).
+  - **Implosión:** estelas y motas vuelven hacia él, encoge hasta un punto blanco y aguanta la respiración.
+  - **Estallido:** un destello blanco a pantalla completa (0,9, 0,35 con movimiento reducido) que se apaga en 0,35 s, tres anillos, cien chispas, sus píxeles volando, estallidos grandes y una sacudida de 10 px. Después la cámara vuelve a la sonda en 1,5 s y el botín de siempre (cofre, imán) espera en el suelo.
+  - **Color del bioma:** lila en la Nebulosa, cian en la Escarcha, turquesa en el Arrecife, naranja en la Forja y magenta en la Fisura.
+  - **Topes:** como mucho 1600 píxeles de luz y restos a la vez (800 con movimiento reducido).
+  - **Sonido:** un crujido grave al golpe, un zumbido que sube de tono y de filtro mientras se llena (se calla en pausa y a más de ×2), un siseo por cada enemigo que se deshace y un estallido con un acorde mayor brillante. La música baja a la mitad sin pararse y suenan dos remates (`coreFall` al caer, `coreDown` al estallar). PERKINS lo celebra una vez por jugador en su canal (`Comms.tsx`), detrás del aviso de la baliza y antes de su línea, que espera en la cola.
+  - **Movimiento reducido:** la luz y los anillos se quedan, sin cámara, temblor ni parpadeo y con la mitad de partículas.
+- **Escarcha** (anomalía `frost-trail`, SIM 1.22.0): placas de hielo tramadas en el suelo, por debajo de todo, con su borde brillante y seis púas de cristal, en hielo `#bfe3ff`. Encogen y se apagan mientras se derriten. Un enemigo con escarcha lleva un tinte frío. Una sonda que patina sobre el hielo levanta esquirlas blancas y azules, y al pisarlo la tuya suelta un crujido y un destello de cristal.
 - **Arsenal (M3b-1):**
   - **Luz aditiva:** rayos, llamas y estallidos van en una capa que suma luz, para que brillen sobre el fondo oscuro en vez de enturbiarlo.
-  - **Rayo continuo:** línea con núcleo blanco de 2 px y halo del color de su elemento (violeta sin elemento), con un leve parpadeo.
-  - **Lanzallamas:** abanico naranja muy tenue, cinco lenguas de fuego que se alargan y encogen desfasadas, y un núcleo Solar y crema junto a la boquilla.
-  - **Pozo gravitatorio:** disco violeta oscuro con tres arcos lila que giran hacia el centro.
-  - **Bombardeo orbital:** retícula roja que late durante el aviso y estallido Solar al acabar; minas y misiles estallan igual.
-  - **Sprites:** misil con estela, esquirla de cristal, fragmento Solar, mina con luz roja que parpadea, disco cian que gira, torreta acero que apunta, y la evolución dorada de cada icono.
+  - **Láseres que se deshacen en su punta** («Rayos que se ven», 2026-11-28; `arena/stage/beams.ts`). El propietario: «el final de dicho láser… que no se sienta algo tan sólido». Valen para el Rayo continuo, el Rayo de iones y los dos Faros.
+    - **La textura:** pixel art hecho en código, un texel por unidad del mundo (nítida a cualquier zoom entero) y pocos niveles de luz. A lo ancho lleva el núcleo, su color y un halo tenue con las filas del borde tramadas. A lo largo, su último 30 % adelgaza (primero las filas de fuera) y se rompe en una trama Bayer 4×4 hasta no dejar nada.
+    - **El dibujo:** cada rayo son dos sprites a lo largo de su línea, en luz que se suma: el halo, teñido del color de su elemento (lila sin elemento; Solar en los Faros), y el núcleo blanco de 2 px (1 px y crema en los Faros), que se acaba antes que el halo.
+    - **Boquilla y punta:** en la boquilla, un destello de 4 fotogramas girado con el rayo. Al 80 % del alcance, un destello pequeño que titila. En la punta, motas de su luz que siguen su dirección y se apagan.
+    - **Encendido y apagado:** sale disparado desde la boquilla hasta su alcance y se enciende en 80 ms. Se apaga en sus últimos 9 ticks. El halo conserva su leve parpadeo.
+    - **Faros:** detrás de su giro dejan tres copias del rayo cada vez más tenues, en vez del abanico de antes, y ya no tienen el punto duro en la punta.
+    - **Movimiento reducido:** sin parpadeo y el rayo entero desde el principio, que solo se funde al encenderse.
+  - **Lanzallamas:** abanico naranja muy tenue, cinco lenguas de fuego que se alargan y encogen desfasadas, y un núcleo Solar y crema junto a la boquilla. Desde el 2026-11-28 no tiene borde duro. El abanico llega al 70 % de su alcance y de ahí al final se deshace en una trama de puntos, igual de brillante donde empieza y cada vez más rala. Las lenguas y el núcleo se apagan en tres pasos hacia su punta.
+  - **Saltos entre enemigos** («Rayos que se ven», 2026-11-28; `arena/stage/zaps.ts`). El propietario: «que se note que realmente funciona». Cada golpe que salta de un enemigo a otro dice en la simulación de dónde sale (`fx`, `fy` y `fe` en el evento `hit`; solo dibujo, sin cambiar la partida). Saltan el efecto `chain` de las evoluciones, los elementos descarga y rebote, las reacciones en cadena (Cortocircuito, Tormenta) y los rebotes del Arco voltaico y la Tormenta iónica.
+    - **El rayo:** quebrado, desde donde salta hasta el enemigo alcanzado. Lleva tres trazos (halo, color y núcleo blanco) y una rama pequeña, y sus quiebros saltan a 20 pasos por segundo, como la anomalía. Se queda unos 0,4 s: entero el primer tercio y luego se funde (antes duraba 140 ms y el propietario lo vio «demasiado deprisa»).
+    - **Saltos en un tick** (los elementos, las reacciones y el efecto `chain`): el rayo crece desde donde salta hasta el enemigo en 80 ms, y la chispa salta cuando llega. Así se ve viajar en vez de aparecer de golpe.
+    - **Su color:** el de quien salta, de la paleta de visión del color. La descarga, el Arco voltaico y el efecto `chain` van en lila. El rebote y las reacciones en cadena, en cian.
+    - **Sobre el enemigo:** una chispa pintada en Aseprite (`art/fx/paint-fx.lua`, 4 fotogramas en 0,28 s, con contorno en los dos primeros) y un aro eléctrico roto que crece y se apaga. Después el enemigo se queda **electrificado** medio segundo: dos microrrayos le cruzan el cuerpo y cambian de sitio a saltos, y su tinte del color del salto (entero unos 7 ticks, y el destello del golpe sale de ese color) parpadea mientras se apaga. Todo le sigue si se mueve.
+    - **Arco voltaico:** vuela atado por un rayo al enemigo del que salió (o a la sonda que lo disparó), así que se le ve ir de uno a otro, y deja unas motas. De un vuelo largo solo se dibuja el último tramo.
+    - **Sonido:** un chasquido eléctrico corto y bajo. Muchos saltos a la vez suenan como uno.
+    - **Topes:** como mucho 40 rayos y 40 chispas a la vez. El mismo salto repetido (el Rayo de iones salta cada 0,15 s) renueva el que ya está. Con muchos a la vez se dibujan más tenues y su núcleo blanco se apaga antes, así que un enjambre se lee en su color.
+    - **Fotosensibilidad:** todo es pequeño y local, sin rellenos ni destellos a pantalla completa.
+    - **Movimiento reducido:** rayos rectos y sin rama que se funden sin parpadear, sin microrrayos, y el tinte se apaga poco a poco.
+    - **Movimiento reducido:** el rayo es recto, sin rama ni parpadeo, y el aro no gira.
+  - **Pozo gravitatorio:** desde la beta 1.2, un núcleo oscuro con su anillo de luz y un disco de acreción en espiral del color del elemento (ver «Lenguaje visual de los ataques»).
+  - **Bombardeo orbital:** durante el aviso, una retícula del jugador en el color del elemento, que gira con marcas en las esquinas y nunca se cierra (hasta la 1.2 era roja, como las de los enemigos). Al acabar, la explosión del jugador. Minas y misiles estallan igual.
+  - **Sprites:** misil con estela y punta blanca, esquirla de cristal, fragmento Solar, mina con luz cian que parpadea, disco cian que gira, torreta acero que apunta, y la evolución dorada de cada icono. Desde la 1.2 ninguno lleva rojo ni naranja, y el señuelo se apaga en blanco frío en vez de en rojo.
 - **Reacciones y estados:**
   - **Reacción:** su nombre (Fredoka 700 de 15 px con contorno oscuro) sube sobre el enemigo y se apaga en 0,9 s, con un destello. El color va por efecto: cadena cian, explosión naranja, rotura hielo, aturdimiento Solar, contagio Terminal y drenaje rojo. Nunca solo color: siempre lleva el nombre. Como mucho 6 a la vez.
   - **Marca de elemento:** una gota de 3 px del color del elemento sobre la cabeza.
   - **Aturdido:** dos estrellas Solar que giran sobre la cabeza.
   - **Roto:** cuatro grietas hielo alrededor.
   - **Evolución:** un anillo dorado que crece desde la sonda y una lluvia de chispas Solar.
-- **Movimiento reducido:** sin sacudida ni glitch (un tinte fijo marca élites y jefe), mitad de partículas, números y nombres de reacción sin desplazamiento (solo fundido), y lenguas, remolinos y discos quietos.
+- **Movimiento reducido:** sin sacudida ni glitch (un tinte fijo marca élites y jefe), mitad de partículas, números y nombres de reacción sin desplazamiento (solo fundido), y lenguas, remolinos y discos quietos. Los láseres no parpadean ni salen disparados, y los saltos son rayos rectos sin rama.
+
+### Lenguaje visual de los ataques
+
+Desde la beta 1.2 (V1), tus ataques y los de los enemigos no se confunden ni de un vistazo. La regla la aprobó el propietario el 2026-12-09 con la demo de la versión 1.2.
+
+| | Tus ataques (y los de tu grupo) | Los de los enemigos |
+|---|---|---|
+| **Color** | Hielo, cian, blanco y oro Solar, teñidos del color del elemento. Lila en la gravedad | Rojo y magenta Nova |
+| **Luz** | Luz que se suma, con el centro blanco | Plana, sin brillo |
+| **Movimiento** | Estelas, chispas y motas | Sin estelas |
+| **Anillos** | Retículas que giran con marcas en las esquinas y nunca se cierran | Anillos que se cierran y parpadean (solo ellos) |
+| **Rojo** | Nunca | Sí |
+| **Naranja** | Solo la quemadura, siempre con el centro blanco | No |
+
+- **Con daltonismo:** un color de elemento que se acerca al de peligro o al de daño se empuja hacia el oro Solar.
+- **Drenaje:** sus estelas siguen en cian, y sus motas de vida van en el color de lo bueno.
+- **Tus compañeros:** la mitad de partículas y el 70 % de la luz. Las tuyas van primero: las suyas solo salen mientras quede más del 40 % del presupuesto, que es de 600 partículas para todos los efectos del jugador.
+- **Movimiento reducido:** la mitad de partículas, estelas más cortas, sin sacudida ni parpadeo, y las retículas no giran.
+- **La explosión del jugador**, compartida por todas tus armas: un destello blanco, el estallido de píxeles en la luz del elemento, un anillo de choque, chispas, un brillo tramado que se apaga y unas brasas. Tiene tres tamaños. Solo la grande sacude, un poco, y nunca hay más de dos grandes a la vez: las demás bajan a medianas.
+- **Las cuatro armas de la 1.2:**
+  - **Pozo gravitatorio y Horizonte de sucesos:** un núcleo oscuro con su anillo de luz y un disco de acreción en espiral, del color del elemento, que traga motas. Sin elemento es lila; la evolución, oro con cuatro brazos y una lente de luz alrededor. Dentro de su alcance el suelo se hunde en una trama oscura, con seis arcos que giran en el borde. Los enemigos atrapados dejan rayas hacia el centro, y al cerrarse colapsa con un destello.
+  - **Estela iónica y Estela de plasma:** una cinta de luz que sale de la sonda, ondula y se apaga por la cola, con chasquidos y motas que suben. La de plasma es crema y oro con un halo magenta, y suelta brasas.
+  - **Mortero de racimo y Mortero de asedio:** un bólido con estela y chispas que vuela en arco hacia una retícula que gira sobre su destino (doble en la evolución). Las bombitas saltan del impacto y brillan antes de estallar. El de asedio estalla en grande.
+  - **Misiles buscadores y Enjambre de misiles:** misiles que serpentean con una estela de fuego y humo. Los del enjambre se parten en micromisiles, cada uno con su estela fina.
+- **El resto del arsenal (V2):** cada evolución añade un detalle a su arma base.
+  - **Pulso láser y Tormenta de pulsos:** un dardo de luz con su cola; la tormenta, más largo, y sus fragmentos salen en oro con un destello en cruz.
+  - **Onda de choque y Colapso estelar:** un frente blanco sobre una banda tramada que se abre alrededor de la sonda, con destellos en cruz. El colapso, además, se cierra hacia dentro y traga motas.
+  - **Lanza de plasma y Lanza de neutrones:** la lanza con tres ecos detrás y un fogonazo en lo que atraviesa. La de neutrones dispara un raíl que se ve un instante.
+  - **Satélites y Cinturón de asteroides:** cada satélite con su arco de luz detrás. El cinturón une su órbita con puntos.
+  - **Dron centinela y Enjambre centinela:** drones con chispas de propulsor. El enjambre los une con enlaces de luz.
+  - **Esquirlas y Corona de cristal:** esquirlas con estela que salen en un anillo. La corona une sus puntas en un polígono que gira.
+  - **Minas y Campo minado:** una luz cian fija que se aviva al parpadear, y su alcance en puntos cuando está armada. El campo minado deja escarcha donde estalla.
+  - **Disco de retorno y Disco segador:** un disco con tres ecos y una estela en puntos, y un tajo en lo que golpea. El segador roba vida: estela cian y motas de vida en el color de lo bueno que vuelan a tu sonda.
+  - **Bombardeo orbital y Lanza orbital:** una mira cian y blanca con esquinas (nunca roja), un rayo de luz que cae y tu explosión. En la evolución, dos raíles se cierran sobre la marca.
+  - **Torreta y Batería defensiva:** la torreta con su fogonazo al disparar. La batería une sus torretas en un perímetro.
+  - **Arpón y Arpón de remolque:** una cadena de eslabones de hielo y acero con un destello que la recorre.
+  - **Honda y Catapulta de singularidad:** el proyectil envuelto en luz lila. La catapulta abre un pozo pequeño donde cae.
+  - **Señuelo y Legión de espejismos:** un holograma cian con su señuelo en puntos, que al estallar se deshace en píxeles. La legión une sus hologramas en una red.
+- **La supernova** (el fenómeno de una reliquia) estalla como una estrella, más grande y especial que cualquier explosión de un arma: un destello blanco en el centro, una estrella de cuatro puntas, dos anillos de choque (blanco y oro) que llegan a su alcance real, chispas y restos que salen despedidos, y un halo del color de su elemento (oro sin elemento) que se apaga despacio. Sigue a su sonda mientras dura su área. Nunca sacude la pantalla, porque se repite a menudo. La de un compañero va sin diagonales ni luz tramada y con menos halo. Se dibuja en `relic-fx.ts`.
+- **Cada golpe** enciende una chispa breve en la luz del arma, y un crítico, además, una estrella dorada de cuatro puntas que sube y se va.
+- **Las salvas pesadas** de las evoluciones (Campo minado, Lanza orbital, la catapulta y la legión): una explosión mediana por impacto, y la grande, con su pequeña sacudida, solo para la última de la salva. Nunca hay más de dos grandes a la vez.
+- **Tus compañeros, más ligeros:** además de la mitad de partículas, sus pozos, cintas, retículas, ondas y explosiones dejan fuera su luz más amplia, para que cuatro sondas quepan en el fotograma.
+- **Los ataques enemigos, planos:** la explosión de un enemigo es un solo anillo del color de peligro y unos pocos píxeles cuadrados, sin destello ni sacudida. El pulso de gravedad de un Núcleo son anillos planos de peligro que se cierran. Los avisos no cambian. Con protan y deutan se usa el color de peligro de su paleta.
+- **Cada arma declara su estilo** en `apps/web/src/arena/stage/weapon-style.ts`: `LOOK_BY_KIND` da el aspecto de cada tipo de arma y `weaponStyleOf` sus colores, su rampa de luz y el tamaño de su explosión. El kit de dibujo está en `player-fx.ts`, las armas en `weapon-fx.ts` y `arsenal-fx.ts`, las explosiones enemigas en `foe-fx.ts`, y los texels en `texel-layer.ts`. Lanzallamas, Faro, Rayo continuo y Arco voltaico ya tenían su aspecto en la arena y usan `polished`: siguen como estaban.
 
 ## 8 quinquies. HUD, mejoras, pausa y radio
 
-React encima de la arena, sin capturar el ratón salvo en sus botones. Se lee de la simulación 10 veces por segundo, nunca a cada fotograma.
+React encima de la arena, sin capturar el ratón salvo en sus botones. Se lee de la simulación 10 veces por segundo, nunca a cada fotograma. La única excepción son las tarjetas del mundo: su texto también va a 10 Hz, pero su sitio sigue al mundo en cada fotograma.
 
 - **Experiencia:** barra de 10 px de lado a lado arriba, de Terminal a hielo.
 - **Fila superior** (anclada a los bordes, también en ultrapanorámicas):
   - **Izquierda:** nivel («Nv 13» en Solar) y vida (barra Nova con «101/130»; el escudo, en hielo encima; late en rojo por debajo del 30 %).
   - **Centro:** tiempo (Bungee), capa (píldora UV) y fase («Núcleo en 0:59», «Núcleo de la Estática» en rojo, «Cierra en 42 s» en Terminal).
-  - **Derecha:** botín (monedas, polvo) y bajas, cada uno con `role="img"` y la frase entera, y el botón de pausa de 44 px.
+  - **Derecha:** botín (monedas, polvo) y bajas, cada uno con `role="img"` y la frase entera, y el botón de pausa de 44 px. En una partida larga en la que los enemigos ya sueltan menos monedas (beta 1.2, `lootDecay`), una pastilla Nova pequeña después de las monedas, con la moneda y «−50 %» o lo que diga la simulación, y la frase entera en su `aria-label` y su `title` (`.hud-res.coin-fade`). Mientras está, los huecos de la derecha bajan de 14 a 10 px, así la fila cabe a 1280 px con todas las cuentas de cinco cifras.
 - **Equipo:** abajo a la izquierda, armas (44 px) y pasivas (36 px) con su icono pixel y su nivel en una chapa hielo. Un arma evolucionada lleva borde Solar con un leve brillo y su icono de contorno dorado.
 - **Jefe:** debajo del centro, «Núcleo de la Estática» en rojo, el nombre en Bungee y una barra roja.
-- **Baliza:** etiqueta Terminal sobre ella, o en el borde de la pantalla con una flecha si está fuera; «Llega a la baliza · Cierra en 42 s · 380 u» o «Extrayendo 60 %».
-- **Radio de PERKINS:** abajo al centro, una o dos líneas, «PERKINS» en Terminal. Se cierra sola a los 7 s o con su botón, y cada mensaje sale una vez por jugador.
-- **Mejora:** diálogo con tres cartas (número, icono pixel de 64 px, nombre en Bungee, «Nueva» en Solar o «Nivel 3», qué hace). Las cartas son un `radiogroup`: 1–3 eligen, las flechas mueven, Enter o un clic confirman; con mando, la cruceta o el stick mueven y A confirma. El mundo espera congelado y Escape no hace nada. Una elección solo vale para la oferta que estaba en pantalla.
+- **Caída del Núcleo** (lote 1.1): en el mismo sitio, «Núcleo purgado» en blanco con un halo, el nombre y una barra de luz blanca y hielo que se vacía mientras el Núcleo se llena. Al estallar se funde en 0,5 s (sin animación con movimiento reducido). Clases con el prefijo `cine-`. Sigue siendo `.hud-boss`, así que el canal de PERKINS baja debajo de ella y las tarjetas del mundo la cuentan en los márgenes del HUD (`measureHud`).
+- **Tarjetas del mundo** (lote 1.1, la demo «Flechas» que aprobó el propietario; `arena/hud/pins.ts`, `WorldPins.tsx`, prefijos `pin-` y `edge-`): la baliza, el satélite, los eventos de la incursión y los avisos del grupo.
+  - **Fuera de la pantalla:** una tarjeta compacta en el tono de su objetivo (Terminal la baliza y la cápsula, cian el satélite, Solar la nave abandonada, Estática el cazarrecompensas, los meteoritos y la emboscada, magenta la tormenta y el pozo, el color del jugador en sus avisos). Lleva su dibujo o icono, su nombre y una línea con qué hacer, la distancia desde donde mira la cámara y el tiempo que le queda («Llega a ella · 380 u · 42 s», «Extrayendo · 60 %»). Fuera de la tarjeta va el icono `arrow` de contorno, con la punta en el borde y apuntando justo al objetivo; crece un 20 % al acercarse y se mece 4 px (quieta con movimiento reducido).
+  - **En la pantalla:** la baliza y una nave que estás saqueando llevan encima una tarjeta con su barra («Llega a la baliza» o «Quédate dentro», con lo que lleva). Un aviso del grupo es su chincheta con el nombre de quien lo puso.
+  - **Cómo se mueven:** el texto se redibuja a 10 Hz con el HUD; el sitio lo escribe `pins.frame` en cada fotograma con la misma transformación con la que el escenario pinta el mundo (`stage.view()`, con temblor y zoom). Solo escribe por el CSSOM (`translate`, `--pin-a`, `--pin-s`, `data-edge`), nunca lee el layout ni hace pintar a React.
+  - **En el borde:** pasa al borde a 16 px del lado libre, con 8 px de histéresis para que no parpadee. Las tarjetas de un mismo lado se reparten y nunca se pisan. Nunca se meten bajo el HUD (fila de arriba, barra del Núcleo, equipo, kit y tira de cartas) ni bajo lo que cuelga arriba al centro: la tarjeta de PERKINS mientras habla, el aviso de la Estática y la barra de a quién miras. Cuando una de esas piezas llega o se va, las tarjetas y flechas del borde se deslizan a su sitio nuevo en vez de saltar (`createInsetsGlide`).
+  - **Para lectores de pantalla:** cada una es `role="img"` con su frase entera. En grupo, cada aviso nuevo se anuncia.
+- **Canal de PERKINS** (lote 1.1, la demo «perkins» del propietario; `arena/hud/Comms.tsx` y la cola en `arena/notices.ts`, prefijo `rn-`): todo lo que PERKINS dice en la incursión, solo y en grupo, en una sola tarjeta arriba al centro, debajo de la fila superior (92 px), de la barra del Núcleo o del aviso de caído. Como mucho 560 px de ancho y nunca coge el puntero. Lo que vivía ahí (el aviso de la Estática, la barra de a quién miras) baja debajo de la tarjeta (`--rn-bottom`).
+  - **Tarjeta:** el lenguaje de las del tutorial: azul profundo, su cara de 32 px a 2× en una caja iluminada con líneas de pantalla, «PERKINS» en Terminal y la etiqueta del canal en Bungee. Debajo, su texto rico (palabras clave en su tono y fichas de recurso, `perkins/rich.ts`) y una línea fina con el tiempo que le queda.
+  - **Canales:** **ALERTA** (rojo Estática, 3,2 s: el Núcleo despierta, la Estática se acerca, un peligro), **BOTÍN** (Solar: lo que ganas, con fichas grandes por recurso; lo que llega en 1,5 s se junta en la misma tarjeta y sus números suben), **AVISO** (hielo, 3,2 s: capa nueva, baliza, satélite, un suceso) y **RADIO** (Terminal, al menos 7 s: su línea, que se escribe sola mientras su cara habla, una vez por jugador).
+  - **Cola:** una tarjeta cada vez, por prioridad (alerta, botín, aviso, radio). Una alerta corta la radio, y la radio vuelve después con «Sigue». La radio nunca corta una alerta. Unos puntos en la cabecera dicen lo que espera (hueco el de una radio cortada). Un aviso que lleva 9 s esperando ya no se dice.
+  - **Movimiento:** entra como una pantalla CRT que se enciende (una línea que se abre y una franja de luz que baja), con un temblor de señal si es alerta; se va plegándose a una línea. Con movimiento reducido entra y sale fundida y el texto sale entero.
+  - **Cuándo calla:** mientras la arena carga, y con la elección de mejora, la pausa o una pregunta abiertas, se oculta y su reloj se para. Con los avisos de la incursión apagados (Ajustes) solo habla la radio. En grupo solo dice lo que pasa al ponerse al día (nada de lo que se repite al volver) y quien mira en directo no oye su radio.
+  - **Sonido:** su pitido de radio, un clic corto para las alertas y un chasquido de estática cuando una alerta corta la radio; son su voz (los sonidos de la interfaz en Ajustes).
+  - **Lectores de pantalla:** la radio se lee una vez entera (`role="status"`); las alertas las lee la región viva del HUD.
+- **Mejora:** diálogo con tres cartas (número, icono pixel de 64 px, nombre en Bungee, «Nueva» en Solar o «Nivel 3», qué hace y qué da ese nivel). **Qué da cada nivel** (el diseño C que eligió el propietario, 2026-11-27): filas de antes y después debajo de la descripción, cada una con el nombre del número en Tinta tenue, lo que tienes, el icono `arrow` y lo que te llevas en Terminal (`arena/hud/gains.ts` y `GainRows`). Salen solas de los niveles del contenido: un arma, los números de su tipo que cambian; una pasiva, su total antes y después; una evolución, primero su rasgo en Terminal; un arma nueva, sus números de partida. Para los lectores de pantalla cada fila es una frase («+20 % de daño»). En grupo, la carta pone arriba su número, icono, nombre y nivel, y debajo todas las filas, sin recortar ninguna; la descripción solo sale en las cartas nuevas y en la reparación. En pantallas bajas (hasta 820 px de alto) la tira se aprieta un poco para que las cartas más largas quepan en un tercio de la pantalla. **Nunca hay flechas de texto (→, ›, ↑):** entre valores va el icono `arrow`; las teclas de dirección dibujan los iconos `up`, `down`, `back` y `next` (`KeyCapLabel`), y un lugar de los menús dentro de un texto («Ajustes › Incursión») pinta un icono pequeño (`withCrumbs`). Las cartas son un `radiogroup`: 1–3 eligen, las flechas mueven, Enter o un clic confirman; con mando, la cruceta o el stick mueven y A confirma. El mundo espera congelado y Escape no hace nada. Una elección solo vale para la oferta que estaba en pantalla.
+  - **Al máximo de nivel** (SIM 1.28.0, `capRewards`): la Reparación, con la cura que diga el contenido, y hasta tres cartas de recursos. Cada una lleva el sprite pixel del recurso (`coin`, `dust`, `component`, `signal-ticket`), su nombre, la etiqueta «Recurso» y solo la cantidad («+8 monedas»), sin filas de antes y después. El borde y el fondo van en el color del recurso (`--k` de `.res-<tono>`); la señal lleva la etiqueta «Rara» en Solar y un halo Solar. Los textos, cortos: nada de lo que se ve ya. La primera vez que salen, PERKINS lo dice una vez por radio. Las clases llevan el prefijo `cr-`, también en la sección «Todo al máximo» de la Guía (capítulo Mejoras), que enseña los valores vivos en baldosas con el mismo color.
 - **Evolución:** cuando un arma puede evolucionar, su carta sale primera: borde Solar, un lavado cálido desde arriba y un brillo, la etiqueta «Evolución» y «Evoluciona tu Pulso láser» antes de lo que hace.
 - **Pausa:** Escape, P o Start, y sola al ocultar la pestaña o perder el foco. Ofrece Continuar (Solar), apuntado manual, sonido y «Abandonar incursión» (Nova), que confirma en un `alertdialog` con «Se cobra la mitad del botín. No se puede deshacer» y el foco en «Seguir jugando».
 - **Final:** «Extracción completada» (Terminal) o «Sonda perdida» (rojo) en grande sobre un velo durante 1,5 s, y después los resultados.
@@ -475,10 +618,15 @@ El Hogar de la portada lleva a la estación (GDD §10): la base es el menú. Con
   - **Rota** (la Antena al empezar): la escena oscurecida, cruzada por una grieta y el ruido de la Estática, que se mueve; borde rojo tenue y «Rota» en rojo.
   - **De más adelante** (Comunicaciones, Archivo, Trofeos): la escena rota al 62 % de opacidad, sin botón ni enlace, y «En reparación».
   - Al pasar el ratón la sala sube 3 px con un borde y un brillo Terminal; el foco es un anillo hielo de 3 px. Con movimiento reducido no sube.
-- **Barra:** material en bruto (cubo naranja), componentes (llave Terminal), monedas y señales, leídos como frases.
-- **Panel de la Refinería:** diálogo con qué hace, nivel, ritmo («20 por hora») y listos; la cola como barra Solar con «En cola · 30/100»; el campo «Cantidad» (por defecto todo lo que cabe, y nunca más de lo que cabe), «Cargar», «Recoger 20 componentes» (Solar) y la mejora.
+- **Barra:** material en bruto, componentes, polvo, monedas y señales, leídos como frases, cada uno con su color y su icono de «Recursos» (§2.1): el material con su cubo naranja y los componentes con su tuerca Terminal.
+- **Panel de la Refinería:** diálogo con qué hace, nivel, ritmo («20 por hora», con el cubo del material) y listos (con la tuerca de los componentes); la cola como barra naranja a Solar con «En cola · 30/100»; el campo «Cantidad» (por defecto todo lo que cabe, y nunca más de lo que cabe), «Cargar», «Recoger 20 componentes» (Solar) y la mejora.
 - **Panel de la Antena:** rota, «La Estática la tiene muda» y «Reparar». Funcionando: nivel, ritmo («Una señal cada 8 h»), lo que espera y a qué hora se llena, y «Recoger».
-- **Mejora:** botón Solar con la llave, «Reparar» o «Mejorar a nivel 2» y su coste («40 componentes y 500 monedas»); desactivado sin recursos, con «Te faltan 8 componentes» debajo, y «Al máximo» al final. Cada error de la API sale en el panel con su texto.
+- **Mejora:** botón Solar con la llave, «Reparar» o «Mejorar a nivel 2» y su coste («40 componentes y 500 monedas»), cada recurso con su icono y su color (§2.1; los componentes ya no van en Solar); desactivado sin recursos, con «Te faltan 8 componentes» debajo, y «Al máximo» al final. Cada error de la API sale en el panel con su texto.
+- **Los momentos** (lote 1.1, `station/StationFx.tsx`, prefijos `repair-` y `st-fx-`). Reparar, mejorar o recoger cierra el panel para que se vea la sala.
+  - **Reparar:** la estación se oscurece alrededor de la sala (un foco con borde hielo) y la sala se enciende luz a luz durante 2 s con la placa aún en «Rota»: sus luces son los píxeles brillantes de la sala arreglada (`station/lightup.ts`), cada una con un parpadeo, un halo y una nota de la escala pentatónica, sobre un zumbido que sube. Después una franja de luz la barre de izquierda a derecha y un destello blanco la deja arreglada. Con el destello salen el confeti y los anillos de la estación desde la sala (`burstFor`), las chispas y el destello de `Celebration`, el cartel «¡Antena reparada!» con lo que ya hace (debajo de la sala si está arriba en la pantalla), el acorde de subir de nivel y, medio segundo después, PERKINS contento con una frase. Durante el tutorial no sale su tarjeta, y la del tutorial espera a que se vaya el cartel.
+  - **Recoger:** la sala late en Solar y lo recogido vuela de la sala a su ficha de la barra (`data-wallet`), una ficha por unidad entre 4 y 12. La barra no cuenta lo que vuela hasta que llega la primera ficha, que hace botar la ficha de la barra. La cantidad es la de la respuesta del servidor.
+  - **Mejorar:** la sala chispea con un anillo Terminal y su «Nivel 3» con la estrella sube sobre ella, con el acorde. No hay cartel.
+  - **Movimiento reducido:** solo el cartel (o el nivel nuevo, quieto sobre la sala), que se desvanece en su sitio, y los sonidos. Nada vuela y la barra cambia de golpe.
 
 ## 8 octies. Laboratorio
 
@@ -602,6 +750,7 @@ Consulta de ui-ux-pro-max: se aplicaron tres guías:
 - el podio con los tres primeros;
 - «Tu puesto», con el emblema y el nombre de tu tramo y «Te faltan 1395 puntos para Plata»;
 - los jugadores;
+- «Tienda de temporada» (UV), con una bolita Nova en la esquina de arriba a la derecha mientras haya algo por recoger en la temporada: un escalón de la ruta alcanzado y sin recoger, o los premios de cierre de la anterior. Su nombre lo dice también («Tienda de temporada, tienes recompensas por recoger»);
 - «Ver clasificación completa».
 
 Sin temporada abierta dice «No hay ninguna temporada abierta». El mosaico «Ranking» lleva a la clasificación, y el avatar de la barra superior lleva a tu perfil y dice tu nivel en Terminal.
@@ -610,10 +759,23 @@ Sin temporada abierta dice «No hay ninguna temporada abierta». El mosaico «Ra
 - **Pestañas:** General (puntos), Profundidad (la capa más honda de la temporada) y Purgas (los Núcleos). Clanes está desactivada con «Llega con los clanes».
 - **El podio:** el primero en el medio y más alto, el segundo a la izquierda y el tercero a la derecha. Cada escalón va en su metal (oro, plata, bronce) y cada nombre lleva a su perfil. En el código el orden es 1, 2, 3, para los lectores de pantalla.
 - **La tabla** sigue desde el cuarto, con puesto, jugador con su avatar, nivel y valor (las cifras alineadas a la derecha).
+  - En General lleva además «Partidas» y «Mejor capa» de cada jugador (y el podio, «31 partidas, mejor capa 9»). Si la columna principal se estrecha por debajo de 640 px, esas dos columnas se esconden (consulta de contenedor) y la tabla hace scroll dentro de su panel, nunca la página.
   - Tu fila va resaltada en Hielo con «Tú».
   - Fuera de la tabla, tu fila se fija debajo con el borde Hielo («Tu puesto»).
   - Los empates comparten puesto.
-- **Al lado:** la temporada (nombre, «Quedan 36 días» en Nova y los jugadores) y los tramos con su emblema y desde cuántos puntos. El tuyo lleva «Tu tramo».
+- **Al lado, la tarjeta de la temporada** (2026-11-21). Entera lleva a `/temporada`: un solo enlace, «Ver ruta y tienda» en píldora Solar al pie, cuyo `::after` cubre la tarjeta. Al pasar el ratón se levanta como un botón con labio, y con el teclado lleva el anillo Hielo (`:has(:focus-visible)`). Dentro no hay nada más que se pueda pulsar. Lleva:
+  - el nombre y la cuenta atrás en vivo en Nova («Termina en 9 d 22 h 15 min», con segundos el último día). Es un `<time>` y no una región viva, para que el lector de pantalla no la lea cada segundo;
+  - tu puesto («Puesto 37 de 412»), tus puntos y tu tramo con su emblema ×2, y la barra Solar desde tu tramo hasta el siguiente con «Te faltan 3600 puntos para Oro». Sin puntos, el emblema del primer tramo en gris; en Estelar, «Has alcanzado el tramo más alto»;
+  - «Tramos y premios»: cada tramo con su emblema ×1, desde cuántos puntos y lo que paga al cerrar en fichas de color (cada recurso con el suyo, §2.1 «Recursos», y las piezas en Terminal). Las fichas son decorativas: el lector de pantalla oye el premio en una frase. El tuyo lleva «Tu tramo»;
+  - el podio con cuántos puestos entran y su premio, con su trofeo;
+  - los jugadores de la temporada.
+- Los umbrales, los premios y el tamaño del podio vienen de la configuración viva: ningún texto los lleva escritos.
+
+**Las temporadas pasadas** (2026-11-22):
+- **El selector** va en la cabecera, entre el título y «Salón de la fama» (el `Select` del juego): «Temporada actual» y cada temporada cerrada con sus días («Del 13 nov al 22 nov 2026»). Lo elegido va en la dirección (`/clasificacion?temporada=season-1`). Sin temporadas cerradas no sale.
+- **Una temporada pasada** enseña su clasificación General final: el podio, la tabla con el tramo de cada jugador (su emblema ×1 y su nombre) y «Ver más» para la página siguiente; tu fila marcada o fijada debajo. Las otras pestañas se ven desactivadas, con la nota «De las temporadas pasadas se guarda la clasificación General».
+- **Al lado**, su tarjeta (no es un enlace: ya terminó): el nombre con «Terminada», sus días, tu puesto, tu tramo y tus puntos (o «No puntuaste en esta temporada»), «Subiste al podio» en Solar si fue así, y lo que pagó cada tramo al cerrar. Debajo, «Estadísticas»: cifras en baldosas (jugadores, partidas, enemigos eliminados, Núcleos, extracciones, capa más profunda; el sector y la sonda más jugados a lo ancho) y cuántos llegaron a cada tramo, con una barra en el metal del tramo.
+- **Vista previa de un admin** (`?temporada=` con una temporada que aún no ha empezado): una franja de borde Hielo discontinuo con el ojo, «Vista previa de Temporada 3, empieza el 21 dic 2026», qué deja fuera la vista previa y «Volver a Temporadas». La tarjeta enseña sus días en lugar de la cuenta atrás y lleva a la tienda en vista previa. La misma franja sale en `/temporada?vista=`, donde nada se recoge ni se compra, nada vuela y no hay cuenta atrás. Los jugadores nunca la ven.
 
 **El perfil** (`/perfil/<nombre>`):
 - avatar grande, nombre, nivel y «Miembro desde noviembre de 2026»;
@@ -846,6 +1008,12 @@ Consulta de ui-ux-pro-max: se aplicaron dos guías:
 - **Responder:** el compositor de trueques titulado «Respuesta a …». Arriba, lo que busca la publicación y su nota. «Quiero» lleva lo que da, fijo («Lo que da la publicación»), sin quitar ni añadir. Se envía con «Enviar respuesta» y lleva a «Mis trueques».
 - **En Mis trueques**, un trueque que responde a una publicación lleva la etiqueta «Respuesta a una publicación del tablón» en Hielo.
 
+**Ver una galaxia del trato** (lote 1.1, PR1): cada carta de un trueque, del Tablón y de sus compositores es un botón (`.gcard-hit.trade-see`, con la lupa como cursor y la inclinación de la colección) que abre su ficha de reliquia en modo ver.
+- **El título dice de quién es:** «Vega, de lyra» o «Vega, tuya».
+- **Encima de «Lo que hace»,** una franja (`.trade-see-side`) dice en qué lado está, con el icono de trueque y un filo Solar si es tuya o Hielo si es del otro: «La das tú en este trueque», «Te la da lyra en este trueque», «Se la pides a lyra en este trueque», «La ofreces tú en el Tablón» o «La ofrece lyra en el Tablón».
+- **En el selector de lo que pides,** la carta abre su ficha («De la colección de lyra…») y es allí donde «Pedir …», en Solar, la añade, como «Equipar» en el selector de reliquias. Cerrarla vuelve al selector sin pedir nada.
+- La × de quitar sigue encima de la carta.
+
 **En la colección:**
 - una galaxia ofrecida lleva la insignia «En trueque»;
 - no se desintegra, fusiona, mejora ni vende, y su detalle dice por qué.
@@ -1036,7 +1204,7 @@ El tipo sale en la tarjeta del panel, en el sello de la carta, en la lista y el 
 ### Regalos y packs
 
 **Un regalo siempre va dibujado y con sus palabras** (`apps/web/src/gifts/GiftArt.tsx`, `words.ts`):
-- **una moneda:** su icono en su color (monedas y la moneda de temporada en Solar o Cielo, polvo en UV, señales en Hielo, señales de evento en Nova, material y componentes en Terminal);
+- **una moneda:** su icono en su color, los de «Recursos» (§2.1), con la clase `res-<tono>`; las señales de evento llevan además la estrella Solar en la esquina;
 - **una pieza:**
   - el avatar o la skin dibujados;
   - el marco alrededor de una cara;
@@ -1248,9 +1416,72 @@ Una tarjeta lista para recoger lleva un borde Solar, y una ya recogida se atenú
 
 ## 8 septvicies. Códice
 
-**`/codice`**, desde la sala Archivo.
-- A la izquierda, la lista por secciones: Crónica, Sectores, Núcleos, Bestiario y Fragmentos. Lo no descifrado sale atenuado y con candado.
-- A la derecha, el registro con su texto (62 caracteres por línea como mucho). En el Bestiario, «Cómo combatirlo» va en Terminal.
+Una enciclopedia del juego (1.1, C1, C2 y C3; demo D0 aprobada). Estilos en `apps/web/src/styles/codex.css`, todo con el prefijo `cx-`; el Arsenal y las Sondas, en `codex-arsenal.css` (`cx-ars-`, `cx-son-`); Galaxias y reliquias y Sucesos, en `codex-galaxias.css` (`cx-gal-`, `cx-suc-`).
+
+**Direcciones**, desde la sala Archivo. Todas se pueden abrir directamente y «Volver» dice adónde va:
+- `/codice`: la portada;
+- `/codice/:seccion`: una sección (`cronica`, `sectores`, `nucleos`, `bestiario`, `arsenal`, `sondas`, `galaxias`, `sucesos`, `fragmentos`);
+- `/codice/:seccion/:id`: un registro (el id del contenido, o `registro-N`, `temporada-N`, `fragmento-N`; una pasiva cuyo id ya tiene un arma, `pasiva-<id>`);
+- `?q=` guarda la búsqueda.
+
+**Paneles.** La página nunca crece de lado: cada panel hace scroll por dentro.
+- Desde 1600 px son tres: el carril de secciones a la izquierda (cada una con su anillo de progreso en su color y su punto de «nuevo»), la lista de la sección, y la página.
+- Por debajo de 1600 px, el carril pasa a pestañas arriba y un registro deja su lista al lado.
+- Desde 2560 px, zoom ×1,25 como la colección.
+
+**Portada:**
+- el capítulo de la temporada en grande, sobre su escena del hangar animada, con «Leer el capítulo»;
+- «Tu Códice»: una tarjeta por sección con su anillo, «n de m» y «1 nuevo»;
+- «Desbloqueado hace poco» (Hoy, Ayer, Hace N días);
+- «Lo próximo»: lo cerrado más cerca de abrirse, con su barra Solar.
+
+**Sección:** su nombre en su color, «n de m descifrados», los filtros en chips (sector, familia, historia) y una rejilla de tarjetas con el arte animado a escala entera.
+- Lo cerrado es una silueta (`spriteSilhouetteUrl`) sobre rayas oscuras, con «Sin descifrar» y cómo se abre.
+- Al pulsarla tiembla y no abre nada.
+
+**Registro:**
+- arriba, la escena de su sector con el sujeto animado, sus etiquetas y su título;
+- debajo, dos columnas: a la izquierda, la cita de PERKINS por radio y los bloques del registro; a la derecha, la «Ficha técnica» con números del contenido publicado (nunca escritos a mano), lo que crece por capa y los datos de lado;
+- **los bloques según el tipo:**
+  - Núcleo: fases y ataques, con la barra de vida cortada por fases y un diagrama animado por ataque;
+  - criatura: cómo se mueve, sus élites y cómo crece;
+  - todos: «Cómo combatirlo» en Terminal, «Dónde aparece» y «Relacionado».
+- Un registro cerrado enseña su silueta, cómo se abre y su progreso, y nunca un número ni su nombre.
+
+**Arsenal** (C2), siempre abierto: cada arma, evolución, variante de arma inicial y pasiva del contenido publicado.
+- Chips por tipo (Todo, Armas, Evoluciones, Variantes, Pasivas) y, en una segunda fila, por elemento, cada uno con su glifo en su color (el de la paleta de visión del color elegida).
+- La escena del registro es la pintura animada del arma del hangar si la tiene, o su icono grande en el brillo de su tipo: Solar el arma, magenta la evolución, cian la variante, Terminal la pasiva.
+- Un arma: la ficha con sus números al nivel 1, los niveles en una tabla (las columnas son lo que lee su tipo; en Solar lo que cambia respecto a la fila de arriba; si no cabe, la tabla hace scroll dentro de su caja), «Su evolución» (base al nivel máximo, más la pasiva o la reliquia que pide, da la evolución, cada pieza con enlace), «Variantes de su sonda» con su pintura y el nivel que las abre, «Cómo usarla» y «Relacionado».
+- Una evolución compara su nivel con su base al máximo y dice «De dónde sale»; una pasiva enseña su total en cada nivel, su tope en la incursión y «Lo que hace evolucionar».
+
+**Sondas** (C2): una por sonda del contenido. Se abre cuando la sonda es tuya, cosa que dice el hangar; sin él, todas siguen cerradas.
+- Chips Iniciales y Por desbloquear. Cerrada, dice cómo se consigue (la condición viva del hangar) y cuánto te falta.
+- La escena es la sonda volando entre estrellas y girando por sus ocho direcciones (los dibujos de la arena), con su llama.
+- Bloques: «Su rasgo» en una tarjeta Solar con sus números, «Su arma» con sus variantes (comprobado o candado según el nivel de tu sonda), «Sus aspectos» (las que tienes en color; las demás en silueta, sin nombre, con de dónde salen) y «Cómo se consigue» con su nivel.
+
+**Galaxias y reliquias** (C3): rarezas, acabados, fenómenos, familias, núcleos y conjuntos, con un chip por grupo.
+- Rarezas, familias, núcleos y conjuntos están siempre abiertos; un fenómeno o un acabado, al conseguirlo (el álbum del Catálogo; sin él, siguen cerrados).
+- El arte son cartas de verdad (`GalaxyCard`) de semillas de muestra fijas (`codex/samples.ts`; un test comprueba que cada una sigue teniendo su rasgo); un conjunto abre dos o tres en abanico. Cerrado, dorsos de carta sin color.
+- La cabecera: un cielo estrellado en el color de su rareza y la carta grande a la derecha, que se inclina con el ratón.
+- Bloques: «Según la rareza» con una barra por rareza en su color y la de la página marcada, «Cómo se usa» en Terminal, lo que cambia según la galaxia, «De qué sale la potencia» y «Todos los …» con los registros de su grupo.
+
+**Sucesos de incursión** (C3): los sucesos, el satélite, la baliza, la Estática que te alcanza y las anomalías de temporada.
+- Se abren jugando: cada suceso tras las incursiones que suele tardar en salir según sus pesos publicados, la baliza con el primer Núcleo, la Estática con la primera incursión, las anomalías al jugar una temporada. Una anomalía nueva del contenido sale sola, con sus consejos según sus valores.
+- El arte es su sprite o una escena propia de 64×44 (`codex/ui/scenes.ts`), animada; la cabecera, el cielo de su sector con la escena en grande.
+- Bloques: «Botín por capa» con el icono y el color de cada recurso, «Cuándo y dónde» (su parte de los sucesos, los sectores que lo prefieren con su nombre propio, sus franjas) y «Cómo combatirlo».
+
+**Teclado:**
+- las flechas pasan de tarjeta (Inicio y Fin, a los extremos);
+- en un registro, ← y → pasan al anterior y al siguiente abierto;
+- Esc sube un nivel.
+
+**La búsqueda** solo encuentra lo descifrado, y desde un resultado «Volver» lleva a los resultados.
+
+**Nuevo:** lo que se abre después de la primera visita sale como «Nuevo» hasta que lees su página. Se guarda en el dispositivo, por cuenta.
+- Va por secciones: una sección que el dispositivo no había visto (el Arsenal y las Sondas al llegar C2) entra entera como conocida, sin llenar lo nuevo.
+- Las Sondas solo se apuntan cuando el hangar ha contestado, y Galaxias y reliquias cuando ha contestado el álbum del Catálogo, para que tus sondas y lo que ya encontraste no salgan como nuevos mientras carga.
+
+**Movimiento:** solo se anima lo que está a la vista. Con movimiento reducido, todo queda quieto.
 
 ## 8 octovicies. Primeros pasos y Guía
 
@@ -1258,20 +1489,74 @@ Una tarjeta lista para recoger lleva un borde Solar, y una ya recogida se atenú
 - Cada paso lleva un compás o una marca. El siguiente va en Solar y enlaza a donde se hace; los hechos van tachados y atenuados.
 - Se puede ocultar y desaparece al completarlo todo.
 
-**`/guia`:** capítulos a la izquierda. A la derecha, el capítulo con un ejemplo animado en CSS (200 px de alto, con estrellas de fondo) y tres puntos cortos.
-- Cada ejemplo enseña la idea en movimiento: enemigos que estallan en fragmentos, la carta elegida que se eleva, la baliza que se llena, la carta que gira con su brillo, las salas que se llenan, los mensajes del clan.
-- Con movimiento reducido se quedan quietos.
+**La Guía** (beta 1.2, G1 y G2; demo «Guía» aprobada): un manual con el aspecto del Códice. Estilos en `apps/web/src/styles/guide.css`, todo con el prefijo `gd-`; el código, en `apps/web/src/guide/` (un archivo por capítulo en `content/`, sus dibujos en `paint/`).
+
+**Direcciones.** Todas se pueden abrir directamente y «Volver» dice adónde va:
+- `/guia`: la portada (ver **La portada**, abajo);
+- `/guia/:capitulo`: un capítulo (`primeros-pasos`, `incursion`, `mejoras`, `capas-y-nucleos`, `sectores`, `botin`, `escaner`, `reliquias`, `estacion`, `sondas`, `en-grupo`, `temporada`, `social`, `tu-cuenta`); una dirección que no existe vuelve a la portada;
+- `/guia/:capitulo/:seccion`: el capítulo abierto en una sección; vuelve al capítulo;
+- `?q=` busca en los capítulos; un resultado abre su sección y vuelve a los resultados. Cada resultado dice el nombre de su capítulo, y la cabecera, cuántos hay y en cuántos capítulos.
+
+**La portada** (Guía limpia, G4; demo aprobada con los grupos «Jugar, Progresar, Con otros»):
+1. **«Empieza por aquí»**, solo hasta leer los tres capítulos para empezar: PERKINS, una frase y tres tarjetas (el dibujo y su título). Una raya la separa del resto.
+2. **Los catorce capítulos en tres grupos**, en tres columnas (Jugar, Progresar, Con otros), cada uno con su título en Fredoka 600. Cada capítulo es una fila sin caja: el dibujo pequeño, su nombre en negrita y una frase corta. Mientras no lo has leído, un cuadrado Solar de 8 px va tras su nombre (y «Sin leer» para los lectores de pantalla). Sin números ni marcas de leído.
+3. **«Lo nuevo»**, abajo, en una línea: tres píldoras que abren las secciones que añadieron las últimas versiones.
+
+La cabecera dice «N de 14 capítulos leídos», en texto, sin anillo. El orden de los capítulos es el de sus grupos, así anterior y siguiente los recorren como la portada y el índice los enseñan.
+
+**Un capítulo** (Guía limpia, 10/12/2026; demo «Guía y Códice limpios» aprobada). Ocupa todo el ancho del panel (el propietario, el mismo día: «debe aprovechar todo el ancho»). Arriba, «Volver» y la cabecera animada, con el título en Bungee y una frase. Debajo, dos columnas:
+- **Lectura**, todo el ancho que deja la otra:
+  1. «Lo esencial»: tres líneas, cada una con un cuadrado Solar, sin números ni tarjetas;
+  2. una o dos secciones abiertas;
+  3. **Detalles**: el resto de secciones plegadas.
+  
+  Los dibujos, las tablas y los pliegues usan todo el ancho; un párrafo para en 100 caracteres.
+- **Al lado**, en 360 px (300 por debajo de 1600, 400 desde 1900):
+  1. la sección `side` si la hay (un ejemplo, una lista de tareas), abierta;
+  2. PERKINS en una línea;
+  3. «En el Códice», una fila de enlaces;
+  4. la línea «Los números salen del juego y se actualizan solos».
+
+Al final, anterior y siguiente. Las flechas del teclado pasan de capítulo y Esc vuelve a la portada.
+- **Títulos:** Bungee solo en el título de la página y del capítulo. Las secciones, en Fredoka 600 de 21 px (19 px por debajo de 1600), sin icono y en minúsculas normales.
+- **Detalles:** el título de cada sección plegada es el botón que la abre (`aria-expanded`; su nombre es solo el título). Lo plegado sigue en la página, oculto, así que su dirección y la búsqueda lo encuentran.
+  - La dirección de una sección (`/guia/<capítulo>/<sección>`) la abre, venga de donde venga: los consejos, la pausa, las novedades, la búsqueda o la propia Guía.
+  - Abrir o cerrar a mano no cambia la dirección.
+  - Una sección que absorbe a otra guarda la dirección vieja en `aliases`.
+- **Sin marcas de versión:** sin «Capítulo N», sin «Novedad» en secciones ni en lo esencial, y sin la posición ni las flechas arriba.
+- **Datos en directo:** cada número de la Guía sale del juego (`GET /guide`, el contenido publicado, el hangar, el Escáner) y va en negrita, sin marco ni luz. Como mucho dos por frase; si hay más, van a una tabla dentro de Detalles. Nunca se escribe un número ajustable en el texto.
+- **Cuánto dice:** un test cuenta las palabras visibles de cada capítulo (sin lo plegado, el índice ni el pie). Antes de la limpieza eran 4.521 en los catorce; ahora son 1.210. Cada capítulo dice como mucho un tercio de lo que decía, con cuatro palabras de color como mucho, ninguna repetida y ninguna etiqueta visible.
+- **Leídos:** abrir un capítulo lo marca en este dispositivo («N de 14 capítulos leídos»).
+- **Capítulos 8 a 14** (G2), con los mismos datos en directo: familias, fenómenos, factores, conjuntos, ranuras y niveles de reliquia; las salas, la Refinería y la Antena por niveles, y los dos árboles del Laboratorio nodo a nodo (con «Para siempre» o «De temporada» y su rama); cada sonda con su arma, su rasgo, cómo se gana y «Tuya»; la tabla de cuántas sondas por vida, botín y puntos; los tramos en barras, los eventos y multiplicadores de ahora y las medidas de los torneos; el mercado y los clanes; la experiencia, los niveles en barras con el tuyo marcado y lo que abre cada nivel, en orden.
+- **Desde el resto del juego:** las noticias y los avisos enlazan a cualquier capítulo (`/guia/<capítulo>`); los consejos de PERKINS de una pantalla acaban en «Más en la Guía», que lleva a su sección y da el consejo por visto; Ajustes › Ayuda tiene «Abrir la Guía», el inicio del Códice «Las reglas, en la Guía», y en «¿Saltar el tutorial?» la palabra «Guía» es un enlace.
+- **Paneles:** desde 1600 px los capítulos van en una columna a la izquierda, en sus tres grupos con su nombre pequeño encima; por debajo, en una tira de pestañas encima, con una raya entre grupo y grupo, y la del capítulo abierto se centra sola. Los nombres van sin número ni icono; el abierto, con borde Ice, y los que no has leído, con el cuadrado Solar. Cada panel hace scroll por dentro y la página nunca crece de lado. Desde 2560 px, zoom ×1,25.
+- Con movimiento reducido los dibujos se quedan quietos y no hay barras que crecen ni saltos.
+
+**La Guía en la pausa** (G2; demo «La Guía desde la pausa»). Solo en incursiones a solas, porque en grupo el mundo no se para.
+- **Entrada:** el menú de pausa lleva «Guía» bajo «Continuar», con un borde Ice que late y la píldora «Nuevo» hasta que se abre una vez en este navegador.
+- **El lector:** se abre en la misma capa de la pausa, sin cambiar de dirección, sobre un velo más claro que deja ver la incursión congelada.
+  - Cabecera (Guía limpia, G3): el capítulo, «En pausa» y cerrar.
+  - Debajo, el índice de los catorce capítulos sin números (220 px), con «Ahora» en el de lo que tienes delante, y la página a la derecha, cada uno con su scroll.
+  - La página empieza por el capítulo de lo que tienes delante, con la píldora Nova «Lo que tienes delante: un Núcleo» (o la baliza, la Estática, un suceso, una incursión larga, la capa). Siguen el dibujo con su frase en Fredoka, «Lo esencial» como en el capítulo, las secciones de lo que tienes delante abiertas y primero, las abiertas del capítulo, «Detalles» con el resto plegado (el mismo pliegue que en la página) y PERKINS.
+  - Los enlaces de la Guía cambian de capítulo dentro del lector y dejan el foco en la página; los que saldrían de la incursión no se muestran.
+  - El foco con Tab salta lo que está plegado (`ui/Dialog.tsx` deja fuera lo que va dentro de `[hidden]`).
+  - Pie: «Volver a la pausa», «Esc vuelve a la pausa» (oculto por debajo de 1400 px) y «Continuar» en Solar.
+- Esc y «Volver a la pausa» vuelven al menú de pausa, nunca a la incursión, y el foco vuelve a «Guía». «Continuar» reanuda. Mientras se lee, la incursión no avanza.
+- Mide como mucho 1120 × 860 px y nunca más que la ventana. Desde 2560 px, zoom ×1,25.
 
 ## 8 novovicies. Temporada: ruta y tienda
 
 **`/temporada`** es más ancha que las otras listas (hasta 1240 px), porque la ruta es una pista.
-- **Arriba, dos tarjetas:**
-  - la puntuación, grande, con el emblema de su tramo (o el del siguiente, atenuado), una barra Solar hasta el siguiente tramo y lo que falta para el siguiente escalón;
-  - la moneda de temporada, con su esquirla violeta y un halo.
+- **Cabecera, como la de Misiones:** el nombre de la temporada, el tiempo que queda en vivo y la barra de recursos con la moneda de temporada al final (su esquirla Sky, §2.1 «Recursos»). Lo que se recoge o se compra vuela desde su botón hasta su chip, con su sonido, y la cifra sube; una pieza (título, marco, avatar o skin) sale como una tarjeta Terminal con su nombre, y lo grande se celebra.
+- **La puntuación**, en una tarjeta a lo ancho: el emblema de su tramo (o el del siguiente, atenuado), los puntos y, a la derecha, una barra Solar hasta el siguiente tramo y lo que falta para el siguiente escalón.
 - **La ruta:** una pista horizontal que se desplaza dentro de su sección, nunca la página. Lleva botones de anterior y siguiente, sus bordes se difuminan donde queda más por ver, y abre en el siguiente escalón por recoger.
-  - Cada escalón es un nodo numerado sobre una línea que se pinta Solar hasta donde llega la puntuación. Debajo van el icono de su premio en su color (monedas Solar, polvo hielo, señales Nova, esquirlas violeta, cosméticos Terminal), el premio y sus puntos.
+  - Cada escalón es un nodo numerado sobre una línea que se pinta Solar hasta donde llega la puntuación. Debajo van el icono de su premio en su color (cada recurso con el suyo, §2.1 «Recursos»; los cosméticos en Terminal), el premio y sus puntos.
   - El estado se lee: «Faltan N puntos», «Recoger» Solar con borde y halo si está listo, o «Recogido» Terminal, atenuado.
-- **La tienda:** una fila de artículos con su icono, su premio, «n de m» comprados y el botón con el precio en esquirlas. El botón está apagado si no llega o está agotado. Al pie, el aviso de que lo que sobra pasa a polvo.
+  - Con dos o más escalones listos, «Recoger todo» los recoge uno tras otro.
+- **La tienda:** una fila de artículos con su icono, su premio, «n de m» comprados y el botón con el precio en esquirlas.
+  - Lo que puedes pagar lleva un borde Solar; lo que no, un candado con «Te faltan N»; lo agotado se atenúa y dice «Agotado».
+  - Una compra que se lleva más de la mitad de lo que tienes pide confirmación.
+  - Al pie, el aviso de que lo que sobra pasa a polvo.
 
 ## 8 tricies. Cierre de temporada, Trofeos y salón de la fama
 
@@ -1279,7 +1564,7 @@ Una tarjeta lista para recoger lleva un borde Solar, y una ya recogida se atenú
 
 **`/trofeos`**, desde la sala Trofeos:
 - «Tus temporadas»: una fila por temporada, con un trofeo Oro, Plata o Bronce si subiste al podio, o el emblema del tramo si no.
-- «Salón de la fama»: una tarjeta por temporada con su podio enlazado al perfil.
+- «Salón de la fama»: una tarjeta por temporada con su podio enlazado al perfil y «Ver la clasificación final». En «Tus temporadas», el nombre de cada una lleva a lo mismo.
 
 El perfil enseña el mismo historial. El marco **Corona** es un doble anillo Solar y violeta con brillo.
 
@@ -1329,7 +1614,7 @@ Plan «escáner pro», parte E.
 - **Pantallas estrechas:** las pestañas pasan arriba en fila y los controles bajan bajo su texto.
 - **La píldora «Instalar»** (galaxysurvivor.es): al final del pie del menú, solo mientras el navegador ofrece instalar y fuera de la app instalada. Icono en Ice y una × redonda en su esquina, como las insignias del pie, que la oculta para siempre en ese navegador. Ocupa el hueco que queda: con la tienda abierta se queda en el icono, para que el pie siga en una línea.
 
-**Acabado Fisura:** estática violeta con dos vetas de cristal que cruzan la carta despacio. En el inspector, vetas que brillan donde está el puntero y destellos sueltos.
+**Acabado Fisura:** estática violeta con dos vetas de cristal que cruzan la carta despacio. En el inspector, vetas que se encienden al inclinar la carta y destellos sueltos, solo en el marco.
 
 ## 8 quattricies. Tienda de recursos
 
@@ -1381,6 +1666,12 @@ Plan «escáner pro», parte E.
   | Carbono | fibra de carbono, alerón, filos de neón | un pulso que recorre el neón |
   | Rubí | cuerpo tallado, cristales de rubí, platino | un destello por las facetas, chispas |
 
+**Colección Escarcha** (Temporada 3 «El Gran Frío», lote 1.1; se vende en la tienda de temporada)
+- **Paleta:** la de hielo de la demo aprobada (el azul pálido `#8ec7ef` del cuerpo, placas de escarcha casi blancas, cristal blanco con su cara cian `#6fe3ff`, cristal y luces cian y el núcleo lila).
+- **Forma propia** (`art/probes/paint-probes.lua`): parte de las hojas barridas del concepto, pero son de hielo: dos cuchillas que acaban en punta, talladas en una cara clara y otra cian. La de arriba lleva púas de escarcha en el lomo y de la de abajo cuelgan carámbanos con la punta cian.
+- **Movimiento:** 6 fotogramas a 7 fps. Un brillo sube por la cuchilla de arriba hasta la punta, que destella con una cruz de luz, y el viento arranca polvo de escarcha de las dos puntas.
+- **Llama** (`FLAMES`): de cristal, blanca y cian, que suelta copos blancos, cian y lilas. El dash deja fantasmas cian.
+
 ## 8 quinquatricies. Perfil: avatar, marco, título, banner y «Personalizar» (plan de noviembre C2–C4)
 
 **Avatar**
@@ -1417,6 +1708,7 @@ Plan «escáner pro», parte E.
   - **BETA**, con las 1.x, al final.
 - **Cada categoría** es un botón con su flecha, su nombre (el año y BETA en la letra de títulos), cuántas versiones tiene y un punto solar si trae alguna nueva. Se abre y se cierra (`aria-expanded`); de entrada solo está abierta la que lleva la versión que se ve.
 - **La versión que se ve** lleva el borde de hielo (`aria-current="page"`). Las versiones se escriben «v1.24».
+- **La beta, en una** (2026-12-05): las 69 notas de la beta se juntaron en una sola 1.0, con lo más reciente primero en cada tipo. Mientras sea la única, la portada de galaxysurvivor.es la pone a lo ancho (hasta 760 px) con sus cuatro primeros cambios; con tres o más, van tres en fila.
 
 ## 8 septquatricies. Tablón de noticias
 
@@ -1467,6 +1759,162 @@ La portada pública (`apps/landing`, aprobada el 17/11/2026 como «Viaje de la s
 - **Sin JS** todo se ve, y con movimiento reducido nada se mueve.
 - **A partir de 2400 px** todo es un 25 % más grande, como el juego.
 - **En el móvil,** «Jugar gratis» abre el aviso «Se juega en ordenador», que deja compartir o copiar el enlace.
+
+## 8 quinquagies. Torneos en el panel
+
+`/admin/torneos` (plan «temporadas como fichas», parte 5). Consulta de ui-ux-pro-max: se aplicaron tres guías:
+- **Progreso en los pasos:** el asistente enseña sus seis pasos con su número y un aviso Nova en el que tiene problemas;
+- **Confirmar lo que no se deshace:** cancelar, desprogramar, publicar, decidir, descalificar y marcar pagado abren un diálogo que dice qué pasará, con motivo y contraseña;
+- **Tablas que hacen scroll por dentro:** la clasificación y las comprobaciones nunca empujan la página.
+
+**La lista:**
+- **Arriba,** «Premios en metálico pendientes» con un filo Solar mientras quede algo por pagar; los pagados, detrás de «Ver los pagados».
+- **Grupos por estado,** primero lo que pide un admin: En curso, En revisión, Programados, Borradores, Terminados y Cancelados.
+- **Una tarjeta por fila,** con el banner en miniatura (8:3), la etiqueta de su estado (Hielo programado, Terminal en curso, Solar en revisión, UV terminado, Nova cancelado) y sus datos en cuatro columnas que pasan a dos por debajo de 1400 px. Sus avisos, en Solar.
+
+**El asistente:**
+- **Controles del juego:** DateField con hora, el número del panel, Select, Switch y Segmented. Nunca los del sistema.
+- **Cómo se gana:** una tarjeta por medida con su icono, qué cuenta y un ejemplo en Terminal. La elegida lleva el filo Solar.
+- **Fechas:** la temporada en la que cae y una barra con el torneo dentro de ella, Solar a Terminal, o Nova si se sale.
+- **Premios:** cada tramo es una tarjeta con su puesto como medalla (oro, plata y bronce para los tres primeros), sus regalos en píldoras y su dinero en Solar. Los regalos se eligen con el selector del buzón, solo con los que no caducan.
+- **Skins a elegir** (plan «Torneo Navideño», C2): cada tramo tiene un interruptor en UV que abre el pack, cuántas recibe (con todas no se elige) y la moneda y la cantidad por cada una que falte (con 0, nada). La revisión, la lista y el panel de revisión lo dicen con la frase de los jugadores.
+- **Revisión:** los datos de un vistazo y «Así lo verá el jugador»: la tarjeta con su banner (o un cielo estrellado), su cuenta atrás y el premio del 1.º, y al lado la tabla de premios y las reglas.
+
+**El panel de revisión:** cabecera con el banner, cuatro fichas (inscritos, por comprobar, por decidir y dinero por pagar), la clasificación con los tres primeros en sus colores, «Decidir en bloque» por motivo y por jugador, y «Publicar ya» a la derecha, o arriba del todo por debajo de 1500 px.
+
+## 8 quinquagies bis. Torneos del jugador
+
+Plan «temporadas como fichas», parte 5 (22/11/2026). Las pantallas siguen la clasificación y la temporada: el mismo podio, las mismas tablas y la barra de recursos de Misiones. Consulta de ui-ux-pro-max: confirmación antes de lo que no se deshace, estado activo visible y enlaces profundos.
+
+- **Color por estado** (`--k`): en curso Terminal, con un punto que late; próximo Hielo; en revisión Solar; terminado UV; cancelado Nova. Estar dentro es un anillo Solar en la tarjeta.
+- **`/torneos`:**
+  - las pestañas En curso, Próximos y Terminados van en la dirección (`?pestana=`), con cuántos hay. Sin pestaña, abre la primera que tiene alguno;
+  - las tarjetas, tres por fila desde 1280 (360 px como mínimo), igual de altas en su fila, con su pie abajo;
+  - arriba de cada una, el banner (8:3, recortado al centro) o, sin él, un dibujo del color de su estado con la trama braille y un gran trofeo inclinado. Encima, el estado y «Exclusivo»;
+  - debajo, el título (enlace a su página), el resumen en dos líneas, la cuenta atrás, la medida, los inscritos y los tres primeros tramos de premios con sus regalos dibujados en pequeño (el primero en oro). El dinero es una ficha verde «50 €»;
+  - tu estado («Estás dentro», tu puesto y tu puntuación) y la acción: «Inscribirme» en Solar, con la entrada en una ficha; «Salir»; o por qué no puedes, con un candado.
+- **Inscribirse y salir** se explican antes en un diálogo, punto por punto y cada uno con su icono: la entrada (que no se devuelve), con quién es exclusivo, desde cuándo cuentan las partidas y que salir borra la puntuación. El foco empieza en «Cancelar» o «Quedarme». Si no te llega para la entrada, lo dice y no deja pagar.
+- **La página de un torneo:**
+  - el banner es el héroe, con un velo oscuro a la izquierda: el estado, el título en grande, el resumen, la medida, los inscritos, la entrada, tu estado y la acción;
+  - debajo, el panel del momento: la cuenta atrás grande al empezar o al acabar, la revisión explicada en sencillo, el resultado final con tu premio y «Recoger» (que late en Solar), o la cancelación con su devolución;
+  - la clasificación con el podio grande de la clasificación general, la tabla desde el cuarto (un trofeo en los puestos con premio; «Sin premio» en las cuentas que no pueden ganar) y tu fila fijada debajo si no está entre los primeros;
+  - tus partidas que cuentan, con las cifras a la derecha y, en las medidas de mejor marca, la mejor en oro;
+  - a la derecha, los premios por puesto con sus regalos dibujados (el tuyo con el anillo Hielo) y la imagen de premios, y «Cómo se gana» en frases sencillas con su icono, más las reglas del organizador.
+- **Recoger** suena, vuela a la barra de recursos y se celebra con `Celebration`, como los premios de cierre de la temporada.
+- **Skins a elegir** (plan «Torneo Navideño», C2; clases `tch-`). Un premio puede dar skins de un pack a elegir al recoger. Consulta de ui-ux-pro-max: foco visible en cada opción, ningún estado solo por color y un único aviso del contador que dice la frase entera.
+  - **En los premios,** una tira de sus primeras skins moviéndose, con su frase («Pack Navidad completo», «Elige 3 skins del Pack Navidad») y lo que vale cada una que falte. En las tarjetas y en el inicio, la primera skin en una ficha UV con «×3».
+  - **En mi premio,** cuántas me quedan por tener o, si se dan solas, cuáles ya tengo y lo que recibo a cambio. El botón dice «Elegir y recoger» cuando abre la ventana; si quedan justo las que tocan, «Recoger» las da sin preguntar.
+  - **La ventana** (`Dialog`, a 1,25 desde 2400 px como la página): una rejilla de cuatro botones `aria-pressed` con la skin a 96 px sobre un halo UV y su nombre. Elegida, anillo Solar y una marca en la esquina; las que ya tienes, apagadas y en gris con «Ya la tienes» en Terminal, y las desactivadas con «Ya no está». Todas siguen en el orden de Tab (`aria-disabled`) y el foco empieza en la primera que se puede elegir.
+  - **Abajo,** el contador con sus puntos («2 de 3», en Solar al completarse; «Has elegido 2 de 3» para lectores) y «Recoger con estas», que espera a tener justo las que tocan. Con una sola, otra pulsación la cambia; con varias, al llenarse las demás esperan («Quita una para elegir otra»).
+  - **Si al recoger una ya es tuya** (la compraste entretanto), la página se vuelve a leer, la ventana sigue abierta con ella apagada y el aviso dentro.
+  - **Movimiento reducido:** las skins quietas, sin entrada en cascada ni rebotes.
+- **En el inicio, su propio panel** (el propietario, 22/11/2026) bajo el de la temporada, en la columna de la derecha: los dos juntos ocupan el alto del menú. Enseña el torneo que más te importa ahora (premios por recoger, el que juegas, uno con inscripción abierta, el tuyo en revisión, el tuyo por empezar, cualquier otro vivo o el último terminado) sobre su banner, oscurecido abajo para las letras:
+  - arriba, la píldora Solar «Torneos» con el trofeo (y el punto Nova si hay inscripción abierta), cuántos hay en curso o próximos y «Ver todos»;
+  - abajo, el estado y la cuenta atrás, el título en grande (todo el panel lleva a su página), tu puesto con tu puntuación en Solar o por qué está ahí, y la acción en una píldora Solar («Ver torneo», «Inscríbete», «Recoger premios», «Ver resultados»). Con premios esperando, el marco respira en oro;
+  - es un contenedor de tamaño: en pantallas bajas queda en una línea (la píldora, el título con tu puesto y la flecha de «Ver todos»), con más alto suma el estado y la cuenta atrás, y con más aún el primer premio. Hasta 900 px de alto el panel de la temporada se aprieta un poco (sin los niveles del podio) para que quepa sin que el inicio haga scroll.
+- **Otros accesos, sin banners:** «Torneos» en el raíl del lobby (en ámbar), con el mismo punto Nova. En la clasificación, un bloque «Torneos en curso» bajo la temporada, con tu puesto en cada uno.
+- **Al terminar una partida,** una línea por torneo con lo que sumó y tu puesto, con la flecha Terminal de los puestos que subes.
+- **A partir de 2400 px** todo es un 25 % más grande, como el inicio.
+
+## 8 quinquagies ter. Encuestas y avisos
+
+Lo que ve el jugador de las campañas que publica un admin (plan del 22/11/2026, parte A; maquetas del propietario en `wireframes_popups`). El código vive en `apps/web/src/popups/` y las clases llevan el prefijo `pop-`. Consulta de ui-ux-pro-max: se aplicaron estas guías:
+- **Teclado completo y foco visible:** cada grupo de respuestas es un `radiogroup` de WAI-ARIA (una parada de Tab; flechas, Inicio y Fin eligen, `ui/useRadioKeys.ts`), las casillas son `checkbox` y el foco empieza en la respuesta y la sigue al cambiar de pregunta.
+- **Etiqueta visible, nunca solo el marcador:** el texto se nombra por su pregunta y dice cuánto llevas («120 de 500»).
+- **El estado final no depende de la animación:** elegir cambia el estado al momento; el salto del elegido es decoración.
+
+**Cuándo sale:**
+- solo en la pantalla de título (`PopupHost` en `hub/TitleScreen.tsx`), nunca en una partida ni en el lobby;
+- una vez por apertura del juego (`sessionStorage`, `galaxy.popup.session`);
+- y solo cuando nada más pide al jugador: ni el tutorial guiado, ni el aviso de señales sobrantes, ni otro diálogo abierto (`ui/dialogs.ts`, el mismo que usa el tutorial), y después de la entrada del inicio (al momento con movimiento reducido).
+- Al abrirse avisa al servidor (`shown`), que es quien lleva las tres veces y la de cada día.
+
+**Cómo se ve:**
+- **Encuesta** (maquetas 1 y 2): sin panel, sobre el velo con una luz UV en el centro. El nombre de la campaña en una etiqueta Solar pequeña con su marca braille, la pregunta como protagonista en Bungee con el contorno del logo y, si la tiene, la ficha de su tema. Debajo la escala, y «Más tarde» y «Enviar», este en Bungee.
+- **La escala:** botones redondos con su labio, de 72 px (hasta 86 en pantallas grandes) del 1 al 5 y de 60 px del 0 al 10, que caben en 1280 px. El elegido es Solar, un 10 % más grande y con brillo. Las palabras de los extremos van debajo del primero y del último, y los lectores de pantalla las oyen como «1 es Poco probable y 5 es Muy probable».
+- **El tema** (un enemigo, un Núcleo, una sonda o un sector): su dibujo de la arena en una ventana de 96 px, vivo y quieto con movimiento reducido, con una etiqueta de su tipo en su color (Nova, UV, Hielo, Terminal) y su nombre.
+- **Valoración** (maqueta de reseña): un panel con el título en Bungee y la explicación. Las estrellas y el texto van en la misma pantalla. Son cinco estrellas gordas de 76 px con su labio, doradas hasta la elegida o hasta la que está bajo el puntero, y la elegida da un saltito. El texto es una caja hundida con su contador, y «Opcional» cuando lo es.
+- **Formulario:** el mismo panel, una pregunta por pantalla, con su progreso (una píldora por pregunta: las hechas Terminal, la de ahora Solar, y «2 de 3»), «Anterior» y «Siguiente», que espera a que esté contestada.
+- **Las opciones** son tarjetas con labio, en dos columnas desde cuatro, o en una fila hasta tres. Las elegidas llevan el filo Solar, un degradado cálido y su marca (punto o visto). La múltiple dice «Puedes elegir varias».
+- **Premio:** en la última pantalla, «Al enviarla recibes» con los regalos dibujados (`GiftArt`) y sus palabras, en una franja con brillo Solar. Al enviar suena y se abre la revelación del buzón (`GiftReveal`). Sin premio, las gracias salen en la misma caja: una insignia Terminal con su visto, «Gracias por contestar» en Bungee y «Cerrar».
+- **Promoción** (maqueta 3): la imagen arriba (16:9, como mucho el 40 % del alto), el título en Bungee Solar y el texto, que se desvanece si no cabe en cuatro líneas. En la esquina, el botón redondo Solar de 72 px, montado sobre el borde, y la cruz para cerrar sobre la imagen.
+  - Con enlace, el botón lleva a una pantalla del juego o a una web en otra pestaña (y lo dice su nombre). Sus palabras salen a su lado al pasar el ratón o con el foco.
+  - Sin enlace, enseña el texto entero, o cierra si ya se ve todo.
+  - Al cerrarla, por el botón o sin él, cuenta como vista y no vuelve. El velo, Escape y la cruz la cierran.
+- **Más tarde:** Escape equivale a «Más tarde» en las preguntas. El velo no cierra una encuesta, para no perderla con un clic suelto.
+
+**Tamaños y movimiento:**
+- El velo es un contenedor (`container: pop`), así que la letra y los huecos siguen a la pantalla. La vista previa del panel dibuja lo mismo dentro de `.pop-scene` (`CampaignPopup` con `inline`).
+- Desde 2560 px todo es un 25 % más grande (`zoom`, como el inicio). Lo que se mide en `vh` lleva `--unzoom` para seguir siendo la misma parte de la pantalla.
+- Nunca crece de lado de 1280×720 a 2560×1440, y si no cabe, hace scroll por dentro.
+- **Entrada:** la caja sube con rebote, y el cambio de pregunta se desliza desde el lado al que vas. Con movimiento reducido, nada se mueve.
+
+**En el panel** (`/admin/encuestas`, `apps/web/src/admin/popups/`, clases con el prefijo `apop-`). Sigue a Torneos (§8 quinquagies) y se aplicaron las mismas guías de ui-ux-pro-max, más dos: los errores junto a su campo además de en la lista de «Qué falta», y ningún dato solo por color.
+- **El color de cada tipo** (`--k`): Encuesta Sky (sus letras, aclaradas para leerse sobre el panel), Valoración Solar, Formulario Terminal y Promoción UV. Va en su etiqueta con icono, en el filo izquierdo de la tarjeta y en su miniatura.
+- **La lista:** En curso, Programadas, Borradores y Terminadas. Cada tarjeta lleva su imagen en 16:9 (o el icono del tipo sobre su color), el tipo y el estado, las fechas en hora de Madrid con su cuenta atrás, el público con sus condiciones y su prioridad, «N respuestas de M vistas» («Ver más» en las promociones) y el premio en píldoras. Borrar, volver a borrador y terminar abren el diálogo del panel con motivo (y contraseña, salvo al borrar un borrador).
+- **El asistente:** los pasos de Torneos, con su número o el aviso Nova y cuántos problemas tiene; una promoción no tiene Preguntas ni Premio. Los tipos son tarjetas en su color (un `radiogroup`) y debajo, las plantillas. Cada pregunta de un formulario es una tarjeta con su tipo en un `Segmented`, subir, bajar y quitar, y el tema de una escala se elige en dos `Select` con el dibujo de cada uno.
+- **«Así lo verá el jugador»:** el `CampaignPopup` real, sin enviar nada, en un escenario que es una pantalla entera de 1280, 1920 o 2560 px con su velo. Se maqueta a ese tamaño y se escala al ancho del asistente (o se centra a tamaño real si cabe). Sus alturas en `vh` pasan a la del escenario (`cqh`) y desde 2560 px va un 25 % más grande, como en el juego. En la revisión ocupa todo el ancho bajo los pasos.
+- **Resultados:** las cifras de Estadísticas (§8 unvicies) y una tarjeta por pregunta. Las barras son de un solo azul, con su número y su porcentaje al lado y una tabla para lectores de pantalla. A la derecha, la media y, en las escalas de 0 a 10, el NPS con su barra de tres tramos (detractores ámbar, pasivos gris, promotores azul), cada uno con su nombre, su cuenta y su porcentaje. Los textos van en tarjetas con el nombre enlazado a su ficha y «Cargar más» de 50 en 50.
+
+## 8 quinquagies quater. PERKINS y el tutorial
+
+La IA de la estación tiene cara y voz (tutorial v2, 2026-12-04, sobre la demo que aprobó el propietario). Habla igual en el tour, en los consejos, en el briefing de la primera incursión y en la radio. Código en `apps/web/src/perkins/`, clases con el prefijo `pk-`.
+
+- **Retrato:** una tira de 8 fotogramas de 32×32 pintada en Aseprite (`art/perkins/paint-perkins.lua`, que escribe `perkins/portrait.png`): marco de acero, pantalla Terminal con líneas de barrido, dos ojos y una antena con la punta Nova.
+  - Fotogramas: 0 en reposo, 1 parpadeo, 2–4 hablando (la boca es un ecualizador), 5 pensando, 6 contento, 7 en reposo con la antena apagada.
+  - Siempre a escala entera: 64 px en la tarjeta (2×), 96 px en la celebración (3×) y 64 px en el canal de la incursión (2×). Un solo bucle mueve todos los retratos; con movimiento reducido cada ánimo es un fotograma quieto.
+- **La tarjeta** (`PerkinsCard`): retrato en su losa redondeada con un halo Terminal, «PERKINS» en Terminal, **el nombre del capítulo** en una píldora a la derecha (nunca un contador de pasos), el texto, una pista y los botones.
+  - Tamaños: normal (410 px), compacta (350 px, para la acoplada en una esquina) y ancha (900 px, para diagramas).
+  - Botones: el secundario es un enlace discreto en Tinta suave («Saltar tutorial», «Ahora no»); el principal, Solar con el icono `next`.
+  - Entra subiendo 14 px con rebote.
+- **El texto se escribe solo:** una letra cada 17 ms, un respiro tras una coma o un punto, y cada ficha de recurso entra entera con un pequeño salto. Un cursor Terminal parpadea al final. Una pulsación en el texto o en el botón principal lo termina; la siguiente pulsación avanza. La tarjeta guarda desde el principio el tamaño del texto entero, así que nunca crece mientras escribe. El lector de pantalla oye el texto completo una vez. Con movimiento reducido sale entero.
+- **Texto enriquecido** (`perkins/rich.ts`, dibujado como elementos React, nunca HTML):
+  - `{res:components}` o `{res:components:30}` es una **ficha de recurso**: su icono en su color, el nombre en una mezcla de su color con blanco, sobre un fondo de su color al 18 % con un borde al 45 %.
+  - `[[Reparar]]` es una **palabra clave**: una acción o un botón, en hielo. `[[Refinería|solar]]` es un lugar o una sala, en Solar. También hay `nova`, `terminal`, `uv` y `sky`.
+  - Las cantidades que cambia el admin llegan como argumento y nunca se escriben en el texto.
+- **El foco del tour:** un velo del 73 % con un hueco redondeado alrededor de lo que importa, un anillo Solar que late y un puntero que va y viene. La tarjeta se pone debajo, encima, a la derecha o a la izquierda, en el primer lado donde cabe entera según su tamaño medido; si no cabe en ninguno, va a la esquina inferior derecha.
+- **Sonidos** (`perkins/perkins-sfx.ts`, sintetizados, con un poco de eco): un pitido suave al aparecer, un tic muy flojo cada tres letras, un pop por ficha, un acorde breve para «Siguiente», otro de cuatro notas al terminar un capítulo y una escala completa al acabar el tutorial. La radio suena a radio. Su voz sigue el interruptor de sonidos de la interfaz en Ajustes; todo sigue el volumen de efectos y el silencio general.
+- **El capítulo de la estación** (`tour/steps.ts`, GDD §12.2):
+  - **El ciclo:** en la tarjeta ancha, Incursión, Material, Refinería (su sala en pixel art, animada) y Componentes, unidos por enlaces por los que corre lo que llevan en su color, y a la derecha sus tres usos. Cada pieza se enciende por turno con un pop (`perkins/StationDiagrams.tsx`).
+  - **Material frente a componentes:** dos columnas en su color, con su icono, de dónde salen y para qué sirven.
+  - **Dentro de un panel** la tarjeta va a la esquina y lo que hay que pulsar (Cargar, Recoger, Reparar) lleva un anillo Solar que late (`.pk-glow`). Si el jugador cierra el panel a medias, al medio segundo la tarjeta señala la sala para abrirlo otra vez.
+  - **El acelerón de PERKINS:** con su cara pensativa, deja leer su tarjeta, y la cola de la refinería se vacía en 1,8 s con un avance rápido junto a la barra y su sonido. Después suenan las notas de recoger. Con movimiento reducido no hay animación, solo la pausa para leer.
+  - Lo que el jugador ya tiene decide los pasos: sin nada que cargar no hay carga, sin acelerón la refinería «trabaja sola», con la antena reparada se salta su reparación. Quien repite el capítulo (veteranos) no oye lo del regalo y acaba con la píldora de capítulo, sin celebración.
+- **Capítulo terminado:** la píldora Terminal de arriba, «La estación: hecho», con su ráfaga de estrellas. **Tutorial completado:** un diálogo con PERKINS contento a 3×, el título en Bungee Terminal, una línea, «Buen viaje» y confeti que cae detrás (sin confeti con movimiento reducido).
+
+**El paso exacto** (entrega E): cada paso al que llega el jugador se guarda en el servidor (`PUT /tutorial {action:'step'}`, una vez por paso; su respuesta nunca pisa la vista, por si llega después de un avance). Al recargar, el tour sigue en ese paso o, si en su partida ya no toca (las tiradas de bienvenida hechas, nada que cargar), en el primero que le sigue. Los pasos acoplados de la estación señalan su sala si el panel está cerrado, así que también se retoman bien.
+
+**Los consejos** (entrega F): fuera del tutorial, la primera visita a seis pantallas trae la tarjeta de PERKINS con la etiqueta «Consejo», el foco sobre lo que importa ahí y «Entendido» (o «Siguiente» si son dos). Escape también la cierra. No lleva «Saltar tutorial».
+- **El registro** es `tour/tips.ts`: Taller (`workshop-upgrade`), Colisionador en `/coleccion` (`collider-actions`, dos tarjetas: fusionar y desintegrar, y la automática), Laboratorio (`lab-hud`), Comunicaciones en `/mercado` (`market-tabs`), Planetario (`planetarium-dome`) y Temporada (`season-score`). Los ids son los de `TUTORIAL_TIPS`, y el servidor guarda los vistos, así que no se repiten en otro dispositivo.
+- **Cuándo sale:** nunca durante el tutorial, y solo con su marca dibujada y sin otra ventana abierta durante un momento. Por eso una pantalla que aún carga, o una temporada cerrada, lo dejan para luego.
+- **Los textos** no escriben cifras ni nombres que cambia el admin (cuántas galaxias se fusionan, el nombre de la moneda de temporada). Una prueba lo comprueba.
+- **Ajustes › Ayuda › Consejos de PERKINS** («Volver a ver los consejos») los vacía; «Repetir el tutorial» también.
+
+**La oferta a los veteranos** (entrega G): quien terminó o saltó el tutorial antes de la estación nueva (`stationOffer` del servidor, que marcó la migración) ve una vez, en el centro del inicio, la tarjeta «Novedad»: «He rehecho la explicación de la estación…». Lleva dos botones:
+- **«Ver»** juega solo ese capítulo (`{action:'replay', chapter:'station'}`) y lleva a la estación;
+- **«Ahora no»** (o Escape) no vuelve a preguntar (`{action:'offer'}`).
+
+Espera a que el inicio tenga dibujado su «Jugar» y a que no haya otra ventana abierta, y va antes que cualquier consejo. Vive en `tour/TipHost.tsx`, con los consejos.
+
+## 8 quinquagies quinquies. La banda sonora original (OST)
+
+Lote 1.1, PR13: el juego queda listo para la OST que compone un compositor, con la guía que aprobó el propietario (`docs/ost/guia-compositor.html`, en PDF con `node scripts/ost-guide-pdf.mjs`). Hasta que lleguen las pistas, nada cambia: suena la música generada.
+
+- **El estilo «OST»** sale en Ajustes › Sonido › Estilo de música solo cuando está el mínimo: una pieza de menú, un sector con sus 4 capas, un Núcleo con sus 2 y los dos resultados. Elegido y sin el mínimo (porque se quitó un archivo), suena Ambiente espacial.
+- **Cada pantalla dice su contexto** con `useMusicScene` en su raíz: menú, tienda (también el mercado y el trueque, que comparten pieza), estación (y el laboratorio), escáner, sala de incursión (con su sector, para tener sus capas listas al lanzar), resultados (extracción o caída) y la incursión (sector, intensidad, Núcleo con su fase y su caída). Manda la pantalla de dentro; al salir queda la de fuera, y al final el menú. Los estilos generados tocan la música del menú en todas las nuevas, igual que antes.
+- **Cómo suena** (`audio/music/ost.ts`):
+  - los bucles se decodifican y se repiten al sample; el menú va en streaming (`HTMLAudioElement`), una pieza tras otra;
+  - las capas de un sector siguen la intensidad: el cambio espera a la siguiente línea de compás y entra con un fundido de igual potencia de algo más de un segundo, en el mismo punto del bucle;
+  - un cambio de contexto espera también a la línea de compás (1,5 s como mucho) y funde una pieza en la otra; se asienta 400 ms antes, así que pasar por una pantalla de paso no cambia nada;
+  - los remates bajan la base 8 dB mientras suenan, y con la OST no suena ningún remate sintetizado; la caída de un Núcleo toca «Núcleo cayendo», que se corta con «Núcleo derrotado» cuando estalla;
+  - lo que falta se cubre así: una pantalla sin su pieza toca el menú; un Núcleo sin su tema, otro tema o el sector a máxima intensidad; un sector sin las suyas, otro sector. Solo si no hay nada de la OST suena la música generada;
+  - lo decodificado se guarda hasta unos 240 MB (lo más viejo sale primero; los remates no salen nunca) y lo que probablemente viene después se prepara antes: en la sala, las capas del sector; en la incursión, el tema del Núcleo y los remates.
+- **El revelado del escáner** usa sus capas de la OST (base, rara, épica, legendaria y la mítica, opcional) cuando es el estilo; si no, sus archivos o los sintetizados de siempre.
+- **El Ensayo** (`/admin/musica`) tiene dos pestañas, «Música generada» y «OST» (`?pestana=ost`), siempre visible:
+  - arriba, cuántos de los 51 archivos están listos (los dos formatos y su entrada en `pistas.json`), si Ajustes ya ofrece el estilo o qué le falta, los problemas de `pistas.json` y los archivos con un nombre que no es de la guía (en Solar, con su icono);
+  - el **reproductor**: la pieza, la intensidad (sectores), la fase (Núcleos) o la rareza (revelado), una capa sola, Reproducir, «Saltar al empalme» (5 s antes del punto de bucle), los remates y la caída entera de 5, 7 o 9 s;
+  - el **nivel de salida** (`role="meter"`, se lee en voz cuatro veces por segundo): la media en verde Terminal que pasa a Solar y Nova al acercarse a 0, el pico en una raya de Tinta y el objetivo de la guía, −16, en Hielo sobre la escala;
+  - la **lista de archivos** por carpeta, cada uno con su icono y su palabra (Listo, Falta, «Falta el .m4a», «Sin entrada en pistas.json»), nunca solo el color. En pantallas anchas, el reproductor a la izquierda, fijo al desplazar, y la lista en columnas a la derecha.
 
 ## 9. Copy
 

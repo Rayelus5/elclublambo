@@ -6,8 +6,9 @@ import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { HangarScreen } from '../../src/hangar/HangarScreen';
+import { setPrefs } from '../../src/settings/prefs';
 import { WorkshopScreen } from '../../src/workshop/WorkshopScreen';
 import { ResultsScreen } from '../../src/hangar/ResultsScreen';
 import { TeamResults } from '../../src/coop/TeamResults';
@@ -187,6 +188,34 @@ for (const [w, h] of [
   }, 60_000);
 }
 
+// Plan «lote 1.1», PR1: a relic's skills chip opens its whole sheet (the card in 3D and every power), told with the
+// loadout it is in — Kathra and Orvel make sets — and inside the screen at every usual width.
+for (const [w, h] of [
+  [1280, 720],
+  [1600, 900],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`el chip de poderes abre la ficha de la reliquia a ${w}×${h}`, async () => {
+    await page.viewport(w, h);
+    mount(createElement(HangarScreen));
+    await expect.poll(() => document.querySelector('.skills-chip') !== null, { timeout: 8000 }).toBe(true);
+    await userEvent.click(document.querySelector<HTMLButtonElement>('.skills-chip')!);
+    await expect.poll(() => document.querySelector('.modal.relic-sheet') !== null, { timeout: 8000 }).toBe(true);
+    await new Promise((r) => setTimeout(r, 2500));
+    const modal = document.querySelector<HTMLElement>('.modal.relic-sheet')!;
+    const box = modal.getBoundingClientRect();
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(w);
+    expect(box.bottom).toBeLessThanOrEqual(h);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    expect(modal.querySelector('.relic-sheet-3d')).not.toBeNull();
+    expect(modal.querySelectorAll('.set-list .set-item').length).toBeGreaterThan(0);
+    expect(modal.querySelector('.relic-sheet-alone')).toBeNull();
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/hangar-chip-sheet-${w}.png` });
+  }, 60_000);
+}
+
 // «Probar en incursión» (the content editor, 2026-11-16): the draft's notice — its title, its sector and probe pickers —
 // sits in the launch dock, over the button; the lobby keeps its areas apart and the launch button its size.
 for (const [w, h] of [
@@ -233,6 +262,98 @@ for (const [w, h] of [
     }
   }, 60_000);
 }
+
+// The lobby's Volver is its arrow only (the owner, 2026-11-24: «así ocupa menos»), a round button as tall as the bar's;
+// its name and its tooltip still say where it leads.
+test('el botón de volver del lobby es solo el icono y sigue diciendo adónde lleva', async () => {
+  await page.viewport(1920, 1080);
+  mount(createElement(HangarScreen));
+  const back = await vi.waitFor(() => {
+    const el = document.querySelector<HTMLElement>('.lobby-back');
+    if (!el) throw new Error('sin volver');
+    return el;
+  }, { timeout: 10_000 });
+  const box = back.getBoundingClientRect();
+  expect(back.textContent?.trim()).toBe('');
+  expect(back.querySelector('svg, .ico')).not.toBeNull();
+  expect(back.getAttribute('aria-label')).toBe('Volver al inicio');
+  expect(back.getAttribute('title')).toBe('Volver al inicio');
+  expect(back.getAttribute('href')).toBe('/');
+  expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
+  expect(box.width).toBeLessThanOrEqual(50);
+}, 60_000);
+
+// The lobby's backdrop per sector (2026-11-28): the sector's own Aseprite art (the Nebulosa's sky, pillars and its
+// Colmena) with the director's fleets, convoys and skirmish; never blank, also with reduced motion.
+const colours = (canvas: HTMLCanvasElement) => {
+  const g = canvas.getContext('2d')!;
+  const { data } = g.getImageData(0, 0, canvas.width, canvas.height);
+  const seen = new Set<number>();
+  for (let i = 0; i < data.length; i += 16) seen.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
+  return seen.size;
+};
+/** Its art drawn: on a whole shard the first frame came up to 9 s after the mount (measured), once even later. */
+const drawn = (canvas: HTMLCanvasElement, least: number) =>
+  expect.poll(() => colours(canvas), { timeout: 15_000, interval: 100 }).toBeGreaterThan(least);
+for (const [w, h] of [
+  [1280, 720],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`el fondo de la Nebulosa Exterior a ${w}×${h}: su arte, vivo y a escala entera`, async () => {
+    await page.viewport(w, h);
+    mount(createElement(HangarScreen), { '/hangar': { ...view, sector: 'outer-nebula' } });
+    const canvas = await vi.waitFor(() => {
+      const el = document.querySelector<HTMLCanvasElement>('.lobby-scene');
+      if (!el) throw new Error('sin escena');
+      return el;
+    }, { timeout: 10_000 });
+    await new Promise((r) => setTimeout(r, 9000));
+    // Whole-number scale: ~360 rows, the CSS size an exact multiple.
+    const k = Math.round(h / 360);
+    expect(canvas.height).toBe(Math.ceil(h / k));
+    expect(parseFloat(canvas.style.width)).toBe(canvas.width * k);
+    await drawn(canvas, 60);
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/lobby-nebula-${w}.png` });
+  }, 60_000);
+}
+
+// Every other sector has its own art too: the Escarcha's ice giant and aurora, the Arrecife's anemone and medusas, the
+// Forja's anvil and hammer, the Fisura's crack and the Señal.
+for (const [id, shot] of [
+  ['frost-rings', 'ice'],
+  ['hollow-reef', 'reef'],
+  ['broken-forge', 'forge'],
+  ['signal-rift', 'rift'],
+] as const) {
+  test(`el fondo de ${id} a 1920×1080: su propio arte, vivo`, async () => {
+    await page.viewport(1920, 1080);
+    const sectors = view.sectors.map((s) => ({ ...s, unlocked: true }));
+    mount(createElement(HangarScreen), { '/hangar': { ...view, sectors, sector: id } });
+    const canvas = await vi.waitFor(() => {
+      const el = document.querySelector<HTMLCanvasElement>('.lobby-scene');
+      if (!el) throw new Error('sin escena');
+      return el;
+    }, { timeout: 10_000 });
+    await new Promise((r) => setTimeout(r, 7000));
+    await drawn(canvas, 60);
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/lobby-${shot}-1920.png` });
+  }, 60_000);
+}
+
+test('con movimiento reducido, el fondo es una imagen quieta y no está en blanco', async () => {
+  await page.viewport(1920, 1080);
+  setPrefs({ motion: 'reduced' });
+  try {
+    mount(createElement(HangarScreen), { '/hangar': { ...view, sector: 'outer-nebula' } });
+    await new Promise((r) => setTimeout(r, 4000));
+    const canvas = document.querySelector<HTMLCanvasElement>('.lobby-scene')!;
+    await drawn(canvas, 40);
+    if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/lobby-nebula-quieto.png' });
+  } finally {
+    setPrefs({ motion: 'system' });
+  }
+}, 60_000);
 
 test('resultados a 1280×720', async () => {
   await page.viewport(1280, 720);
@@ -355,7 +476,9 @@ test('solo en la sala: el aviso y «Jugar en solitario» caben en el dock a 1280
 const withSkins: HangarView = { ...view, probes: view.probes.map((p) => (p.id === 'lumen' ? { ...p, skin: 'skin-lumen-coral', skins: ['skin-lumen-chatarra', 'skin-lumen-coral'], runs: 30 } : p)) };
 for (const [w, h] of [
   [1280, 720],
+  [1600, 900],
   [1920, 1080],
+  [2560, 1440],
 ] as const) {
   test(`skins en el lobby y en el Taller a ${w}×${h}`, async () => {
     await page.viewport(w, h);
@@ -373,10 +496,10 @@ for (const [w, h] of [
     mount(createElement(WorkshopScreen), { '/hangar': withSkins });
     await new Promise((r) => setTimeout(r, 1500));
     const picker = document.querySelector<HTMLElement>('.workshop-bay .skin-grid')!;
-    // Under «Equipar», the base and the ten collections of Lumen (two owned; Aurora, Leyenda and the shop's six packs
-    // locked), in mini cards that fit the bay's column.
-    expect(picker.querySelectorAll('input[type="radio"]')).toHaveLength(11);
-    expect(picker.querySelectorAll('input[type="radio"][aria-disabled="true"]')).toHaveLength(8);
+    // Under «Equipar», the base and the eleven collections of Lumen (two owned; Aurora, Leyenda, the shop's six packs
+    // and Season 3's Escarcha locked), in mini cards that fit the bay's column.
+    expect(picker.querySelectorAll('input[type="radio"]')).toHaveLength(12);
+    expect(picker.querySelectorAll('input[type="radio"][aria-disabled="true"]')).toHaveLength(9);
     const column = document.querySelector<HTMLElement>('.workshop-bay')!.getBoundingClientRect();
     for (const card of picker.querySelectorAll<HTMLElement>('.skin-mini')) {
       const r = card.getBoundingClientRect();
@@ -386,12 +509,15 @@ for (const [w, h] of [
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w + 1);
     // Big cards: the skin at ×4 (96 px).
     expect(picker.querySelector<HTMLElement>('.skin-mini img')!.getBoundingClientRect().width).toBe(96);
-    // Pointing at a locked skin previews it in the bay, big.
-    const fire = picker.querySelector<HTMLInputElement>('input[value="skin-lumen-fuego"]')!.closest('label')!;
-    fire.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-    fire.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
-    await expect.poll(() => document.querySelector('.workshop-probe')?.getAttribute('data-drawing')).toBe('skin-lumen-fuego');
+    // Pointing at a locked skin previews it in the bay, big: Season 3's Lumen escarcha, with its hint.
+    const frost = picker.querySelector<HTMLInputElement>('input[value="skin-lumen-escarcha"]')!.closest('label')!;
+    frost.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    frost.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
+    await expect.poll(() => document.querySelector('.workshop-probe')?.getAttribute('data-drawing')).toBe('skin-lumen-escarcha');
     expect(document.querySelector('.workshop-preview-tag')).not.toBeNull();
+    expect(document.querySelector('[data-testid="skin-caption"]')?.textContent).toContain('Tienda de temporada');
+    // Its card, the twelfth, still fits the column.
+    expect(frost.getBoundingClientRect().right).toBeLessThanOrEqual(column.right);
     picker.scrollIntoView({ block: 'center' });
     if (import.meta.env['VITE_ARENA_SHOTS']) {
       await page.screenshot({ path: `__shots__/workshop-skins-${w}.png` });

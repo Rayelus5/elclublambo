@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { createSim, DEFAULT_COOP_RULES, hudSnapshot, hurtProbe, IDLE, type ProbeInput, setGod, type Sim, type SimEvent, step } from '../src/index';
-import { options, quietSim, run, tinyContent } from './fixtures';
+import { options, quietSim, run, tinyContent, HIT } from './fixtures';
 
 // «La Estática te alcanza» (2026-11-16): a probe that stays in a small area gets a warning after `warn` seconds, and
 // from `hurt` seconds the Static hurts it more and more and blocks its healing, until it leaves the area. Never while
@@ -147,7 +147,7 @@ describe('en grupo', () => {
     idle(sim, 60 * 6);
     const before = a!.still.t;
     expect(before).toBeGreaterThan(60 * 5);
-    hurtProbe(sim, b!, b!.hp * 10);
+    hurtProbe(sim, b!, b!.hp * 10, HIT);
     expect(b!.life).toBe('down');
     let n = 0;
     while (b!.life !== 'up' && n < 60 * 20) {

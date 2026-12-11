@@ -11,6 +11,8 @@ Esta skill publica una carpeta de `games/galaxy/ops/launch/` preparada por otra 
 - contenido: `galaxy-habilidad`, `galaxy-reliquias`, `galaxy-enemigos-sectores-sondas`;
 - operación en vivo: `galaxy-temporada`, `galaxy-evento`.
 
+Un torneo (`torneo.json`) no se publica con esta skill: lo guarda como borrador `tournament-draft`, siguiendo la skill `galaxy-torneo`.
+
 Las reglas están en la parte B de `games/galaxy/docs/CONTENIDO.md`. El acceso SSH a PRE (`<PRE>` en esta skill) está en `games/galaxy/docs/DEPLOY_PRE.md`, en «Lanzamiento de la beta abierta», y los comandos, en su tabla «Operación». Los comandos son para **Git Bash**: en PowerShell `<` no existe y `>` guarda con BOM. Si no puedes llegar a PRE, para y díselo al propietario.
 
 ## Nunca
@@ -39,7 +41,7 @@ Las reglas están en la parte B de `games/galaxy/docs/CONTENIDO.md`. El acceso S
    ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js" | grep -E "check-config|draft-config"
    ```
    Si no salen, el código de las skills aún no está desplegado: **para**. Sin `check-config` no se publica.
-4. **El `LEEME.md` de la carpeta** dice el orden y, si hay `season`, la hora. Una temporada nueva solo se publica al acabar la anterior.
+4. **El `LEEME.md` de la carpeta** dice el orden. **Temporadas:** desde el 21/11/2026 son fichas (`temporada.json`), no claves: no se publican con `publish-config` (el servidor lo rechaza), se importan y se programan con `season-import` y `season-schedule` (skill `galaxy-temporada`), y empiezan solas a su hora. `check-config` sí comprueba la ficha junto al resto de la carpeta.
 
 ## 2. Comprueba contra lo vivo (solo lectura)
 
@@ -63,7 +65,7 @@ Las reglas están en la parte B de `games/galaxy/docs/CONTENIDO.md`. El acceso S
 Enseña al propietario, en un mensaje corto:
 - las claves en orden, con la línea de `check-config` de cada una;
 - el motivo que quedará en la auditoría;
-- si hay temporada, la hora a la que se publica y qué pasa (se archiva la anterior);
+- si hay temporada, sus fechas y que se programa (empieza sola; la anterior se archiva sola al acabar);
 - el texto del aviso, si lo hay.
 
 Después pregunta con AskUserQuestion:

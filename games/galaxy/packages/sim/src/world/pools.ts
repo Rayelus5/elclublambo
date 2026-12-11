@@ -62,6 +62,8 @@ export const ENEMY_FIELDS = {
    */
   held: 'u16',
   heldGen: 'u16',
+  /** Frosty (the Escarcha anomaly, SIM 1.22.0): 1 when it leaves a trail of ice (systems/frost.ts). */
+  frost: 'u8',
 } as const;
 
 export const SHOT_FIELDS = {
@@ -110,6 +112,11 @@ export const FOE_SHOT_FIELDS = {
   ttl: 'i32',
   /** Antimatter already rolled for this bullet (it is rolled once). */
   rolled: 'u8',
+  /**
+   * Who fired it (beta 1.2, the death cause): 1 + its species' index in content.enemies, −(1 + its Núcleo's index in
+   * content.bosses), or 0 when unknown. Never hashed.
+   */
+  src: 'i32',
 } as const;
 
 export const AREA_FIELDS = {
@@ -146,7 +153,7 @@ export const PICKUP_FIELDS = {
   y: 'f64',
   px: 'f64',
   py: 'f64',
-  /** 0 data fragment (XP), 1 coin, 2 star dust, 3 repair kit, 4 magnet, 5 component. */
+  /** 0 data fragment (XP), 1 coin, 2 star dust, 3 repair kit, 4 magnet, 5 component, 6 signal. */
   kind: 'u8',
   value: 'f64',
   /** Pulled towards a probe. */
@@ -154,6 +161,8 @@ export const PICKUP_FIELDS = {
   mt: 'i32',
   /** Pulled by a magnet pickup: 1 + the probe that took it (0: the nearest probe). */
   to: 'u8',
+  /** The tick it dropped, or the last one a full pool merged a drop into it (SIM 1.21.0: fragments and kits expire). */
+  born: 'i32',
 } as const;
 
 export const PICKUP = { xp: 0, coin: 1, dust: 2, repair: 3, magnet: 4, component: 5, signal: 6 } as const;

@@ -40,6 +40,7 @@ import { creditRunExtras } from './extras';
 import { labSeasonId } from '../lab/levels';
 import type { SoloFeeds } from './solo-feeds';
 import { invalidateLeaderboard } from '../social/leaderboard';
+import { invalidateTournamentRankings } from '../tournaments/scoring';
 import type { DraftService } from '../config/drafts';
 
 const idParam = z.object({ id: z.uuid() }).strict();
@@ -183,8 +184,9 @@ export function registerRunRoutes(
     const anomaly = activeAnomaly(season, content, now)?.id ?? null;
     const labSeason = labSeasonId(lab, season, now);
     const redshift = await deps.config.get('redshift');
+    const account = await deps.config.get('account');
     return runOperation(deps.db, s.accountId, key, 'runs.start', requestHash(body), (trx) =>
-      startRun(trx, s.accountId, body, key, { content, contentVersion, now, sectors, probes, lab, planetarium, anomaly, redshift, labSeason, test, draft: !!draft }),
+      startRun(trx, s.accountId, body, key, { content, contentVersion, now, sectors, probes, lab, planetarium, anomaly, redshift, labSeason, account, test, draft: !!draft }),
     );
   });
 
@@ -240,6 +242,8 @@ export function registerRunRoutes(
     );
     // The season moved (M5a): the next leaderboard read counts this run, not the cached one from before it.
     invalidateLeaderboard();
+    // And the tournaments its player is in (plan «temporadas como fichas», part 5).
+    invalidateTournamentRankings([s.accountId]);
     // Part G: whoever watched it live hears it ended.
     deps.feeds?.end(id);
     return result;

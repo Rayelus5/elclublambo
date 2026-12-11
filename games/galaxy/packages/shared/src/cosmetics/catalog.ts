@@ -48,10 +48,11 @@ export const ART_FRAMES = ['bronze', 'silver', 'gold', 'nebula', 'abyss', 'crown
 export const SKIN_PROBES = ['lumen', 'bastion', 'spark', 'sentinel', 'anchor', 'prism', 'comet', 'echo'] as const;
 export type SkinProbe = (typeof SKIN_PROBES)[number];
 /**
- * Chatarra and Coral are still (won playing), Aurora and Leyenda animated (the season route and the shop), and the
- * shop's six complete packs (2026-11-17), animated, each sold whole: Navidad, Fuego, Agua, Galáctico, Carbono, Rubí.
+ * Chatarra and Coral are still (won playing), Aurora and Leyenda animated (the season route and the shop), the shop's
+ * six complete packs (2026-11-17), animated, each sold whole: Navidad, Fuego, Agua, Galáctico, Carbono, Rubí; and
+ * Escarcha (Season 3 «El Gran Frío», lote 1.1), animated, sold one by one in the season shop.
  */
-export const SKIN_LINES = ['chatarra', 'coral', 'aurora', 'leyenda', 'navidad', 'fuego', 'agua', 'galaxia', 'carbono', 'rubi'] as const;
+export const SKIN_LINES = ['chatarra', 'coral', 'aurora', 'leyenda', 'navidad', 'fuego', 'agua', 'galaxia', 'carbono', 'rubi', 'escarcha'] as const;
 export type SkinLine = (typeof SKIN_LINES)[number];
 export type SkinId = `skin-${SkinProbe}-${SkinLine}`;
 export const ART_SKINS = SKIN_PROBES.flatMap((p) => SKIN_LINES.map((l) => `skin-${p}-${l}` as const)) as readonly SkinId[];
@@ -95,6 +96,8 @@ const A = (id: AvatarId, name: string, rarity: Rarity, source: CosmeticSource, h
 const F = (id: (typeof ART_FRAMES)[number], name: string, rarity: Rarity, source: CosmeticSource, hint: string, animated = false): FrameItem => ({ id, name, rarity, source, hint, enabled: true, animated });
 const S = (id: SkinId, name: string, rarity: Rarity, hint: string, source: CosmeticSource = 'reward', animated = false): SkinItem => ({ id, name, rarity, source, hint, enabled: true, animated });
 const AURORA_HINT = 'Ruta de temporada';
+/** Escarcha is bought with the season's currency: won playing (`reward`), not in the real-money shop. */
+const SEASON_SHOP_HINT = 'Tienda de temporada';
 const PROBE_NAMES: Record<SkinProbe, string> = { lumen: 'Lumen', bastion: 'Bastión', spark: 'Chispa', sentinel: 'Vigía', anchor: 'Áncora', prism: 'Prisma', comet: 'Cometa', echo: 'Eco' };
 
 /** The shop's complete skin packs (2026-11-17): a line each, its eight skins sold whole as one `set` product. */
@@ -205,6 +208,8 @@ export const DEFAULT_COSMETICS = {
     S('skin-echo-leyenda', 'Eco leyenda', 'legendary', SHOP_HINT, 'shop', true),
     // The shop's complete packs (2026-11-17), only sold whole.
     ...SKIN_PACKS.flatMap((k) => SKIN_PROBES.map((p) => S(`skin-${p}-${k.line}`, `${PROBE_NAMES[p]} ${k.of}`, 'legendary', `Exclusiva del Pack ${k.pack}`, 'shop', true))),
+    // Season 3 «El Gran Frío» (lote 1.1): «Lumen escarcha», not «Escarcha» (the frame's name), in its season shop.
+    ...SKIN_PROBES.map((p) => S(`skin-${p}-escarcha`, `${PROBE_NAMES[p]} escarcha`, 'epic', SEASON_SHOP_HINT, 'reward', true)),
   ],
 } satisfies { avatars: AvatarItem[]; frames: FrameItem[]; titles: TitleItem[]; skins: SkinItem[] };
 

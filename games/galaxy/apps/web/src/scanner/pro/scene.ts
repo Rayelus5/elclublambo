@@ -1,4 +1,4 @@
-import { atLeast, FINISHES, type PulledGalaxy, TIERS } from '@galaxy/shared';
+import { atLeast, type PulledGalaxy, TIERS } from '@galaxy/shared';
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -23,7 +23,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { FOIL_FRAGMENT, FOIL_VERTEX } from '../../inspector/foil';
+import { FOIL_FRAGMENT, FOIL_VERTEX, foilUniforms } from '../../inspector/foil';
 import { drawMask } from '../../inspector/textures';
 import { GUION, raySets, type Script, type TrailTint } from './script';
 import { gridFor, RING, type Rig, ringSpot, SINGLE } from './timeline';
@@ -302,8 +302,6 @@ void main() {
   gl_FragColor = vec4(uColor * (rays * fall * 0.75 + core) * uAmount, 1.0);
 }`;
 
-const FOIL_WITH_OPACITY = FOIL_FRAGMENT.replace('void main() {', 'uniform float uOpacity;\nvoid main() {').replace('gl_FragColor = vec4(col * m, 1.0);', 'gl_FragColor = vec4(col * m * uOpacity, 1.0);');
-
 export function createProScene(canvas: HTMLCanvasElement, opts: ProSceneOptions): ProScene {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   let dpr = Math.min(globalThis.devicePixelRatio || 1, 1.5);
@@ -481,7 +479,8 @@ export function createProScene(canvas: HTMLCanvasElement, opts: ProSceneOptions)
     let foil: ShaderMaterial | null = null;
     let sheen: Mesh | null = null;
     if (c.galaxy.finish !== 'normal') {
-      foil = shader(FOIL_WITH_OPACITY, { uFinish: { value: FINISHES.indexOf(c.galaxy.finish) }, uPointer: { value: new Vector2(0.5, 0.5) }, uTime: { value: 0 }, uActive: { value: 0.6 }, uMask: { value: maskTex }, uOpacity: { value: 0 } }, FOIL_VERTEX);
+      // The fade is a real uniform of the shared shader (inspector/foil.ts), so a change there cannot break it silently.
+      foil = shader(FOIL_FRAGMENT, foilUniforms(c.galaxy.finish, maskTex, { opacity: 0, active: 0.6 }), FOIL_VERTEX);
       sheen = new Mesh(plane(5, 7), foil);
       sheen.position.z = 0.01;
       group.add(sheen);

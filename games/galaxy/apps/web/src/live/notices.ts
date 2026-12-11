@@ -8,12 +8,16 @@ import { MISSIONS_KEY } from '../api/missions';
 import { LEADERBOARD_KEY, PROFILE_KEY } from '../api/social';
 import { TRADES_KEY } from '../api/trades';
 import { syncWallet } from '../api/wallet';
+import { TOURNAMENTS_KEY } from '../api/tournaments';
 
 // What a real-time notice touches (plan of 2026-11-12), read again at once: `hidden` lists are refetched even when no
 // screen shows them (one exact key each), so they are right the moment one opens; the rest (prefixes with many pages
 // and filters) refetch where they show and are marked stale elsewhere.
 
 export type Refresh = { key: QueryKey; hidden?: true };
+
+/** The prefix of every tournament query (the list and each page): api/tournaments.ts. */
+export { TOURNAMENTS_KEY };
 
 export function refreshFor(n: LiveNotice): Refresh[] {
   switch (n.kind) {
@@ -35,6 +39,13 @@ export function refreshFor(n: LiveNotice): Refresh[] {
     case 'offer':
       // The offers, the listings (their counts) and the wallet (coins held or back); a galaxy bought, the collection.
       return [{ key: [...MARKET_KEY, 'offers'], hidden: true }, { key: MARKET_KEY }, { key: GACHA_KEY }, ...(n.event === 'accepted' ? [{ key: COLLECTION_KEY }] : [])];
+    case 'season':
+      // A new season: its route and shop, its ranking, its missions, the run's conditions (anomaly) and the lab's tree.
+      return [{ key: ['season'], hidden: true }, { key: LEADERBOARD_KEY }, { key: MISSIONS_KEY }, { key: ['boosts'] }, { key: ['lab'] }, { key: GACHA_KEY }];
+    case 'tournament':
+      // Its page and the list (plan «temporadas como fichas», part 5: every tournament query starts with
+      // 'tournaments'); the results bring the winners' mail, a cancel the fee back to the wallet.
+      return [{ key: TOURNAMENTS_KEY, hidden: true }, ...(n.event === 'finished' ? [{ key: MAILBOX_KEY, hidden: true } as const] : []), ...(n.event === 'cancelled' ? [{ key: GACHA_KEY }] : [])];
   }
 }
 

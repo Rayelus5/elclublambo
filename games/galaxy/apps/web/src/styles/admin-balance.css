@@ -1,0 +1,93 @@
+/* «Equilibrio» (beta 1.2, E1): the panel's runs by sector and account level. Classes `eq-`, on top of the admin's own
+   (`.admin-page`, `.admin-table`). Dense and sober like the rest of the panel: sectors are row groups on the darker
+   panel tone, their level buckets indented under them; numbers right-aligned in tabular figures; the level column stays
+   put while the table scrolls sideways inside its own frame (the page never does). */
+@layer components {
+  .admin-page.eq-page { max-inline-size: 1480px; }
+  .eq-page > .stats-sub { margin-block-start: -8px; }
+  .eq-panel { display: grid; gap: 14px; min-inline-size: 0; }
+
+  .eq-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; }
+  .eq-filter { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--color-ink-soft); }
+  .eq-csv { margin-inline-start: auto; }
+  .eq-explain { max-inline-size: 110ch; line-height: 1.5; }
+
+  .eq-table { min-inline-size: 980px; }
+  .eq-table thead th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+  .eq-table .eq-num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .eq-table thead th.eq-num { min-inline-size: 76px; }
+  /* Everything starts on the same line (a bucket with three causes grows down); a sector's row centres its name. */
+  .admin-table.eq-table td, .admin-table.eq-table tbody th { vertical-align: top; }
+  .admin-table.eq-table .eq-sector-row > * { vertical-align: middle; }
+
+  /* The level column sticks to the left edge while the rest scrolls. */
+  .eq-table thead th:first-child { inset-inline-start: 0; z-index: 2; min-inline-size: 190px; }
+  .eq-table tbody th[scope='row'] {
+    position: sticky; inset-block-start: auto; inset-inline-start: 0; z-index: 1;
+    padding: 9px 12px; text-align: start; white-space: nowrap; background: var(--color-panel);
+    border-top: 1px solid rgb(255 255 255 / .05); font-size: 14px; font-weight: 600; color: var(--color-ink-soft);
+  }
+
+  /* A sector: its name and its total on the darker tone, a heavier rule above. */
+  .eq-sector-row > * { background: var(--color-panel-2); border-top: 2px solid rgb(255 255 255 / .08); }
+  .eq-table tbody .eq-sector-row > th[scope='row'] { background: var(--color-panel-2); border-top: 2px solid rgb(255 255 255 / .08); }
+  .eq-sector-row td { font-weight: 700; }
+  .eq-sector-name { display: block; font: 400 16px/1.2 var(--font-display); color: var(--color-ink); }
+  .eq-sector-all { display: block; margin-block-start: 2px; font-size: 12px; font-weight: 600; color: var(--color-ink-mute); }
+  .eq-table tbody .eq-bucket-row > th[scope='row'] { padding-inline-start: 28px; font-variant-numeric: tabular-nums; }
+  .eq-table tbody .eq-bucket-row[data-bucket='none'] > th[scope='row'] { color: var(--color-ink-mute); }
+  .eq-empty { color: var(--color-ink-mute); font-weight: 600; }
+
+  /* Causes: what destroyed the probe, who did it and in how many runs. */
+  .eq-causes-cell { min-inline-size: 240px; }
+  .eq-causes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .eq-causes li { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; font-size: 13px; font-weight: 500; }
+  .eq-causes b { color: var(--color-ink); font-weight: 700; }
+  .eq-source { color: var(--color-ink-soft); }
+  .eq-count { color: var(--color-ink-mute); font-variant-numeric: tabular-nums; }
+  .eq-none { color: var(--color-ink-mute); font-size: 13px; font-weight: 500; }
+
+  .eq-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--color-ink-mute); }
+
+  /* «Calculadora» (E2): the point of the run as a row of compact fields (the players' account levels grouped in their
+     own frame, as many as players), then one row per sector. Each figure carries its step from the sector above as a
+     chip that says its sign in words («+12 %»), never by colour alone: warm when it rises, cool when it falls. The
+     Núcleo of the chosen layer is marked with a tag as well as a tint. */
+  .eq-calc { display: grid; gap: 14px; min-inline-size: 0; }
+  .eq-calc-inputs { align-items: start; }
+  .eq-number input {
+    inline-size: 92px; block-size: 40px; padding: 0 12px; border-radius: 11px; border: 2px solid transparent;
+    background: var(--color-panel-2); color: var(--color-ink); font: 500 15px var(--font-sans); font-variant-numeric: tabular-nums;
+    box-shadow: inset 0 3px 0 rgb(0 0 0 / .25); transition: border-color .15s;
+  }
+  .eq-number input:hover { border-color: rgb(255 255 255 / .08); }
+  .eq-number input:focus-visible { outline: 3px solid var(--color-ice); outline-offset: 2px; border-color: transparent; }
+  .eq-hint { font-size: 12px; font-weight: 500; color: var(--color-ink-mute); }
+  .eq-accounts {
+    display: flex; flex-wrap: wrap; gap: 10px 12px; margin: 0; padding: 8px 12px 10px; min-inline-size: 0;
+    border: 2px solid rgb(255 255 255 / .06); border-radius: 14px;
+  }
+  .eq-accounts legend { padding: 0 6px; font-size: 13px; font-weight: 600; color: var(--color-ink-soft); }
+  .eq-accounts .eq-number input { inline-size: 76px; }
+
+  .eq-calc-table { min-inline-size: 1300px; }
+  /* Two header rows: the groups (fauna, Núcleos, deep Núcleo) over their columns. Only the sector's header sticks left. */
+  .eq-calc-table thead th.eq-group { text-align: center; border-block-end: 1px solid rgb(255 255 255 / .06); color: var(--color-ink); }
+  .eq-calc-table thead tr + tr th:first-child { inset-inline-start: auto; z-index: auto; min-inline-size: 0; }
+  .eq-calc-table thead th.eq-num { min-inline-size: 104px; }
+  .eq-calc-table tbody th[scope='row'] { vertical-align: middle; font: 400 15px/1.2 var(--font-display); color: var(--color-ink); }
+  .admin-table.eq-calc-table td { vertical-align: middle; max-width: none; overflow-wrap: normal; }
+  .eq-figure { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+  .eq-value { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .eq-step {
+    padding: 1px 7px; border-radius: 99px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+    background: rgb(255 255 255 / .06); color: var(--color-ink-mute);
+  }
+  .eq-step.up { background: color-mix(in srgb, var(--color-solar) 16%, transparent); color: var(--color-solar); }
+  .eq-step.down { background: color-mix(in srgb, var(--color-ice) 16%, transparent); color: var(--color-ice); }
+  .eq-form { display: block; margin-block-start: 3px; font-size: 12px; font-weight: 500; color: var(--color-ink-mute); white-space: nowrap; }
+  .admin-table.eq-calc-table td.eq-now { background: color-mix(in srgb, var(--color-ice) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ice) 35%, transparent); }
+  .eq-now .eq-form { color: var(--color-ink-soft); }
+  .eq-now-tag { display: block; margin-block-start: 4px; font-size: 11.5px; font-weight: 700; color: var(--color-ice); white-space: nowrap; }
+  .eq-calc-table .eq-empty { color: var(--color-ink-mute); font-weight: 600; text-align: center; }
+}

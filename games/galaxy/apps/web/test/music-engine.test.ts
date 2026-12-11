@@ -132,6 +132,23 @@ test('los remates suenan en la tonalidad de la pieza', () => {
   expect(ctx.started.length).toBeGreaterThan(n);
 });
 
+test('lote 1.1: la caída de un Núcleo baja la música sin pausarla y tiene sus dos remates', () => {
+  const { ctx, engine, run } = setup({ ...run1('reef', 2), boss: { deep: false, form: 1 } });
+  run(1);
+  engine.setScene({ ...run1('reef', 2), boss: { deep: false, form: 1 }, fall: true });
+  run(0.5);
+  expect(engine.state()).toMatchObject({ ducked: true, playing: true });
+  for (const kind of ['coreFall', 'coreDown'] as const) {
+    const n = ctx.started.length;
+    engine.stinger(kind);
+    run(1);
+    expect(ctx.started.length, kind).toBeGreaterThan(n);
+  }
+  engine.setScene({ ...run1('reef', 2), fall: false });
+  run(0.5);
+  expect(engine.state().ducked).toBe(false);
+});
+
 test('con archivos propios, la pieza suena desde ellos (sus capas siguen la intensidad) y, si no cargan, se genera', async () => {
   const lib = musicLibrary({ '../../assets/audio/musica/propia/sector-hielo-capa0.ogg': '/a0.ogg', '../../assets/audio/musica/propia/sector-hielo-capa1.ogg': '/a1.ogg' }, 'ogg');
   const ctx = fakeContext();
@@ -219,4 +236,29 @@ test('una capa que se enciende y se apaga a medio fundido sigue desde donde esta
   run(0.3);
   const holds = ctx.gains.flatMap((g) => g.gain.moves).filter((m) => m.kind === 'hold');
   expect(holds.length).toBeGreaterThan(0);
+});
+
+test('lote 1.1: las pantallas con pieza propia en la OST suenan en los estilos generados exactamente como el menú', () => {
+  const menu = setup({ kind: 'menu' });
+  menu.run(8);
+  for (const scene of [{ kind: 'shop' }, { kind: 'station' }, { kind: 'scanner' }, { kind: 'lobby', biome: 'forge' }] as MusicScene[]) {
+    const other = setup(scene);
+    other.run(8);
+    expect(other.engine.state().piece, scene.kind).toBe(menu.engine.state().piece);
+    expect(other.engine.state().intensity, scene.kind).toBe(menu.engine.state().intensity);
+    expect(other.ctx.started.map((s) => s.at), scene.kind).toEqual(menu.ctx.started.map((s) => s.at));
+  }
+  // Walking from the menu to the shop, the station or the lobby does not change the piece.
+  const walk = setup({ kind: 'menu' });
+  walk.run(3);
+  const piece = walk.engine.state().piece;
+  for (const kind of ['shop', 'station', 'scanner', 'lobby', 'menu'] as const) {
+    walk.engine.setScene({ kind });
+    walk.run(3);
+    expect(walk.engine.state().piece, kind).toBe(piece);
+  }
+  // The results keep their own piece whatever the outcome.
+  const results = setup({ kind: 'results', outcome: 'extracted' });
+  results.run(2);
+  expect(results.engine.state().piece).toBe('resultados');
 });

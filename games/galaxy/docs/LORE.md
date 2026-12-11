@@ -1,7 +1,8 @@
 # Galaxy Survivor · Lore
 
 > v1 · 2026-11-08 · **Aprobado por el usuario como texto provisional** (2026-11-08) y cargado en el Códice (M7b-2,
-> `apps/web/src/codex/entries.ts`). Se puede reescribir más adelante.
+> `apps/web/src/codex/entries.ts`). Se puede reescribir más adelante. El capítulo de la Temporada 3 (§9) se añadió el
+> 2026-12-08 con el lote 1.1.
 > Nada de esto sale en pantalla como muro de texto: vive en el Códice, que el jugador abre si quiere. En partida solo
 > hay radio de una o dos líneas.
 
@@ -117,7 +118,25 @@ El «cómo combatirla» de cada entrada sale de sus comportamientos reales en el
   hace muchísimo tiempo. PERKINS es capaz de leer una parte. La parte que lee es su propio número de serie.
 - **El gancho para la temporada 2.** Si la Estática es un error de transcripción, alguien hizo la primera transcripción.
 
-## 9. Fragmentos de transmisión (entradas ocultas)
+La Temporada 2 no contó capítulo propio: la historia sigue en la 3.
+
+## 9. Temporada 3 · «El Gran Frío» (tercer capítulo)
+
+En el Códice, el capítulo se llama «El Gran Frío», con la etiqueta «Temporada 3», y se abre al empezar la temporada
+(lote 1.1, `apps/web/src/codex/chapters.ts`).
+
+- **Lo que pasa.** Los Anillos de Escarcha han dejado de cantar. El frío ya no se queda en su sector: avanza por la
+  Nebulosa capa a capa, y lo que toca se queda quieto. Las estaciones del borde informan de escarcha en los receptores.
+  PERKINS ha bajado la calefacción sin que nadie se lo pida.
+- **En la incursión.** La anomalía Escarcha: algunas criaturas dejan un rastro de hielo que frena a las sondas hasta
+  que se derrite.
+- **Lo que se revela.** El frío no viene de la Estática: la Estática lo evita. Lo que está quieto no se puede
+  reescribir, igual que un punto de braille. La Madre Glaciar no incubaba nada. Estaba transcribiendo.
+- **PERKINS, por radio.** «He bajado la calefacción. No preguntes por qué. Pregunta qué viene detrás del frío».
+- **El gancho para la temporada 4.** Si la Nebulosa ha aprendido a defenderse sola, alguien se lo enseñó. PERKINS dice
+  que no fue él. Nadie se lo había preguntado.
+
+## 10. Fragmentos de transmisión (entradas ocultas)
 
 Botín raro de los Núcleos. Cada uno desbloquea una entrada oculta del Códice:
 
@@ -127,7 +146,7 @@ Botín raro de los Núcleos. Cada uno desbloquea una entrada oculta del Códice:
 4. Un patrón braille sin traducir. PERKINS se niega a leerlo en voz alta.
 5. «La Nebulosa no está muriendo. Se está reescribiendo. La pregunta es quién escribió la primera versión.»
 
-## 10. Tono
+## 11. Tono
 
 - **Ciencia ficción melancólica con humor seco.** Nada épico ni grandilocuente: operadores solos, máquinas que
   hablan, un cielo que se borra.

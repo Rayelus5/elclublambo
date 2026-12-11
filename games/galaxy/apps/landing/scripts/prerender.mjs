@@ -15,6 +15,6 @@ const isPage = (f) => f.type.startsWith('text/html') && !f.raw;
 for (const f of files) if (isPage(f)) writeFileSync(gen + f.file, f.body);
 writeFileSync(
   gen + 'site.json',
-  JSON.stringify(files.map((f) => ({ route: f.route, file: f.file, type: f.type, role: f.role, page: isPage(f), body: isPage(f) ? undefined : f.body }))),
+  JSON.stringify(files.map((f) => ({ route: f.route, file: f.file, type: f.type, role: f.role, page: isPage(f), body: isPage(f) ? undefined : f.body, keep: f.keep }))),
 );
 console.log(`prerender: ${files.length} files`);

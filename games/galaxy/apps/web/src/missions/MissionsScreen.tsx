@@ -9,6 +9,7 @@ import { WalletBar } from '../hub/WalletBar';
 import { BackLink } from '../ui/BackLink';
 import { Celebration } from '../ui/Celebration';
 import { Icon } from '../ui/Icon';
+import { resourceIcon } from '../ui/resources';
 import { useReducedMotion } from '../ui/motion';
 import { useClaimFx } from './ClaimFx';
 import { addRewards, type ClaimTarget, firstReadyTab, readyByTab, readyIn, type Reward } from './ready';
@@ -76,7 +77,7 @@ export function EventsList({ events, pending, onClaim, wallet }: { events: Event
           {wallet && e.goals.some((g) => (g.reward.eventSignals ?? 0) > 0) ? (
             <div className="event-wallet">
               <span className="res event-signal">
-                <Icon name="ticket" />
+                <Icon name={resourceIcon('event-signal')} />
                 <b>{t.eventWallet(wallet[`signal:${e.id}`] ?? 0)}</b>
               </span>
               <Link to="/escaner?tipo=evento" className="lip pill small pill-event">
@@ -188,7 +189,7 @@ export function MissionsScreen() {
         <header className="collection-bar">
           <BackLink fallback="/" />
           <h1>{t.title}</h1>
-          <div className="lip panel hud missions-wallet">
+          <div className="lip panel hud missions-wallet" data-wallet>
             <WalletBar wallet={gacha.data?.wallet} />
           </div>
         </header>

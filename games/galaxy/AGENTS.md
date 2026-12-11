@@ -67,7 +67,7 @@ pnpm viene de corepack y se usa Node 22. Desde la raíz del repo, con `-C games/
 - **Simulación determinista.**
   - Lo que cambie cómo juega la misma semilla sube `SIM_VERSION` (`packages/sim/src/version.ts`) y regenera las partidas de referencia (`packages/sim/test/golden-runs.ts`).
   - En `packages/sim/src` está prohibido `Math.random`, `Date` y la trigonometría nativa.
-- **El motor de galaxias está congelado.** Un rasgo nuevo cambia galaxias que ya tienen los jugadores: decisión del propietario.
+- **El motor de galaxias está congelado.** Un rasgo nuevo, o un cambio en cómo se dibuja, cambia galaxias que ya tienen los jugadores: decisión del propietario. La versión 1.1.0 (2026-11-29) quitó los bloques cuadrados del polvo y del fondo de microondas: ver «Versionado» en `docs/ENGINE_PORT.md`.
 - **El contenido son datos.** `DEFAULT_CONTENT` es el valor por defecto de la clave viva `content`. En PRE manda lo publicado; lo nuevo hay que volver a publicarlo. Detalles en `docs/CONTENIDO.md`.
 - **Los admins editan el contenido en el panel** (`/admin/configuracion/content`, el editor de contenido). Por eso un campo nuevo de `content` necesita su descripción en `apps/web/src/admin/content/descriptors/` (`admin-content-descriptors.test.ts` falla hasta tenerla), un dibujo nuevo regenerar el catálogo de arte y un tipo de arma nuevo su fila en `WEAPON_FIELDS` (CONTENIDO A6 y A7).
 - **La configuración viva** se publica por clave y sustituye los campos de primer nivel enteros. Ids permanentes. Temporadas y eventos, a medianoche de Madrid.
@@ -115,7 +115,7 @@ pnpm viene de corepack y se usa Node 22. Desde la raíz del repo, con `-C games/
 
 **Proceso:**
 - TDD: primero el test que falla, después el código.
-- **Notas de versión:** todo PR con algo que nota el jugador añade su nota en `packages/shared/src/notes/entries.ts`. Si la de arriba ya está en `develop` (desplegada), crea la versión siguiente (`1.5` → `1.6`) con su id fijo. **Numeración:** las de la beta abierta son `1.x` hasta el 31/12/2026. Desde el 1/1/2027 (temporada 3), la versión es el año con dos cifras y su número de cambio en el año, también con dos cifras: `27.01`, `27.02`… El número sigue todo el año, nunca vuelve a 01 en un mes nuevo. Se muestra «v27.01» y la página la agrupa por año y mes (`nextNoteVersion` y `noteShelf` en `notes/schema.ts`); si es de tu misma rama, amplíala. Así nadie se pierde un cambio añadido a una versión que ya vio. Se escriben para el jugador: de tú, cortas, sin punto final y sin nada del panel de admin. El propietario puede corregirlas u ocultarlas desde Administración, en Notas de versión.
+- **Notas de versión:** todo PR con algo que nota el jugador añade su nota en `packages/shared/src/notes/entries.ts`. **Una nota por día** (el propietario, 10/12/2026: «todo lo que se haga en un mismo día debe quedar en una única nota de versión para no saturar»): si la de arriba es de hoy, amplíala aunque ya esté desplegada; si es de otro día, crea la versión siguiente (`1.3` → `1.6`, ver abajo) con su id fijo. Un test lo vigila. **Numeración:** las de la beta abierta son `1.x` hasta el 31/12/2026. El 5/12/2026 sus 69 notas se juntaron en una sola 1.0 (el propietario), así que la siguiente es la 1.1. El 10/12/2026 la 1.4 y la 1.5 se juntaron en la 1.3; como algunos jugadores ya las habían abierto, la siguiente es la 1.6 (`RETIRED_NOTE_VERSIONS`). Lo último que ha leído cada jugador se guarda en `notesRead`; la marca anterior, `notesSeen`, contaba con los números viejos y solo se lee con `readSinceBeta`. Desde el 1/1/2027 (temporada 3), la versión es el año con dos cifras y su número de cambio en el año, también con dos cifras: `27.01`, `27.02`… El número sigue todo el año, nunca vuelve a 01 en un mes nuevo. Se muestra «v27.01» y la página la agrupa por año y mes (`nextNoteVersion` y `noteShelf` en `notes/schema.ts`); si es de tu misma rama, amplíala. Así nadie se pierde un cambio añadido a una versión que ya vio. Se escriben para el jugador: de tú, cortas, sin punto final y sin nada del panel de admin. El propietario puede corregirlas u ocultarlas desde Administración, en Notas de versión.
 - Antes de diseñar interfaz, la skill ui-ux-pro-max. Nada de estilo genérico de IA.
 - Ver `../../INSTRUCCIONES_PROYECTO.md`.
 
@@ -154,6 +154,7 @@ Viven en `../../.claude/skills/`. Claude Code las carga solas; para cualquier ot
 | `galaxy-enemigos-sectores-sondas` | Enemigos, élites, Núcleos, sectores, biomas y sondas |
 | `galaxy-temporada` | Temporada nueva: fechas, ruta y tienda, misiones y logros, anomalía, cierre |
 | `galaxy-evento` | Evento temporal con metas, escáner de evento con destacada, potenciadores y aviso |
+| `galaxy-torneo` | Torneo dentro de una temporada: medida, filtros, entrada, premios por puesto o dinero; se guarda como borrador y lo programa el propietario |
 | `galaxy-publicar-config` | Publicar en PRE una carpeta de `ops/launch/`, solo con el OK del propietario |
 
 ## Dónde empezar

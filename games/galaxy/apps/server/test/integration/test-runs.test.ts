@@ -107,6 +107,31 @@ describe('empezar de prueba', () => {
   });
 });
 
+// Beta 1.2 (SIM 1.24.0): the run plays as the account's level, which an admin's test run may change.
+describe('nivel de cuenta', () => {
+  const startAs = (cookie: string, extra: Record<string, unknown>) =>
+    post(ctx.app, '/galaxy/api/runs', { sector: 'outer-nebula', probe: 'lumen', simVersion: SIM_VERSION, ...extra }, { cookie, headers: { 'idempotency-key': randomUUID() } });
+
+  test('una incursión normal juega con el nivel de la cuenta y lo guarda', async () => {
+    const p = await player();
+    const run = (await startAs(p.cookie, {})).json() as RunStart;
+    expect(run.accountLevel).toBe(1);
+    expect(await row(run.id)).toMatchObject({ upgrades: { accountLevel: 1 }, account_level: 1 });
+  });
+
+  test('solo una incursión de prueba elige otro nivel: juega y se repite con él, y la fila guarda el de la cuenta', async () => {
+    const p = await player();
+    expect((await startAs(p.cookie, { accountLevel: 20 })).statusCode).toBe(400);
+    expect((await startAs(p.cookie, { accountLevel: 20, test: true })).statusCode).toBe(403);
+    const res = await startAs(admin.cookie, { accountLevel: 20, test: true });
+    expect(res.statusCode).toBe(200);
+    const run = res.json() as RunStart;
+    expect(run.accountLevel).toBe(20);
+    // «Equilibrio» reads the column, the replay the upgrades (beta 1.2): the admin's own level stays in the column.
+    expect(await row(run.id)).toMatchObject({ upgrades: { accountLevel: 20 }, account_level: 1 });
+  });
+});
+
 describe('marcar una incursión empezada', () => {
   test('marca una vez, aunque se pida dos, y solo la propia, en solitario y sin terminar', async () => {
     const run = (await start(admin.cookie)).json() as RunStart;

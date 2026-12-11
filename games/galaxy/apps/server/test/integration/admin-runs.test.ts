@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { type AdminRunList, type AdminRunReplay, coopRulesOf, parseConfig, PROBE_TEST, type Role, type RunStart } from '@galaxy/shared';
+import { type AdminRunList, type AdminRunReplay, coopRulesOf, parseConfig, PROBE_TEST, replayOptionsOf, type Role, type RunStart } from '@galaxy/shared';
 import { botInput, botPick, createSim, decodeLog, DEFAULT_CONTENT, encodeLog, fromBase64, replay, runSummary, SIM_VERSION, type SimOptions, stateHash, step, toBase64 } from '@galaxy/sim';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createAdminViaCli, get, post, sessionCookie, testApp, totpNow, uniqueName } from '../helpers';
@@ -9,6 +9,8 @@ import { createAdminViaCli, get, post, sessionCookie, testApp, totpNow, uniqueNa
 
 // A clock an hour behind, so a run can last a minute of it before it is finished (sessions expire by the database's now).
 let clock = new Date(Date.now() - 3_600_000);
+/** The experience of an account of level 20 (the default `account` config: CI's database is a fresh one). */
+const LEVEL_20 = parseConfig('account', {}).levels[18]!;
 type Ctx = Awaited<ReturnType<typeof testApp>>;
 let ctx: Ctx;
 beforeAll(async () => {
@@ -126,9 +128,42 @@ describe('la repetición', () => {
 
     const r = await detail(start.id);
     expect(r.run).toMatchObject({ id: start.id, player: p.username, ticks: s.ticks, hash: s.hash, simVersion: SIM_VERSION, kills: s.kills, level: s.level });
-    expect(r.start).toEqual({ seed: start.seed, sector: start.sector, probe: start.probe, relics: start.relics, bonuses: start.bonuses, variant: start.variant, anomaly: start.anomaly, skin: start.skin, content: start.content });
+    expect(r.start).toEqual({ seed: start.seed, sector: start.sector, probe: start.probe, relics: start.relics, bonuses: start.bonuses, variant: start.variant, anomaly: start.anomaly, skin: start.skin, accountLevel: 1, content: start.content });
     const again = replay({ ...r.start, probes: [{ probe: r.start.probe, relics: r.start.relics, bonuses: r.start.bonuses, variant: r.start.variant }], anomaly: r.start.anomaly, record: false }, decodeLog(fromBase64(r.inputs!)), r.run.ticks!);
     expect(stateHash(again)).toBe(r.run.hash);
+  });
+
+  // Beta 1.2 (SIM 1.24.0): the account level plays (the fauna has more life), so the start keeps it and the replay uses it.
+  test('una partida de una cuenta de nivel 20 guarda ese nivel y se repite con él hasta el hash guardado', async () => {
+    const p = await player();
+    await ctx.db.insertInto('galaxy.account_xp').values({ account_id: p.id, xp: LEVEL_20 }).execute();
+    const res = await post(ctx.app, '/galaxy/api/runs', { sector: 'outer-nebula', probe: 'lumen', simVersion: SIM_VERSION }, { cookie: p.cookie, headers: { 'idempotency-key': randomUUID() } });
+    expect(res.statusCode).toBe(200);
+    const start = res.json() as RunStart;
+    expect(start.accountLevel).toBe(20);
+    const opts: SimOptions = { seed: start.seed, content: start.content, sector: start.sector, probes: [{ probe: start.probe, relics: start.relics, bonuses: start.bonuses, variant: start.variant, accountLevel: start.accountLevel }], anomaly: start.anomaly, record: true };
+    const sim = createSim(opts);
+    while (sim.tick < 1800 && (sim.status === 'running' || sim.status === 'choosing')) {
+      if (sim.status === 'choosing') step(sim, sim.probes.map((q) => ({ mx: 0, my: 0, aim: -1, pick: q.offer ? botPick(q.offer) : -1 })));
+      else step(sim, sim.probes.map((q) => botInput(sim, q.index)));
+    }
+    const s = runSummary(sim);
+    clock = new Date(clock.getTime() + 60_000);
+    const done = await post(
+      ctx.app,
+      `/galaxy/api/runs/${start.id}/finish`,
+      { outcome: sim.status === 'dead' ? 'died' : 'abandoned', ticks: s.ticks, depth: s.depth, kills: s.kills, bossKills: s.bossKills, level: s.level, loot: s.loot, hash: s.hash, inputs: toBase64(encodeLog(sim.log!)), death: s.death },
+      { cookie: p.cookie, headers: { 'idempotency-key': randomUUID() } },
+    );
+    expect(done.statusCode).toBe(200);
+    const r = await detail(start.id);
+    expect(r.start.accountLevel).toBe(20);
+    // What «Comprobar» and the tournaments' review replay with: the same world, level 20 included.
+    const again = replay(replayOptionsOf(r.start), decodeLog(fromBase64(r.inputs!)), r.run.ticks!);
+    expect(stateHash(again)).toBe(r.run.hash);
+    // At level 1 the same inputs play another run.
+    const plain = replay(replayOptionsOf({ ...r.start, accountLevel: 1 }), decodeLog(fromBase64(r.inputs!)), r.run.ticks!);
+    expect(stateHash(plain)).not.toBe(r.run.hash);
   });
 
   test('una partida que el servidor recortó guarda lo que envió y se repite hasta ahí', async () => {

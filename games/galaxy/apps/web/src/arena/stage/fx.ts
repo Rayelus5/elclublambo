@@ -86,6 +86,12 @@ export interface Fx {
    * and its motes under SWIRL_MAX. None with reduced motion.
    */
   swirl(key: number, x: number, y: number, radius: number, dt: number, colors: readonly number[]): void;
+  /**
+   * Where a laser breaks up («Rayos que se ven», 2026-11-28): motes of its light born on the last `spread` units before
+   * its tip (x, y), drifting on along it (`angle`, radians) and fading, at a steady rate over `dt` seconds; some white,
+   * most in its `color`. `key` keeps each beam's own rate.
+   */
+  drift(key: number, x: number, y: number, angle: number, dt: number, color: number, spread: number): void;
   /** Advances by `dt` seconds; returns the shake offset (screen pixels) for this frame. */
   update(dt: number): { x: number; y: number };
   /** Ajustes → Movimiento changed mid-run (plan «escáner pro», part A): applies from the next frame. */
@@ -111,6 +117,9 @@ const FLAME_COLORS = [0xffffff, 0xfff3c4, 0xffd36e];
 const EMBER_COLORS = [0xffd36e, 0xff9d2e, 0xff9d2e, 0xff6b3d, 0xe8453c];
 /** A shot's wake: motes per second (a third with reduced motion). */
 const TRAIL_RATE = 40;
+/** A laser's broken tip: motes per second (a third with reduced motion), how fast they drift on. */
+const DRIFT_RATE = 36;
+const DRIFT_SPEED = 16;
 /** A singularity's motes: per second, how fast they turn (radians per second) and how long they take to fall in. */
 const SWIRL_RATE = 140;
 const SWIRL_SPIN = 4;
@@ -145,6 +154,7 @@ export function createFx(startReduced: boolean): Fx {
   const thrusters = new Map<number, number>();
   const trails = new Map<number, number>();
   const swirls = new Map<number, number>();
+  const drifts = new Map<number, number>();
   // A small deterministic wobble (no Math.random: frames stay comparable in screenshots and tests).
   let seed = 1;
   const rand = () => {
@@ -248,6 +258,29 @@ export function createFx(startReduced: boolean): Fx {
         });
       }
       swirls.set(key, Math.min(due, 1));
+    },
+    drift(key, x, y, angle, dt, color, spread) {
+      let due = (drifts.get(key) ?? 0) + dt * (reduced ? DRIFT_RATE / 3 : DRIFT_RATE);
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      while (due >= 1 && particles.length < MAX_PARTICLES) {
+        due -= 1;
+        const back = rand() * spread;
+        const side = (rand() - 0.5) * 3;
+        const turn = (rand() - 0.5) * 0.8;
+        const v = DRIFT_SPEED * (0.5 + rand());
+        particles.push({
+          x: x - cos * back - sin * side,
+          y: y - sin * back + cos * side,
+          vx: Math.cos(angle + turn) * v,
+          vy: Math.sin(angle + turn) * v,
+          color: rand() < 0.3 ? 0xf3f5ff : color,
+          age: 0,
+          life: 0.28 + rand() * 0.24,
+          size: 1,
+        });
+      }
+      drifts.set(key, Math.min(due, 1));
     },
     setReduced(on) {
       reduced = on;

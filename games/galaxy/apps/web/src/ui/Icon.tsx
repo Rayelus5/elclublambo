@@ -265,6 +265,15 @@ const PATHS = {
       <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
     </>
   ),
+  /** The components (2026-12-04, the approved tutorial demo): a flat-top hex nut with its hole, the piece that drops in
+   * the runs. The wrench stays for the «Reparar» and «Mejorar» actions. */
+  nut: (
+    <>
+      <path d="M7.6 4.4h8.8L20.8 12l-4.4 7.6H7.6L3.2 12z" fill="currentColor" stroke="none" opacity=".22" />
+      <path d="M7.6 4.4h8.8L20.8 12l-4.4 7.6H7.6L3.2 12z" />
+      <circle cx="12" cy="12" r="3.2" />
+    </>
+  ),
   star: (
     <>
       <path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.5l-5.1 2.7 1-5.6-4.1-4 5.7-.8z" strokeLinejoin="round" />
@@ -309,6 +318,20 @@ const PATHS = {
       <path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10.2 10.5v5.5M13.8 10.5v5.5" />
     </>
   ),
+  // A computer (the phone notice, 2026-11-27).
+  monitor: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="11.5" rx="2" />
+      <path d="M9 20h6M12 16v4" />
+    </>
+  ),
+  // Send to another app or person (the phone notice, 2026-11-27).
+  share: (
+    <>
+      <path d="M12 14.5V4M7.5 8.2 12 3.7l4.5 4.5" />
+      <path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H16" />
+    </>
+  ),
   copy: (
     <>
       <rect x="8.5" y="8.5" width="11" height="11" rx="2.4" />
@@ -332,9 +355,23 @@ const PATHS = {
       <path d="M6.5 9.5L12 15l5.5-5.5" />
     </>
   ),
+  // The Códice's search (1.1, C1): a magnifying glass.
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.2" />
+      <path d="M15.2 15.2L20 20" />
+    </>
+  ),
   next: (
     <>
       <path d="M9.5 5.5L16 12l-6.5 6.5" />
+    </>
+  ),
+  // From one value to the next (2026-11-27, the owner: icons, never «→» as text): «12 [arrow] 15».
+  arrow: (
+    <>
+      <path d="M4.5 12h14" />
+      <path d="M13 6.5L18.5 12 13 17.5" />
     </>
   ),
   tick: (

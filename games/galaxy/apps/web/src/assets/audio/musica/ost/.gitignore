@@ -1,0 +1,8 @@
+# Los masters de la banda sonora (WAV y cualquier otro sin comprimir) nunca entran en el repo:
+# solo las versiones comprimidas (.ogg y .m4a) que genera scripts/ost-encode.mjs.
+*.wav
+*.WAV
+*.wave
+*.aif
+*.aiff
+*.flac

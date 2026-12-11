@@ -2,7 +2,7 @@
 
 Cómo se añade y se cambia el contenido de Galaxy Survivor sin romper nada:
 - **Contenido de incursión** (parte A): armas, pasivas, reliquias, enemigos, Núcleos, sectores, sondas y anomalías.
-- **Operación en vivo** (parte B): temporadas, eventos, escáneres, potenciadores, misiones y logros.
+- **Operación en vivo** (parte B): temporadas, eventos, escáneres, potenciadores, misiones y logros, y las pistas de la OST (B13).
 - **Entrega y publicación** (parte C).
 
 Es la referencia común de las skills `.claude/skills/galaxy-*`. Las skills dicen los pasos de cada tipo de contenido; aquí están las reglas que valen para todos. Vale igual para cualquier IA o persona: si no usas skills, sigue esta guía y las tablas de `referencia.md` de cada skill.
@@ -21,7 +21,7 @@ El contenido de las incursiones es la clave de configuración `content`. Su valo
 - **Un comportamiento nuevo** es código: un `kind` de arma, un `behavior` de enemigo, un patrón de jefe, un `quirk` de sonda, un efecto de reacción o una mecánica de anomalía. Toca:
   - `types.ts` y `schema.ts`;
   - el sistema que lo ejecuta (`packages/sim/src/systems/*`);
-  - el dibujo (`apps/web/src/arena/stage/*`);
+  - el dibujo (`apps/web/src/arena/stage/*`). Un láser se dibuja con la textura de `stage/beams.ts`, que se deshace en su punta; nada de líneas con final sólido. Si algo salta de enemigo en enemigo, el golpe del salto dice de dónde sale: `fx` y `fy` en su `HitSource`, y `fe` con su elemento si lo tiene. Es solo dibujo y no cambia la partida, y sin eso la arena no dibuja su rayo (`stage/zaps.ts`; DESIGN_SYSTEM §8 quater);
   - y casi siempre `SIM_VERSION` (A3).
 
 ### A2. Tipos, esquema y datos se mueven juntos
@@ -35,7 +35,7 @@ El contenido de las incursiones es la clave de configuración `content`. Su valo
 
 ### A3. `SIM_VERSION` y las partidas de referencia
 
-**Cuándo subir `SIM_VERSION`** (`packages/sim/src/version.ts`, hoy `1.20.0`): cuando el **código** hace que el mismo contenido, con la misma semilla y las mismas entradas, juegue distinto. Si no se sube, se rompen las repeticiones y el modo en grupo, que va en paralelo entre navegadores.
+**Cuándo subir `SIM_VERSION`** (`packages/sim/src/version.ts`, hoy `1.28.0`): cuando el **código** hace que el mismo contenido, con la misma semilla y las mismas entradas, juegue distinto. Si no se sube, se rompen las repeticiones y el modo en grupo, que va en paralelo entre navegadores.
 
 | Cambio | `SIM_VERSION` | Partidas de referencia |
 |---|---|---|
@@ -51,7 +51,8 @@ El contenido de las incursiones es la clave de configuración `content`. Su valo
 - añadir un arma o una pasiva, porque cambian las ofertas de `offerFor`;
 - cambiar las apariciones de los sectores 0 o 2;
 - tocar las sondas 0 a 3;
-- tocar el orden del bot (`WEAPON_ORDER`, `PASSIVE_ORDER` en `bot.ts`).
+- tocar el orden del bot (`WEAPON_ORDER`, `PASSIVE_ORDER` en `bot.ts`);
+- tocar `coreFall` o la anomalía `frost-trail` (la Escarcha tiene su partida de referencia, y las hondas (`DEEP_RUNS`) caen en un segundo).
 
 **Otros tests que dependen de semillas** también pueden moverse con los mismos cambios (por ejemplo `recording.test.ts` y la calibración corta): ejecuta siempre `packages/sim/test` entero.
 
@@ -97,7 +98,20 @@ Por eso un cambio hecho en el panel se ve en todas partes sin desplegar. `DEFAUL
   aseprite -b --script-param out=art/events --script-param web=apps/web/src/arena/sprites --script art/events/paint-events.lua
   ```
   Un sector nuevo necesita su nave en `SECTORS` y su meteorito en `METEORS` del script; sin ellos, la arena pinta los de la Nebulosa.
-- **Revisa el resultado** con capturas: `VITE_ARENA_SHOTS=1` en `apps/web/test/browser/arena.browser.test.ts` guarda `__shots__/` (arsenal, biomas, sprites, eventos).
+- **Los efectos de luz de la arena** (la chispa de los saltos entre enemigos, el destello de la punta de un láser y el de su boquilla) salen de `art/fx/paint-fx.lua`, que escribe `apps/web/src/arena/sprites/fx-art.ts`. Cada uno va en grises que la arena tiñe, más su núcleo blanco (`-core`):
+  ```
+  aseprite -b --script-param out=art/fx --script-param web=apps/web/src/arena/sprites [--script-param preview=<carpeta>] --script art/fx/paint-fx.lua
+  ```
+- **El fondo del lobby de cada sector** (DESIGN_SYSTEM §8 ter bis) sale de `art/lobby/paint-<bioma>.lua`, que comparten `art/lobby/lib.lua`:
+  ```
+  aseprite -b --script-param out=art/lobby/<bioma> --script-param web=apps/web/src/hangar/lobby-art/<bioma> --script art/lobby/paint-<bioma>.lua
+  ```
+  `<bioma>` es `nebula`, `ice`, `reef`, `forge` o `rift`. Exporta `sky`, `front` y, si la tiene, `breathe` (960×360), y las tiras `landmark`, `flash`, `rocks` y, si la tiene, `drifter`. Los fotogramas y el sitio del hito están en `SCENE_SPEC` (`hangar/lobby-scene/art.ts`). Un bioma nuevo necesita su script y su entrada en `SCENE_SPEC`; mientras no los tenga, el lobby pinta su cielo en código.
+- **El retrato de PERKINS** (DESIGN_SYSTEM §8 quinquagies quater) sale de `art/perkins/paint-perkins.lua`: una tira de 8 fotogramas de 32×32 en `apps/web/src/perkins/portrait.png`.
+  ```
+  aseprite -b --script-param out=art/perkins --script-param web=apps/web/src/perkins --script art/perkins/paint-perkins.lua
+  ```
+- **Revisa el resultado** con capturas: `VITE_ARENA_SHOTS=1` en `apps/web/test/browser/arena.browser.test.ts` guarda `__shots__/` (arsenal, biomas, sprites, eventos, rayos y saltos), y en `hangar.browser.test.ts` el fondo del lobby de cada sector (`lobby-<bioma>-*`).
 
 ### A7. Textos
 
@@ -122,12 +136,12 @@ Al añadir una entrada, actualiza estos números en el mismo commit:
 | Test | Qué fija |
 |---|---|
 | `packages/sim/test/upgrades.test.ts` | 21 armas, cada una con su evolución (y las cinco de noviembre con su pasiva) |
-| `packages/sim/test/content.test.ts` | 25 pasivas, 25 enemigos, listas de sondas, los 18 Núcleos (3 formas por cada uno de los 6), sectores y biomas |
+| `packages/sim/test/content.test.ts` | 25 pasivas, 25 enemigos, listas de sondas, los 18 Núcleos (3 formas por cada uno de los 6), los 15 tipos de patrón, dónde van los cuatro del lote 1.1 y la regla de combos por sector, sectores y biomas |
 | `packages/sim/test/passives-nov.test.ts` | las 5 pasivas de noviembre y que el contenido publicado antes sigue validando |
-| `packages/sim/test/difficulty.test.ts` | la curva de dificultad (`GALAXY_CALIBRATE=1`, ver A8 bis): cuánto dura cada perfil en la Nebulosa, que quedarse quieto no compense, cuánto dura cada combate contra un Núcleo, que ninguno se atasque y que cada sector sea más corto que el anterior |
+| `packages/sim/test/difficulty.test.ts` | la curva de dificultad (`GALAXY_CALIBRATE=1`, ver A8 bis): cuánto dura cada perfil en la Nebulosa, que quedarse quieto no compense, cuánto dura cada combate contra un Núcleo, que ninguno se atasque y que cada sector sea más corto que el anterior. Con `GALAXY_ANOMALY=<id>` compara cada perfil y sector con y sin esa anomalía: con ella se dura al menos el 90 % (una anomalía da sabor a la temporada, no es un muro) |
 | `packages/sim/test/variants.test.ts` | 16 variantes, en los niveles 4 y 8 de cada arma inicial |
 | `apps/web/test/weapon-art.test.ts` | 24 tiras de arte del Hangar |
-| `packages/sim/test/anomalies.test.ts`, `quirks.test.ts` | listas exactas de ids |
+| `packages/sim/test/anomalies.test.ts`, `quirks.test.ts` | listas exactas de ids (cinco anomalías desde la Escarcha, lote 1.1) |
 | `apps/web/test/sprites.test.ts` | listas de sprites: `engine`, `M3B3_CORES`, `M3B3_ROCKS` |
 | `apps/server/test/integration/hangar.test.ts`, `probes.test.ts`, `sectors.test.ts` | 8 sondas, 5 sectores, fauna de la Nebulosa Exterior |
 | `packages/sim/test/sector-difficulty.test.ts` | `enemyHp` crece por orden de sector; el de temporada es el más duro; como mucho ×1,35; en una incursión cada Núcleo tiene más vida que el anterior |
@@ -149,10 +163,14 @@ Plan de vida de enemigos (2026-11-15). Todo vive en el contenido de cada sector 
 | `scaling.hpHoldFrom`, `hpHoldUntil`, `hpDoubleEvery`, `hpHoldMax` (2026-11-18) | la tregua de vida: desde el minuto `hpHoldFrom` el crecimiento de la vida de la fauna (minutos × capa × nivel) se congela en el valor de ese momento, como mucho `hpHoldMax` si es mayor que 0, hasta el minuto `hpHoldUntil`; después se dobla cada `hpDoubleEvery` minutos, hasta que toca extraer o caer. El sector, el grupo y la anomalía multiplican encima; los Núcleos no la siguen. `hpHoldUntil` ≤ `hpHoldFrom` la apaga. Por defecto 8, 30, 5 y 0 |
 | `healing` (en la raíz, 2026-11-16) | la vida robada a los enemigos (Sifón, Sanguijuela, Sangría) cura como mucho vida máxima × (`base` + `perLifesteal` × robo de vida) por segundo, ahorrable hasta `burst` segundos; solo del daño real, nunca del sobrante al matar |
 | `stillness` (en la raíz, 2026-11-16) | «La Estática te alcanza»: `warn` s dentro de un círculo de `radius` avisan; desde `hurt` s hace daño (`damage` + `growth` por segundo, hasta `max`, × vida máxima por segundo) y bloquea toda curación hasta salir. No cuenta en la baliza, saqueando una nave abandonada ni reanimando; en grupo sí cuenta con una carta abierta, porque se puede mover mientras elige. `hurt` 0 la apaga |
-
 | `events` (en la raíz, 2026-11-16) | eventos de la incursión que da la semilla: cada capa tira cada `slot` una vez (probabilidad `chance`, un momento entre `from` y `to` s y un tipo según `weights`, con los de cada sector en `sectors`). Un evento empieza `gap` s después de que acabe el anterior (y lejos del satélite) y termina `endBy` s antes del Núcleo, o no sale. Tipos: `wreck` (nave abandonada: `hold` s dentro de `radius` la saquean), `capsule` (cápsula: aterriza en `warn` s y espera `life` s a que la toquen) y `bounty` (cazarrecompensas: un enemigo con `hp` × la vida que huye a `speed` durante `seconds`). Botín de cada uno: `coins`, `dust` y `components` × (1 + `perLayer` × (capa − 1)), sin suerte, para que el servidor lo acote desde la semilla (`eventLootUpTo`). Peligros, sin botín: `meteors` (lluvia: cada `every` s cae un meteorito a menos de `spread` de una sonda, avisado `warn` s antes, con `damage` × vida máxima), `storm` (tormenta: un círculo de `radius` que sigue a la sonda más cercana a `speed`, con `damage` × vida máxima por segundo dentro), `ambush` (emboscada: tras `warn` s, un anillo de `count` + `perLayer` por capa de la fauna del sector a `distance`) y `well` (pozo: atrae sondas y botín en `radius`, hasta `pull` por segundo en el centro, y en `core` hace `damage` × vida máxima por segundo). Los nombres de cada sector están en `copy.arena.events.bySector`. `slots: []` los apaga |
+| `pickups` (en la raíz, 2026-11-22, SIM 1.21.0) | objetos del suelo que caducan: los fragmentos de datos y los kits de reparación que nadie recoge desaparecen a los `lifeSeconds` s de caer (o de la última vez que una fusión les sumó algo), y en sus últimos `fadeSeconds` s parpadean cada vez más deprisa (con movimiento reducido solo se apagan). Monedas, polvo, componentes, señales e imanes nunca caducan, ni lo que ya vuela hacia una sonda. `lifeSeconds` 0 los deja para siempre y `fadeSeconds` no puede pasar de `lifeSeconds` (`pickups_fade`). Con el suelo lleno (`limits.pickups`, ×1,5 en grupo), lo que no es experiencia aparta el fragmento más antiguo que no vuela; la experiencia, o lo valioso sin fragmento que apartar, se suma al primero igual. Por defecto 90 y 5, con un tope de 3000. Cuánto se llena el suelo lo mide `pickups-calibration.test.ts` (`GALAXY_CALIBRATE=1`) |
+| `accountScaling` (en la raíz, beta 1.2, SIM 1.24.0) | más vida según el nivel de cuenta: la fauna (también los élites, las divisiones y lo que invoca un Núcleo; las crías de un invocador nacen sin escalar, como siempre) y el Núcleo de cada capa tienen × (1 + mín(`hpMax`, `hpPerLevel` × máx(0, nivel − `from`)) × `fauna` o `core`). En grupo cuenta la media del nivel de quienes siguen en la partida (los caídos cuentan; los que se fueron, no). Va después de la tregua y con la vida del sector (`sectors[].enemyHp`); los relojes del Núcleo (`clocks.coreHp`) no cambian. El nivel lo toma el servidor al empezar (`runs.upgrades.accountLevel`, en grupo `coop_runs.players`), y una incursión de prueba de un admin puede jugar con otro («Nivel de cuenta de prueba» en el aviso del borrador). Por defecto `from` 5, `hpPerLevel` 0,02, `hpMax` 1 y pesos 1: hasta el nivel 5 nada cambia, el 30 lleva +50 % y el 55, el doble. `GALAXY_ACCOUNT_LEVEL=<n>` juega la curva con ese nivel. Un sector con `coreAccount` usa la suya para sus Núcleos (fila siguiente) |
+| `sectors[].coreAccount` (opcional, beta 1.2 S2, SIM 1.25.0) | los Núcleos de ese sector, también el profundo, según el nivel de cuenta: `{ hpPerLevel, hpMax, damagePerLevel, damageMax }`. Vida × (1 + mín(`hpMax`, `hpPerLevel` × máx(0, nivel − `accountScaling.from`))), en lugar de la de `accountScaling` y sin su peso `core`, y daño × (1 + mín(`damageMax`, `damagePerLevel` × los mismos niveles)). El nivel es el mismo (la media de los que siguen) y los dos se leen al salir el Núcleo: su daño (`BossState.harm`) se queda para todo el combate aunque alguien se vaya. El daño cubre todo lo que pasa por el multiplicador del Núcleo: el choque, los disparos (radial, apuntado, muro, espiral, salto, anillo que se cierra, pulso, réplicas), las explosiones (minas, barrera, lluvia) y los rayos y embestidas (láser, cruz, carga); lo que invoca es fauna y crece con `accountScaling`. Topes del esquema: por nivel 0,5, vida 3 y daño 2. Sin el campo (lo publicado antes), lo de la 1.24.0: la vida de `accountScaling` y ningún daño de más. Aviso `sector_core_account_order` si un sector normal crece menos que el anterior en cualquiera de los cuatro (solo entre dos que lo tienen), y `season_not_hardest` si el de temporada crece menos que alguno |
+| `lootDecay` (en la raíz, beta 1.2, SIM 1.24.0) | botín que se reduce en las partidas largas: `coins` y `dust` son listas de hasta 6 escalones `{ minute, keep }`, de menos a más minutos (`loot_decay_order`). Desde cada `minute` los enemigos corrientes sueltan monedas con × `keep` de probabilidad (una sola tirada, como antes) y los élites, × `keep` monedas. El cofre del Núcleo, los eventos, los satélites y los objetos rompibles no cambian. La primera vez, PERKINS lo dice por radio (una vez por jugador) y el HUD enseña cuánto menos sueltan. Por defecto monedas al 50 % desde el minuto 30 y al 10 % desde el 45; el polvo, sin escalones |
+| `capRewards` (en la raíz, SIM 1.28.0) | las tarjetas al máximo de nivel: con todas las armas y pasivas al máximo y ninguna evolución pendiente, cada nivel ofrece la Reparación (cura `heal` de la vida máxima) y `cards` recursos distintos (0–3) sorteados por `weight` entre `coins`, `dust` y `components`, cada uno con una cantidad entera de `min` a `max`. Con `signal.chance` el último es una señal, mientras la partida (el grupo, en cooperativo) lleve menos de `signal.max` y ningún compañero la tenga a la vista. Va al botín de la capa sin el recorte de `lootDecay`. El servidor lo acota en las partidas en solitario con `capLootUpTo` (una tarjeta por nivel pasado `capFloor`, como mucho una cada 20 s) y marca `cap_loot` lo que se pase. Por defecto 30 %, 2 tarjetas, monedas 5–10, polvo 10–15, componentes 1–5 y una señal al 5 % |
 
-**Perfiles de calibración** (`difficulty.test.ts`): `novato`, `medio`, `veterano` y `avanzado` juegan; `quieto` se queda quieto el 80 % del tiempo; `plantado` no se mueve nunca y `campero` solo se mueve en el sitio (los dos deben durar como mucho el 25 % de `avanzado`), y `sifon` coge el Sifón primero (como mucho un 15 % más que `avanzado`).
+**Perfiles de calibración** (`difficulty.test.ts`): `novato`, `medio`, `veterano` y `avanzado` juegan (con su `accountLevel`, por ahora 1 o 5: la curva se midió sin `accountScaling`); `quieto` se queda quieto el 80 % del tiempo; `plantado` no se mueve nunca y `campero` solo se mueve en el sitio (los dos deben durar como mucho el 25 % de `avanzado`), y `sifon` coge el Sifón primero (como mucho un 15 % más que `avanzado`).
 
 **Para calibrar:** `GALAXY_CALIBRATE=1` con `GALAXY_SECTOR`, `GALAXY_PROFILE` y `GALAXY_CURVE_TRY=<json>`, que prueba valores sin tocar el código (sectores, Núcleos, enemigos, `enemyHpScale`, `bossHpScale`, `hitCap`, `healing` y `stillness`). Cada corrida es lenta: lánzalas de pocas en pocas y con prioridad baja, o el equipo se queda sin CPU.
 
@@ -178,6 +196,10 @@ Plan de vida de enemigos (2026-11-15). Todo vive en el contenido de cada sector 
   - `builds.test.ts` (`BUILD_DPS_CEILING`).
 - **Calibración larga:** `GALAXY_CALIBRATE=1`, para cambios grandes.
 - **Partida de referencia:** el bot de `packages/sim/src/bot.ts` juega las de referencia y la calibración; los ids desconocidos van al final de su orden.
+- **Calculadora del panel** (Administración, Equilibrio, pestaña «Calculadora»):
+  - para un minuto, una capa, un nivel en la partida, de 1 a 4 jugadores con su nivel de cuenta y una anomalía, da en cada sector la vida y el daño de la fauna, la vida de cada forma de Núcleo, el daño del Núcleo de esa capa (S2: con `coreAccount`, también según el nivel de cuenta) y las monedas que sueltan los enemigos, con lo que sube cada cifra respecto al sector de arriba;
+  - usa el contenido y las reglas de grupo publicados y lee la simulación con `difficultyAt`, `coreLifeAt` y `coreDamageAt` (`packages/sim/src/calculator.ts`; el daño de cada forma va en `cores[].damage` y el de la capa en `coreDamage`, por `coreSpawnDamage`, el mismo camino que `spawnBoss`) sobre una partida de usar y tirar, así que nunca se desajusta del juego (`calculator.test.ts` lo compara con partidas de verdad);
+  - si el minuto cae en la tregua de vida, supone que la partida ya iba por esa capa y ese nivel cuando empezó.
 
 ---
 
@@ -337,17 +359,57 @@ Un id nunca se reutiliza ni cambia de significado:
 - `deep-scan` tiene que seguir en `gacha.banners`: el esquema no lo exige, pero `check-config` y el test sí.
 - Los avisos, la anomalía y los potenciadores van en el popup de Noticias, nunca sueltos por la pantalla.
 - **Notas de versión:** lo que se publica por configuración no pasa por un despliegue. Si el jugador lo nota (un evento, una temporada, armas o sectores nuevos), añade su cambio a la nota de versión en `packages/shared/src/notes/entries.ts` en el PR que prepara la carpeta, o pide al propietario que lo anuncie desde Administración, en Notas de versión, al publicar.
+- **Notas programadas** (lote 1.1, 2026-12-08): una nota con fecha futura (del código o del panel) llega con el despliegue pero los jugadores no la ven hasta las 00:00 de Madrid de ese día (`noteOut` en `notes/schema.ts`); el panel la marca «Programada». Así la nota de una temporada que empieza el día 1 va en el PR de su carpeta con esa fecha (la `27.01` de la Temporada 3). La portada (`apps/landing`) es HTML compilado: la enseña desde el primer despliegue a partir de ese día.
 
 ### B8. Temporada
 
-**Un `season.id` nuevo:**
-- archiva la anterior (`closeDue`), con premios de la ruta viva;
-- reinicia la moneda de temporada (`season:<id>`), la ruta, la tienda, las misiones de temporada y la clasificación;
-- convierte en polvo la moneda sobrante, a `dustRate` de la ruta vigente.
+**Temporadas como fichas (21/11/2026).** Una temporada es una fila de `galaxy.seasons`, no claves de configuración. La ficha (`temporada.json` en una carpeta de `ops/launch/`; `seasonRecordSchema` en `packages/shared/src/progress/season-record.ts`) lleva:
+- `id`, `name`, `startsAt`, `endsAt`, a medianoche de Madrid;
+- `rules`: lo que era la clave `season` sin id, nombre ni fechas;
+- `route`: lo que era `seasonRoute` (moneda, pasos, tienda y premios de cierre);
+- `missions` y `lab`: lo que eran `missions.season` y `lab.season`.
+
+**Premios de cualquier tipo (PR 4, 22/11/2026).** Cada escalón (`route.steps[]`), cada artículo (`route.shop[]`) y cada premio de cierre lleva, junto a su `reward` de siempre (que sigue valiendo y pagándose), una lista `gifts` con los regalos del buzón (`giftSchema`: moneda, pieza, galaxia, sonda, experiencia). Por defecto `[]`, así que un `temporada.json` antiguo se lee igual:
+- `steps[]: { at, reward?, gifts? }` y `shop[]: { id, name, price, limit, reward?, gifts? }`. Si solo da regalos, `reward` se puede omitir.
+- `closing.tierGifts`: cinco listas, de Bronce a Estelar, que se suman a `closing.tiers`. `closing.podiumGifts` se suma a `closing.podium`.
+- `closing.places: [{ from, to, gifts }]`: premios por puestos, en rangos que empiezan en el 1, van en orden y no se solapan (`prizes_start`, `prizes_order`, `prizes_overlap`, `prize_range`, `prize_empty`). Los puestos cuentan solo entre quienes pueden ganar premios (`accounts.prize_eligible`): quien no puede conserva su puesto y el premio pasa al siguiente, igual que el podio. Se suman al premio del tramo y al del podio.
+
+```json
+"route": {
+  "steps": [{ "at": 2000, "reward": { "title": "Leyenda de la Temporada 3" }, "gifts": [{ "kind": "galaxy", "tier": "epic", "finish": "holo", "count": 1 }] }],
+  "shop": [{ "id": "galaxia", "name": "Galaxia de temporada", "price": 600, "limit": 2, "gifts": [{ "kind": "galaxy", "tier": "rare", "finish": "normal" }] }],
+  "closing": {
+    "podiumGifts": [{ "kind": "probe", "probe": "bastion" }],
+    "places": [
+      { "from": 1, "to": 1, "gifts": [{ "kind": "galaxy", "tier": "mythic", "finish": "prismatic" }] },
+      { "from": 2, "to": 10, "gifts": [{ "kind": "currency", "currency": "coins", "amount": 20000 }] }
+    ]
+  }
+}
+```
+
+**Qué regalos caben:**
+- La ruta y la tienda pueden dar la moneda de **su** temporada (`season:<id>`), nunca la de otra (`season_gift_other`; copiar o importar una temporada en el panel la cambia sola) ni puntos de temporada (`season_gift_points`).
+- Los premios de cierre se recogen con la temporada cerrada: ni moneda ni puntos de temporada (`season_gift_closed`).
+- Cada lista da como mucho 20 regalos y 10 galaxias (`season_gift_galaxies`). Un escalón o un artículo que no da nada es un error (`season_reward_empty`).
+- Contra lo vivo, cada regalo se comprueba como en el buzón (`gift_<código>`: pieza o sonda que no existe, galaxia imposible, evento cerrado): la ruta y la tienda a la fecha de inicio; el cierre, a la de fin.
+- **Regalos grandes:** cada escalón, artículo (por todas las veces que se puede comprar) y premio se pesa con `mailLimits` (`seasonBigGifts`): la ruta, la tienda y los tramos llegan a todos; el podio a sus puestos; un rango a tantos como tiene. Si alguno pasa los límites, solo un superadmin programa la temporada desde el panel (`season_needs_superadmin`). La CLI es del propietario y no lo pide.
+
+**Cómo se pagan:** con `grantGifts`, dentro de la guarda de siempre (la fila del escalón recogido, el contador de compras, `season_results.claimed_at`), con claves que salen de la operación y galaxias con semilla del servidor: `season:<id>:step:<at>:<cuenta>`, `season:<id>:shop:<artículo>:<n.º de compra>:<cuenta>` y `season:<id>:close:<cuenta>`. Al cerrar, cada resultado guarda sus premios congelados en `season_results.rewards` (la recompensa de siempre más sus `gifts`, y `place` en los de un rango).
+
+**En el panel** (Temporadas › paso «Ruta, tienda y misiones»): pestañas Ruta, Tienda (con su moneda), Premios de cierre (por tramo, podio y puestos), Misiones y Laboratorio (este último, de momento, solo se ve: se copia o se importa con lo demás). Cada premio se elige con el selector de regalos del buzón, packs incluidos (se copian dentro), y acepta un título propio de texto libre. Lo de antes se ve como regalos y cada parte se puede quitar.
+
+**Estados:** borrador (no cuenta), programada (abierta entre sus fechas) y cerrada (histórico). Las programadas y cerradas nunca se solapan. El servidor sigue leyendo `season`, `seasonRoute`, `missions.season` y `lab.season`, pero salen de la temporada abierta (o, entre dos, de la última que acabó). Esas claves y campos ya no se publican: el servidor y la CLI lo rechazan. Se operan con `season-list`, `season-show`, `season-import`, `season-schedule`, `season-unschedule` y `season-extend` (skill `galaxy-temporada`), y pronto desde Administración › Temporadas. El primer arranque con este código convirtió en fichas la temporada viva y las archivadas.
+
+**Al empezar una temporada nueva:**
+- la anterior se archiva sola al acabar (`closeDue`), con los premios de cierre de **su propia ficha**;
+- se reinician la moneda de temporada (`season:<id>`), la ruta, la tienda, las misiones de temporada y la clasificación;
+- la moneda sobrante pasa a polvo con el `dustRate` de la ruta de la temporada que se ve.
 
 **Otros campos:**
-- `season.anomaly` debe existir en `content.anomalies`. Una anomalía nueva es contenido (parte A).
-- `season.finish` solo admite `rift` (`SEASON_FINISHES`); un acabado nuevo es código y arte.
+- `rules.anomaly` debe existir en `content.anomalies`. Una anomalía nueva es contenido (parte A).
+- `rules.finish` solo admite `rift` (`SEASON_FINISHES`); un acabado nuevo es código y arte.
+- Cada evento tiene que caber en alguna temporada programada (`opsProblems`).
 
 **El sector de temporada:**
 - `sectors.season` (hoy `signal-rift`) es independiente de las fechas; `null` lo cierra.
@@ -361,9 +423,9 @@ Un id nunca se reutiliza ni cambia de significado:
 - El factor se guarda al empezar la incursión (`runs.sector_factor`): cambiarlo no toca las que están en marcha.
 - En la simulación, el botín en bruto por minuto sigue siendo el mismo en todos los sectores (±15 %, `calibration.test.ts`); la diferencia la pone el servidor al pagar.
 
-**Textos fijos:** «Temporada 1 · La Señal» en `codex/entries.ts` y «Beta Abierta» en `es.ts`.
+**Textos fijos:** el capítulo de cada temporada en la Crónica del Códice (`codex/chapters.ts`, ligado por el id de la temporada: título propio, como «El Gran Frío», y la etiqueta «Temporada 3»; se abre al empezar, `seasonStarted`), su capítulo en `docs/LORE.md` y «Beta Abierta» en `es.ts`.
 
-**El núcleo de temporada del laboratorio** (`lab.season`) es un segundo árbol, aparte del permanente (`lab.nodes`):
+**El núcleo de temporada del laboratorio** (el `lab` de la ficha; antes `lab.season`) es un segundo árbol, aparte del permanente (`lab.nodes`). El árbol permanente nuevo tiene que caber con el de cada temporada que aún corre:
 - Sus niveles se guardan por `season.id` (`galaxy.lab_season_nodes`). Con un id nuevo empieza vacío, y entre temporadas ni se ve ni da nada.
 - Solo admite efectos de partida: `stat` y `payout` (`lab_season_kind`). La refinería, la antena, la desintegración y la fusión son del permanente.
 - Los ids no se repiten entre los dos árboles, y cada `requires` apunta a su propio árbol.
@@ -404,6 +466,7 @@ La clave `shop` (GDD §11.5) es el catálogo de la tienda con dinero real:
 - **Fechas de venta:** fuera de ellas, el producto no se ve y su compra da `shop_unavailable`. Un final anterior al inicio no vale (`shop_window`). La tarjeta dice «A la venta hasta el …» con el último día en Madrid.
 - **Una skin de la tienda** solo se puede llevar si está en el catálogo vivo `cosmetics`. Las líneas nuevas se publican primero en `cosmetics` y después sus productos en `shop`.
 - **Los packs de skins** (2026-11-17) son las líneas `navidad`, `fuego`, `agua`, `galaxia`, `carbono` y `rubi`: legendarias, animadas y solo de la tienda (`SKIN_PACKS` en `cosmetics/catalog.ts`). Sus productos son `skins-<línea>`, apagados y sin precio en el valor por defecto. Navidad se vende desde su publicación (17/11/2026) hasta el 10 de enero incluido (`availableUntil` el 11 de enero a las 00:00 de Madrid).
+- **La colección Escarcha** (Temporada 3 «El Gran Frío», lote 1.1) es la línea `escarcha`: `skin-<sonda>-escarcha`, épicas y animadas. No es de esta tienda: se compran una a una con la moneda de la temporada en su tienda (`route.shop[]` de la ficha, con la skin en `reward.skin` o en `gifts`). Por eso su `source` es `reward` (se ganan jugando, no son regalos grandes) y su pista dice «Tienda de temporada». Como cualquier pieza nueva, se publican antes en `cosmetics` que la temporada que las vende (los regalos se comprueban contra lo vivo).
 
 ### B9. Qué es configuración y qué es código
 
@@ -455,6 +518,62 @@ La clave `shop` (GDD §11.5) es el catálogo de la tienda con dinero real:
 Las galaxias se hacen al recogerlas, cada jugador las suyas, y la misma recogida da siempre las mismas.
 
 **Un ejemplo para empezar:** `ops/plantillas/buzon/`.
+
+### B11. Torneos
+
+**Qué es.** Un torneo es una fila de `galaxy.tournaments`, no una clave de configuración (GDD §13.3). La ficha es `tournamentRecordSchema` (`packages/shared/src/tournaments/record.ts`) y sus problemas, `tournamentIssues`, con el texto en `es.ts` (`tournamentIssues`). Cabe en una temporada programada, dura `TOURNAMENT_MAX_DAYS` (31) días como mucho y nunca junta una entrada con dinero.
+
+**La API** está descrita en `packages/shared/src/api/tournaments.ts`:
+- **Jugadores** en `/galaxy/api/tournaments`: lista, página, `join`, `leave` y `claim`, con clave de idempotencia. `claim` lleva `{ choice }` cuando el premio deja elegir skins, y la página trae `choiceState` (las que ya tiene y las que ya no están).
+- **Admins** en `/galaxy/api/admin/tournaments`: validar, guardar borrador, programar, desprogramar (antes de empezar y sin inscritos), cancelar (devuelve las entradas), revisión, decidir una partida, descalificar, «Publicar ya» y marcar el dinero como pagado. Todo con motivo y auditado; lo que cambia el torneo o los premios pide la contraseña.
+
+**Prepararlo** en el panel (Administración › Torneos) o en una carpeta de `ops/launch/` con `torneo.json` (plantilla en `ops/plantillas/torneo/`, skill `galaxy-torneo`). La carpeta la valida `launch-config.test.ts` y `check-config` contra lo vivo. Con el OK del propietario, `tournament-draft` la guarda en PRE como borrador; la CLI nunca programa torneos.
+
+**Operarlo:**
+- **Programar** con premios por encima de `mailLimits`, o con dinero, solo lo hace un superadmin (`tournament_needs_superadmin`).
+- **Durante la revisión** mira el panel: las partidas `unverifiable` o `error` de los puestos con premio esperan tu decisión, y sin ella los resultados no salen. Las `unverifiable` se deciden en bloque por motivo (`inputs_missing`, `inputs_unreadable`, `sim_version`, `content_unreadable`) o por jugador; las `error`, una a una. Las tuyas y (si no eres superadmin) las del equipo las decide otro.
+- **Un despliegue que sube `SIM_VERSION`** con torneos en curso deja sus partidas anteriores sin comprobar (`sim_version`): el listado lo avisa (`simChanged`) y se deciden en bloque.
+- **Quien está fuera de la clasificación** (`leaderboard_excluded`) no puede inscribirse.
+- **El dinero** se paga fuera del juego. Escribe al ganador por el buzón y márcalo como pagado.
+- **Los premios** son regalos del buzón (B10), pero sin nada de temporada ni de evento: se recogen sin fecha.
+- **Skins a elegir** (`choice` en un tramo, GDD §13.3): `{ "piece": "skin", "options": [...], "count": N, "perMissing": { "currency": "signal", "amount": 10 } }`.
+  - Con `count` igual a las opciones da todas, sin elegir. Así se da un pack entero y se compensan las que el ganador ya tenga.
+  - Cada opción tiene que ser una skin con arte y activa (`gift_cosmetic_unknown`). Se pesan como regalos cosméticos y la compensación, como si faltaran todas: un pack de la tienda lo programa un superadmin.
+  - Avisos propios: `prize_choice_count` (da más skins que opciones) y `prize_choice_twice` (una opción repetida).
+  - Al recoger, `tournament_choice_invalid` (falta la elección o no encaja) y `tournament_choice_owned` (eligió una que ya tiene: la página se refresca).
+
+### B12. Encuestas y avisos
+
+**Qué es.** Una campaña es una fila de `galaxy.popup_campaigns`, no una clave de configuración (GDD §16.5). Sale al abrir el juego, en la pantalla de título. La ficha es `popupRecordSchema` (`packages/shared/src/popups/record.ts`) y sus problemas, `popupIssues`, con el texto en `es.ts` (`popupIssues`). Hay cuatro tipos: Encuesta, Valoración, Formulario y Promoción.
+
+**Quién la publica.** Cualquier admin, desde Administración › Encuestas y avisos (`/admin/encuestas`): el asistente la guarda como borrador y la publica con motivo y contraseña. Si el premio pasa de `mailLimits`, solo un superadmin (`popup_needs_superadmin`).
+
+**Prepararla en una carpeta.** Una campaña puede ir en `ops/launch/<carpeta>/avisos/<campaña>.json` como `{ record, id?, image? }`, con `image` el nombre de un PNG, JPEG o WebP junto a ella. `packages/shared/test/popup-campaigns-ops.test.ts` comprueba que cada una se puede publicar. Sube a PRE **solo como borrador** con `node scripts/popup-bundle.mjs <campaña.json> | … popup-draft - --reason <motivo>`, que sube la imagen y guarda el borrador (con `id`, cambia ese borrador). `popup-list` las enseña. Publicarla sigue siendo del panel, con contraseña.
+
+**Límites que pone el código** (constantes de `record.ts`, no del panel):
+- dura `POPUP_MAX_DAYS` días como mucho y lleva hasta `POPUP_MAX_QUESTIONS` preguntas;
+- cada jugador ve `POPUPS_PER_DAY` al día entre todas, la de más prioridad, y «Más tarde» la trae de vuelta otro día hasta `POPUP_MAX_SHOWS` veces;
+- una promoción no lleva preguntas ni premio y necesita su imagen para publicarse.
+
+**Operarla:**
+- **Antes de que empiece** y mientras nadie la vea, «Volver a borrador» la deja cambiar. Después solo se puede «Terminar ya»: quien la tenga abierta aún puede enviarla un rato (`POPUP_ANSWER_GRACE_MS`).
+- **El premio** son regalos del buzón (B10) que no caducan. Solo lo cobran las cuentas que ya existían al publicarla; ni quien la publica ni el equipo.
+- **Las cuentas nuevas** también la ven mientras dure, salvo que el público sea un segmento con fechas de alta.
+- **Los resultados** se leen en su página (`/admin/encuestas/<id>/resultados`). Los textos, con el nombre de quien los escribió, solo los ven los admins. «Exportar CSV» baja una fila por respuesta.
+- **Nunca se prueba con cuentas nuevas en PRE.** Se prueba con un segmento de nombres del equipo, con el OK del propietario.
+
+### B13. La OST: añadir las pistas del compositor
+
+La banda sonora original vive en `apps/web/src/assets/audio/musica/ost/<contexto>/<nombre>.{ogg,m4a}`, con los nombres de la guía (`docs/ost/guia-compositor.html`, sección 9), y su `pistas.json` dice el tempo, el compás, los compases, el punto de bucle y un ajuste de ganancia de cada archivo. No es configuración viva: entra con un PR, como el código.
+
+1. **Comprueba los masters** (WAV, 48 kHz, 24 bits, estéreo, en una carpeta con las mismas subcarpetas): `node games/galaxy/scripts/ost-check.mjs <carpeta de masters>`. Mide la duración frente a sus compases, los límites (64 compases y 90 s por bucle, 3:30 el menú, 10 s un remate), que las capas duren lo mismo, la sonoridad de cada pieza con todas sus capas (−16 LUFS ± 1; −14 a corto plazo en el golpe de un remate) y el pico real (−1 dBTP). Necesita ffmpeg; sin él, avisa y no sigue.
+2. **Rellena `pistas.json`**, una entrada por archivo con su id (`"sectores/hielo-capa0": { "bpm": 96, "compases": 32 }`); las capas de una pieza comparten tempo, compás, compases y bucle. Sin BOM (no lo guardes desde PowerShell).
+3. **Codifica:** `node games/galaxy/scripts/ost-encode.mjs <carpeta de masters>` escribe el `.ogg` (Opus 128 kb/s) y el `.m4a` (AAC 160 kb/s) de cada uno en la carpeta del juego, y se niega si un nombre no es de la guía. Los WAV nunca entran en el repo (los ignora su `.gitignore`).
+4. **Vuelve a comprobar** lo codificado (`node games/galaxy/scripts/ost-check.mjs`, sin carpeta) y pasa `apps/web/test/ost-manifest.test.ts`, que exige que archivos y entradas casen en los dos sentidos.
+5. **Escucha** cada pieza en `/admin/musica?pestana=ost`: las capas por intensidad, cada empalme con «Saltar al empalme», los remates y la caída; mira el nivel. En cuanto esté el mínimo, Ajustes ofrece el estilo «OST».
+6. **PR** a `develop`. La primera entrega con el estilo ya disponible lleva su nota de versión.
+
+**Derechos:** el repo es público; solo entra música con los derechos cedidos por escrito.
 
 ## C. Entrega y publicación
 

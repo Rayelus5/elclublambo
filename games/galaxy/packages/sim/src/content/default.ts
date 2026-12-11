@@ -980,6 +980,7 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'closing', count: 28, radius: 125, gap: 60, delay: 0.9, speed: 75, damage: 10 },
             { kind: 'radial', count: 20, speed: 120, damage: 11 },
+            { kind: 'rain', count: 4, step: 0.35, delay: 0.9, radius: 30, damage: 14 },
             { kind: 'summon', enemy: 'mite', count: 8 },
             { kind: 'charge', windup: 0.9, dashSpeed: 300, dashTime: 0.6, damage: 24 },
           ],
@@ -992,9 +993,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'closing', count: 32, radius: 120, gap: 55, delay: 0.8, speed: 80, damage: 11 },
             { kind: 'spiral', duration: 2.5, every: 0.08, step: 23, speed: 130, damage: 10 },
+            { kind: 'rain', count: 5, step: 0.3, delay: 0.8, radius: 32, damage: 16 },
             { kind: 'summon', enemy: 'mite', count: 10 },
             { kind: 'aimed', count: 7, spread: 50, speed: 160, damage: 12 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1030,6 +1033,7 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'barrage', count: 7, spacing: 42, radius: 28, delay: 0.9, step: 0.16, damage: 16 },
             { kind: 'wall', count: 26, gap: 55, speed: 120, damage: 10 },
+            { kind: 'shadows', count: 2, offset: 150, windup: 0.9, shots: 3, spread: 24, speed: 150, damage: 9 },
             { kind: 'summon', enemy: 'mite', count: 8 },
             { kind: 'aimed', count: 7, spread: 50, speed: 160, damage: 12 },
           ],
@@ -1042,9 +1046,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'barrage', count: 8, spacing: 42, radius: 30, delay: 0.8, step: 0.15, damage: 18 },
             { kind: 'closing', count: 32, radius: 120, gap: 55, delay: 0.8, speed: 80, damage: 11 },
+            { kind: 'shadows', count: 2, offset: 145, windup: 0.8, shots: 3, spread: 26, speed: 155, damage: 10 },
             { kind: 'spiral', duration: 2.5, every: 0.08, step: 23, speed: 130, damage: 10 },
             { kind: 'summon', enemy: 'mite', count: 8 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1079,9 +1085,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'wall', count: 28, gap: 50, speed: 120, damage: 10 },
             { kind: 'spiral', duration: 2.2, every: 0.09, step: 25, speed: 125, damage: 9 },
+            { kind: 'cross', count: 2, windup: 1, duration: 2, turn: 45, length: 300, width: 12, damage: 13 },
             { kind: 'aimed', count: 7, spread: 50, speed: 160, damage: 11 },
             { kind: 'summon', enemy: 'splinter', count: 6 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1090,10 +1098,13 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.25,
           patterns: [
             { kind: 'wall', count: 32, gap: 45, speed: 130, damage: 11 },
+            { kind: 'cross', count: 4, windup: 0.9, duration: 2.2, turn: 60, length: 320, width: 12, damage: 14 },
             { kind: 'spiral', duration: 2.5, every: 0.08, step: 23, speed: 130, damage: 10 },
+            { kind: 'shadows', count: 3, offset: 140, windup: 0.8, shots: 3, spread: 28, speed: 160, damage: 10 },
             { kind: 'summon', enemy: 'splinter', count: 8 },
             { kind: 'aimed', count: 9, spread: 60, speed: 170, damage: 12 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1129,9 +1140,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'laser', windup: 0.9, duration: 1.5, sweep: 80, length: 340, width: 12, damage: 15 },
             { kind: 'wall', count: 28, gap: 50, speed: 120, damage: 10 },
+            { kind: 'shadows', count: 2, offset: 150, windup: 0.9, shots: 3, spread: 24, speed: 150, damage: 9 },
             { kind: 'aimed', count: 7, spread: 50, speed: 160, damage: 11 },
             { kind: 'summon', enemy: 'splinter', count: 6 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1140,10 +1153,12 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'laser', windup: 0.8, duration: 1.6, sweep: 100, length: 360, width: 14, damage: 16 },
+            { kind: 'cross', count: 3, windup: 1, duration: 2, turn: 60, length: 320, width: 12, damage: 14 },
             { kind: 'wall', count: 32, gap: 45, speed: 130, damage: 11 },
             { kind: 'spiral', duration: 2.5, every: 0.08, step: 23, speed: 130, damage: 10 },
             { kind: 'summon', enemy: 'splinter', count: 8 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1179,9 +1194,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'closing', count: 28, radius: 125, gap: 60, delay: 0.9, speed: 75, damage: 10 },
             { kind: 'blink', offset: 120, windup: 0.8, count: 14, speed: 115, damage: 9 },
+            { kind: 'cross', count: 3, windup: 1, duration: 2, turn: 60, length: 320, width: 12, damage: 14 },
             { kind: 'laser', windup: 0.9, duration: 1.5, sweep: 80, length: 340, width: 12, damage: 15 },
             { kind: 'summon', enemy: 'splinter', count: 6 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1190,10 +1207,12 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'closing', count: 32, radius: 120, gap: 55, delay: 0.8, speed: 80, damage: 11 },
+            { kind: 'shadows', count: 4, offset: 140, windup: 0.8, shots: 3, spread: 28, speed: 160, damage: 10 },
             { kind: 'blink', offset: 110, windup: 0.6, count: 18, speed: 125, damage: 10 },
             { kind: 'laser', windup: 0.8, duration: 1.6, sweep: 100, length: 360, width: 14, damage: 16 },
             { kind: 'spiral', duration: 2.5, every: 0.08, step: 23, speed: 130, damage: 10 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1228,9 +1247,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'mines', count: 4, spread: 90, radius: 32, delay: 1.1, damage: 16 },
             { kind: 'wall', count: 24, gap: 60, speed: 115, damage: 9 },
+            { kind: 'gravity', windup: 0.7, duration: 1.6, radius: 220, pull: 50, count: 18, speed: 115, damage: 10 },
             { kind: 'summon', enemy: 'polyp', count: 6 },
             { kind: 'radial', count: 18, speed: 115, damage: 10 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1239,10 +1260,12 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.25,
           patterns: [
             { kind: 'spiral', duration: 2.4, every: 0.08, step: 24, speed: 125, damage: 9 },
+            { kind: 'gravity', windup: 0.6, duration: 1.8, radius: 240, pull: 60, count: 22, speed: 125, damage: 11 },
             { kind: 'mines', count: 5, spread: 100, radius: 34, delay: 1, damage: 18 },
             { kind: 'wall', count: 28, gap: 50, speed: 125, damage: 10 },
             { kind: 'summon', enemy: 'polyp', count: 8 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1278,9 +1301,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'barrage', count: 7, spacing: 42, radius: 28, delay: 0.9, step: 0.16, damage: 16 },
             { kind: 'mines', count: 4, spread: 90, radius: 32, delay: 1.1, damage: 16 },
+            { kind: 'gravity', windup: 0.7, duration: 1.6, radius: 220, pull: 50, count: 18, speed: 115, damage: 10 },
             { kind: 'wall', count: 24, gap: 60, speed: 115, damage: 9 },
             { kind: 'summon', enemy: 'polyp', count: 6 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1289,10 +1314,12 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'barrage', count: 8, spacing: 42, radius: 30, delay: 0.8, step: 0.15, damage: 18 },
+            { kind: 'gravity', windup: 0.6, duration: 1.8, radius: 240, pull: 60, count: 22, speed: 125, damage: 11 },
             { kind: 'spiral', duration: 2.4, every: 0.08, step: 24, speed: 125, damage: 9 },
             { kind: 'mines', count: 5, spread: 100, radius: 34, delay: 1, damage: 18 },
             { kind: 'summon', enemy: 'polyp', count: 8 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1328,9 +1355,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'laser', windup: 0.9, duration: 1.5, sweep: 80, length: 340, width: 12, damage: 15 },
             { kind: 'barrage', count: 7, spacing: 42, radius: 28, delay: 0.9, step: 0.16, damage: 16 },
+            { kind: 'gravity', windup: 0.7, duration: 1.6, radius: 220, pull: 50, count: 18, speed: 115, damage: 10 },
             { kind: 'wall', count: 24, gap: 60, speed: 115, damage: 9 },
             { kind: 'radial', count: 18, speed: 115, damage: 10 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1339,10 +1368,12 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'laser', windup: 0.8, duration: 1.6, sweep: 100, length: 360, width: 14, damage: 16 },
+            { kind: 'gravity', windup: 0.6, duration: 1.8, radius: 240, pull: 60, count: 22, speed: 125, damage: 11 },
             { kind: 'barrage', count: 8, spacing: 42, radius: 30, delay: 0.8, step: 0.15, damage: 18 },
             { kind: 'spiral', duration: 2.4, every: 0.08, step: 24, speed: 125, damage: 9 },
             { kind: 'summon', enemy: 'polyp', count: 8 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1377,9 +1408,12 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'mines', count: 4, spread: 100, radius: 34, delay: 1.1, damage: 18 },
             { kind: 'wall', count: 26, gap: 55, speed: 120, damage: 10 },
+            { kind: 'gravity', windup: 0.7, duration: 1.6, radius: 220, pull: 50, count: 18, speed: 115, damage: 10 },
             { kind: 'charge', windup: 0.8, dashSpeed: 320, dashTime: 0.6, damage: 26 },
+            { kind: 'mines', count: 4, spread: 100, radius: 34, delay: 1.1, damage: 18 },
             { kind: 'aimed', count: 7, spread: 50, speed: 160, damage: 11 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1388,10 +1422,13 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'mines', count: 5, spread: 110, radius: 36, delay: 1, damage: 20 },
-            { kind: 'wall', count: 30, gap: 45, speed: 130, damage: 11 },
+            { kind: 'gravity', windup: 0.6, duration: 1.8, radius: 240, pull: 60, count: 22, speed: 125, damage: 11 },
             { kind: 'charge', windup: 0.7, dashSpeed: 340, dashTime: 0.6, damage: 28 },
+            { kind: 'wall', count: 30, gap: 45, speed: 130, damage: 11 },
             { kind: 'summon', enemy: 'ember', count: 6 },
+            { kind: 'aimed', count: 9, spread: 60, speed: 170, damage: 12 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1426,10 +1463,13 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.1,
           patterns: [
             { kind: 'barrage', count: 7, spacing: 42, radius: 28, delay: 0.9, step: 0.16, damage: 16 },
-            { kind: 'charge', windup: 0.8, dashSpeed: 320, dashTime: 0.6, damage: 26 },
             { kind: 'wall', count: 26, gap: 55, speed: 120, damage: 10 },
+            { kind: 'gravity', windup: 0.7, duration: 1.6, radius: 220, pull: 50, count: 18, speed: 115, damage: 10 },
+            { kind: 'charge', windup: 0.8, dashSpeed: 320, dashTime: 0.6, damage: 26 },
             { kind: 'mines', count: 4, spread: 100, radius: 34, delay: 1.1, damage: 18 },
+            { kind: 'aimed', count: 7, spread: 50, speed: 160, damage: 11 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1438,10 +1478,13 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'barrage', count: 8, spacing: 42, radius: 30, delay: 0.8, step: 0.15, damage: 18 },
+            { kind: 'gravity', windup: 0.6, duration: 1.8, radius: 240, pull: 60, count: 22, speed: 125, damage: 11 },
             { kind: 'charge', windup: 0.7, dashSpeed: 340, dashTime: 0.6, damage: 28 },
             { kind: 'wall', count: 30, gap: 45, speed: 130, damage: 11 },
             { kind: 'summon', enemy: 'ember', count: 6 },
+            { kind: 'mines', count: 5, spread: 110, radius: 36, delay: 1, damage: 20 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1477,9 +1520,12 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'laser', windup: 0.9, duration: 1.5, sweep: 80, length: 340, width: 12, damage: 15 },
             { kind: 'barrage', count: 7, spacing: 42, radius: 28, delay: 0.9, step: 0.16, damage: 16 },
+            { kind: 'gravity', windup: 0.7, duration: 1.6, radius: 220, pull: 50, count: 18, speed: 115, damage: 10 },
             { kind: 'charge', windup: 0.8, dashSpeed: 320, dashTime: 0.6, damage: 26 },
             { kind: 'wall', count: 26, gap: 55, speed: 120, damage: 10 },
+            { kind: 'mines', count: 4, spread: 100, radius: 34, delay: 1.1, damage: 18 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1488,10 +1534,13 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'laser', windup: 0.8, duration: 1.6, sweep: 120, length: 360, width: 14, damage: 17 },
+            { kind: 'gravity', windup: 0.6, duration: 1.8, radius: 240, pull: 60, count: 22, speed: 125, damage: 11 },
+            { kind: 'charge', windup: 0.7, dashSpeed: 340, dashTime: 0.6, damage: 28 },
             { kind: 'barrage', count: 8, spacing: 42, radius: 30, delay: 0.8, step: 0.15, damage: 18 },
             { kind: 'mines', count: 5, spread: 110, radius: 36, delay: 1, damage: 20 },
             { kind: 'summon', enemy: 'ember', count: 6 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1526,9 +1575,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'aimed', count: 7, spread: 50, speed: 165, damage: 11 },
             { kind: 'blink', offset: 120, windup: 0.7, count: 16, speed: 120, damage: 10 },
+            { kind: 'rain', count: 4, step: 0.35, delay: 0.9, radius: 30, damage: 14 },
             { kind: 'summon', enemy: 'mite', count: 6 },
             { kind: 'spiral', duration: 2.4, every: 0.08, step: 24, speed: 130, damage: 10 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1537,10 +1588,13 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'blink', offset: 110, windup: 0.6, count: 20, speed: 130, damage: 11 },
-            { kind: 'mines', count: 5, spread: 110, radius: 34, delay: 1, damage: 18 },
+            { kind: 'gravity', windup: 0.6, duration: 1.8, radius: 240, pull: 60, count: 22, speed: 125, damage: 11 },
             { kind: 'charge', windup: 0.7, dashSpeed: 340, dashTime: 0.6, damage: 28 },
+            { kind: 'mines', count: 5, spread: 110, radius: 34, delay: 1, damage: 18 },
+            { kind: 'rain', count: 5, step: 0.3, delay: 0.8, radius: 32, damage: 16 },
             { kind: 'spiral', duration: 2.6, every: 0.07, step: 22, speed: 135, damage: 11 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1576,9 +1630,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'closing', count: 30, radius: 125, gap: 60, delay: 0.9, speed: 80, damage: 10 },
             { kind: 'blink', offset: 120, windup: 0.7, count: 16, speed: 120, damage: 10 },
+            { kind: 'shadows', count: 3, offset: 140, windup: 0.8, shots: 3, spread: 28, speed: 160, damage: 10 },
             { kind: 'aimed', count: 7, spread: 50, speed: 165, damage: 11 },
             { kind: 'spiral', duration: 2.4, every: 0.08, step: 24, speed: 130, damage: 10 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1587,10 +1643,13 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'closing', count: 32, radius: 120, gap: 55, delay: 0.8, speed: 85, damage: 11 },
+            { kind: 'shadows', count: 3, offset: 140, windup: 0.8, shots: 3, spread: 28, speed: 160, damage: 10 },
             { kind: 'blink', offset: 110, windup: 0.6, count: 20, speed: 130, damage: 11 },
+            { kind: 'rain', count: 5, step: 0.3, delay: 0.8, radius: 32, damage: 16 },
             { kind: 'mines', count: 5, spread: 110, radius: 34, delay: 1, damage: 18 },
             { kind: 'spiral', duration: 2.6, every: 0.07, step: 22, speed: 135, damage: 11 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1626,9 +1685,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'laser', windup: 0.9, duration: 1.5, sweep: 100, length: 360, width: 14, damage: 16 },
             { kind: 'blink', offset: 120, windup: 0.7, count: 16, speed: 120, damage: 10 },
+            { kind: 'cross', count: 3, windup: 1, duration: 2, turn: 60, length: 320, width: 12, damage: 14 },
             { kind: 'closing', count: 28, radius: 125, gap: 60, delay: 0.9, speed: 75, damage: 10 },
             { kind: 'spiral', duration: 2.4, every: 0.08, step: 24, speed: 130, damage: 10 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1637,10 +1698,13 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'laser', windup: 0.8, duration: 1.6, sweep: 120, length: 380, width: 14, damage: 17 },
+            { kind: 'cross', count: 4, windup: 0.9, duration: 2.2, turn: 60, length: 320, width: 12, damage: 14 },
             { kind: 'barrage', count: 8, spacing: 42, radius: 30, delay: 0.8, step: 0.15, damage: 18 },
+            { kind: 'shadows', count: 3, offset: 140, windup: 0.8, shots: 3, spread: 28, speed: 160, damage: 10 },
             { kind: 'blink', offset: 110, windup: 0.6, count: 20, speed: 130, damage: 11 },
             { kind: 'closing', count: 32, radius: 120, gap: 55, delay: 0.8, speed: 80, damage: 11 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1675,9 +1739,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'mines', count: 4, spread: 100, radius: 32, delay: 1.1, damage: 16 },
             { kind: 'blink', offset: 110, windup: 0.7, count: 16, speed: 120, damage: 10 },
+            { kind: 'rain', count: 4, step: 0.35, delay: 0.9, radius: 30, damage: 14 },
             { kind: 'wall', count: 28, gap: 50, speed: 125, damage: 10 },
             { kind: 'summon', enemy: 'glitch', count: 5 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1686,10 +1752,13 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'spiral', duration: 2.6, every: 0.07, step: 22, speed: 135, damage: 11 },
+            { kind: 'rain', count: 5, step: 0.3, delay: 0.8, radius: 32, damage: 16 },
             { kind: 'blink', offset: 100, windup: 0.6, count: 20, speed: 130, damage: 11 },
+            { kind: 'shadows', count: 3, offset: 140, windup: 0.8, shots: 3, spread: 28, speed: 160, damage: 10 },
             { kind: 'mines', count: 5, spread: 110, radius: 34, delay: 1, damage: 18 },
             { kind: 'wall', count: 32, gap: 45, speed: 135, damage: 11 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1725,9 +1794,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'laser', windup: 0.9, duration: 1.5, sweep: 100, length: 350, width: 12, damage: 16 },
             { kind: 'blink', offset: 110, windup: 0.7, count: 16, speed: 120, damage: 10 },
+            { kind: 'cross', count: 2, windup: 1, duration: 2, turn: 45, length: 300, width: 12, damage: 13 },
             { kind: 'mines', count: 4, spread: 100, radius: 32, delay: 1.1, damage: 16 },
             { kind: 'summon', enemy: 'glitch', count: 5 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1736,10 +1807,13 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'laser', windup: 0.8, duration: 1.6, sweep: 120, length: 360, width: 14, damage: 17 },
+            { kind: 'cross', count: 4, windup: 0.9, duration: 2.2, turn: 60, length: 320, width: 12, damage: 14 },
             { kind: 'blink', offset: 100, windup: 0.6, count: 20, speed: 130, damage: 11 },
+            { kind: 'gravity', windup: 0.6, duration: 1.8, radius: 240, pull: 60, count: 22, speed: 125, damage: 11 },
             { kind: 'wall', count: 32, gap: 45, speed: 135, damage: 11 },
             { kind: 'spiral', duration: 2.6, every: 0.07, step: 22, speed: 135, damage: 11 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -1775,9 +1849,11 @@ export const DEFAULT_CONTENT: Content = {
           patterns: [
             { kind: 'closing', count: 28, radius: 125, gap: 60, delay: 0.9, speed: 75, damage: 10 },
             { kind: 'barrage', count: 7, spacing: 42, radius: 28, delay: 0.9, step: 0.16, damage: 16 },
+            { kind: 'gravity', windup: 0.7, duration: 1.6, radius: 220, pull: 50, count: 18, speed: 115, damage: 10 },
             { kind: 'laser', windup: 0.9, duration: 1.5, sweep: 90, length: 340, width: 12, damage: 16 },
             { kind: 'summon', enemy: 'glitch', count: 5 },
           ],
+          combo: { every: 3, gap: 0.7 },
         },
         {
           below: 0.25,
@@ -1786,11 +1862,13 @@ export const DEFAULT_CONTENT: Content = {
           speed: 1.3,
           patterns: [
             { kind: 'closing', count: 32, radius: 120, gap: 55, delay: 0.8, speed: 80, damage: 11 },
+            { kind: 'shadows', count: 4, offset: 140, windup: 0.8, shots: 3, spread: 28, speed: 160, damage: 10 },
             { kind: 'barrage', count: 8, spacing: 42, radius: 30, delay: 0.8, step: 0.15, damage: 18 },
+            { kind: 'rain', count: 5, step: 0.3, delay: 0.8, radius: 32, damage: 16 },
             { kind: 'laser', windup: 0.8, duration: 1.6, sweep: 110, length: 360, width: 14, damage: 17 },
-            { kind: 'spiral', duration: 2.6, every: 0.07, step: 22, speed: 135, damage: 11 },
             { kind: 'blink', offset: 100, windup: 0.6, count: 20, speed: 130, damage: 11 },
           ],
+          combo: { every: 2, gap: 0.7 },
         },
       ],
       scaling: { hpPerLayer: 0.35, damagePerLayer: 0.2 },
@@ -2025,7 +2103,9 @@ export const DEFAULT_CONTENT: Content = {
       echo: { share: 0.8 },
     },
     phenomena: {
-      supernova: { cooldown: 10, damage: 26, radius: 90 },
+      // Beta 1.2 (SIM 1.27.0; the owner, 2026-12-09: «nerfear muchísimo»): weaker, rarer and smaller, one clock for all
+      // of a probe's supernovas (each copy past the first adds `extra` to the one blast) and a top to its reach.
+      supernova: { cooldown: 16, damage: 18, radius: 64, extra: 0.2, maxRadius: 140 },
       satellite_galaxy: { cooldown: 0.8, damage: 8, range: 220, speed: 300 },
       globular_cluster: { count: 4, damage: 6, radius: 64, speed: 140, interval: 0.5 },
       // The player's dash hits what it crosses with a comet relic, which also adds a charge (content.dash).
@@ -2138,7 +2218,11 @@ export const DEFAULT_CONTENT: Content = {
   // «La Estática te alcanza» (2026-11-16): a warning at 8 s in a small area, from 12 s 2 %/s more and more (up to 15 %/s).
   stillness: { radius: 56, warn: 8, hurt: 12, damage: 0.02, growth: 0.02, max: 0.15 },
   arena: { viewW: 860, viewH: 400, margin: 48, despawn: 1100 },
-  limits: { weapons: 6, passives: 6, enemies: 400, shots: 1200, foeShots: 600, pickups: 1500, areas: 300, props: 160 },
+  // Loose items that expire (2026-11-22): a data fragment or a kit nobody took is gone after a minute and a half, with a
+  // soft blink in its last 5 seconds.
+  pickups: { lifeSeconds: 90, fadeSeconds: 5 },
+  // 3000 pickups (4500 in co-op) since 2026-11-22: with old fragments going, the pool fills far less often.
+  limits: { weapons: 6, passives: 6, enemies: 400, shots: 1200, foeShots: 600, pickups: 3000, areas: 300, props: 160 },
   // Breakable props of the ground (SIM 1.7.0): about one per chunk; most give a component, all give a little dust.
   props: { perChunk: 2, hp: 28, hpPerLayer: 0.5, radius: 9, componentChance: 0.3, components: 1, dustMin: 0, dustMax: 1 },
   // Abandoned satellites (SIM 1.10.0): about one run in three has one, a few two, rarely three; each gives a signal.
@@ -2172,12 +2256,51 @@ export const DEFAULT_CONTENT: Content = {
   },
   // The player's dash (owner's plan 2026-11-13; SIM 1.12.0): SHIFT, Space or the pad's A, for every probe.
   dash: { charges: 1, recharge: 6, pause: 0.4, distance: 90, seconds: 0.15, invuln: 0.1, cometCharges: 1, cometMax: 2 },
+  // The Núcleo's fall (lote 1.1, SIM 1.22.0): the fight stops 7 s (9 for a deep one) while its wave dissolves the fauna.
+  coreFall: { seconds: 7, deepSeconds: 9, wave: 360 },
+  // Beta 1.2 (the owner, 2026-12-09; SIM 1.24.0): +2 % enemy life per account level from level 5 (level 30: +50 %), on the
+  // fauna and the Núcleos; in a group, the group's average.
+  accountScaling: { from: 5, hpPerLevel: 0.02, hpMax: 1, fauna: 1, core: 1 },
+  // Beta 1.2 (the owner, 2026-12-09): from minute 30 the enemies drop half the coins, from minute 45 a tenth. Only the
+  // enemies': the Núcleo's chest and the in-run events pay in full. Dust is ready for it, with no steps yet.
+  lootDecay: {
+    coins: [
+      { minute: 30, keep: 0.5 },
+      { minute: 45, keep: 0.1 },
+    ],
+    dust: [],
+  },
+  // The cards at the level cap (the owner, 2026-12-10; SIM 1.28.0): with every slot at its top, a level-up offers the
+  // repair (30 % of the life) and two resources: 5–10 coins, 10–15 dust or 1–5 components, and now and then (5 %) a
+  // signal instead, one a run at most (one a group). Into the layer's bag, without the coin decay.
+  capRewards: {
+    heal: 0.3,
+    cards: 2,
+    coins: { min: 5, max: 10, weight: 1 },
+    dust: { min: 10, max: 15, weight: 1 },
+    components: { min: 1, max: 5, weight: 1 },
+    signal: { chance: 0.05, max: 1 },
+  },
   // Season anomalies (GDD §13.1; M7d-3): the season chooses one (or none) in the live config `season`.
   anomalies: [
-    { id: 'contagion', name: 'Corrosión contagiosa', description: 'Un enemigo corroído que cae corroe a los que tiene cerca', enemyHp: 1, enemyDamage: 1, enemySpeed: 1, spawn: 1, elite: 1, xp: 1, contagion: { radius: 70, seconds: 3 } },
-    { id: 'swarm', name: 'Enjambre', description: 'Llegan más enemigos, pero aguantan menos', enemyHp: 0.8, enemyDamage: 1, enemySpeed: 1, spawn: 1.35, elite: 1, xp: 1, contagion: null },
-    { id: 'iron-static', name: 'Estática férrea', description: 'Los enemigos aguantan más y sueltan más datos', enemyHp: 1.25, enemyDamage: 1, enemySpeed: 1, spawn: 1, elite: 1, xp: 1.2, contagion: null },
-    { id: 'rush', name: 'Marea veloz', description: 'Los enemigos corren más y salen más élites, pero pegan menos', enemyHp: 1, enemyDamage: 0.85, enemySpeed: 1.2, spawn: 1, elite: 1.5, xp: 1, contagion: null },
+    { id: 'contagion', name: 'Corrosión contagiosa', description: 'Un enemigo corroído que cae corroe a los que tiene cerca', enemyHp: 1, enemyDamage: 1, enemySpeed: 1, spawn: 1, elite: 1, xp: 1, contagion: { radius: 70, seconds: 3 }, frost: null },
+    { id: 'swarm', name: 'Enjambre', description: 'Llegan más enemigos, pero aguantan menos', enemyHp: 0.8, enemyDamage: 1, enemySpeed: 1, spawn: 1.35, elite: 1, xp: 1, contagion: null, frost: null },
+    { id: 'iron-static', name: 'Estática férrea', description: 'Los enemigos aguantan más y sueltan más datos', enemyHp: 1.25, enemyDamage: 1, enemySpeed: 1, spawn: 1, elite: 1, xp: 1.2, contagion: null, frost: null },
+    { id: 'rush', name: 'Marea veloz', description: 'Los enemigos corren más y salen más élites, pero pegan menos', enemyHp: 1, enemyDamage: 0.85, enemySpeed: 1.2, spawn: 1, elite: 1.5, xp: 1, contagion: null, frost: null },
+    // Escarcha (lote 1.1, SIM 1.22.0; Season 3): some enemies leave a trail of ice that slows the probes until it melts.
+    {
+      id: 'frost-trail',
+      name: 'Escarcha',
+      description: 'Algunos enemigos dejan un rastro de hielo que te frena hasta que se derrite',
+      enemyHp: 1,
+      enemyDamage: 1,
+      enemySpeed: 1,
+      spawn: 1,
+      elite: 1,
+      xp: 1,
+      contagion: null,
+      frost: { chance: 0.2, every: 0.5, radius: 12, seconds: 4, slow: 0.8, max: 800 },
+    },
   ],
 };
 

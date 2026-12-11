@@ -12,13 +12,14 @@ export { SpatialGrid } from './world/grid';
 export { createPool, type Pool } from './world/pool';
 export * from './world/pools';
 export { deriveStats, refreshStats, relicHooks, type StatBonus } from './systems/stats';
-export { applyOffer, baseOf, evolutionsFor, offerFor } from './systems/upgrades';
+export { applyOffer, baseOf, capFloor, capLootUpTo, evolutionsFor, offerFor } from './systems/upgrades';
 export { gainXp, xpFor } from './systems/xp';
 export { dealDamage, killEnemy } from './systems/combat';
 export {
   angleDiff,
   ELITE_CODE,
   fireFoeBullet,
+  foeSource,
   hitsFront,
   nearestProbe,
   NO_SCALE,
@@ -30,15 +31,16 @@ export {
   updateEnemies,
   type Scale,
 } from './systems/enemies';
-export { aliveCap, curseOf, direct, holdLife, layerCrowd, layerSeconds, levelFactor, lifeGrowth, relocate, scaleAt, spawnRate, swarmWeight, teamLevel, truceGrowth } from './systems/director';
-export { dropPickup } from './systems/pickups';
+export { accountFactor, aliveCap, coreAccountDamage, coreAccountLife, curseOf, direct, holdLife, layerCrowd, layerSeconds, levelFactor, lifeGrowth, relocate, scaleAt, spawnRate, swarmWeight, teamAccountLevel, teamLevel, truceGrowth } from './systems/director';
+export { despawns, dropPickup, pickupLeft } from './systems/pickups';
+export { type DecayResource, lootKeep, updateLootDecay } from './systems/loot-decay';
 export { damageProp, PROP_CHUNK, propsAt, syncProps } from './systems/props';
 export { satelliteSignalsUpTo, type SatelliteState, type WorldEventPlan, type WorldState, worldSchedule } from './systems/world-events';
 export { coopFactor, playersIn } from './systems/coop';
 export { DASH, MOVE, PICK, PICK_SEQ, PRESENCE } from './log';
 export { type DashRules, dashRules } from './systems/dash';
 export { CoopFeed } from './coop-feed';
-export { hurtProbe, PROBE_RADIUS, shieldCapacity, staticHurt } from './systems/probes';
+export { bodyHarm, hazardHurt, hurtProbe, PROBE_RADIUS, shieldCapacity, staticHurt } from './systems/probes';
 export { healBlocked, healBudget, healProbe } from './systems/healing';
 export { updateStillness } from './systems/stillness';
 export { type ActiveEvent, endRunEvents, type EventPlan, eventLootUpTo, eventReward, eventsForLayer, isLoot, startEvent, updateRunEvents } from './systems/run-events';
@@ -69,10 +71,13 @@ export {
   resolveElement,
   tickStatuses,
 } from './systems/elements';
-export { describeRelic, relicBonuses, relicSkill, relicVision, updateRelics, type RelicSkill } from './systems/relics';
-export { activeLaser, bossAway, bossDef, bossIdAt, coreLevelFactor, spawnBoss, updateBoss } from './systems/boss';
+export { describeRelic, relicBonuses, relicSkill, relicVision, TYPE_FAMILY, updateRelics, type RelicSkill } from './systems/relics';
+export { activeBeams, bossAway, bossDef, bossIdAt, type CoreBeam, coreForms, coreLevelFactor, coreSpawnDamage, coreSpawnLife, GRAVITY_CAP, spawnBoss, updateBoss } from './systems/boss';
+export { type CoreAt, coreDamageAt, coreLifeAt, type Difficulty, difficultyAt, type DifficultyPoint } from './calculator';
 export { updateBlasts } from './systems/blasts';
-export { nextLayer, onBossDown, updateLayer } from './systems/layers';
+export { nextLayer, updateLayer } from './systems/layers';
+export { burstCore, fallProgress, startFall, updateFall } from './systems/fall';
+export { createFrost, iceRadius, iceSlow, leaveIce, markFrost, onIce, updateFrost, walkFactor } from './systems/frost';
 export { hudSnapshot, type HudSnapshot } from './snapshot';
 export { createLiveReplayer, createReplayer, decodeEvents, decodeLog, encodeEvents, encodeLog, fromBase64, type LiveReplayer, logTicks, replay, type Replayer, toBase64 } from './recording';
 export { botInput, botPick } from './bot';

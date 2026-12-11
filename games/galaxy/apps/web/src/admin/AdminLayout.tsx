@@ -36,6 +36,15 @@ export function AdminLayout() {
                   <NavLink to="/admin/eventos">{t.sections.events}</NavLink>
                 </li>
                 <li>
+                  <NavLink to="/admin/temporadas">{t.sections.seasons}</NavLink>
+                </li>
+                <li>
+                  <NavLink to="/admin/torneos">{t.sections.tournaments}</NavLink>
+                </li>
+                <li>
+                  <NavLink to="/admin/encuestas">{t.sections.popups}</NavLink>
+                </li>
+                <li>
                   <NavLink to="/admin/comunicacion">{t.sections.communication}</NavLink>
                 </li>
                 <li>
@@ -46,6 +55,9 @@ export function AdminLayout() {
                 </li>
                 <li>
                   <NavLink to="/admin/estadisticas">{t.sections.stats}</NavLink>
+                </li>
+                <li>
+                  <NavLink to="/admin/equilibrio">{t.sections.balance}</NavLink>
                 </li>
                 <li>
                   <NavLink to="/admin/almacenamiento">{t.sections.storage}</NavLink>

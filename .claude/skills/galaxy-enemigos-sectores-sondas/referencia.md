@@ -11,6 +11,9 @@ Rutas relativas a `games/galaxy/`. Los commits citados sirven de ejemplo real: `
 | Datos | `packages/sim/src/content/default.ts`: `enemies`, `bosses`, `sectors` (`SECTOR_BASE`, `DEEP`), `anomalies`, `probes` |
 | Comportamientos | `systems/enemies.ts` (switch de `behavior`, `ELITE_CODE`), `systems/boss.ts` (switch de patrones), `systems/director.ts` (apariciones, multiplicadores de anomalía), `systems/combat.ts` (muertes, botín, contagio), `systems/quirks.ts`, `systems/dash.ts` (el dash del jugador; la peculiaridad `dash` de Chispa lo mejora), `systems/props.ts` |
 | Avisos | `packages/sim/src/events.ts` (`telegraph`) |
+| Nivel de cuenta y botín largo (beta 1.2) | `systems/director.ts` (`accountFactor`, `teamAccountLevel`; lo usan `scaleAt` y `systems/boss.ts`), `systems/loot-decay.ts` (`lootKeep`, evento `lootFade`), `systems/combat.ts` (botín de cada muerte) |
+| Núcleos según el nivel de cuenta por sector (beta 1.2 S2, SIM 1.25.0) | `sectors[].coreAccount`; `systems/director.ts` (`coreAccountLife`, `coreAccountDamage`), `systems/boss.ts` (`coreSpawnLife`, `coreSpawnDamage`, `BossState.harm`: todo ataque del Núcleo pasa por `layerDamage`), `content/checks.ts` (`sector_core_account_order`), `calculator.ts` (`cores[].damage`, `coreDamage`, `coreDamageAt`). Tests: `core-account.test.ts`, `calculator.test.ts`, `content-checks.test.ts` |
+| Qué mató a la sonda (beta 1.2) | `hurtProbe`, `hazardHurt` y `staticHurt` en `systems/probes.ts` piden un `Harm` (`fauna`, `elite`, `core`, `shot`, `blast`, `hazard`, `static`) con su id; un enemigo, ataque o peligro nuevo pasa el suyo |
 
 ## Web
 

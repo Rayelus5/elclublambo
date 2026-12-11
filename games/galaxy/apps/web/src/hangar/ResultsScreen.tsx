@@ -2,14 +2,17 @@ import type { RunResult } from '@galaxy/shared';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { clockText } from '../arena/hud/Hud';
-import { setMusicScene } from '../audio/music';
+import { useMusicScene } from '../audio/music';
 import { copy, fmt } from '../copy/es';
 import { Icon } from '../ui/Icon';
 import { emitTour } from '../tour/bus';
 import { useReducedMotion } from '../ui/motion';
+import { resourceIcon, resourceLook } from '../ui/resources';
+import { RunLine } from '../tournaments/RunLine';
 
 // The results of a run (GDD §5.1, §11.3 bis): how it ended, what each layer paid at its depth, the half without
-// extraction and the daily tiers — nothing is cut without saying so — and what reached the wallet.
+// extraction and the daily tiers — nothing is cut without saying so — and what reached the wallet; and, since the
+// tournaments (plan «temporadas como fichas», part 5), what the run added in each one I am in.
 
 /** A number that counts up once (instant with reduced motion). */
 function useCountUp(target: number, ms = 900): number {
@@ -33,8 +36,7 @@ function useCountUp(target: number, ms = 900): number {
   return shown;
 }
 
-const PAID_ICON = { coins: 'coin', dust: 'dust', signal: 'ticket', material: 'cube', components: 'wrench' } as const;
-
+/** What reached the wallet, each with its resource's icon and colour (DESIGN_SYSTEM §2.1 «Recursos»). */
 function Paid({ kind, value }: { kind: 'coins' | 'dust' | 'signal' | 'material' | 'components'; value: number }) {
   const shown = useCountUp(value);
   const label =
@@ -49,21 +51,28 @@ function Paid({ kind, value }: { kind: 'coins' | 'dust' | 'signal' | 'material' 
             : copy.results.signals(value);
   return (
     <span className={`result-paid ${kind}`} role="img" aria-label={label}>
-      <Icon name={PAID_ICON[kind]} />
+      <Icon name={resourceIcon(kind)} />
       <b aria-hidden="true">{fmt(shown)}</b>
     </span>
   );
 }
 
 /** `team`: a group run's results by player, under the run's own numbers (phase 6c). */
+/** What the level cap's resource cards put in the bags (SIM 1.28.0), in words. */
+function capLootLine(c: NonNullable<RunResult['breakdown']['capLoot']>): string {
+  const what = (['coins', 'dust', 'components', 'signal'] as const)
+    .map((id) => ({ id, n: id === 'signal' ? c.signals : c[id] }))
+    .filter((x) => x.n > 0)
+    .map((x) => `+${resourceLook(x.id).amount(x.n)}`);
+  return copy.results.capLoot(what);
+}
+
 export function ResultsScreen({ result, onAgain, team }: { result: RunResult; onAgain: () => void; team?: ReactNode }) {
   // The tour's first run ends here (polish phase 3).
   useEffect(() => emitTour('run:ended'), []);
-  // The results' own quiet piece (plan «banda sonora»), and the menu's again after.
-  useEffect(() => {
-    setMusicScene({ kind: 'results' });
-    return () => setMusicScene({ kind: 'menu' });
-  }, []);
+  // The results' own quiet piece (plan «banda sonora»; in the OST, one for an extraction and one for a fall), and
+  // what was below it again after.
+  useMusicScene({ kind: 'results', outcome: result.outcome });
   const r = result;
   const title = r.outcome === 'extracted' ? copy.results.extracted : r.outcome === 'died' ? copy.results.died : copy.results.abandoned;
   return (
@@ -107,11 +116,13 @@ export function ResultsScreen({ result, onAgain, team }: { result: RunResult; on
           <span className="results-points results-shards">
             <span aria-hidden="true">{copy.social.shards(r.progress.shards)}</span>
             <span className="sr-only">{copy.social.shardsLabel(r.progress.shards)}</span>
-            <Icon name="shard" />
+            <Icon name={resourceIcon('shards')} />
           </span>
         ) : null}
       </section>
       ) : null}
+      {/* What the run added in my tournaments (plan «temporadas como fichas», part 5). */}
+      <RunLine skip={r.test === true} />
       {r.test ? null : (
       <section className="lip panel results-loot" aria-label={copy.results.loot} data-tour="loot">
         <h2>{copy.results.loot}</h2>
@@ -135,6 +146,7 @@ export function ResultsScreen({ result, onAgain, team }: { result: RunResult; on
             ))}
           </tbody>
         </table>
+        {r.breakdown.capLoot ? <p className="results-note cr-note">{capLootLine(r.breakdown.capLoot)}</p> : null}
         {r.breakdown.share < 1 && <p className="results-note static">{copy.results.share(Math.round(r.breakdown.share * 100), r.outcome === 'extracted')}</p>}
         {r.breakdown.sector && r.breakdown.sector.factor !== 1 ? <p className="results-note static results-sector">{copy.results.sectorPay(r.breakdown.sector.factor)}</p> : null}
         {(r.breakdown.boosts ?? []).length > 0 && (
@@ -165,6 +177,7 @@ export function ResultsScreen({ result, onAgain, team }: { result: RunResult; on
           <Paid kind="dust" value={r.payout.dust} />
           {r.payout.signals > 0 && <Paid kind="signal" value={r.payout.signals} />}
           {r.payout.satellites ? <span className="result-paid-note">{copy.results.fromSatellites(r.payout.satellites)}</span> : null}
+          {r.payout.levels ? <span className="result-paid-note">{copy.results.fromLevels(r.payout.levels)}</span> : null}
           {r.payout.material > 0 && <Paid kind="material" value={r.payout.material} />}
           {(r.payout.components ?? 0) > 0 && <Paid kind="components" value={r.payout.components ?? 0} />}
         </div>

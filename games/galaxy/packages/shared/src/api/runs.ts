@@ -1,5 +1,5 @@
 import type { NextSlot } from '../relics/progress';
-import type { Content, Quirk, RelicInput, StatBonus } from '@galaxy/sim';
+import { type Content, HARM_KINDS, type Quirk, type RelicInput, type StatBonus } from '@galaxy/sim';
 import { z } from 'zod';
 import type { GalaxySummary } from './economy';
 import type { ProbeCondition } from '../probes/unlocks';
@@ -40,6 +40,9 @@ export interface LiveContentView {
   content: Content;
 }
 
+/** The account levels a run can start with (beta 1.2, SIM 1.24.0: the sim clamps to the same). */
+export const ACCOUNT_LEVEL_MAX = 99;
+
 /**
  * `test`: an admin's test run (debug mode, 2026-11-15), started with a content draft; it pays and counts for nothing.
  * Only an admin with TOTP may send it.
@@ -52,9 +55,12 @@ export const startRunRequestSchema = z
     test: z.literal(true).optional(),
     /** A config draft to play (the content editor, 2026-11-16): only in a test run. */
     draft: z.uuid().optional(),
+    /** The account level to play as (beta 1.2, the debug mode): only in a test run; else the account's own. */
+    accountLevel: z.number().int().min(1).max(ACCOUNT_LEVEL_MAX).optional(),
   })
   .strict()
-  .refine((r) => !r.draft || r.test, 'draft_needs_test');
+  .refine((r) => !r.draft || r.test, 'draft_needs_test')
+  .refine((r) => r.accountLevel === undefined || r.test, 'account_level_needs_test');
 export type StartRunRequest = z.infer<typeof startRunRequestSchema>;
 
 const count = (max: number) => z.number().int().min(0).max(max);
@@ -70,9 +76,14 @@ export const finishRunRequestSchema = z
     level: z.number().int().min(1).max(999),
     /**
      * Coins, star dust and components (SIM 1.7.0; absent before) picked up in each layer (length = depth), and the
-     * abandoned satellites' signals (SIM 1.10.0; absent before).
+     * signals: the abandoned satellites' (SIM 1.10.0; absent before) and the level cap's cards' (SIM 1.28.0).
      */
-    loot: z.array(z.object({ coins: count(10_000_000), dust: count(10_000_000), components: count(1_000_000).optional(), signals: count(3).optional() }).strict()).min(1).max(999),
+    loot: z.array(z.object({ coins: count(10_000_000), dust: count(10_000_000), components: count(1_000_000).optional(), signals: count(6).optional() }).strict()).min(1).max(999),
+    /**
+     * What the resource cards at the level cap gave (SIM 1.28.0 `RunSummary.capLoot`, already inside `loot`): how many
+     * were picked and each resource. Absent when none was (or the client is older).
+     */
+    capLoot: z.object({ picks: count(10_000), coins: count(10_000_000), dust: count(10_000_000), components: count(1_000_000), signals: count(3) }).strict().optional(),
     /** The simulation's final state hash. */
     hash: z.string().regex(/^[0-9a-f]{16}$/),
     /** The recorded inputs (packages/sim encodeLog) in base64. */
@@ -82,6 +93,11 @@ export const finishRunRequestSchema = z
      * finish resent after the admin's TOTP session lapsed still closes the run.
      */
     test: z.literal(true).optional(),
+    /**
+     * What took the probe's last life (beta 1.2, SIM 1.24.0 `RunSummary.death`): the kind of harm, the content id behind
+     * it (null for the Static) and its tick; null or absent when nothing did (or the client is older).
+     */
+    death: z.object({ by: z.enum(HARM_KINDS), source: contentId.nullable(), tick: count(1_296_000) }).strict().nullable().optional(),
   })
   .strict()
   .refine((r) => r.loot.length === r.depth, 'loot_depth');
@@ -212,6 +228,8 @@ export interface RunStart {
   anomaly: string | null;
   /** The skin its probe wears (only drawing: the simulation never sees it; null: the base drawing). */
   skin: string | null;
+  /** The account level the run plays as (beta 1.2, SIM 1.24.0: `accountScaling`), taken at the start. */
+  accountLevel: number;
   content: Content;
   contentVersion: number;
   startedAt: string;
@@ -232,7 +250,7 @@ export interface RunResult {
   kills: number;
   level: number;
   /** `material`: raw material for the station's refinery (M4a). */
-  payout: { coins: number; dust: number; signals: number; material: number; components?: number; satellites?: number };
+  payout: { coins: number; dust: number; signals: number; material: number; components?: number; satellites?: number; levels?: number };
   /**
    * `boosts`: the global multipliers that paid this run (M6d-5), empty when none ran at its finish; absent from results
    * kept before M6d-5 (a resent finish answers what was stored).
@@ -244,6 +262,8 @@ export interface RunResult {
     boosts?: { id: string; name: string; currency: 'coins' | 'dust' | 'material' | 'signal'; factor: number }[];
     /** What the run's sector paid, × (2026-11-16; absent from results kept before). */
     sector?: { id: string; factor: number };
+    /** What the resource cards at the level cap put in the bags (SIM 1.28.0), when one was picked: already in `layers`. */
+    capLoot?: { picks: number; coins: number; dust: number; components: number; signals: number };
   };
   wallet: Wallet;
   /**

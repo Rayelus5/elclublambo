@@ -7,6 +7,18 @@ export interface Started {
   kind: 'osc' | 'buffer';
   at: number;
   buffer?: FakeBuffer;
+  /** Where in the buffer it starts (s). */
+  offset?: number;
+}
+
+/** A buffer source as the fake builds it (the OST's tests look at its loop and its stops). */
+export interface FakeSource {
+  buffer: FakeBuffer | null;
+  loop: boolean;
+  loopStart: number;
+  loopEnd: number;
+  stops: number[];
+  started: number | null;
 }
 
 export class FakeBuffer {
@@ -78,6 +90,9 @@ export class FakeAudioContext {
   destination = { kind: 'destination' };
   started: Started[] = [];
   gains: FakeGain[] = [];
+  sources: FakeSource[] = [];
+  /** Media elements routed into the graph (the OST streams the menu). */
+  elements: unknown[] = [];
   resume = vi.fn(async () => {});
   createOscillator() {
     const started = this.started;
@@ -111,15 +126,33 @@ export class FakeAudioContext {
       loopStart: 0,
       loopEnd: 0,
       stops: [] as number[],
+      started: null as number | null,
       connect: (n: unknown) => n,
-      start(at = 0) {
-        started.push({ kind: 'buffer', at, buffer: src.buffer ?? undefined });
+      disconnect() {},
+      start(at = 0, offset = 0) {
+        src.started = at;
+        started.push({ kind: 'buffer', at, buffer: src.buffer ?? undefined, offset });
       },
       stop(at = 0) {
         src.stops.push(at);
       },
     };
+    this.sources.push(src);
     return src;
+  }
+  createMediaElementSource(el: unknown) {
+    this.elements.push(el);
+    return { connect: (n: unknown) => n, disconnect() {} };
+  }
+  createAnalyser() {
+    return {
+      fftSize: 2048,
+      connect: (n: unknown) => n,
+      disconnect() {},
+      getFloatTimeDomainData(out: Float32Array) {
+        out.fill(0.25);
+      },
+    };
   }
   /** The soundtrack's effects (plan «banda sonora»): a reverb, an echo and a compressor. */
   createConvolver() {

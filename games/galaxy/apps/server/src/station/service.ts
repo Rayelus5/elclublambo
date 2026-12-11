@@ -65,7 +65,7 @@ function toView(state: State, cfg: StationConfig, now: Date, wallet: StationView
   const antenna = state.levels.antenna;
   const next = nextRefined(state.refinery, state.levels.refinery, cfg, state.boost.refinery);
   return {
-    rooms: ROOM_IDS.map((id) => ({ id, ...roomStatus(id, state.levels[id], cfg) })),
+    rooms: ROOM_IDS.map((id) => ({ id, ...roomStatus(id, state.levels[id], cfg, state.boost) })),
     refinery: { level: state.levels.refinery, rate: ref.rate, capacity: ref.queue, queue: state.refinery.queue, ready: state.refinery.ready, nextAt: next ? next.toISOString() : null },
     antenna: {
       level: antenna,
@@ -131,6 +131,19 @@ export function collectRefinery(deps: RunsDeps, trx: Db, accountId: string, key:
     // Missions and achievements (M7a).
     if (mcfg) await countStats(trx, mcfg, accountId, { components: ready }, deps.now(), out);
     await saveRefinery(trx, accountId, { ...state.refinery, ready: 0 });
+  });
+}
+
+/**
+ * PERKINS's sped-up first load (tutorial plan, delivery D; the caller checked the tutorial allows it): the refinery,
+ * advanced to now, has its whole queue ready to collect at once. No wallet moves (the player collects it as always);
+ * 409 `refinery_empty` with nothing queued.
+ */
+export function rushRefinery(deps: RunsDeps, trx: Db, accountId: string): Promise<StationView> {
+  return change(deps, trx, accountId, async (state, _cfg, now) => {
+    const { queue, ready } = state.refinery;
+    if (queue <= 0) throw new HttpError(409, 'refinery_empty');
+    await saveRefinery(trx, accountId, { queue: 0, ready: ready + queue, clock: now });
   });
 }
 

@@ -32,6 +32,17 @@ const n = z.number().min(0).max(1_000_000);
 const unit = z.number().min(0).max(1);
 const pos = z.number().gt(0).max(1_000_000);
 const capValue = z.number().min(0).max(1000);
+// Loot that shrinks with time (beta 1.2, SIM 1.24.0): at most 6 steps, each from a later minute than the one before.
+const lootSteps = z
+  .array(z.object({ minute: z.number().min(0).max(360), keep: unit }).strict())
+  .max(6)
+  .refine((steps) => steps.every((s, k) => k === 0 || s.minute > steps[k - 1]!.minute), 'loot_decay_order');
+
+// A resource card at the level cap (SIM 1.28.0): a whole amount from `min` to `max`, drawn by `weight`.
+const capReward = z
+  .object({ min: z.number().int().min(0).max(10_000), max: z.number().int().min(0).max(10_000), weight: z.number().min(0).max(100) })
+  .strict()
+  .refine((r) => r.min <= r.max, 'cap_reward_range');
 
 const weaponLevel = z
   .object({
@@ -184,7 +195,54 @@ const bossPattern = z.discriminatedUnion('kind', [
   z
     .object({ kind: z.literal('barrage'), count: z.number().int().min(1).max(16), spacing: pos, radius: pos, delay: pos, step: n, damage: n })
     .strict(),
+  // Lote 1.1 (SIM 1.23.0): a gravity pulse, replicas that fire with the Core, a turning cross of beams and a rain of blasts
+  // where the probe is going. Every one is warned first; a pull outruns a probe only with its `cap` above 1 (systems/boss.ts).
+  z
+    .object({
+      kind: z.literal('gravity'),
+      windup: pos,
+      duration: pos,
+      radius: z.number().gt(0).max(600),
+      pull: n,
+      // Beta 1.2 (SIM 1.26.0): its top, × the slowest probe's walk. Absent: 0.8, one always walks out. Above 1, near its
+      // heart only the dash gets one out (the owner, 2026-12-09).
+      cap: z.number().gt(0).max(5).optional(),
+      count: z.number().int().min(0).max(128),
+      speed: n,
+      damage: n,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('shadows'),
+      count: z.number().int().min(2).max(4),
+      offset: z.number().min(40).max(400),
+      windup: pos,
+      shots: z.number().int().min(1).max(16),
+      spread: z.number().min(0).max(180),
+      speed: pos,
+      damage: n,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('cross'),
+      count: z.number().int().min(2).max(8),
+      windup: pos,
+      duration: pos,
+      turn: z.number().min(0).max(360),
+      length: pos,
+      width: z.number().gt(0).max(200),
+      damage: n,
+    })
+    .strict(),
+  z
+    .object({ kind: z.literal('rain'), count: z.number().int().min(1).max(16), step: pos, delay: pos, radius: z.number().gt(0).max(200), damage: n })
+    .strict(),
 ]);
+
+/** Lote 1.1 (SIM 1.23.0): a phase's chains. Optional, so a content published before plays as it did (none). */
+const combo = z.object({ every: z.number().int().min(2).max(16), gap: z.number().min(0).max(10) }).strict().nullable().optional();
 
 const boss = z
   .object({
@@ -200,7 +258,7 @@ const boss = z
     damage: n,
     xp: n,
     phases: z
-      .array(z.object({ below: unit, interval: pos, telegraph: n, speed: pos, patterns: z.array(bossPattern).min(1).max(16) }).strict())
+      .array(z.object({ below: unit, interval: pos, telegraph: n, speed: pos, patterns: z.array(bossPattern).min(1).max(16), combo }).strict())
       .min(1)
       .max(8),
     scaling: z.object({ hpPerLayer: n, damagePerLayer: n }).strict(),
@@ -230,6 +288,17 @@ const sector = z
     enemyHp: z.number().min(0.25).max(4).default(1),
     enemyDamage: z.number().min(0.25).max(4).default(1),
     coreDamage: z.number().min(0.25).max(4).default(1),
+    // Beta 1.2 S2 (SIM 1.25.0): the sector's own Núcleo growth by the account level. Optional, so a content published
+    // before plays as it did (the general `accountScaling` life, no damage growth). Bounds like `accountScaling`'s.
+    coreAccount: z
+      .object({
+        hpPerLevel: z.number().min(0).max(0.5),
+        hpMax: z.number().min(0).max(3),
+        damagePerLevel: z.number().min(0).max(0.5),
+        damageMax: z.number().min(0).max(2),
+      })
+      .strict()
+      .optional(),
     layerSeconds: pos,
     beacon: z.object({ seconds: pos, hold: pos, radius: pos, distance: n }).strict(),
     spawns: z
@@ -397,7 +466,8 @@ const relics = z
       .strict(),
     phenomena: z
       .object({
-        supernova: z.object({ cooldown: pos, damage: n, radius: n }).strict(),
+        // Beta 1.2 (SIM 1.27.0): optional, so content published before plays as it did (a clock per supernova, no top).
+        supernova: z.object({ cooldown: pos, damage: n, radius: n, extra: z.number().min(0).max(1).optional(), maxRadius: z.number().gt(0).max(600).optional() }).strict(),
         satellite_galaxy: z.object({ cooldown: pos, damage: n, range: n, speed: n }).strict(),
         globular_cluster: z.object({ count: z.number().int().min(1).max(32), damage: n, radius: n, speed: n, interval: pos }).strict(),
         // Its dash is the player's now (content.dash); its old charge's numbers still parse.
@@ -448,6 +518,19 @@ const anomaly = z
     elite: mult,
     xp: mult,
     contagion: z.object({ radius: z.number().min(1).max(400), seconds: z.number().min(0.1).max(30) }).strict().nullable().default(null),
+    // Escarcha (lote 1.1, SIM 1.22.0): anomalies published before it have no ice.
+    frost: z
+      .object({
+        chance: unit,
+        every: z.number().min(0.05).max(10),
+        radius: z.number().min(2).max(100),
+        seconds: z.number().min(0.5).max(60),
+        slow: z.number().min(0.1).max(1),
+        max: z.number().int().min(1).max(1000),
+      })
+      .strict()
+      .nullable()
+      .default(null),
   })
   .strict();
 
@@ -483,6 +566,13 @@ const shape = z
       .strict()
       .default(D.stillness),
     arena: z.object({ viewW: pos, viewH: pos, margin: n, despawn: pos }).strict().default(D.arena),
+    // Loose items that expire (2026-11-22): data fragments and repair kits go after `lifeSeconds` (0: never), with a
+    // warning in the last `fadeSeconds`. Content published before gets the code's.
+    pickups: z
+      .object({ lifeSeconds: z.number().min(0).max(3600), fadeSeconds: z.number().min(0).max(60) })
+      .strict()
+      .refine((p) => p.lifeSeconds === 0 || p.fadeSeconds <= p.lifeSeconds, 'pickups_fade')
+      .default(D.pickups),
     anomalies: z.array(anomaly).max(20).default(D.anomalies),
     limits: z
       .object({
@@ -585,6 +675,36 @@ const shape = z
       // At most 24 units a tick: a comet's dash checks 12 units round each step, so it never jumps over an enemy.
       .refine((d) => d.distance / Math.max(1, Math.round(d.seconds * 60)) <= 24, 'dash_too_fast')
       .default(D.dash),
+    // The Núcleo's fall (lote 1.1, SIM 1.22.0): content published before it gets the code's.
+    coreFall: z
+      .object({ seconds: z.number().min(0.5).max(20), deepSeconds: z.number().min(0.5).max(20), wave: z.number().min(20).max(4000) })
+      .strict()
+      .default(D.coreFall),
+    // Beta 1.2 (SIM 1.24.0): enemy life by the account level and enemy loot that shrinks with time. Content published
+    // before them gets the code's.
+    accountScaling: z
+      .object({
+        from: z.number().int().min(1).max(99),
+        hpPerLevel: z.number().min(0).max(0.5),
+        hpMax: z.number().min(0).max(3),
+        fauna: z.number().min(0).max(1),
+        core: z.number().min(0).max(1),
+      })
+      .strict()
+      .default(D.accountScaling),
+    lootDecay: z.object({ coins: lootSteps, dust: lootSteps }).strict().default(D.lootDecay),
+    // The cards at the level cap (SIM 1.28.0): absent in content published before, which then gets these defaults.
+    capRewards: z
+      .object({
+        heal: z.number().gt(0).max(1),
+        cards: z.number().int().min(0).max(3),
+        coins: capReward,
+        dust: capReward,
+        components: capReward,
+        signal: z.object({ chance: unit, max: z.number().int().min(0).max(3) }).strict(),
+      })
+      .strict()
+      .default(D.capRewards),
   })
   .strict();
 

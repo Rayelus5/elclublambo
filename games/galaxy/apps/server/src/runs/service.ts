@@ -33,7 +33,7 @@ import {
   type RunFlag,
   TEST_FLAG,
 } from '@galaxy/shared';
-import { type Content, decodeLog, eventLootUpTo, fromBase64, logTicks, satelliteSignalsUpTo } from '@galaxy/sim';
+import { capLootUpTo, type Content, decodeLog, eventLootUpTo, fromBase64, logTicks, satelliteSignalsUpTo } from '@galaxy/sim';
 import { type Kysely, sql } from 'kysely';
 import type { DB } from '../db/schema';
 import { madridDay } from '../economy/day';
@@ -48,6 +48,7 @@ import { creditRunProgress } from '../social/progress';
 import { grantPortraits } from '../cosmetics/service';
 import { type AuditActor, writeAudit } from '../audit';
 import { accountLevel } from '../social/progress';
+import { deathColumns } from './death';
 
 // Starting and finishing runs (GDD §5.1, §11.3 bis, §14.7). The server seeds the run and snapshots the equipped
 // relics; the result comes back once, with the recorded inputs, and is checked, paid and kept. Both run inside an
@@ -66,6 +67,8 @@ export interface StartContext {
   redshift: RedshiftConfig;
   /** The season whose Laboratorio core counts now (`labSeasonId`), or null. */
   labSeason: string | null;
+  /** The account levels' thresholds (beta 1.2, E1): the player's level is snapshotted with the run. */
+  account: AccountConfig;
   now: Date;
   /** An admin's test run (debug mode, 2026-11-15), started with a content draft: who started it, for the audit. */
   test?: AuditActor;
@@ -81,13 +84,14 @@ export function newRunSeed(): string {
   return randomBytes(8).readBigUInt64BE().toString();
 }
 
-export type LoadoutContext = Pick<StartContext, 'content' | 'probes' | 'lab' | 'planetarium' | 'redshift' | 'labSeason'>;
+export type LoadoutContext = Pick<StartContext, 'content' | 'probes' | 'lab' | 'planetarium' | 'redshift' | 'labSeason' | 'account'>;
 
 /**
  * What a run snapshots of a player at its start (solo and co-op): the equipped relics, the probe's level bonuses and
  * starting weapon (GDD §6, M4b-1: a variant its level no longer opens starts as the base), the Laboratorio's stat
  * bonuses and its push on the pay (M4b-2; both cores since the shop and lab plan, F2a: a season that ends during the
- * run changes nothing), the planetarium's experience (M4c-2) and the prestige's bonus (M7e-2).
+ * run changes nothing), the planetarium's experience (M4c-2), the prestige's bonus (M7e-2) and the account level
+ * (beta 1.2: kept with the run for «Equilibrio», and what the simulation's difficulty will follow).
  */
 export async function loadoutSnapshot(trx: Kysely<DB>, accountId: string, probe: string, slots: number, ctx: LoadoutContext) {
   const relics = await relicSnapshot(trx, accountId, slots);
@@ -99,7 +103,8 @@ export async function loadoutSnapshot(trx: Kysely<DB>, accountId: string, probe:
   const prestige = redshiftBonuses(await redshiftRank(trx, accountId), ctx.redshift);
   const bonuses = [...probeLevelBonuses(level, ctx.probes), ...lab.bonuses, ...(xp > 0 ? [{ stat: 'xp' as const, value: xp }] : []), ...prestige];
   const weapon = startingWeapon(probeDef, level, saved?.variant ?? null, ctx.content);
-  return { relics, bonuses, variant: weapon === probeDef.weapon ? null : weapon, payout: lab.payout, skin: saved?.skin ?? null };
+  const accountLevelNow = await accountLevel(trx, accountId, ctx.account);
+  return { relics, bonuses, variant: weapon === probeDef.weapon ? null : weapon, payout: lab.payout, skin: saved?.skin ?? null, accountLevel: accountLevelNow };
 }
 
 export async function startRun(trx: Kysely<DB>, accountId: string, req: StartRunRequest, key: string, ctx: StartContext): Promise<RunStart> {
@@ -115,7 +120,10 @@ export async function startRun(trx: Kysely<DB>, accountId: string, req: StartRun
     const access = await sectorAccess(trx, accountId, ctx.probes.minRunSeconds);
     if (!sectorStatus(sector, access.stats, ctx.sectors, access.totals).unlocked) throw new HttpError(409, 'sector_locked');
   }
-  const { relics, bonuses, variant, payout, skin } = await loadoutSnapshot(trx, accountId, req.probe, hangar.slots, ctx);
+  const { relics, bonuses, variant, payout, skin, accountLevel: ownLevel } = await loadoutSnapshot(trx, accountId, req.probe, hangar.slots, ctx);
+  // An admin's test run may play as another account level (beta 1.2, the debug mode): the run plays and replays with
+  // it (`upgrades.accountLevel`), and `account_level` keeps the account's own.
+  const level = ctx.test && req.accountLevel !== undefined ? req.accountLevel : ownLevel;
   const seed = newRunSeed();
   const row = await trx
     .insertInto('galaxy.runs')
@@ -125,13 +133,15 @@ export async function startRun(trx: Kysely<DB>, accountId: string, req: StartRun
       sector: req.sector,
       probe: req.probe,
       relics: JSON.stringify(relics),
-      upgrades: JSON.stringify({ bonuses, variant, payout, anomaly: ctx.anomaly, skin }),
+      upgrades: JSON.stringify({ bonuses, variant, payout, anomaly: ctx.anomaly, skin, accountLevel: level }),
       content_version: ctx.contentVersion,
       sim_version: req.simVersion,
       start_key: key,
       started_at: ctx.now,
       // What its sector pays, fixed at the start (2026-11-16).
       sector_factor: sectorPay(ctx.sectors, req.sector),
+      // The account level it starts with (beta 1.2, «Equilibrio»).
+      account_level: ownLevel,
       ...(ctx.test ? { flags: [TEST_FLAG], suspicious: true } : {}),
     })
     .returning(['id', 'started_at'])
@@ -147,6 +157,7 @@ export async function startRun(trx: Kysely<DB>, accountId: string, req: StartRun
     variant,
     anomaly: ctx.anomaly,
     skin,
+    accountLevel: level,
     content: ctx.content,
     contentVersion: ctx.contentVersion,
     startedAt: new Date(row.started_at).toISOString(),
@@ -292,7 +303,9 @@ export async function finishRun(trx: Kysely<DB>, accountId: string, runId: strin
   const started = await contentAt(trx, run.content_version, ctx.content);
   const layerSeconds = started.sectors.find((s) => s.id === run.sector)?.layerSeconds ?? sector?.layerSeconds ?? 300;
   const bonus = (depth: number, ticks: number) => eventLootUpTo(String(run.seed), started, run.sector, { depth, ticks, layerSeconds });
-  const check = checkRun(claimed, { wallSeconds, layerSeconds: sector?.layerSeconds ?? 300, cfg: ctx.runs, logTicks: lastTick, bonus });
+  // The level cap's cards (SIM 1.28.0): bounded by the claimed level and the time, with the content it started with.
+  const capLoot = (level: number, ticks: number) => capLootUpTo(started, level, ticks);
+  const check = checkRun(claimed, { wallSeconds, layerSeconds: sector?.layerSeconds ?? 300, cfg: ctx.runs, logTicks: lastTick, bonus, capLoot });
   const satellites = satelliteSignalsUpTo(String(run.seed), started.satellites, { depth: check.claim.depth, ticks: check.claim.ticks, layerSeconds });
   return settleRun(trx, accountId, { run, claim: check.claim, claimed, flags: check.flags, penalized: check.penalized, wallSeconds, inputs: bytes, pointsFactor: 1, satellites, sector: { id: run.sector, factor: run.sector_factor } }, key, ctx);
 }
@@ -368,8 +381,11 @@ export async function settleRun(trx: Kysely<DB>, accountId: string, s: SettleInp
   const boosted = activeBoosts(ctx.boosts, ctx.now).map((b) => ({ id: b.id, name: b.name, currency: b.currency, factor: b.factor }));
   const global = (c: BoostCurrency) => boostFactor(ctx.boosts, c, ctx.now);
   const pay = runPayout(claim, ctx.runs, factor, check.penalized, boost, { coins: global('coins'), dust: global('dust') }, s.sector.factor);
-  // More satellite signals claimed than the run could have had (SIM 1.10.0): an honest client never does that.
-  const picked = claim.loot.reduce((n, l) => n + (l.signals ?? 0), 0);
+  // More satellite signals claimed than the run could have had (SIM 1.10.0): an honest client never does that. The
+  // bags also hold the level cap's signals (SIM 1.28.0, `capLoot`, already bounded): they are not the satellites'.
+  const inBags = claim.loot.reduce((n, l) => n + (l.signals ?? 0), 0);
+  const fromLevels = Math.min(claim.capLoot?.signals ?? 0, inBags);
+  const picked = inBags - fromLevels;
   const flags = [...check.flags, ...(pay.capped ? ['payout_cap' as const] : []), ...(picked > s.satellites ? ['satellite_cap' as const] : [])];
   let signals = 0;
   const chance = Math.min(1, ctx.runs.signalChancePerBoss * factor * global('signal'));
@@ -377,7 +393,7 @@ export async function settleRun(trx: Kysely<DB>, accountId: string, s: SettleInp
   // The abandoned satellites' signals (SIM 1.10.0): what was picked up, within the run's bound and the cap; a run that
   // cheated gets none.
   const fromSatellites = s.penalized ? 0 : Math.max(0, Math.min(picked, s.satellites, ctx.runs.caps.satelliteSignals));
-  signals += fromSatellites;
+  signals += fromSatellites + (s.penalized ? 0 : fromLevels);
   const ref = { run: run.id };
   if (pay.coins > 0) await credit(trx, accountId, 'coins', pay.coins, 'run', ref, key);
   if (pay.dust > 0) await credit(trx, accountId, 'dust', pay.dust, 'run', ref, key);
@@ -389,7 +405,9 @@ export async function settleRun(trx: Kysely<DB>, accountId: string, s: SettleInp
   const components = runComponents(claim, ctx.runs, factor, check.penalized, global('material'), s.sector.factor);
   if (components > 0) await credit(trx, accountId, 'components', components, 'run', ref, key);
 
-  const payout = { coins: pay.coins, dust: pay.dust, signals, material, components, satellites: fromSatellites };
+  // `levels`: the signals of the level cap's cards (SIM 1.28.0), only when there were any.
+  const levelSignals = s.penalized ? 0 : fromLevels;
+  const payout = { coins: pay.coins, dust: pay.dust, signals, material, components, satellites: fromSatellites, ...(levelSignals ? { levels: levelSignals } : {}) };
   await trx
     .updateTable('galaxy.runs')
     .set({
@@ -408,6 +426,7 @@ export async function settleRun(trx: Kysely<DB>, accountId: string, s: SettleInp
       suspicious: flags.length > 0,
       // What the client sent, next to what was kept: the replayer plays to these ticks and compares against them.
       claim: JSON.stringify({ ticks: claimed.ticks, depth: claimed.depth, kills: claimed.kills, bossKills: claimed.bossKills, level: claimed.level }),
+      ...deathColumns(claim.outcome, claimed.death),
     })
     .where('id', '=', run.id)
     .execute();
@@ -436,7 +455,7 @@ export async function settleRun(trx: Kysely<DB>, accountId: string, s: SettleInp
     kills: claim.kills,
     level: claim.level,
     payout,
-    breakdown: { layers: pay.layers, share: pay.share, daily: segments, boosts: boosted, sector: s.sector },
+    breakdown: { layers: pay.layers, share: pay.share, daily: segments, boosts: boosted, sector: s.sector, ...(claim.capLoot && claim.capLoot.picks > 0 ? { capLoot: { ...claim.capLoot } } : {}) },
     wallet: await getWallet(trx, accountId),
     progress,
   };

@@ -2,6 +2,7 @@ import { type ReactNode, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { startMusic, stopMusic } from './audio/music';
 import { UiSounds } from './audio/UiSounds';
+import { TipHost } from './tour/TipHost';
 import { TourProvider } from './tour/TourProvider';
 import { useMe } from './auth/useMe';
 import { CollectionScreen } from './collection/CollectionScreen';
@@ -21,6 +22,7 @@ import { TrailTracker } from './ui/trail';
 import { AuditScreen } from './admin/AuditScreen';
 import { CommunicationScreen } from './admin/communication/CommunicationScreen';
 import { StatsScreen } from './admin/StatsScreen';
+import { BalanceScreen } from './admin/BalanceScreen';
 import { StorageScreen } from './admin/StorageScreen';
 import { RunsScreen } from './admin/RunsScreen';
 import { ReplayScreen } from './admin/ReplayScreen';
@@ -30,6 +32,13 @@ import { ConfigKeyScreen, ConfigScreen } from './admin/ConfigScreen';
 import { ContentScreen } from './admin/content/ContentScreen';
 import { PackLibraryScreen } from './admin/mail/PackLibraryScreen';
 import { EventsScreen } from './admin/events/EventsScreen';
+import { SeasonsScreen } from './admin/seasons/SeasonsScreen';
+import { SeasonWizardScreen } from './admin/seasons/SeasonWizard';
+import { TournamentsScreen as AdminTournamentsScreen } from './admin/tournaments/TournamentsScreen';
+import { PopupPage } from './admin/popups/PopupPage';
+import { PopupResults } from './admin/popups/PopupResults';
+import { PopupsScreen } from './admin/popups/PopupsScreen';
+import { TournamentPage } from './admin/tournaments/TournamentPage';
 import { EventWizardScreen } from './admin/events/EventWizard';
 import { ClanList, ClanPage } from './admin/ModClans';
 import { Alerts, Commerce } from './admin/ModMarket';
@@ -62,9 +71,11 @@ import { MissionsScreen } from './missions/MissionsScreen';
 import { CatalogScreen } from './collection/CatalogScreen';
 import { RevealRehearsal } from './admin/RevealRehearsal';
 import { CodexScreen } from './codex/CodexScreen';
-import { GuideScreen } from './hub/GuideScreen';
+import { GuideScreen } from './guide/GuideScreen';
 import { SeasonScreen } from './season/SeasonScreen';
 import { TrophiesScreen } from './season/TrophiesScreen';
+import { TournamentScreen } from './tournaments/TournamentScreen';
+import { TournamentsScreen } from './tournaments/TournamentsScreen';
 import { SettingsScreen } from './hub/SettingsScreen';
 import { ShopScreen } from './shop/ShopScreen';
 import { ShopAdminScreen } from './admin/shop/ShopAdminScreen';
@@ -128,6 +139,7 @@ export function App() {
       <DocumentTitle />
       <UiSounds />
       <TourProvider />
+      <TipHost />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/escaner" element={<SignedIn><ScannerScreen /></SignedIn>} />
@@ -145,12 +157,18 @@ export function App() {
         <Route path="/planetario" element={<SignedIn><PlanetariumScreen /></SignedIn>} />
         <Route path="/planetario/:username" element={<SignedIn><VisitScreen /></SignedIn>} />
         <Route path="/clasificacion" element={<SignedIn><LeaderboardScreen /></SignedIn>} />
+        <Route path="/torneos" element={<SignedIn><TournamentsScreen /></SignedIn>} />
+        <Route path="/torneos/:slug" element={<SignedIn><TournamentScreen /></SignedIn>} />
         <Route path="/clanes" element={<SignedIn><ClansScreen /></SignedIn>} />
         <Route path="/mercado" element={<SignedIn><MarketScreen /></SignedIn>} />
         <Route path="/misiones" element={<SignedIn><MissionsScreen /></SignedIn>} />
         <Route path="/catalogo" element={<SignedIn><CatalogScreen /></SignedIn>} />
         <Route path="/codice" element={<SignedIn><CodexScreen /></SignedIn>} />
+        <Route path="/codice/:seccion" element={<SignedIn><CodexScreen /></SignedIn>} />
+        <Route path="/codice/:seccion/:id" element={<SignedIn><CodexScreen /></SignedIn>} />
         <Route path="/guia" element={<SignedIn><GuideScreen /></SignedIn>} />
+        <Route path="/guia/:capitulo" element={<SignedIn><GuideScreen /></SignedIn>} />
+        <Route path="/guia/:capitulo/:seccion" element={<SignedIn><GuideScreen /></SignedIn>} />
         <Route path="/temporada" element={<SignedIn><SeasonScreen /></SignedIn>} />
         <Route path="/trofeos" element={<SignedIn><TrophiesScreen /></SignedIn>} />
         <Route path="/ajustes" element={<SignedIn><SettingsScreen /></SignedIn>} />
@@ -169,9 +187,17 @@ export function App() {
             <Route path="configuracion/:key" element={<ConfigKeyScreen />} />
             <Route path="eventos" element={<EventsScreen />} />
             <Route path="eventos/:id" element={<EventWizardScreen />} />
+            <Route path="temporadas" element={<SeasonsScreen />} />
+            <Route path="temporadas/:id" element={<SeasonWizardScreen />} />
+            <Route path="torneos" element={<AdminTournamentsScreen />} />
+            <Route path="torneos/:id" element={<TournamentPage />} />
+            <Route path="encuestas" element={<PopupsScreen />} />
+            <Route path="encuestas/:id" element={<PopupPage />} />
+            <Route path="encuestas/:id/resultados" element={<PopupResults />} />
             <Route path="comunicacion" element={<CommunicationScreen />} />
             <Route path="referidos" element={<ReferralsScreen />} />
             <Route path="estadisticas" element={<StatsScreen />} />
+            <Route path="equilibrio" element={<BalanceScreen />} />
             <Route path="almacenamiento" element={<StorageScreen />} />
             <Route path="partidas" element={<RunsScreen />} />
             <Route path="partidas/:id" element={<ReplayScreen />} />

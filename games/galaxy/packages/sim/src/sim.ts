@@ -24,12 +24,26 @@ import { createPools } from './world/pools';
 import { healBudget } from './systems/healing';
 import { updateStillness } from './systems/stillness';
 import { updateRunEvents } from './systems/run-events';
+import { clearFallLeftovers, updateFall } from './systems/fall';
+import { createFrost, updateFrost } from './systems/frost';
+import { updateLootDecay } from './systems/loot-decay';
 
 // The run simulation (GDD §5, §5.7, §18.4): a fixed 60 Hz step fed with one input per probe per tick. Same options and
 // same inputs → the same run, on every machine. While a level-up choice is open the world is frozen: only choices
-// are applied and the tick does not advance.
+// are applied and the tick does not advance. While a Núcleo falls (lote 1.1, systems/fall.ts) the fight stops: the
+// probes move, dash, pick up and revive, its wave dissolves the fauna, and the cards wait until it bursts.
 
 const SPACING = 24;
+
+/** A probe's account level from its options (beta 1.2): a whole number in 1–99, level 1 when absent or not a number. */
+/** Whether a Núcleo is falling now (a call, so a check after a system that may start the fall is never narrowed away). */
+function falling(sim: Sim): boolean {
+  return sim.phase === 'fall';
+}
+
+function accountLevelOf(level: number | undefined): number {
+  return typeof level === 'number' && Number.isFinite(level) ? Math.max(1, Math.min(99, Math.floor(level))) : 1;
+}
 
 export function createSim(opts: SimOptions): Sim {
   const content = opts.content;
@@ -45,6 +59,7 @@ export function createSim(opts: SimOptions): Sim {
     offer: Rng.fromSeed(opts.seed, 'offer'),
     ai: Rng.fromSeed(opts.seed, 'ai'),
     relic: Rng.fromSeed(opts.seed, 'relic'),
+    frost: Rng.fromSeed(opts.seed, 'frost'),
   };
   const coop = opts.coop ?? null;
   // Co-op pools are bigger: four builds share them (multiplayer plan).
@@ -73,9 +88,12 @@ export function createSim(opts: SimOptions): Sim {
     propGrid: new SpatialGrid(64),
     terrain: { live: [], broken: new Map() },
     boss: null,
+    fall: null,
+    frost: createFrost(anomaly),
     blasts: [],
     beacon: null,
     loot: [{ coins: 0, dust: 0, components: 0, signals: 0 }],
+    capLoot: { picks: 0, coins: 0, dust: 0, components: 0, signals: 0 },
     world: createWorld(opts.seed, content.satellites),
     kills: 0,
     bossKills: 0,
@@ -129,6 +147,8 @@ export function createSim(opts: SimOptions): Sim {
       fx: {},
       still: { x, y: 0, t: 0 },
       healBank: 0,
+      accountLevel: accountLevelOf(setup.accountLevel),
+      death: null,
     };
     return p;
   });
@@ -215,34 +235,59 @@ export function step(sim: Sim, inputs: readonly ProbeInput[]): void {
     applyCoopInputs(sim, inputs);
     if (sim.status !== 'running') return;
   }
+  // Beta 1.2: a step of the loot decay reached is announced (an event only, outside the state).
+  updateLootDecay(sim);
   tickProbes(sim);
   moveProbes(sim, inputs);
   recordMoves(sim, inputs);
-  updateStillness(sim);
+  // A Núcleo's fall stops the fight: no spawns, no enemies, no weapons, no harm (systems/fall.ts).
+  const fall = sim.phase === 'fall';
+  if (!fall) updateStillness(sim);
   startDashes(sim, inputs);
   tickFlashes(sim);
-  direct(sim);
-  updateEnemies(sim, relocate);
-  updateBoss(sim);
-  updateBlasts(sim);
-  tickStatuses(sim);
-  updateFoeShots(sim);
+  if (fall) updateFall(sim);
+  else {
+    direct(sim);
+    updateEnemies(sim, relocate);
+    updateBoss(sim);
+    updateBlasts(sim);
+    tickStatuses(sim);
+    updateFoeShots(sim);
+    updateFrost(sim);
+  }
   rebuildGrid(sim);
   syncProps(sim);
   updateWorld(sim);
   updateRunEvents(sim);
   for (const p of sim.probes) {
     moveDash(sim, p);
+    // A1 (SIM 1.24.0): the killing blow can land in this very loop; from it on nobody fires or uses a relic.
+    if (falling(sim)) continue;
     fireWeapons(sim, p);
+    if (falling(sim)) continue;
     updateRelics(sim, p);
   }
-  updateShots(sim);
-  updateAreas(sim);
-  contactDamage(sim, maxEnemyRadius(sim));
+  if (!fall) {
+    updateShots(sim);
+    updateAreas(sim);
+    contactDamage(sim, maxEnemyRadius(sim));
+    // What was made after the killing blow in this tick (orbs, rings, split shots) would hang frozen through the fall.
+    if (falling(sim)) clearFallLeftovers(sim);
+  }
   updatePickups(sim);
   updateDowned(sim);
   updateLayer(sim);
   if (sim.status !== 'running') return;
+  // The cards wait for the fall, from the killing blow's tick to the burst's: they open on the tick after it.
+  if (fall || sim.phase === 'fall') {
+    if (sim.coop) holdOffers(sim);
+    return;
+  }
   if (sim.coop) updateOffers(sim);
   else openChoices(sim);
+}
+
+/** Co-op, while a Núcleo falls: an open card's time to pick stands still (a pick still counts, coop.ts). */
+function holdOffers(sim: Sim): void {
+  for (const p of sim.probes) if (p.offer) p.offerUntil++;
 }

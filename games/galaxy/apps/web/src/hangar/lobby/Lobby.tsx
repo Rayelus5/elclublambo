@@ -12,9 +12,8 @@ import { copy } from '../../copy/es';
 import { TodayMissions } from '../../hub/TodayMissions';
 import { TopBar } from '../../hub/TopBar';
 import { BackLink } from '../../ui/BackLink';
+import { useLoopsOn } from '../../ui/in-view';
 import { useReducedMotion } from '../../ui/motion';
-import planetUrl from '../lobby-art/planet.png';
-import stationUrl from '../lobby-art/station.png';
 import { LobbyScene } from '../LobbyScene';
 import { GroupPanel, RoomPanel } from './GroupPanel';
 import { LaunchDock } from './LaunchDock';
@@ -22,6 +21,7 @@ import { Rail } from './Rail';
 import { RelicStrip } from './RelicStrip';
 import { type Mode, Stage } from './Stage';
 import { WherePanel } from './WherePanel';
+import { useMusicScene } from '../../audio/music';
 
 // The lobby (/incursion; the owner's «Escenario», Brawl Stars style): a living backdrop of the chosen sector (things
 // happen far away), the game's bar on top and its places on the rail, and the run built in order: 1, who with (alone
@@ -74,22 +74,27 @@ export function Lobby({
     .filter((p) => p.unlocked)
     .map((p) => probeDrawing(p.skin, p.sprite))
     .join(',');
-  const cast = useMemo(() => ({ look, fauna: fauna ? fauna.split(',') : [], probes: probes ? probes.split(',') : [] }), [look, fauna, probes]);
+  const biome = (sector?.biome ?? 'nebula') as BiomeId;
+  // The lobby's own piece in the OST (lote 1.1); its sector's layers are decoded meanwhile, ready for the launch.
+  useMusicScene({ kind: 'lobby', biome });
+  const cast = useMemo(() => ({ biome, look, fauna: fauna ? fauna.split(',') : [], probes: probes ? probes.split(',') : [], seed: sector?.id ?? 'none' }), [biome, look, fauna, probes, sector?.id]);
   const seed = view.loadout.find((g) => g !== null)?.seed ?? '2026110901';
   const onMode = (m: Mode) => setParams(m === 'group' ? { modo: 'grupo' } : {}, { replace: true });
+  // The stage's loops (the probe hovering, its pad, the halo, the far galaxies turning) stand still while the page is
+  // hidden (beta 1.2, M2).
+  const root = useRef<HTMLDivElement>(null);
+  const loops = useLoopsOn(root);
 
   return (
-    <div className={`screen-root lobby-root${launching ? ' launching' : ''}`} style={{ '--n1': look.nebula[0], '--n2': look.nebula[1] } as CSSProperties}>
+    <div ref={root} className={`screen-root lobby-root${launching ? ' launching' : ''}${loops ? '' : ' lobby-paused'}`} style={{ '--n1': look.nebula[0], '--n2': look.nebula[1] } as CSSProperties}>
       <div className="lobby-sky" aria-hidden="true">
         <LobbyScene key={sector?.id ?? 'none'} cast={cast} reduced={reduced} />
         <FarGalaxy seed={seed} />
-        <span className="lobby-planet" style={{ backgroundImage: `url(${planetUrl})` }} />
-        <span className="lobby-station" style={{ backgroundImage: `url(${stationUrl})` }} />
         <span className="lobby-vignette" />
       </div>
       <div className="lobby">
         <div className="lobby-top">
-          <BackLink fallback="/" className="lip pill lobby-back" />
+          <BackLink fallback="/" className="lip pill lobby-back" iconOnly />
           <h1 className="sr-only">{copy.hangar.title}</h1>
           {me ? <TopBar me={me} wallet={gacha?.wallet} freePull={gacha?.freePullAvailable ?? false} /> : null}
         </div>

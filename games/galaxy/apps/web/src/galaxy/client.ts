@@ -11,6 +11,7 @@ type Pending = {
   resolve: (render: GalaxyRender) => void;
   reject: (error: unknown) => void;
   signal?: AbortSignal;
+  first: boolean;
 };
 
 let worker: Worker | null = null;
@@ -65,7 +66,11 @@ function pump(): void {
   }
 }
 
-export function requestGalaxy(seed: bigint, columns: Lod, fixed?: Partial<Traits>, signal?: AbortSignal): Promise<GalaxyRender> {
+/**
+ * The render of `seed` from the engine Worker, after the jobs already waiting; `first` puts it before them (the image
+ * a screen is about), never before the one the Worker is already drawing.
+ */
+export function requestGalaxy(seed: bigint, columns: Lod, fixed?: Partial<Traits>, signal?: AbortSignal, first = false): Promise<GalaxyRender> {
   if (signal?.aborted) return Promise.reject(abortError());
   return new Promise<GalaxyRender>((resolve, reject) => {
     const onAbort = () => {
@@ -85,9 +90,13 @@ export function requestGalaxy(seed: bigint, columns: Lod, fixed?: Partial<Traits
         reject(error);
       },
       signal,
+      first,
     };
     signal?.addEventListener('abort', onAbort, { once: true });
-    queue.push(pending);
+    // Before the jobs waiting, after the other first ones (a screen's cards keep their order).
+    const at = first ? queue.findIndex((p) => !p.first) : -1;
+    if (at >= 0) queue.splice(at, 0, pending);
+    else queue.push(pending);
     pump();
   });
 }

@@ -23,6 +23,59 @@ export function teamLevel(sim: Sim): number {
 }
 
 /**
+ * The account level the enemies are sized for (beta 1.2, SIM 1.24.0): the average of the players still in the run, by
+ * the same rule as `teamLevel` (a fallen probe counts, one whose player left does not).
+ */
+export function teamAccountLevel(sim: Sim): number {
+  let sum = 0;
+  let n = 0;
+  for (const p of sim.probes) {
+    if (p.life === 'left') continue;
+    sum += p.accountLevel;
+    n++;
+  }
+  return n > 0 ? sum / n : 1;
+}
+
+/**
+ * Enemy life by the players' account level (beta 1.2; the owner, 2026-12-09): 1 + min(hpMax, hpPerLevel × the levels past
+ * `from`) × the weight of the fauna or the Núcleos. Read when an enemy spawns: one already in play keeps its life.
+ */
+export function accountFactor(sim: Sim, kind: 'fauna' | 'core'): number {
+  const a = sim.content.accountScaling;
+  const extra = Math.min(a.hpMax, a.hpPerLevel * accountLevelsPast(sim));
+  return 1 + extra * a[kind];
+}
+
+/** The players' account levels past the general rule's `from` (0 below it): what every account growth counts. */
+function accountLevelsPast(sim: Sim): number {
+  return Math.max(0, teamAccountLevel(sim) - sim.content.accountScaling.from);
+}
+
+/**
+ * The Núcleo's life by the players' account level (beta 1.2 S2, SIM 1.25.0; the owner, 2026-12-09: stricter in the
+ * harder sectors). With the sector's own `coreAccount`: 1 + min(hpMax, hpPerLevel × the levels past `from`). Without it
+ * (content published before): the general rule's, `accountFactor(sim, 'core')`, exactly as in 1.24.0. Read when the
+ * Núcleo spawns.
+ */
+export function coreAccountLife(sim: Sim): number {
+  const c = sim.sector.coreAccount;
+  if (!c) return accountFactor(sim, 'core');
+  return 1 + Math.min(c.hpMax, c.hpPerLevel * accountLevelsPast(sim));
+}
+
+/**
+ * The Núcleo's damage by the players' account level (beta 1.2 S2, SIM 1.25.0): with the sector's own `coreAccount`,
+ * 1 + min(damageMax, damagePerLevel × the levels past `from`); without it, exactly 1 (1.24.0 had none). Read when the
+ * Núcleo spawns and kept for every attack of its fight (`BossState.harm`).
+ */
+export function coreAccountDamage(sim: Sim): number {
+  const c = sim.sector.coreAccount;
+  if (!c) return 1;
+  return 1 + Math.min(c.damageMax, c.damagePerLevel * accountLevelsPast(sim));
+}
+
+/**
  * Enemy life plan (2026-11-15): enemies and Núcleos last longer as the team levels up past `levelFrom`, compounding,
  * (1 + hpPerLevel)^(level − levelFrom). The levels a new player reaches count nothing; a long run's keep the enemies
  * at its build's pace. Multiplied in a loop, not with Math.pow, so every engine gets the same bits. The Núcleos have
@@ -96,8 +149,9 @@ export function scaleAt(sim: Sim): Scale & { elite: number } {
     speed: 1 + s.speedPerLayer * deeper,
     elite,
   };
-  // The sector's own toughness (open beta): 1 for content published before.
-  scale.hp *= sim.sector.enemyHp;
+  // The sector's own toughness (open beta): 1 for content published before. The players' account level (beta 1.2)
+  // multiplies after the truce, so the truce never freezes nor clips it.
+  scale.hp *= sim.sector.enemyHp * accountFactor(sim, 'fauna');
   scale.damage *= sim.sector.enemyDamage;
   // Co-op (multiplayer plan): tougher by the players in the run; 1 in solo.
   scale.hp *= coopFactor(sim, 'enemyHp');

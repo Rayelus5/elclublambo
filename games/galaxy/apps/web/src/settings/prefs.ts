@@ -1,4 +1,4 @@
-import { type MusicStyleChoice, SETTINGS_COLOR_VISIONS, SETTINGS_MOTIONS, SETTINGS_MUSIC_STYLES } from '@galaxy/shared';
+import { type MusicStyleChoice, readSinceBeta, SETTINGS_COLOR_VISIONS, SETTINGS_MOTIONS, SETTINGS_MUSIC_STYLES } from '@galaxy/shared';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import { CSS_TOKENS, cssTokens } from '../a11y/color-vision';
@@ -21,8 +21,8 @@ export interface Prefs {
   motion: Motion;
   /** The colour-blind palettes (part C). */
   colorVision: ColorVision;
-  /** The highest «Notas de versión» opened (`1.4`), or none yet. */
-  notesSeen: string | null;
+  /** The highest «Notas de versión» opened (`1.4`), or none yet (before the beta's notes became one 1.0, `notesSeen`). */
+  notesRead: string | null;
   /** The soundtrack's style (plan «banda sonora»): Ambiente espacial by default. */
   musicStyle: MusicStyleChoice;
   /** A soft white glow behind my probe in the runs, to tell it from the background (the owner; off by default). */
@@ -42,7 +42,7 @@ export interface ChatNotify {
 export const CHAT_NOTIFY_KEYS = ['clan', 'room', 'mentions', 'global'] as const satisfies readonly (keyof ChatNotify)[];
 const DEFAULT_CHAT_NOTIFY: ChatNotify = Object.freeze({ global: false, clan: true, room: true, mentions: true });
 
-export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({ scannerPro: true, motion: 'system', colorVision: 'none', notesSeen: null, musicStyle: 'ambient', probeGlow: false, chatNotify: DEFAULT_CHAT_NOTIFY, runNotices: true });
+export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({ scannerPro: true, motion: 'system', colorVision: 'none', notesRead: null, musicStyle: 'ambient', probeGlow: false, chatNotify: DEFAULT_CHAT_NOTIFY, runNotices: true });
 const NOTE_VERSION = /^\d{1,3}\.\d{1,3}$/;
 
 const KEY = 'galaxy.prefs';
@@ -57,7 +57,7 @@ function sanitize(raw: unknown): Prefs {
     scannerPro: typeof r['scannerPro'] === 'boolean' ? r['scannerPro'] : DEFAULT_PREFS.scannerPro,
     motion: oneOf(MOTIONS, r['motion'], DEFAULT_PREFS.motion),
     colorVision: oneOf(COLOR_VISIONS, r['colorVision'], DEFAULT_PREFS.colorVision),
-    notesSeen: typeof r['notesSeen'] === 'string' && NOTE_VERSION.test(r['notesSeen']) ? r['notesSeen'] : null,
+    notesRead: typeof r['notesRead'] === 'string' && NOTE_VERSION.test(r['notesRead']) ? r['notesRead'] : readSinceBeta(r['notesSeen'] as string | undefined),
     musicStyle: oneOf(SETTINGS_MUSIC_STYLES, r['musicStyle'], DEFAULT_PREFS.musicStyle),
     probeGlow: typeof r['probeGlow'] === 'boolean' ? r['probeGlow'] : DEFAULT_PREFS.probeGlow,
     chatNotify: chatNotifyOf(r['chatNotify']),

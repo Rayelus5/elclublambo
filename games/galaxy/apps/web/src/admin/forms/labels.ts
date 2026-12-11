@@ -6,7 +6,7 @@ import type { IconName } from '../../ui/Icon';
 // a named entry), and the Spanish names of the values a field can take. A field without its own label borrows the one
 // of its last segment (COMMON), so the rewards, dates and ids of every list read the same.
 
-export type Unit = 'percent' | 'factor' | 'hours' | 'days' | 'minutes' | 'seconds' | 'points';
+export type Unit = 'percent' | 'factor' | 'hours' | 'days' | 'minutes' | 'seconds' | 'points' | 'eur';
 
 export interface FieldInfo {
   label: string;
@@ -43,7 +43,7 @@ export const CATEGORIES: Category[] = [
   { id: 'gacha', title: 'Escáner', description: 'Probabilidades, garantías, precios y escáneres activos', icon: 'radar', keys: ['gacha'] },
   { id: 'social', title: 'Comunidad y mercado', description: 'Chat, amigos, clanes y compraventa entre jugadores', icon: 'chat', keys: ['chat', 'social', 'clans', 'market', 'referrals'] },
   { id: 'coop', title: 'En grupo', description: 'Salas, cartas, caídas y reanimación, y cómo cambian la dificultad y el botín con los jugadores', icon: 'clan', keys: ['coop'] },
-  { id: 'progress', title: 'Progreso', description: 'Niveles de cuenta, planetario y prestigio', icon: 'trophy', keys: ['account', 'planetarium', 'redshift'] },
+  { id: 'progress', title: 'Progreso', description: 'Niveles de cuenta, planetario, prestigio y tutorial', icon: 'trophy', keys: ['account', 'planetarium', 'redshift', 'tutorial'] },
   { id: 'mail', title: 'Buzón', description: 'Packs de regalos, plantillas y qué regalo es tan grande que solo lo envía un superadmin', icon: 'mail', keys: ['mail', 'mailLimits'] },
   { id: 'shop', title: 'Tienda', description: 'Packs de pago, precios de Stripe, ofertas y límites', icon: 'store', keys: ['shop'] },
   { id: 'cosmetics', title: 'Cosméticos', description: 'Avatares, marcos y títulos del perfil: nombres, rareza y cómo se consiguen', icon: 'starOn', keys: ['cosmetics'] },
@@ -90,6 +90,7 @@ export const KEY_INFO: Record<ConfigKey, { title: string; description: string }>
   referrals: { title: 'Referidos', description: 'Código obligatorio al registrarse, regalos al invitado y al dueño, nivel de activación y topes contra cuentas secundarias' },
   mail: { title: 'Biblioteca del buzón', description: 'Los packs de regalos y las plantillas de mensaje que se usan desde Comunicación, y cuándo avisa el buzón de que algo caduca' },
   mailLimits: { title: 'Límites de los regalos', description: 'A partir de qué regalo o de cuántos destinatarios un mensaje solo lo puede enviar un superadmin. Solo un superadmin lo cambia' },
+  tutorial: { title: 'Tutorial', description: 'El material que PERKINS da en el capítulo de la estación a quien no tiene bastante para cargar la refinería' },
 };
 
 const TIER_NAMES = ['Común', 'Poco común', 'Rara', 'Épica', 'Legendaria', 'Mítica'] as const;
@@ -219,6 +220,18 @@ export const FIELDS: Partial<Record<ConfigKey, Record<string, FieldInfo>>> = {
     'nodes[].max': { label: 'Niveles' },
     'nodes[].requires': { label: 'Necesita el nodo', hint: 'Identificador; vacío si no necesita ninguno' },
     'nodes[].growth': { label: 'Crecimiento del coste por nivel', unit: 'factor' },
+    // The season's own tree (in Temporadas, a season's «Laboratorio»): the same fields.
+    season: { label: 'Nodos de temporada', noun: 'nodo' },
+    'season[].branch': { label: 'Rama' },
+    'season[].effect': { label: 'Efecto' },
+    'season[].effect.kind': { label: 'Tipo de efecto' },
+    'season[].effect.stat': { label: 'Estadística que mejora' },
+    'season[].effect.field': { label: 'Qué mejora' },
+    'season[].effect.currency': { label: 'Moneda' },
+    'season[].per': { label: 'Por nivel', unit: 'percent' },
+    'season[].max': { label: 'Niveles' },
+    'season[].requires': { label: 'Necesita el nodo', hint: 'Identificador; vacío si no necesita ninguno' },
+    'season[].growth': { label: 'Crecimiento del coste por nivel', unit: 'factor' },
   },
   relics: {
     levels: { label: 'Polvo para cada nivel', items: level(2) },
@@ -411,6 +424,10 @@ export const FIELDS: Partial<Record<ConfigKey, Record<string, FieldInfo>>> = {
     ipSignupsPerDay: { label: 'Registros al día desde una misma red', hint: 'Pasado este número, los siguientes esperan a que un admin los revise' },
     sharedIpDays: { label: 'Red compartida con el dueño u otro invitado en los últimos', unit: 'days', hint: 'Si el invitado usa la misma red en este plazo, espera a que un admin lo revise' },
   },
+  // The guided tutorial (tutorial plan, delivery D).
+  tutorial: {
+    materialGift: { label: 'Material para la refinería', hint: 'Al llegar al capítulo de la estación, PERKINS completa hasta esta cantidad a quien tenga menos. Una vez por cuenta. Con 0 no da nada' },
+  },
 };
 
 /** Labels by last segment, shared by every key. */
@@ -550,4 +567,4 @@ export function itemName(info: FieldInfo, i: number): string | null {
   return typeof info.items === 'function' ? info.items(i) : (info.items[i] ?? null);
 }
 
-export const UNIT_SUFFIX: Record<Unit, string> = { percent: '%', factor: '×', hours: 'h', days: 'días', minutes: 'min', seconds: 's', points: 'puntos' };
+export const UNIT_SUFFIX: Record<Unit, string> = { percent: '%', factor: '×', hours: 'h', days: 'días', minutes: 'min', seconds: 's', points: 'puntos', eur: '€' };

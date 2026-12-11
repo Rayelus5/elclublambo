@@ -1,7 +1,6 @@
 import {
   type AdminNewsPost,
   type MediaAsset,
-  MEDIA_MAX_BYTES,
   NEWS_GALLERY,
   NEWS_ROUTES,
   NEWS_SECTIONS,
@@ -13,8 +12,8 @@ import {
   type NewsSection,
   newsPostInputSchema,
 } from '@galaxy/shared';
-import { type DragEvent, useId, useRef, useState } from 'react';
-import { useAdminMedia, useAdminNews, useDeleteMedia, useNewsAction, useOrderNews, useSaveNews, useUploadMedia } from '../api/news';
+import { useId, useState } from 'react';
+import { useAdminMedia, useAdminNews, useDeleteMedia, useNewsAction, useOrderNews, useSaveNews } from '../api/news';
 import { errorText } from '../auth/useMe';
 import { copy } from '../copy/es';
 import { type AutoData, boardCard, useAutoData } from '../news/cards';
@@ -24,6 +23,8 @@ import { DateField } from '../ui/DateField';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
 import { Select } from '../ui/Select';
+import { LinkField } from './LinkField';
+import { MediaDrop } from './MediaDrop';
 import { formatBytes } from './StorageScreen';
 
 // «Tablón» in the panel (the owner, 2026-11-14: «totalmente personalizable de forma intuitiva desde admin … la
@@ -87,6 +88,19 @@ function draftOf(p: AdminNewsPost): Draft {
   };
 }
 
+/** The draft's link as the field shows it (as typed). */
+function typedLink(d: Draft): NewsLink | null {
+  if (d.linkKind === 'route') return { kind: 'route', to: d.route, label: d.label };
+  if (d.linkKind === 'url') return { kind: 'url', href: d.url, label: d.label };
+  return null;
+}
+
+/** What a change of the link field writes in the draft (the other kind's values stay). */
+function draftLink(link: NewsLink | null): Partial<Draft> {
+  if (!link) return { linkKind: 'none' };
+  return link.kind === 'route' ? { linkKind: 'route', route: link.to, label: link.label } : { linkKind: 'url', url: link.href, label: link.label };
+}
+
 function linkOf(d: Draft): NewsLink | null {
   const label = d.label.trim();
   if (d.linkKind === 'route') return { kind: 'route', to: d.route, label };
@@ -115,22 +129,6 @@ const shownAs = (p: Pick<AdminNewsPost, 'id' | 'kind' | 'section' | 'featured' |
 
 function ImagePicker({ value, onChange, assets }: { value: NewsImage | null; onChange: (v: NewsImage | null) => void; assets: MediaAsset[] }) {
   const ids = useId();
-  const file = useRef<HTMLInputElement>(null);
-  const upload = useUploadMedia();
-  const [wrong, setWrong] = useState<string | null>(null);
-  const [over, setOver] = useState(false);
-  const send = (f: File | undefined) => {
-    if (!f) return;
-    setWrong(null);
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(f.type)) return setWrong(t.image.wrongType);
-    if (f.size > MEDIA_MAX_BYTES) return setWrong(t.image.tooBig(formatBytes(MEDIA_MAX_BYTES)));
-    upload.mutate(f, { onSuccess: (r) => onChange({ kind: 'asset', id: r.id }) });
-  };
-  const drop = (e: DragEvent) => {
-    e.preventDefault();
-    setOver(false);
-    send(e.dataTransfer.files[0]);
-  };
   const is = (v: NewsImage | null) => (v === null ? value === null : value !== null && JSON.stringify(v) === JSON.stringify(value));
   const option = (key: string, v: NewsImage | null, src: string | null, label: string) => (
     <label key={key} className={`news-pick${is(v) ? ' on' : ''}`}>
@@ -147,40 +145,7 @@ function ImagePicker({ value, onChange, assets }: { value: NewsImage | null; onC
         {NEWS_GALLERY.map((k) => option(k, { kind: 'gallery', key: k }, galleryUrl(k), t.gallery[k]))}
         {assets.map((a) => option(a.id, { kind: 'asset', id: a.id }, imageUrl({ kind: 'asset', id: a.id }), a.name))}
       </div>
-      <div
-        className={`news-drop${over ? ' over' : ''}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={drop}
-      >
-        <Icon name="plus" />
-        <p>
-          <b>{t.image.drop}</b>
-          <span>{t.image.dropHint(formatBytes(MEDIA_MAX_BYTES))}</span>
-        </p>
-        <button type="button" className="lip pill small" disabled={upload.isPending} aria-busy={upload.isPending || undefined} onClick={() => file.current?.click()}>
-          {upload.isPending ? t.image.uploading : t.image.choose}
-        </button>
-        <input
-          ref={file}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          hidden
-          aria-label={t.image.choose}
-          onChange={(e) => {
-            send(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
-      </div>
-      {wrong || upload.error ? (
-        <p className="field-error" role="alert">
-          {wrong ?? errorText(upload.error, copy.errors)}
-        </p>
-      ) : null}
+      <MediaDrop onUploaded={(id) => onChange({ kind: 'asset', id })} />
     </fieldset>
   );
 }
@@ -194,11 +159,11 @@ function Editor({ draft: initial, assets, data, onClose }: { draft: Draft; asset
   const missing = problem(d);
   const card = shownAs({ id: d.id ?? 'preview', kind: d.kind, section: d.section, featured: d.featured, title: d.title.trim() || t.previewTitle, body: d.body.trim(), image: d.image, link: d.linkKind === 'none' ? null : { ...linkOf(d)!, label: d.label.trim() || t.previewCta } as NewsLink, updatedAt: '' }, data);
   const hero = d.section === 'destacado' || d.featured;
-  const text = (k: 'title' | 'label' | 'url' | 'reason', max: number, hint?: string) => (
+  const text = (k: 'title' | 'reason', max: number, hint?: string) => (
     <div className="field">
       <label htmlFor={`${ids}-${k}`}>{t.fields[k]}</label>
       <div className="control">
-        <input id={`${ids}-${k}`} type={k === 'url' ? 'url' : 'text'} inputMode={k === 'url' ? 'url' : undefined} autoComplete="off" maxLength={max} value={d[k]} placeholder={k === 'url' ? 'https://' : undefined} onChange={(e) => set({ [k]: e.target.value })} aria-describedby={hint ? `${ids}-${k}-hint` : undefined} />
+        <input id={`${ids}-${k}`} type="text" autoComplete="off" maxLength={max} value={d[k]} onChange={(e) => set({ [k]: e.target.value })} aria-describedby={hint ? `${ids}-${k}-hint` : undefined} />
       </div>
       {hint ? (
         <p className="hint" id={`${ids}-${k}-hint`}>
@@ -248,27 +213,7 @@ function Editor({ draft: initial, assets, data, onClose }: { draft: Draft; asset
             </>
           ) : null}
           <ImagePicker value={d.image} assets={assets} onChange={(image) => set({ image })} />
-          <fieldset className="news-link">
-            <legend>{t.fields.link}</legend>
-            <div className="news-link-kinds" role="radiogroup" aria-label={t.fields.link}>
-              {(['none', 'route', 'url'] as const).map((k) => (
-                <label key={k} className={`news-link-kind${d.linkKind === k ? ' on' : ''}`}>
-                  <input type="radio" name={`${ids}-link`} checked={d.linkKind === k} onChange={() => set({ linkKind: k })} />
-                  <span>{t.linkKinds[k]}</span>
-                </label>
-              ))}
-            </div>
-            {d.linkKind === 'route' ? (
-              <div className="field">
-                <label id={`${ids}-route-label`}>{t.fields.route}</label>
-                <div className="control">
-                  <Select<NewsRoute> aria-labelledby={`${ids}-route-label`} block value={d.route} options={NEWS_ROUTES.map((r) => ({ value: r, label: t.routes[r] }))} onChange={(route) => set({ route })} />
-                </div>
-              </div>
-            ) : null}
-            {d.linkKind === 'url' ? text('url', 300, t.urlHint) : null}
-            {d.linkKind !== 'none' ? text('label', 32, t.labelHint) : null}
-          </fieldset>
+          <LinkField legend={t.fields.link} value={typedLink(d)} onChange={(link) => set(draftLink(link))} />
           <div className="notes-editor-row news-dates">
             {(['startsAt', 'endsAt'] as const).map((k) => (
               <div className="field" key={k}>

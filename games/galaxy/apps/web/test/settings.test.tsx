@@ -140,6 +140,21 @@ test('Pantalla: la presentación pro del escáner viene activada y se puede apag
   expect(JSON.parse(localStorage.getItem('galaxy.prefs')!).state.scannerPro).toBe(false);
 });
 
+test('Ayuda: «Volver a ver los consejos» pide al servidor que PERKINS los vuelva a dar', async () => {
+  const puts: unknown[] = [];
+  mockApi({
+    'PUT /galaxy/api/tutorial': (body) => {
+      puts.push(body);
+      return jsonResponse(200, { status: 'done', chapter: 'done', gift: 0, step: null, rush: false, tips: [], stationOffer: false, replay: null });
+    },
+  });
+  openSettings();
+  await userEvent.click(screen.getByRole('tab', { name: t.help }));
+  await userEvent.click(screen.getByRole('button', { name: t.tips }));
+  await vi.waitFor(() => expect(puts).toEqual([{ action: 'tipsReset' }]));
+  expect(await screen.findByText(t.tipsDone)).toBeInTheDocument();
+});
+
 test('la pausa tiene las mismas pestañas que el menú de inicio; la ayuda espera al menú', async () => {
   renderAt('/', { '/': <PauseMenu manualAim={false} onManualAim={() => {}} onResume={() => {}} onAbandon={() => {}} /> });
   await userEvent.click(screen.getByRole('button', { name: t.title }));

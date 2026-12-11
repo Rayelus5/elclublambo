@@ -55,7 +55,7 @@ Las tres partes se empujan entre sí: las galaxias del gachapón son las reliqui
 
 ## 2. Restricciones
 
-- **Plataforma [U]:** solo escritorio, puntero fino, mínimo 1280×720, y **adaptado a pantallas anchas** (de 16:10 a ultrapanorámicas). Solo español.
+- **Plataforma [U]:** solo ordenador, con teclado y ratón o trackpad. Lo decide el **dispositivo**, nunca el tamaño de su pantalla (2026-11-27): un portátil con la pantalla escalada al 125 % o 150 % entra aunque el navegador la vea menor de 1280×720, y los móviles y tablets ven «se juega en ordenador». Diseñado para 1280×720 en adelante y **adaptado a pantallas anchas** (de 16:10 a ultrapanorámicas). Solo español.
 - **Entorno [U]:** solo PRE de momento, base de datos del Supabase autoalojado de PRE (esquema `galaxy`, ver §18).
 - **Cuentas [U]:** usuario + contraseña, sin email.
 - **Proceso (regla del proyecto):** TDD estricto con Superpowers; todo frontend pasa antes por ui-ux-pro-max; prohibidos los estilos genéricos de IA.
@@ -476,13 +476,15 @@ El precio tachado de una rebaja es el más bajo de los 30 días anteriores (dire
 
 ### 12.2 Primeros minutos (onboarding) [D]
 
-1. Creas la cuenta.
-2. Haces el **test de la sonda**.
-3. Juegas una **incursión tutorial** de 2–3 minutos guiada por PERKINS.
-4. Haces las **tiradas de bienvenida**, que traen la primera Legendaria.
-5. PERKINS te enseña la estación: reparas la primera sala y equipas tu primera reliquia.
+1. Creas la cuenta y haces el **test de la sonda**.
+2. **Inicio:** PERKINS te enseña tus recursos y dónde se juega.
+3. **Escáner:** haces las **tiradas de bienvenida**, que traen la primera Legendaria.
+4. **Hangar:** eliges sector, conoces tu sonda y equipas tu primera reliquia.
+5. **Incursión:** el briefing y, al despegar, PERKINS te dice cómo moverte por la radio.
+6. **Resultados:** lo que traes, y a la estación.
+7. **La estación** (tutorial v2, 2026-12-04): te regala los componentes de la reparación de la antena y te enseña el ciclo (las incursiones dan material, la refinería lo convierte en componentes y los componentes reparan y mejoran salas, suben sondas y pagan el Laboratorio), y la diferencia entre material y componentes. Después lo haces: abres la refinería, la cargas, **PERKINS acelera esa primera carga** (una vez por cuenta) y recoges los componentes. Al final reparas la antena y te explica para qué sirven las señales.
 
-Cada paso enseña una sola cosa y se puede saltar si ya lo sabes. Hay además una **Guía** consultable en todo momento: capítulos con animaciones de ejemplo.
+Cada paso enseña una sola cosa, y el tutorial se puede saltar en cualquier momento. Se guarda el **paso exacto** al que llegas: si recargas o vuelves otro día, sigue ahí (si ese paso ya no toca, en el siguiente que te quede). PERKINS habla con su retrato y su voz (DESIGN_SYSTEM §8 quinquagies quater). Lo que ya está hecho en tu partida se salta solo: sin material que cargar no hay carga, y si ya usaste el acelerón, la refinería trabaja sola. Si llegas a la estación con menos material del que hace falta, te completa la cantidad que marca el ajuste vivo `tutorial.materialGift` (una vez por cuenta). Hay además una **Guía** consultable en todo momento: capítulos con animaciones de ejemplo. Fuera del tutorial, la **primera vez** que abres el Taller, el Colisionador, el Laboratorio, el mercado, el Planetario o la Temporada, PERKINS te da un **consejo** (una o dos tarjetas) sobre lo que importa ahí, y no vuelve a salir; en Ajustes › Ayuda puedes volver a verlos. Quien ya había terminado o saltado el tutorial antes de la estación nueva recibe una sola vez, en el inicio, la oferta de verla («Ver» o «Ahora no»): juega solo ese capítulo, sin un segundo regalo, y con el acelerón solo si no lo usó.
 
 ### 12.3 Misiones y logros [D]
 
@@ -529,8 +531,17 @@ Ver §15.
   - el **sello de origen** en las galaxias nacidas en ella.
 - **Premios de cierre:**
   - por **tramos** de puntuación: Bronce, Plata, Oro, Platino y Estelar;
-  - el **top 3** recibe además un trofeo para su estación y un marco único;
-  - **salón de la fama** con las temporadas pasadas.
+  - el **podio** (el top 3 por defecto, ajustable) recibe además un trofeo para su estación y un marco único;
+  - por **puestos**, en rangos (del 1.º al 1.º, del 2.º al 10.º…) [U, 22/11/2026]. Quien tiene apagado «puede ganar premios» conserva su puesto con una marca y su premio pasa al siguiente;
+  - se recogen en `/temporada` cuando cierra, sin fecha de caducidad, y el buzón avisa;
+  - **salón de la fama** con las temporadas pasadas, y su histórico completo para visitar.
+- **Premios de cualquier tipo [U, 22/11/2026]:** cada escalón de la ruta, cada artículo de la tienda y cada premio de cierre puede dar, además de lo de siempre, los regalos del buzón (`Gift`): galaxias, skins, sondas, piezas, recursos y experiencia. Reglas:
+  - nunca puntos de temporada, porque pagarían escalones que pagan puntos;
+  - la ruta y la tienda solo dan la moneda de su propia temporada;
+  - el cierre no da nada de la temporada ni señales de evento, porque se recoge cuando ya ha acabado;
+  - lo que da la ruta o la tienda tiene que seguir valiendo hasta el final de la temporada;
+  - una recogida de cierre nunca hace más de 10 galaxias;
+  - con premios por encima de los límites del buzón, programar la temporada desde el panel pide un superadmin.
 - **Contra abusos:** las partidas marcadas como sospechosas no suman, y comerciar o donar no da puntos.
 
 ### 13.1 bis Cómo se lanza una temporada [D]
@@ -548,12 +559,81 @@ Ver §15.
   No hace falta publicar código nuevo.
 - **Contenido nuevo:** comportamientos, patrones de jefe o sprites inéditos llegan con una versión nueva del juego, que prepara Claude cuando el usuario la pide.
 - **Para la beta:** se entrega la temporada 1 completa y un catálogo suficiente para que la 2 pueda lanzarse remezclando si el contenido nuevo no está listo.
+- **Temporadas como fichas (21/11/2026) [U]:**
+  - Cada temporada es una ficha con sus fechas, reglas, ruta, tienda, premios de cierre, misiones y laboratorio de temporada.
+  - Las pasadas, la actual y las próximas conviven: la próxima se prepara y se **programa** con antelación, y empieza sola a su hora.
+  - La anterior se cierra y archiva sola con sus propios premios.
+  - Su histórico (clasificación, estadísticas y premios) queda para que los jugadores lo visiten.
+  - Los admins ven la próxima en vista previa.
+  - Se opera desde Administración › Temporadas y con la CLI (`season-*`, docs/CONTENIDO.md B8).
 
 ### 13.2 Eventos [D]
 
 - Eventos temporales con metas propias, por ejemplo «Lluvia de cometas: purga 40 cometas».
 - Pueden traer un gachapón de evento, misiones, multiplicadores y eventos de clan.
 - Se crean y programan desde el panel de admin.
+
+### 13.3 Torneos [U+D]
+
+Competiciones dentro de una temporada, cada una con **su propia clasificación** (plan «temporadas como fichas», parte 5). Las prepara un admin; las puntuaciones las calcula siempre el servidor a partir de las partidas.
+
+**Cómo se gana [U].** El admin elige la medida:
+
+| Medida | Qué cuenta |
+|---|---|
+| `points` | Los puntos de temporada de cada partida (la fórmula de su temporada), sumados |
+| `best_run` | Los puntos de la mejor partida |
+| `kills` / `cores` | Enemigos y Núcleos, sumados |
+| `runs` / `extractions` | Partidas y extracciones, contadas |
+| `depth` | La capa más honda |
+| `season_points` | Los puntos de las partidas desde el **inicio de la temporada** hasta el fin del torneo. Inscribirse solo da derecho a optar |
+
+- **Nunca cuentan** misiones ni ajustes, solo partidas.
+- **Filtros opcionales:** sector, sonda, modo (solo, en grupo o ambos) y nivel mínimo para inscribirse.
+- **Desempate:** quien llegó antes y después el nombre. Cada puesto es de uno solo.
+
+**Qué partidas cuentan [U].**
+- Las terminadas en `[max(inscripción, inicio), fin)`, salvo en `season_points`.
+- No sospechosas, de al menos `account.minRunSeconds`, de cuentas no expulsadas ni fuera de la clasificación.
+- **Inscripción** hasta el último momento. **Salir** borra la puntuación y no se puede volver.
+
+**Inscripción [U+D].**
+- **Exclusivo** por defecto: nadie está en dos exclusivos cuyas fechas se solapan. El servidor lo asegura con un candado por cuenta, también con dos inscripciones a la vez. Uno no exclusivo admite estar en otros.
+- **Entrada opcional** en monedas, polvo o señales. Salir no la devuelve; cancelar el torneo la devuelve a todos los que pagaron (también a quien salió, no a quien fue descalificado), una vez.
+- **Una entrada nunca va con un premio en dinero [U].**
+- Nivel mínimo y cupo opcionales.
+
+**La ficha [D].**
+- Dura **31 días como mucho** [U] (un mes entero, 2026-11-23) y cabe en su temporada, que tiene que estar programada.
+- Los tramos de premios empiezan en el puesto 1, van en orden y no se solapan. Cada uno da regalos (los del buzón, `Gift`), skins a elegir y, aparte, dinero opcional.
+- **Skins a elegir [U]** (`choice`, plan «Torneo Navideño»):
+  - el tramo da `count` skins entre unas opciones (hasta 12, por ejemplo un pack). Con `count` igual al número de opciones, las da todas, sin elegir;
+  - se eligen **al recoger**, en la página del torneo. Las que el ganador ya tiene, o que ya no están activas, no se pueden elegir;
+  - si le quedan tantas como le tocan o menos, se dan solas, sin ventana;
+  - **cada skin que falte** para llegar a `count` se paga con `perMissing` (moneda del monedero y cantidad; `null`, nada). Va en el mismo abono que el resto del premio;
+  - lo que se dio queda en la inscripción (`chosen` y `missing`). Si una compra llega en el mismo instante que la recogida, esa skin no se da ni se compensa: es muy improbable y no lleva bloqueo.
+- **Premio de participación** opcional: a quien jugó al menos `minRuns` partidas que cuentan.
+- Nada que acabe con la temporada o con un evento puede ser premio (sus puntos, su moneda, las señales de un evento): los premios no caducan.
+- **Programar** pide la contraseña. Con premios por encima de `mailLimits`, o con dinero, solo un superadmin. Las skins a elegir pesan como si se dieran todas sus opciones, y su compensación como si faltaran todas.
+
+**Ciclo [U+D].** Un proceso por minuto: programado → en curso (aviso a los inscritos) → en revisión al acabar → terminado.
+
+**Revisión antes de pagar [U].**
+- Al acabar se congela la clasificación. El servidor resimula en un hilo aparte, de una en una, las partidas en solitario que dan los puestos con premio: en `best_run` y `depth` la mejor; en el resto, todas. Las de grupo ya las arbitra el servidor.
+- **No coincide** (huella, ticks, enemigos, capa, nivel, Núcleos o desenlace): la partida pasa a sospechosa (`replay_mismatch`) y se recalcula. Las partidas de quien sube a un puesto con premio también se comprueban.
+- **No se puede comprobar** (sin entradas, otra versión de la simulación, contenido que ya no se lee): espera la decisión de un admin, aceptarla o descartarla (descartada deja de contar en ese torneo). Se deciden una a una o **en bloque**, por motivo o por jugador [U]. Nadie acepta su propia partida (sí puede descartarla). La de un superadmin la decide otro superadmin o el CLI del servidor (`tournament-decide`).
+- Solo frenan los resultados las partidas de los puestos con premio tal como están: la de quien ya salió de ellos se queda como está y no se vuelve a resimular.
+- Un hilo de resimulación que se cae o se queda sin tiempo se reintenta tres veces. Al reiniciar el servidor, la que estaba en marcha sigue pendiente.
+- El torneo guarda la versión de la simulación con la que empezó, y el panel avisa si un despliegue la cambia [U].
+- Un admin puede **descalificar** con motivo.
+- **Los resultados se publican** cuando pasan `reviewHours` (24 por defecto) y no queda nada pendiente, o con «Publicar ya» si no queda nada pendiente.
+
+**Premios [U].**
+- Al publicar, bajo el candado del torneo, se vuelve a comprobar que cada puesto con premio está comprobado; si algo cambió, espera. Se congelan el puesto, la puntuación y los premios de cada inscrito. Quien no puede ganar premios («puede ganar premios» apagado) conserva su puesto con una marca y su premio pasa al siguiente.
+- Cada ganador recibe un **aviso en el buzón** con un botón a la página del torneo, donde **recoge** sus premios. No caducan.
+- **El dinero no se paga en el juego:** queda en «Premios en metálico pendientes» y un admin lo marca como pagado (auditado).
+
+**Retención.** Las entradas grabadas de las partidas de los inscritos en un torneo sin terminar no se borran a los 30 días.
 
 ---
 
@@ -674,6 +754,7 @@ Ver §15.
 
 - **Quién [U]:**
   - de 2 a 4 jugadores: solo en la sala no se despega, y el lobby ofrece «Jugar en solitario», que sale de la sala (2026-11-17);
+  - un admin con TOTP sí puede despegar solo en su sala, para probar cambios; la partida paga y cuenta como cualquier partida en grupo (2026-11-27);
   - se juega en grupo tras acabar o saltar el tutorial y con el nivel que fije el admin;
   - solo se entra antes de despegar;
   - basta con que el líder tenga abierto el sector.
@@ -834,6 +915,11 @@ Todo parámetro del juego vive en **configuración versionada en base de datos**
   - **El jugador** filtra por tipo, archiva y borra, recoge todo de una vez y ve revelado lo que le dio cada regalo.
   - **El panel** tiene plantillas, deja duplicar lo enviado y dice cuántos lo leyeron y lo recogieron.
 - **Avisos** en la pantalla de título.
+- **Encuestas y avisos** (Admin › Encuestas y avisos, 2026-11-22): ventanas que salen al abrir el juego, para todos, una lista de cuentas o un segmento, entre dos fechas (90 días como mucho) y con prioridad baja, normal o alta.
+  - **Cuatro tipos:** Encuesta (una escala de 1 a 5 o de 0 a 10, quizá sobre un enemigo, un Núcleo, una sonda o un sector), Valoración (estrellas y, si se quiere, un texto), Formulario (de 1 a 10 preguntas de escala, estrellas, elección o texto, una por pantalla) y Promoción (imagen grande, título, texto y un «Ver más» opcional).
+  - **Premio opcional** por contestar, elegido con los regalos del buzón. Nunca en las promociones, y solo lo cobran las cuentas que ya existían al publicarse [U].
+  - **Sin agobiar:** «Más tarde» la vuelve a sacar en otra sesión, 3 veces como mucho y nunca dos el mismo día de Madrid, y nadie ve más de una al día entre todas las campañas (la de más prioridad). Lo garantiza el servidor [U].
+  - **Respuestas** ligadas a la cuenta, una por cuenta y campaña. Los textos pasan el filtro de palabras del chat y solo los leen los admins, que ven el reparto de cada pregunta, la media, el NPS en las de 0 a 10 y el porcentaje de 4 y 5 en las demás.
 - **Tablón de noticias** (Admin › Tablón):
   - Tarjetas por secciones: Destacado, Comunidad, Eventos y torneos y Novedades.
   - Cada tarjeta lleva su título, su texto y una imagen: de la galería del juego, o subida en PNG, JPG o WebP de hasta 2 MB, comprobada por sus bytes y servida desde el mismo origen.
@@ -895,6 +981,7 @@ Todo parámetro del juego vive en **configuración versionada en base de datos**
 
 - Sintetizado con WebAudio y un planificador anticipado.
 - **Música adaptativa y generativa** (plan «banda sonora», a petición del propietario): 13 composiciones (4 del menú que se turnan, una por bioma de sector, 3 de Núcleo y la de resultados) que cada estilo toca a su manera (Ambiente espacial por defecto; Lo-fi espacial y Synthwave suave), con capas por intensidad, remates y variación con semilla en cada vuelta. Un archivo en `apps/web/src/assets/audio/musica/` sustituye a una pieza (ver su `LEEME.md`).
+- **Banda sonora original (OST)** (lote 1.1): un compositor la entrega con la guía `docs/ost/guia-compositor.html` (51 archivos: 4 piezas de menú, una por pantalla, los 5 sectores en 4 capas, los 6 Núcleos en 2, los resultados y 5 remates). Es un estilo más de Ajustes en cuanto está el mínimo; mientras tanto, nada cambia (DESIGN_SYSTEM §8 quinquagies quinquies, CONTENIDO B13).
 - **Efectos del gachapón** que escalan con la rareza.
 - **Sello sonoro:** el clac de la máquina Perkins.
 
@@ -984,7 +1071,7 @@ Se mantiene la arquitectura de `BRIEF.md` §4, validada. Resumen y cambios:
   - arrays tipados y rejilla espacial;
   - RNG con semilla, nunca `Math.random`;
   - **N sondas y comandos de entrada por tick** **[D]**, para poder reproducir partidas y añadir el cooperativo.
-- **Solo escritorio:** el cliente exige puntero fino y un mínimo de 1280×720. La adaptación a pantallas anchas está en §17.2.
+- **Solo ordenador:** el cliente pregunta si el dispositivo es un móvil o una tablet (`isMobileDevice`, en shared: las pistas del navegador, su agente, un iPad que se presenta como Mac, o una pantalla solo táctil sin ratón ni trackpad), y la portada usa la misma regla para «Jugar gratis». El tamaño de la pantalla no cuenta: una ventana pequeña en un ordenador juega con scroll. La adaptación a pantallas anchas está en §17.2.
 
 ### 18.5 Base de datos [U+D]
 

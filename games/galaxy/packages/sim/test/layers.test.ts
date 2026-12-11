@@ -21,8 +21,10 @@ const events = (sim: Sim, t: string) => sim.events.filter((e) => e.t === t);
 function untilBoss(sim: Sim): void {
   for (let i = 0; i < 20 * 60 + 5 && !sim.boss; i++) step(sim, sim.probes.map(() => IDLE));
 }
+/** The killing blow and the Núcleo's fall (lote 1.1, core-fall.test.ts), up to the tick it bursts. */
 function killBoss(sim: Sim): void {
   dealDamage(sim, sim.boss!.index, 1e9, src);
+  for (let i = 0; i < 1000 && sim.phase === 'fall'; i++) step(sim, sim.probes.map(() => IDLE));
 }
 
 describe('capas y jefe', () => {
@@ -81,14 +83,14 @@ describe('capas y jefe', () => {
     expect(sim.enemies.hp[sim.boss!.index]).toBeCloseTo(form.hp * (1 + form.scaling.hpPerLayer), 9);
   });
 
-  test('al vencerlo cae el cofre y se abre la baliza a 520 u', () => {
+  test('al vencerlo, cuando acaba su caída, cae el cofre y se abre la baliza a 520 u', () => {
     const sim = layered();
     untilBoss(sim);
     killBoss(sim);
     expect(sim.bossKills).toBe(1);
     expect(sim.boss).toBeNull();
     expect(sim.phase).toBe('beacon');
-    expect(events(sim, 'bossDown')).toHaveLength(1);
+    expect(events(sim, 'coreBurst')).toHaveLength(1);
     const b = sim.beacon!;
     expect(Math.hypot(b.x, b.y)).toBeCloseTo(520, 6);
     expect(b.holdNeeded).toBe(8 * 60);

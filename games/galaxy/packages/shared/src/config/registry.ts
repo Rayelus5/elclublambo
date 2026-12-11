@@ -75,7 +75,7 @@ const DEFAULT_BANNERS = [
 ];
 
 /** One node of a Laboratorio tree (`falloff` and `at` came with the seasonal core: older nodes get 1 and null). */
-const labNodeSchema = z
+export const labNodeSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]{1,32}$/),
     branch: z.enum(['probe', 'relics', 'station', 'extraction']),
@@ -813,6 +813,15 @@ export const configSchemas = {
   // superadmin publishes `mailLimits`).
   mail: mailConfigSchema,
   mailLimits: mailLimitsSchema,
+  /**
+   * The guided tutorial (GDD §12.2; tutorial plan, delivery D): the material a player is topped up to, once, on reaching
+   * the station's chapter (or replaying it), so the refinery's guided load always has something to load.
+   */
+  tutorial: z
+    .object({
+      materialGift: z.number().int().min(0).max(1000).default(40),
+    })
+    .strict(),
 } as const;
 
 export type ConfigKey = keyof typeof configSchemas;

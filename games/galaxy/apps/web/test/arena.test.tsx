@@ -1,10 +1,15 @@
 import type { RunStart } from '@galaxy/shared';
-import { DEFAULT_CONTENT, offerFor, type Sim } from '@galaxy/sim';
+import { DEFAULT_CONTENT, type Offer, offerFor, type Sim } from '@galaxy/sim';
 import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ArenaScreen, type RunEnd } from '../src/arena/ArenaScreen';
-import { arenaZoom, markRadioSeen, setArenaZoom } from '../src/arena/settings';
+import { OUT_MS, RADIO_MS, radioLine } from '../src/arena/notices';
+import { CARD_GUARD_MS } from '../src/ui/keys';
+import { arenaZoom, markRadioSeen, radioSeen, setArenaZoom } from '../src/arena/settings';
+import { createStage } from '../src/arena/stage/stage';
 import { copy } from '../src/copy/es';
+import { parseRich } from '../src/perkins/rich';
+import { richPlain } from '../src/perkins/RichText';
 import { keyLabels } from '../src/settings/keybinds';
 import { useUi } from '../src/state/ui';
 
@@ -23,10 +28,12 @@ vi.mock('../src/arena/stage/stage', () => ({
       feed: vi.fn(),
       resize: vi.fn(),
       camera: () => ({ zoom: 2, worldW: 640, worldH: 360, bars: 0, x: 0, y: 0 }),
+      view: () => ({ zoom: 2, posX: 640, posY: 360, w: 1280, h: 720, camX: 0, camY: 0, bars: 0 }),
       zoom: (steps: number) => {
         zoomed.level = Math.min(2, Math.max(0, zoomed.level + steps));
       },
       zoomLevel: () => zoomed.level,
+      aimShift: () => ({ x: 0, y: 0 }),
       destroy: vi.fn(),
     };
   }),
@@ -42,6 +49,7 @@ const run: RunStart = {
   variant: null,
   anomaly: null,
   skin: null,
+  accountLevel: 1,
   content: DEFAULT_CONTENT,
   contentVersion: 0,
   startedAt: '2026-11-07T10:00:00.000Z',
@@ -83,6 +91,8 @@ async function mount(r: RunStart = run) {
   return view;
 }
 const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+/** A radio line as PERKINS's channel reads it out: without «PERKINS: » and without its markup. */
+const heard = (line: string) => richPlain(parseRich(radioLine(line).text));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -216,35 +226,119 @@ test('Abandonar incursión pide confirmación y termina como abandonada, con la 
   expect(ended!.inputs).toMatch(/^[A-Za-z0-9+/]+=*$/);
 });
 
-test('PERKINS habla por radio una sola vez por mensaje y se puede cerrar', async () => {
+test('PERKINS habla por radio una sola vez por mensaje y la línea se va sola', async () => {
   const first = await mount();
-  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(copy.arena.radio.start);
-  fireEvent.click(screen.getByRole('button', { name: copy.arena.closeRadio }));
+  // His channel waits for the arena to be drawn, then speaks.
+  tick(50);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.start));
+  tick(RADIO_MS + OUT_MS + 200);
   expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
   first.unmount();
   await mount();
   expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
 });
 
+// A slow first load does not eat his opening line: the channel waits, hidden and with its clock stopped, until the
+// arena is drawn.
+test('mientras la arena carga, el canal de PERKINS espera', async () => {
+  vi.mocked(createStage).mockImplementationOnce(() => new Promise(() => {}));
+  await mount();
+  tick(RADIO_MS * 2);
+  expect(document.querySelector('.rn-wrap')).toHaveClass('rn-hide');
+  expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
+});
+
 test('en un sector nuevo PERKINS lo presenta la primera vez, y no la segunda', async () => {
   markRadioSeen('start');
   const first = await mount({ ...run, sector: 'frost-rings' });
-  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(copy.arena.radio.sectors['frost-rings']!);
+  tick(50);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.sectors['frost-rings']!));
   first.unmount();
   await mount({ ...run, sector: 'frost-rings' });
+  tick(50);
   expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
 });
 
 test('la primera vez de cada Núcleo nuevo, PERKINS dice su línea', async () => {
   markRadioSeen('start');
   markRadioSeen('sector:frost-rings');
+  // The satellite this seed brings early has its own line: not what this test looks at.
+  markRadioSeen('satellite');
   await mount({ ...run, sector: 'frost-rings' });
   clock.frames(2);
   // The layer is over: the next tick brings its Core.
   sim.clocks['layerStart'] = sim.tick - 300 * 60;
   clock.frames(3);
   expect(sim.boss?.def).toBe('glacier');
-  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(copy.arena.radio.bosses['glacier']!);
+  // The Núcleo's alert first (and the satellite's that came with it); his line waits for them.
+  tick(50);
+  expect(document.querySelector('.rn-card.t-danger')).not.toBeNull();
+  tick(8000);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.bosses['glacier']!));
+});
+
+// Lote 1.1: while the cards or the pause are open, PERKINS's channel hides and its clock stops; then it goes on, and the
+// line about the first cards waits its turn.
+test('con la elección de mejora o la pausa abiertas el canal de PERKINS se oculta y su reloj se para', async () => {
+  await mount();
+  clock.frames(2);
+  tick(1000);
+  const wrap = document.querySelector('.rn-wrap')!;
+  expect(wrap).not.toHaveClass('rn-hide');
+  const p = sim.probes[0]!;
+  p.pendingLevels = 1;
+  p.offer = offerFor(sim, p);
+  sim.status = 'choosing';
+  tick(150);
+  expect(wrap).toHaveClass('rn-hide');
+  // A long while choosing: his line is still there, where it was.
+  tick(RADIO_MS * 2);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.start));
+  fireEvent.keyDown(window, { key: '1', code: 'Digit1' });
+  clock.frames(2);
+  tick(150);
+  expect(sim.status).toBe('running');
+  expect(wrap).not.toHaveClass('rn-hide');
+  // The pause hides it too.
+  fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
+  tick(RADIO_MS * 2);
+  expect(wrap).toHaveClass('rn-hide');
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.start));
+  fireEvent.click(screen.getByRole('button', { name: copy.arena.resume }));
+  // Its time runs out where it stopped, and the line about the cards comes after.
+  tick(RADIO_MS - 1000 + OUT_MS);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.levelup));
+});
+
+// The owner, 2026-12-10 (SIM 1.28.0): the first cards at the level cap, PERKINS says what they bring, once.
+test('la primera vez que salen recursos al subir de nivel, PERKINS lo dice una vez', async () => {
+  markRadioSeen('start');
+  markRadioSeen('levelup');
+  markRadioSeen('satellite');
+  await mount();
+  clock.frames(2);
+  tick(1000);
+  const p = sim.probes[0]!;
+  const choose = (offer: Offer[]) => {
+    p.pendingLevels = 1;
+    p.offer = offer;
+    sim.status = 'choosing';
+    // The HUD shows the cards on its next beat; then the cards' guard against a key held from before.
+    tick(150);
+    expect(screen.getAllByRole('radio')).toHaveLength(offer.length);
+    tick(CARD_GUARD_MS + 50);
+    fireEvent.keyDown(window, { key: '1', code: 'Digit1' });
+    clock.frames(2);
+    tick(OUT_MS);
+    expect(sim.status).toBe('running');
+  };
+  // Ordinary cards: nothing about resources.
+  choose(offerFor(sim, p));
+  expect(radioSeen('capRewards')).toBe(false);
+  choose([{ kind: 'heal', id: 'heal', level: 0 }, { kind: 'loot', id: 'coins', level: 0, amount: 7 }, { kind: 'loot', id: 'dust', level: 0, amount: 11 }]);
+  expect(radioSeen('capRewards')).toBe(true);
+  tick(200);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(heard(copy.arena.radio.capRewards));
 });
 
 test('el HUD muestra la vida y el nivel, y anuncia las subidas sin inundar la región viva', async () => {
@@ -393,6 +487,26 @@ test('un Enter rápido en dos subidas seguidas elige de la oferta que está en p
   fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' });
   clock.frames(2);
   expect(sim.status).toBe('running');
+});
+
+// The first run ever (tutorial v2): the briefing says the controls, so nothing talks behind it, and once the player
+// takes off PERKINS's first coaching line (how to move) plays: the run's opening line used to mark it as heard and
+// time out unseen behind the briefing.
+test('en la primera incursión de la cuenta nada habla tras el briefing y al despegar PERKINS dice cómo moverse', async () => {
+  clock = manualClock();
+  render(<ArenaScreen run={run} onEnd={(e) => (ended = e)} onSave={(e) => (saved = e)} clock={clock} onSim={(s) => (sim = s)} coached />);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  const briefing = screen.getByRole('dialog', { name: copy.tour.run.briefingTitle });
+  tick(150);
+  expect(screen.queryByRole('status', { name: 'PERKINS' })).toBeNull();
+  fireEvent.click(within(briefing).getByRole('button', { name: copy.tour.run.launch }));
+  clock.frames(5);
+  tick(150);
+  expect(screen.getByRole('status', { name: 'PERKINS' })).toHaveTextContent(copy.tour.coach.move(keyLabels()));
+  // His opening line is not for later runs either: the briefing said it.
+  expect(radioSeen('start')).toBe(true);
 });
 
 test('la primera incursión del tutorial espera tras la tarjeta de controles y PERKINS la guía', async () => {

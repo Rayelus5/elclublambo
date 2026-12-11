@@ -35,6 +35,26 @@ test('Tab con el foco perdido vuelve dentro del diálogo', () => {
   expect(screen.getByRole('button', { name: 'Dos' })).toHaveFocus();
 });
 
+// A folded section keeps its controls in the page, hidden (Guía limpia): Tab goes round the controls a player can see.
+test('Tab da la vuelta por los controles visibles y salta los que están ocultos', () => {
+  render(
+    <Dialog title="Panel" onClose={() => {}}>
+      <button type="button">Uno</button>
+      <button type="button">Dos</button>
+      <div hidden>
+        <button type="button">Plegado</button>
+      </div>
+    </Dialog>,
+  );
+  const one = screen.getByRole('button', { name: 'Uno' });
+  const two = screen.getByRole('button', { name: 'Dos' });
+  two.focus();
+  fireEvent.keyDown(two, { key: 'Tab' });
+  expect(one).toHaveFocus();
+  fireEvent.keyDown(one, { key: 'Tab', shiftKey: true });
+  expect(two).toHaveFocus();
+});
+
 test('con dos diálogos abiertos, Escape con el foco perdido cierra solo el de encima', () => {
   const under = vi.fn();
   const over = vi.fn();

@@ -16,22 +16,46 @@ import { VOICES } from './voices';
 // reverb, an echo and a gentle compressor so the pieces sit at one level. A voice counts while its note is held (its
 // release tail is free), and notes that fell behind (a hidden tab, a busy page) are skipped, never played at once. Where the owner put a file for a piece
 // (files.ts), the piece plays from it instead, its layers following the intensity; a file that fails to load leaves
-// the generated piece in its place.
+// the generated piece in its place. A Núcleo's fall (lote 1.1) ducks it less than a pause, under the fall's own sound,
+// with a stinger at the killing blow (`coreFall`, low and falling) and another at the burst (`coreDown`, bright).
+// The OST's contexts (lote 1.1, PR13: the shop, the station, the scanner, the lobby) play the menu here, so the
+// generated styles sound exactly as they did before them.
+
+/** The screens with a piece of their own in the OST; the generated styles play the menu in them. */
+export type MenuLikeScene = { kind: 'menu' } | { kind: 'shop' } | { kind: 'station' } | { kind: 'scanner' } | { kind: 'lobby'; biome?: Biome };
 
 export type MusicScene =
-  | { kind: 'menu' }
-  | { kind: 'results' }
+  | MenuLikeScene
+  | { kind: 'results'; outcome?: 'extracted' | 'died' | 'abandoned' }
   | {
       kind: 'run';
       biome: Biome;
-      /** A Núcleo on the field: the deep one has its own piece; the others alternate (form 1 or 2). */
-      boss: null | { deep: boolean; form: 1 | 2 };
+      /**
+       * A Núcleo on the field: the deep one has its own piece; the others alternate (form 1 or 2). `sector` is the
+       * biome of the sector it belongs to (the OST plays that sector's Núcleo theme).
+       */
+      boss: null | { deep: boolean; form: 1 | 2; sector?: Biome };
       intensity: Layer;
       choosing: boolean;
       paused: boolean;
+      /** A Núcleo falling (lote 1.1): the music ducks under its sound. */
+      fall?: boolean;
     };
 
-export type StingerKind = 'extract' | 'death' | 'layer';
+export type StingerKind = 'extract' | 'death' | 'layer' | 'coreFall' | 'coreDown';
+
+/** The music's level ducked: in pause, and under a Núcleo's fall (lote 1.1). */
+const DUCK_PAUSE = 0.35;
+const DUCK_FALL = 0.5;
+
+/** Each stinger: its scale degrees, the gap between notes and their length (s), how high (semitones) and its voice. */
+const STINGERS: Record<StingerKind, { degrees: number[]; gap: number; dur: number; octave: number; voice: 'bells' | 'flute' }> = {
+  extract: { degrees: [0, 2, 4, 7, 9], gap: 0.12, dur: 0.35, octave: 24, voice: 'bells' },
+  death: { degrees: [4, 3, 2, 0], gap: 0.28, dur: 0.5, octave: 12, voice: 'flute' },
+  layer: { degrees: [0, 4, 7], gap: 0.12, dur: 0.35, octave: 24, voice: 'bells' },
+  coreFall: { degrees: [4, 2, 0], gap: 0.34, dur: 0.7, octave: 12, voice: 'flute' },
+  coreDown: { degrees: [0, 2, 4, 7, 9, 11, 14], gap: 0.06, dur: 0.4, octave: 24, voice: 'bells' },
+};
 
 export interface EngineState {
   playing: boolean;
@@ -128,7 +152,7 @@ export function createEngine(ctx: BaseAudioContext, out: AudioNode, opts: Engine
   let lookahead = opts.lookahead ?? 0.15;
   const cap = opts.voiceCap ?? 32;
   const session = opts.seed ?? 1;
-  const styleOf = (c: MusicChoice): Style => (c === 'own' ? STYLES.ambient : (STYLES[c] ?? STYLES.ambient));
+  const styleOf = (c: MusicChoice): Style => (c === 'own' || c === 'ost' ? STYLES.ambient : (STYLES[c] ?? STYLES.ambient));
   let choice: MusicChoice = opts.choice ?? 'ambient';
   let style = styleOf(choice);
   const load =
@@ -197,7 +221,8 @@ export function createEngine(ctx: BaseAudioContext, out: AudioNode, opts: Engine
   const played: Partial<Record<Role, number>> = {};
   const dropped: Partial<Record<Role, number>> = {};
   let filtered = false;
-  let ducked = false;
+  /** The level now: 1, or ducked (DUCK_PAUSE, DUCK_FALL). */
+  let duckTo = 1;
   let pieces = 0;
   /** The Ensayo's direction: a piece and an intensity held whatever the scene says. */
   let forced: { piece: string | null; intensity: Layer | null } = { piece: null, intensity: null };
@@ -223,15 +248,15 @@ export function createEngine(ctx: BaseAudioContext, out: AudioNode, opts: Engine
   function pieceFor(s: MusicScene): string {
     if (forced.piece) return forced.piece;
     if (s.kind === 'results') return 'resultados';
-    if (s.kind === 'menu') return current && current.comp.group === 'menu' ? current.comp.id : (pending?.piece && menu.includes(pending.piece) ? pending.piece : nextMenu(null));
+    if (s.kind !== 'run') return current && current.comp.group === 'menu' ? current.comp.id : (pending?.piece && menu.includes(pending.piece) ? pending.piece : nextMenu(null));
     if (s.boss) return s.boss.deep ? 'nucleo-profundo' : s.boss.form === 2 ? 'nucleo-2' : 'nucleo-1';
     return SECTOR_PIECE(s.biome);
   }
 
   function intensityFor(s: MusicScene, group: Composition['group'] | undefined): Layer {
     if (forced.intensity !== null) return forced.intensity;
-    if (s.kind === 'menu') return 2;
     if (s.kind === 'results') return 1;
+    if (s.kind !== 'run') return 2;
     return group === 'boss' ? (Math.max(2, s.intensity) as Layer) : s.intensity;
   }
 
@@ -378,10 +403,10 @@ export function createEngine(ctx: BaseAudioContext, out: AudioNode, opts: Engine
         filtered = dim;
         ramp(tone.frequency, dim ? 900 : style.fx.tone, at, 0.4);
       }
-      const duck = next.kind === 'run' && next.paused;
-      if (duck !== ducked) {
-        ducked = duck;
-        if (playing) ramp(level.gain, duck ? 0.35 : 1, at, 0.5);
+      const duck = next.kind !== 'run' ? 1 : next.paused ? DUCK_PAUSE : next.fall ? DUCK_FALL : 1;
+      if (duck !== duckTo) {
+        duckTo = duck;
+        if (playing) ramp(level.gain, duck, at, 0.5);
       }
     },
     /** The music Ensayo: an instrument's level (0–1), now and for the pieces to come. */
@@ -414,7 +439,7 @@ export function createEngine(ctx: BaseAudioContext, out: AudioNode, opts: Engine
       if (playing) return;
       playing = true;
       const at = ctx.currentTime + 0.05;
-      ramp(level.gain, ducked ? 0.35 : 1, at, 1.2);
+      ramp(level.gain, duckTo, at, 1.2);
       if (!current) {
         const piece = pending?.piece ?? pieceFor(scene);
         pending = null;
@@ -439,17 +464,18 @@ export function createEngine(ctx: BaseAudioContext, out: AudioNode, opts: Engine
       voices = [];
     },
     tick,
-    /** A short phrase in the piece's key: extraction (rising), death (falling), a new layer (bright). */
+    /**
+     * A short phrase in the piece's key: extraction (rising), death (falling), a new layer (bright); a Núcleo's killing
+     * blow (low, falling slowly) and its burst (a quick bright climb past the octave).
+     */
     stinger(kind: StingerKind) {
       if (!playing || !current) return;
       const p = current;
       const at = p.stepAt;
-      const degrees = kind === 'extract' ? [0, 2, 4, 7, 9] : kind === 'death' ? [4, 3, 2, 0] : [0, 4, 7];
-      const gap = kind === 'death' ? 0.28 : 0.12;
-      const voice = VOICES[kind === 'death' ? 'flute' : 'bells'];
+      const { degrees, gap, dur, octave, voice } = STINGERS[kind];
       degrees.forEach((d, i) => {
-        const midi = degreeMidi(p.comp.tonic, p.comp.mode, d) + (kind === 'death' ? 12 : 24);
-        voices.push(voice(ctx, stingers, { midi, at: at + i * gap, dur: kind === 'death' ? 0.5 : 0.35, vel: 0.8 }, { bright: p.comp.color.bright, texture: 'space', seed: 1 }));
+        const midi = degreeMidi(p.comp.tonic, p.comp.mode, d) + octave;
+        voices.push(VOICES[voice](ctx, stingers, { midi, at: at + i * gap, dur, vel: 0.8 }, { bright: p.comp.color.bright, texture: 'space', seed: 1 }));
       });
     },
     state(): EngineState {
@@ -469,7 +495,7 @@ export function createEngine(ctx: BaseAudioContext, out: AudioNode, opts: Engine
         played: { ...played },
         dropped: { ...dropped },
         filtered,
-        ducked,
+        ducked: duckTo < 1,
         seed: session,
         mix: Object.fromEntries((Object.keys(style.mix) as Role[]).map((r) => [r, mixOf(r)])) as Record<Role, number>,
       };

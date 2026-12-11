@@ -18,6 +18,25 @@ export interface Camera {
   y: number;
 }
 
+/**
+ * Where the stage drew the world on its last frame (plan del lote 1.1, PR2): a world point (x, y) is on the screen at
+ * (posX + x·zoom, posY + y·zoom), the shake and the zoom's glide included. The world cards follow it every frame.
+ */
+export interface StageView {
+  zoom: number;
+  /** The world's origin on the screen (px). */
+  posX: number;
+  posY: number;
+  /** The canvas (px). */
+  w: number;
+  h: number;
+  /** The world point the camera looks at (the followed probe, snapped to whole screen pixels). */
+  camX: number;
+  camY: number;
+  /** The ultrawide's side bars (px each). */
+  bars: number;
+}
+
 /** How much closer the wheel may bring the view: twice the base zoom at most. */
 export const MAX_CLOSER = 2;
 
@@ -49,6 +68,11 @@ export function cameraFor(viewportW: number, viewportH: number, focus: { x: numb
     x: Math.round(focus.x * zoom) / zoom,
     y: Math.round(focus.y * zoom) / zoom,
   };
+}
+
+/** Whether a world point is within the camera's view, widened by `margin` world units on every side. */
+export function inView(c: Camera, x: number, y: number, margin: number): boolean {
+  return Math.abs(x - c.x) <= c.worldW / 2 + margin && Math.abs(y - c.y) <= c.worldH / 2 + margin;
 }
 
 /**

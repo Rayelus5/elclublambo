@@ -21,7 +21,7 @@ import {
   stateHash,
   step,
 } from '../src/index';
-import { options, quietSim, run, tinyContent } from './fixtures';
+import { options, quietSim, run, tinyContent, HIT } from './fixtures';
 
 // Admin debug mode (2026-11-15): helpers the client applies between steps of a solo test run. They never touch a run
 // that does not use them, and they refuse co-op.
@@ -68,11 +68,11 @@ describe('invulnerable', () => {
     const p = probe(sim);
     expect(setGod(sim, true)).toBe('ok');
     const before = { hp: p.hp, shield: p.shield, invulnT: p.invulnT };
-    hurtProbe(sim, p, 50);
+    hurtProbe(sim, p, 50, HIT);
     expect({ hp: p.hp, shield: p.shield, invulnT: p.invulnT }).toEqual(before);
     expect(sim.events.filter((e) => e.t === 'hurt' || e.t === 'evade')).toHaveLength(0);
     setGod(sim, false);
-    hurtProbe(sim, p, 50);
+    hurtProbe(sim, p, 50, HIT);
     expect(p.hp).toBeLessThan(before.hp);
   });
 
@@ -256,6 +256,9 @@ describe('información', () => {
     expect(info.toCore).toBeCloseTo(sim.sector.layerSeconds - layerSeconds(sim));
     expect(info.boss).toBeNull();
     expect(info.god).toBe(false);
+    // Loose items (2026-11-22): how many lie on the ground and how many fit.
+    expect(info.pools.pickupCap).toBe(sim.pickups.cap);
+    expect(info.pools.pickupCap).toBe(sim.content.limits.pickups);
   });
 
   // The truce of life (2026-11-18): the panel says where the run is in it.

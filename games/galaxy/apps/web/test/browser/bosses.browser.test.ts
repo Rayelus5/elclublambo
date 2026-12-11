@@ -1,4 +1,4 @@
-import { activeLaser, angleTo, DEFAULT_CONTENT, IDLE, type Sim, step } from '@galaxy/sim';
+import { activeBeams, angleTo, type BossPattern, DEFAULT_CONTENT, dealDamage, IDLE, type Sim, step } from '@galaxy/sim';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { createStage, type Stage } from '../../src/arena/stage/stage';
@@ -75,15 +75,118 @@ test('dibuja los avisos del láser, del anillo que se cierra y del bombardeo, y 
   expect(distinctColours(canvas)).toBeGreaterThan(12);
   if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/core-warnings.png', element: canvas });
   // The beam, halfway through its sweep.
-  for (let t = 0; t < 120 && !(activeLaser(sim) && sim.boss!.active!.t < 45); t++) {
+  for (let t = 0; t < 120 && !(activeBeams(sim).length > 0 && sim.boss!.active!.t < 45); t++) {
     step(sim, [IDLE]);
     stage.feed(sim.events, sim.tick);
   }
-  expect(activeLaser(sim)).not.toBeNull();
+  expect(activeBeams(sim)).toHaveLength(1);
   stage.render(sim, 1);
   expect(distinctColours(canvas)).toBeGreaterThan(12);
   if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/core-beam.png', element: canvas });
 }, 90_000);
+
+/** A run whose only Núcleo attack is `patterns`, the Núcleo on screen beside an unarmed, unkillable probe. */
+async function coreScene(patterns: BossPattern[], w = 1280, h = 720): Promise<{ sim: Sim; canvas: HTMLCanvasElement; stage: Stage }> {
+  const content = structuredClone(DEFAULT_CONTENT);
+  const s = content.sectors[0]!;
+  s.layerSeconds = 1;
+  s.waves = [];
+  s.density = { ...s.density, base: 0, perMinute: 0, max: 0 };
+  content.bosses[0]!.phases = [{ below: 1, interval: 0.5, telegraph: 0.3, speed: 0.01, patterns }];
+  const sim: Sim = (await import('@galaxy/sim')).createSim({ seed: '9', content, sector: 'outer-nebula', probes: [{ probe: 'lumen', relics: [] }] });
+  const p = sim.probes[0]!;
+  p.hp = 1e9;
+  p.weapons = [];
+  await page.viewport(w, h);
+  document.body.style.margin = '0';
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  document.body.appendChild(canvas);
+  const st = await createStage(canvas, content, { reduced: false, vision: 0, probe: 0, seed: '9', preserve: true });
+  stage = st;
+  st.resize(w, h);
+  for (let t = 0; t < 120 && !sim.boss; t++) step(sim, [IDLE]);
+  const b = sim.boss!.index;
+  sim.enemies.x[b] = p.x + 170;
+  sim.enemies.y[b] = p.y - 40;
+  sim.enemies.px[b] = sim.enemies.x[b]!;
+  sim.enemies.py[b] = sim.enemies.y[b]!;
+  return { sim, canvas, stage: st };
+}
+
+/** Steps until `done`, feeding the stage. */
+function playUntil(sim: Sim, st: Stage, done: (s: Sim) => boolean, max = 240): void {
+  for (let t = 0; t < max && !done(sim); t++) {
+    step(sim, [IDLE]);
+    st.feed(sim.events, sim.tick);
+  }
+}
+
+// Lote 1.1 (SIM 1.23.0): the four new attacks on screen. A gravity pulse's well and a rain's targets, then the replicas
+// round the probe with their fans, then the cross's arms and its turning beams; and the Núcleo's fall takes them all. At
+// the four review widths (VITE_ARENA_SHOTS=1 saves each moment).
+for (const [w, h] of [
+  [1280, 720],
+  [1600, 900],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`a ${w}×${h} dibuja el pulso, la lluvia, las réplicas y la cruz con sus rayos, y la caída se los lleva`, async () => {
+    const shot = (name: string) => (import.meta.env['VITE_ARENA_SHOTS'] ? page.screenshot({ path: `__shots__/${name}-${w}.png`, element: canvas }) : Promise.resolve());
+    const { sim, canvas, stage: st } = await coreScene([
+      { kind: 'gravity', windup: 0.8, duration: 1.6, radius: 220, pull: 50, count: 18, speed: 115, damage: 1 },
+      { kind: 'rain', count: 5, step: 0.25, delay: 1.2, radius: 30, damage: 1 },
+      { kind: 'shadows', count: 3, offset: 140, windup: 1.2, shots: 3, spread: 28, speed: 160, damage: 1 },
+      { kind: 'cross', count: 4, windup: 1, duration: 2, turn: 60, length: 320, width: 12, damage: 1 },
+    ], w, h);
+    const p = sim.probes[0]!;
+    // The well, gathering, and a rain walking after a moving probe.
+    playUntil(sim, st, (s) => s.events.some((e) => e.t === 'telegraph' && e.kind === 'gravity'));
+    for (let t = 0; t < 40; t++) {
+      step(sim, [IDLE]);
+      st.feed(sim.events, sim.tick);
+    }
+    for (let k = 0; k < 4; k++) st.feed([{ t: 'telegraph', kind: 'rain', x: p.x - 120 + k * 45, y: p.y + 110 - k * 20, angle: 0, ticks: 50 + k * 12, radius: 30 }], sim.tick);
+    st.render(sim, 1);
+    expect(distinctColours(canvas)).toBeGreaterThan(12);
+    await shot('core-well-rain');
+    // The replicas, half way through their aim.
+    playUntil(sim, st, (s) => s.events.some((e) => e.t === 'telegraph' && e.kind === 'shadows'), 600);
+    for (let t = 0; t < 36; t++) {
+      step(sim, [IDLE]);
+      st.feed(sim.events, sim.tick);
+    }
+    expect(sim.boss!.active?.kind).toBe('shadows');
+    st.render(sim, 1);
+    expect(distinctColours(canvas)).toBeGreaterThan(12);
+    await shot('core-shadows');
+    // The cross: its warning, then its four beams turning.
+    playUntil(sim, st, (s) => s.events.some((e) => e.t === 'telegraph' && e.kind === 'cross'), 600);
+    for (let t = 0; t < 30; t++) {
+      step(sim, [IDLE]);
+      st.feed(sim.events, sim.tick);
+    }
+    st.render(sim, 1);
+    await shot('core-cross-warning');
+    playUntil(sim, st, (s) => activeBeams(s).length === 4 && s.boss!.active!.t < 60);
+    expect(activeBeams(sim)).toHaveLength(4);
+    st.render(sim, 1);
+    expect(distinctColours(canvas)).toBeGreaterThan(12);
+    await shot('core-cross-beams');
+    // A rain warned, then the killing blow: nothing of it stays drawn.
+    st.feed([{ t: 'telegraph', kind: 'rain', x: p.x, y: p.y, angle: 0, ticks: 120, radius: 30 }], sim.tick);
+    dealDamage(sim, sim.boss!.index, 1e12, { probe: 0, weapon: null, relic: null, element: null });
+    st.feed(sim.events, sim.tick);
+    expect(activeBeams(sim)).toEqual([]);
+    for (let t = 0; t < 3; t++) {
+      step(sim, [IDLE]);
+      st.feed(sim.events, sim.tick);
+    }
+    st.render(sim, 1);
+    await shot('core-fall-clears');
+  }, 120_000);
+}
 
 // Nov plan B4: the review sheet of every Core's three forms (both frames at 4×, nearest neighbour, named), for the owner
 // to approve the art before the content is published. Only with VITE_ARENA_SHOTS=1; it saves __shots__/bosses-sheet.png.

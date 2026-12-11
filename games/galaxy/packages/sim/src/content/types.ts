@@ -239,7 +239,30 @@ export type BossPattern =
    * Nov plan B4. A walking barrage: `count` warned blasts in a line towards the probe, `spacing` u apart from the Core;
    * the first goes off after `delay` s and each next one `step` s later.
    */
-  | { kind: 'barrage'; count: number; spacing: number; radius: number; delay: number; step: number; damage: number };
+  | { kind: 'barrage'; count: number; spacing: number; radius: number; delay: number; step: number; damage: number }
+  /**
+   * Lote 1.1 (SIM 1.23.0), «Pulso gravitatorio». Its well is marked `radius` u round the Core for `windup` s; then for
+   * `duration` s it pulls the probes inside towards it, `pull` u/s at its heart and nothing at its edge, never faster
+   * than `cap` × the slowest probe's walk (absent: GRAVITY_CAP, 0.8, so one can always walk out; beta 1.2, SIM 1.26.0:
+   * above 1, near its heart only the dash gets one out); it ends in a ring of `count` bullets.
+   */
+  | { kind: 'gravity'; windup: number; duration: number; radius: number; pull: number; cap?: number; count: number; speed: number; damage: number }
+  /**
+   * Lote 1.1, «Réplicas». `count` (2–4) replicas of the Core `offset` u round the probe, marked with their aim lines for
+   * `windup` s; then they and the Core fire fans of `shots` bullets `spread` ° wide at where the probe was. The replicas
+   * cannot be hurt, and their bullets die just past that point, so the gaps between the lines are the way out.
+   */
+  | { kind: 'shadows'; count: number; offset: number; windup: number; shots: number; spread: number; speed: number; damage: number }
+  /**
+   * Lote 1.1, «Cruz de rayos». `count` (2–8) beams from the Core, evenly spaced with the probe between two of them,
+   * marked for `windup` s; then they burn for `duration` s while they turn `turn` ° to the side the warning shows.
+   */
+  | { kind: 'cross'; count: number; windup: number; duration: number; turn: number; length: number; width: number; damage: number }
+  /**
+   * Lote 1.1, «Lluvia dirigida». `count` warned blasts, one every `step` s, each where the nearest probe will be `delay`
+   * s later if it keeps its velocity; each goes off `delay` s after it is marked.
+   */
+  | { kind: 'rain'; count: number; step: number; delay: number; radius: number; damage: number };
 
 export interface BossPhase {
   /** The phase starts when life falls to this fraction (the first phase: 1). */
@@ -248,6 +271,11 @@ export interface BossPhase {
   telegraph: number;
   speed: number;
   patterns: BossPattern[];
+  /**
+   * Lote 1.1 (SIM 1.23.0): every `every`-th attack of the phase chains into the next one after only `gap` s (never less
+   * than its warning), not the whole `interval`. Absent or null (content published before): no chains.
+   */
+  combo?: { every: number; gap: number } | null;
 }
 
 export interface BossDef {
@@ -301,6 +329,13 @@ export interface SectorDef {
    * `enemyDamage`, which is tuned together with the fauna's growth by the minute. 1 for content published before.
    */
   coreDamage: number;
+  /**
+   * Its Núcleos (the deep one too) by the players' account level (beta 1.2 S2, SIM 1.25.0; systems/director.ts
+   * `coreAccountLife`, `coreAccountDamage`): each level past `accountScaling.from` adds `hpPerLevel` of life, at most
+   * `hpMax`, and `damagePerLevel` of damage, at most `damageMax`. Absent (content published before): the general rule's
+   * life (`accountScaling`, × its Núcleo weight) and no damage growth.
+   */
+  coreAccount?: CoreAccountTuning;
   layerSeconds: number;
   beacon: { seconds: number; hold: number; radius: number; distance: number };
   /** `from`: second of layer 1 from which the species appears (from layer 2 on, all appear from the start). */
@@ -401,7 +436,12 @@ export interface FamilyTuning {
 }
 
 export interface PhenomenonTuning {
-  supernova: { cooldown: number; damage: number; radius: number };
+  /**
+   * Beta 1.2 (SIM 1.27.0): with `extra`, all of a probe's supernovas share one clock: the strongest blasts, each other
+   * copy adding `extra` × its power (without it, each on its own clock, as before). `maxRadius`: the top of its reach
+   * after every scale (none without it).
+   */
+  supernova: { cooldown: number; damage: number; radius: number; extra?: number; maxRadius?: number };
   satellite_galaxy: { cooldown: number; damage: number; range: number; speed: number };
   globular_cluster: { count: number; damage: number; radius: number; speed: number; interval: number };
   /**
@@ -497,6 +537,71 @@ export interface AnomalyDef {
   elite: number;
   xp: number;
   contagion: { radius: number; seconds: number } | null;
+  /** Escarcha (lote 1.1, SIM 1.22.0): marked fauna leaves ice that slows the probes until it melts (systems/frost.ts). */
+  frost: FrostTuning | null;
+}
+
+/**
+ * The Escarcha anomaly's ice (lote 1.1, SIM 1.22.0): each enemy that comes is frosty with `chance`; a frosty one that
+ * moves lays a patch of `radius` every `every` seconds, which melts (shrinks) over `seconds`. A probe on ice moves at
+ * × `slow` (never more than once, and the dash ignores it). At most `max` patches at once: a new one replaces the oldest.
+ */
+export interface FrostTuning {
+  chance: number;
+  every: number;
+  radius: number;
+  seconds: number;
+  slow: number;
+  max: number;
+}
+
+/**
+ * The Núcleo's fall (lote 1.1, SIM 1.22.0; systems/fall.ts): after the killing blow the fight stops for `seconds`
+ * (`deepSeconds` for a deep Núcleo) while a wave of `wave` units a second dissolves its fauna; then it bursts.
+ */
+export interface CoreFallTuning {
+  seconds: number;
+  deepSeconds: number;
+  wave: number;
+}
+
+/**
+ * Enemy life by the players' account level (beta 1.2, SIM 1.24.0; systems/director.ts `accountFactor`): each account level
+ * past `from` adds `hpPerLevel` of life, at most `hpMax` in all, × `fauna` on the fauna and × `core` on the Núcleos (weights
+ * 0–2). In a group, the average level of the players still in the run.
+ */
+export interface AccountScalingTuning {
+  from: number;
+  hpPerLevel: number;
+  hpMax: number;
+  fauna: number;
+  core: number;
+}
+
+/**
+ * A sector's own Núcleo growth by the account level (beta 1.2 S2, SIM 1.25.0; `SectorDef.coreAccount`): shares of life
+ * and of damage per account level past `accountScaling.from`, each with its ceiling (0.5 is half as much again).
+ */
+export interface CoreAccountTuning {
+  hpPerLevel: number;
+  hpMax: number;
+  damagePerLevel: number;
+  damageMax: number;
+}
+
+/** From minute `minute` of the run on, the loot keeps `keep` (0–1) of what it would drop. */
+export interface LootStep {
+  minute: number;
+  keep: number;
+}
+
+/**
+ * Loot that shrinks with the run's time (beta 1.2, SIM 1.24.0; systems/loot-decay.ts): steps in ascending minutes per
+ * resource. Only what the enemies drop; the Núcleo's chest, the in-run events and the props pay in full. Empty: no decay.
+ */
+export interface LootDecayTuning {
+  coins: LootStep[];
+  dust: LootStep[];
 }
 
 export interface Content {
@@ -522,6 +627,11 @@ export interface Content {
    */
   stillness: { radius: number; warn: number; hurt: number; damage: number; growth: number; max: number };
   arena: { viewW: number; viewH: number; margin: number; despawn: number };
+  /**
+   * Loose items that expire (2026-11-22; systems/pickups.ts): data fragments and repair kits left on the ground go after
+   * `lifeSeconds`, blinking for the last `fadeSeconds` (only the drawing). 0: they never go.
+   */
+  pickups: { lifeSeconds: number; fadeSeconds: number };
   limits: { weapons: number; passives: number; enemies: number; shots: number; foeShots: number; pickups: number; areas: number; props: number };
   anomalies: AnomalyDef[];
   props: PropsTuning;
@@ -529,6 +639,37 @@ export interface Content {
   /** In-run events (2026-11-16): an abandoned ship, a supply capsule, a bounty hunter. */
   events: EventsTuning;
   dash: DashTuning;
+  /** The Núcleo's fall (lote 1.1, SIM 1.22.0). */
+  coreFall: CoreFallTuning;
+  /** Enemy life by the players' account level (beta 1.2, SIM 1.24.0). */
+  accountScaling: AccountScalingTuning;
+  /** Enemy loot that shrinks with the run's time (beta 1.2, SIM 1.24.0). */
+  lootDecay: LootDecayTuning;
+  /** The cards at the level cap: the repair and resources (SIM 1.28.0). */
+  capRewards: CapRewardsTuning;
+}
+
+/** A resource card at the level cap: an amount from `min` to `max` (whole), drawn by `weight` among the others. */
+export interface CapReward {
+  min: number;
+  max: number;
+  weight: number;
+}
+
+/**
+ * The cards at the level cap (the owner, 2026-12-10; SIM 1.28.0; systems/upgrades.ts): once every slot is full and at
+ * its top level, a level-up offers the repair (`heal`, a share of the maximum life) first and `cards` different
+ * resources beside it. With `signal.chance` the last one is a signal instead, while the run (the group, in co-op) has
+ * picked fewer than `signal.max` and no other probe's open cards show one. They go to the layer's bag like loot,
+ * without the time's decay.
+ */
+export interface CapRewardsTuning {
+  heal: number;
+  cards: number;
+  coins: CapReward;
+  dust: CapReward;
+  components: CapReward;
+  signal: { chance: number; max: number };
 }
 
 /**

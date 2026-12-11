@@ -787,7 +787,7 @@ grep -E '^PGRST_DB_SCHEMAS=' /opt/supabase/docker/.env
      - se elige el arma inicial.
    - **Enlace directo:** `/taller?sonda=<id>` abre esa sonda.
 49. **Lobby de `/incursion` (estilo «Escenario»):** sin migraciones.
-   - **Fondo:** el bioma del sector elegido animado, con flotas de sondas, la estación y el planeta pintados en Aseprite (`art/lobby/paint-lobby.lua`) y una galaxia real al fondo.
+   - **Fondo:** el arte propio del sector elegido, pintado en Aseprite (`art/lobby/paint-<bioma>.lua`, desde el 28/11): su cielo, su hito animado (su Núcleo), su capa delantera, flotas de sondas y una galaxia real al fondo. La plataforma sale de `art/lobby/paint-lobby.lua`.
    - **Pasos en orden:** 1 ¿Con quién? (Solo o En grupo, sobre el escenario); 2 ¿Dónde? (el sector a la derecha, o la sala); 3 ¿Con qué? (la sonda en su plataforma y las reliquias abajo); y el botón de lanzar.
    - **La sonda:** pulsarla abre `/taller?sonda=<id>`; las flechas cambian la sonda equipada entre las que se tienen.
    - **Grupo dentro del lobby:** «En grupo» deja `?modo=grupo`; desde ahí se crea sala, se entra con código, con un amigo o en una pública, y «Entrar rápido» es el botón grande. En una sala, los compañeros salen en sus plataformas, el líder despega y los demás marcan «Estoy listo». `/incursion/grupo` y `/incursion/sala` llevan al lobby.
@@ -1185,6 +1185,8 @@ curl -sI https://galaxysurvivor.es/galaxy/manifest.webmanifest  # 200, applicati
 | Comprobar un borrador sin publicarlo | `docker exec -i elclub-pre-galaxy-1 node dist/cli.js publish-config <clave> - --dry-run < archivo.json`: lo valida sobre lo vivo y dice qué campos cambiarían (y en las listas, qué ids entran `+`, salen `-` o cambian `~`). No publica ni deja auditoría |
 | Tienda: compras pagadas sin entregar (el webhook no llegó) | `docker exec elclub-pre-galaxy-1 node dist/cli.js shop-reconcile [--days 7]`: pregunta a Stripe por cada pago reciente sin entregar, entrega los pagados y caduca los vencidos. También hay «Sincronizar» por compra en Admin › Tienda |
 | Tienda: desbloquear a un jugador | `docker exec elclub-pre-galaxy-1 node dist/cli.js shop-unblock <usuario> --reason "<motivo>"` (auditado como `cli`), o desde Admin › Tienda › Bloqueos |
+| Temporadas como fichas (21/11/2026) | `season-list` (todas, con la abierta marcada), `season-show <id>`, `season-import - --reason <motivo>` (la ficha `temporada.json` de una carpeta, por la entrada estándar con `ops-bundle`; queda como borrador), `season-schedule <id> --reason <motivo>` (empieza sola a su hora), `season-unschedule <id>` (solo antes de empezar) y `season-extend <id> <fin ISO> --reason <motivo> [--move-next]` (no mueve el final si las fechas nuevas rompen un premio de la ruta o dejan fuera un torneo programado o en curso). Siempre con el OK del propietario. `publish-config season` y `seasonRoute` ya no valen |
+| Torneos (22/11/2026) | `tournament-list` (todos, con su estado, fechas e inscritos), `tournament-show <slug>` y `tournament-draft - --reason <motivo>` (el `torneo.json` de una carpeta, por la entrada estándar con `ops-bundle`; queda como **borrador**, nuevo o sustituyendo el borrador de su slug). Siempre con el OK del propietario. Programar, revisar, publicar y pagar se hace en Administración › Torneos (skill `galaxy-torneo`). La salida de emergencia de la revisión es `tournament-decide <slug> <id de la partida> accept\|discard --reason <motivo>`: decide una partida que no se pudo comprobar y que nadie puede decidir en el panel (la del único superadmin), auditada como «cli» |
 | Publicar contenido, temporadas y eventos preparados en `ops/launch/` | Con las skills del repo (`.claude/skills/galaxy-*`, ver `games/galaxy/AGENTS.md`): siempre `show-config` y `--dry-run` antes, y solo con el OK del propietario |
 
 ## Un espacio vivo: satélites abandonados (SIM 1.10.0)
@@ -1702,8 +1704,15 @@ La raíz de galaxysurvivor.es es una portada estática que sirve el mismo conten
 
 **Textos**
 - `apps/landing/src/i18n/es.ts` y `i18n/legal/es.ts`. Las condiciones de compra repiten las de la tienda (`apps/web/src/copy/es.ts`, `shop.legal`): si cambian, cambian las dos y se sube `termsVersion`.
-- **Otro idioma:** un diccionario nuevo con la misma forma y una entrada en `i18n/locales.ts`, con su prefijo (`/en`) y su hreflang.
-- **«Novedades»:** son las tres primeras notas de `RELEASE_NOTES`, al compilar.
+- **Otro idioma:** un diccionario nuevo con la misma forma y una entrada en `i18n/locales.ts`, con su prefijo (`/en`) y su hreflang. Las tarjetas de «Novedades» se pintan en `@galaxy/shared` (`landingNoteCards`, en español) para que el servidor las pinte igual: otro idioma necesita allí su etiqueta de versión.
+- **«Novedades»:** son las tres primeras notas que leen los jugadores en ese momento (beta 1.2, L1):
+  - la compilación deja el bloque entre `<!--notes-->` y `<!--/notes-->`;
+  - el servidor lo rellena en cada petición con `releaseNotes` y guarda la página un minuto, con su ETag;
+  - una nota con fecha futura, como la 27.01 del 1/1, sale a las 00:00 de su día en Madrid sin desplegar;
+  - lo que se oculta o corrige en Administración, en Notas de versión, también llega a la portada en ese minuto;
+  - si la base de datos no responde, se sirve el bloque de la compilación y el registro avisa con `landing_notes_failed`;
+  - `scripts/finish.mjs` hace fallar la compilación si Vite perdiera las marcas.
+  El `lastmod` del `sitemap.xml` sigue siendo el de la compilación.
 
 ## La vida da tregua del 8 al 30 (SIM 1.20.0)
 
@@ -1743,3 +1752,287 @@ El sector, el grupo y la anomalía siguen multiplicando encima. Los Núcleos no 
 - que ningún perfil pase de 45 minutos de media;
 - que como mucho 2 de 16 lleguen al límite;
 - que en la Nebulosa no haya más de 150 vivos de media en los minutos 20 y 30.
+
+## Objetos en el suelo que caducan (SIM 1.21.0)
+
+**Por qué.** El propietario, el 22/11/2026: en el mapa se acumulaban los objetos sueltos y nada desaparecía salvo al recogerlo. Con el tope lleno (`content.limits.pickups`, 1500, ×1,5 en grupo), lo nuevo se sumaba a la primera pieza igual, y lo que no tenía ninguna igual en el suelo (una moneda, un componente, una señal) se perdía.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.21.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca.
+- **`content.pickups`**, campo nuevo de la raíz, editable en Admin › Contenido › Reglas de la incursión › Objetos en el suelo:
+  - los fragmentos de datos y los kits de reparación que nadie recoge desaparecen a los `lifeSeconds` (90) de caer;
+  - en sus últimos `fadeSeconds` (5) parpadean, cada vez más deprisa, mientras se apagan; con movimiento reducido solo se apagan;
+  - monedas, polvo, componentes, señales e imanes nunca caducan, ni lo que ya vuela hacia una sonda (por su radio de recogida o por un imán);
+  - `lifeSeconds` 0 lo apaga, y `fadeSeconds` no puede pasar de `lifeSeconds` (`pickups_fade`).
+- **Con el suelo lleno**, lo valioso (todo salvo la experiencia, también un kit) ocupa el hueco del fragmento más antiguo que no vuela. La experiencia se sigue sumando al primer fragmento, y esa fusión le renueva la vida. Si no hay fragmento que apartar, lo valioso se suma a uno igual o se pierde, como antes.
+- **El tope por defecto pasa de 1500 a 3000** (4500 en grupo). En PRE manda lo publicado y `limits` está publicado con 1500 (`ops/launch/2026-11-16-enjambre/`), así que el tope no cambia hasta publicar `limits`.
+- **Dibujo:** lo que queda fuera de la vista no tiene sprite, así que miles de piezas siguen siendo baratas. El panel de depuración (F2 › Información) dice cuántas hay en el suelo y cuántas caben.
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos:** las partidas jugadas con la 1.20.0 en un torneo en curso o en revisión dejan de poder comprobarse (`sim_version`). El panel lo avisa (`simChanged`) y se deciden en bloque. Antes de unir, mira `tournament-list` (solo lectura) y, si hay un torneo con premios en curso o en revisión, avisa al propietario y espera.
+
+**Después de desplegar no hay que publicar nada todavía.** `pickups` no está publicado y entra con 90 y 5 en cuanto se despliega. El tope de 3000 llega con la carpeta de operación (`ops/launch/<día>-objetos-suelo/`, PR aparte, después del despliegue): `limits` tal como está vivo, con `pickups: 3000`. Se publica con `check-config` y el OK del propietario (skill `galaxy-publicar-config`). Publicar `pickups` antes del despliegue daría `config_invalid`.
+
+**Medido** (`pickups-calibration.test.ts`, `GALAXY_CALIBRATE=1`; Nebulosa, el bot sin extraer, 8 semillas por perfil):
+
+| Perfil | Suelo | Minutos (mediana) | En el suelo en el min 10 / 20 / 30 / 40 (incursiones vivas) | Media | Pico | Ticks con el tope lleno (media, peor) |
+|---|---|---|---|---|---|---|
+| novato | antes (1500, nada caduca) | 8,8 | – / – / – / – | 165 | 1292 | 0,0 % (0,0 %) |
+| novato | ahora (3000, 90 s) | 8,4 | 458 (2) / 831 (1) / 1991 (1) / 2528 (1) | 269 | 3000 | 0,2 % (1,7 %) |
+| medio | antes (1500, nada caduca) | 27,4 | 485 (8) / 693 (4) / 1345 (4) / 1500 (2) | 539 | 1500 | 9,5 % (25,6 %) |
+| medio | ahora (3000, 90 s) | 40,5 | 300 (7) / 792 (5) / 1295 (5) / 2454 (4) | 672 | 3000 | 1,1 % (5,7 %) |
+| veterano | antes (1500, nada caduca) | 39,7 | 322 (8) / 972 (8) / 1306 (7) / 1499 (4) | 792 | 1500 | 17,1 % (35,4 %) |
+| veterano | ahora (3000, 90 s) | 43,2 | 341 (8) / 681 (8) / 1304 (8) / 2349 (7) | 954 | 3000 | 1,1 % (3,4 %) |
+| avanzado | antes (1500, nada caduca) | 43,3 | 232 (8) / 698 (8) / 1276 (8) / 1500 (7) | 806 | 1500 | 20,2 % (26,9 %) |
+| avanzado | ahora (3000, 90 s) | 44,7 | 193 (8) / 657 (8) / 1169 (8) / 1996 (7) | 915 | 3000 | 3,0 % (16,1 %) |
+
+**Lectura de la tabla:**
+- **Antes**, el medio, el veterano y el avanzado tenían el suelo de 1500 lleno entre el 9 % y el 20 % de la incursión de media (hasta el 35 % en la peor).
+- **Ahora** queda lleno el 0,2–3 % de media, por debajo del 5 % en todos los perfiles. Solo una semilla del avanzado, que llega al límite de 50 minutos, pasa el 16 %. Y con el suelo lleno, lo valioso aparta un fragmento en vez de perderse.
+- **La semilla del novato que llega a 45 minutos toca el tope** porque el bot nunca recoge polvo, que no caduca.
+- **Las duraciones cambian porque cambia la partida** (el bot va a por la pieza más cercana). Esta tabla mide el suelo, no la dificultad: para eso está `difficulty.test.ts`.
+
+Comprueba con `rayelus` en una incursión de prueba: F2 › Información dice «En el suelo», con el tope publicado; los fragmentos que no recoges parpadean y desaparecen al minuto y medio, y las monedas se quedan.
+
+## Encuestas y avisos, A2: la base de datos y el panel en el servidor
+
+**Qué cambia.**
+- **Migración** `20261122115000_galaxy_popups.sql`, solo con tablas nuevas:
+  - `popup_campaigns`: la ficha de cada campaña, borrador o publicada, con su versión y quién hizo qué. Publicada, la ficha ya no cambia. Solo se termina, una vez, o vuelve a borrador antes de que nadie la vea. Solo se borran los borradores;
+  - `popup_views`: por cuenta, las veces que salió (3 como mucho), el día de Madrid de la última, los «Más tarde», cuándo quedó hecha y el «Ver más». Un índice único por cuenta y día garantiza un popup al día;
+  - `popup_responses` y `popup_answers`: una respuesta por cuenta y campaña, y una fila por pregunta con una nota, unas opciones o un texto. Nunca cambian y solo se van con su campaña o su cuenta.
+- **Rutas del panel** (`/galaxy/api/admin/popups`): lista, ficha, validar, guardar borradores, borrar, publicar (con contraseña, y un superadmin si el premio es grande), retirar antes del inicio y sin vistas, y terminar. Todo con motivo y en la auditoría (`popup.saved`, `popup.deleted`, `popup.published`, `popup.unpublished` y `popup.ended`).
+- **Imágenes:** la imagen de una campaña cuenta como usada y no se puede borrar mientras tanto.
+- **`ops/reset-beta.sql`** vacía también las cuatro tablas.
+- **Sin interfaz ni rutas de jugador todavía.** Nadie ve nada hasta que llegue el panel y haya una campaña publicada.
+
+**Después de desplegar:**
+- en el registro del despliegue de `preproduction`, la migración aparece aplicada;
+- con una sesión de admin, `GET /galaxy/api/admin/popups` devuelve `{ "popups": [], … }`.
+
+## Encuestas y avisos, A3: las rutas del jugador y los resultados
+
+**Qué cambia.** Sin migración: usa las tablas de A2.
+- **Rutas del jugador** (`/galaxy/api/popups`, con sesión y 30 peticiones por minuto):
+  - `GET /next` solo lee, así que recargar no gasta una vista;
+  - `POST /:id/shown` cuenta la vista. Aquí se cumplen de verdad las reglas: 3 como mucho, nunca dos el mismo día de Madrid y un popup al día entre todas las campañas. La misma campaña otra vez el mismo día no cuenta dos veces;
+  - `POST /:id/later` cuenta un «Más tarde» por vista;
+  - `POST /:id/seen { clicked }` cierra una promoción;
+  - `POST /:id/answer`, con `Idempotency-Key`, guarda las respuestas (los textos pasan el filtro de palabras del chat) y paga el premio con `grantGifts` y la clave `popup:<id>`. No lo cobran quien la publicó (`self`), el equipo (`staff`, la regla del buzón, que pasa a `gifts/guard.ts`) ni una cuenta creada después de publicarse (`newcomer`). Si se mostró antes del final, admite respuestas 15 minutos más.
+- **Resultados en el panel:** `GET /admin/popups/:id/results` (totales y resumen de cada pregunta), `GET /:id/texts?question=&cursor=` (de 50 en 50, con el usuario) y `GET /:id/results.csv` (una fila por respuesta, 20 000 como mucho, con BOM y a salvo de fórmulas).
+- **Todavía no se ve nada:** la web del jugador y el panel llegan en sus PR.
+
+## La caída del Núcleo y la Escarcha (SIM 1.22.0)
+
+**Por qué.** Lote 1.1 (PR5), con la demo «caída» que aprobó el propietario: derribar un Núcleo tiene que sentirse como un final, no como un enemigo más que suelta su botín.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.22.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **La caída:** el golpe final empieza la fase `fall`. Durante `coreFall.seconds` (7; `deepSeconds`, 9, en un Núcleo profundo) la pelea se para: no sale fauna, nadie hace ni recibe daño y se borran los disparos y las áreas. Una onda a `coreFall.wave` (360 u/s) deshace a los enemigos que quedan, sin botín ni bajas, y los que no alcanza se deshacen al estallar. Después el Núcleo estalla con el cofre, el imán y la baliza de siempre. Las cartas de mejora esperan al estallido. En grupo, la cuenta atrás de quien ha caído se para y su carta abierta conserva el plazo.
+- **`content.coreFall`**, campo nuevo de la raíz, editable en Admin › Contenido › Núcleos. No está publicado en PRE, así que entra con 7, 9 y 360 en cuanto se despliega.
+- **La anomalía `frost-trail` («Escarcha»)** va en `DEFAULT_CONTENT`: parte de la fauna deja placas de hielo que frenan a la sonda hasta que se derriten. Valores calibrados: `chance` 0,2, una placa cada `every` 0,5 s, `seconds` 4, `slow` 0,8 (un 20 % más lenta) y `radius` 12. **En PRE no existe todavía:** `anomalies` está publicado con `contagion`, `swarm`, `iron-static` y `rush` (leído el 2026-12-08). Llegará con la temporada que la use, publicando `anomalies` con la carpeta de esa temporada (skill `galaxy-publicar-config`, con el OK del propietario). Nadie la juega hasta entonces.
+- **Web:** el espectáculo de la caída (DESIGN_SYSTEM §8 quater), la barra «Núcleo purgado» (§8 quinquies), sus sonidos, la música que baja a la mitad con sus dos remates y la línea de PERKINS al estallar. Nota de versión 1.1.
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos:** las partidas jugadas con la 1.21.0 en un torneo en curso o en revisión dejan de poder comprobarse (`sim_version`). El panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio el OK a esta subida con el torneo en marcha.
+
+**Medido** (`difficulty.test.ts`, `GALAXY_CALIBRATE=1`, 16 semillas, prioridad baja y un hilo). La curva mide ahora el tiempo jugado, sin las caídas, que son espectáculo y no juego:
+- **los combates contra los Núcleos** siguen en sus bandas (se miden hasta el golpe final, que la caída no cambia): novato 71,8 s el primero (≤ 90), medio 35,2 s (30–60) y avanzado 9–30 s por capa (≤ 90);
+- **la Nebulosa:** novato 8,4 min (7–11), medio 24,8 (17,5–29,5) y avanzado 44,7 (37,5–47,5; en `develop`, sin la caída, también 44,7);
+- **el único aviso:** 4 de 16 semillas del avanzado llegan al límite de 50 minutos, y el tope es 2. Sin la caída eran 2, justo en el tope: las dos que caían en el minuto 48,9 y 49,1 ahora llegan a 50, probablemente porque cada Núcleo limpia el campo. Si hiciera falta, la palanca es `scaling.hpDoubleEvery` (contenido, sin despliegue);
+- **la Escarcha** (`GALAXY_ANOMALY=frost-trail`, con ella frente a sin ella):
+
+| Perfil | Nebulosa | Escarcha | Arrecife | Forja | Fisura |
+|---|---|---|---|---|---|
+| novato | 0,95 | 0,95 | 0,95 | 0,89 | 1,10 |
+| medio | 0,91 | 1,68 | 0,89 | 0,94 | 0,90 |
+
+  Siete de diez llegan al 90 %. Las otras tres se quedan a 1,5 puntos como mucho, y la media es 1,01. El ruido del bot es de ±10–15 % por casilla: el 1,68 alarga la partida con el hielo en contra, y la Forja del novato dio 1,01 con un hielo más fuerte. Antes de publicarla con su temporada se puede suavizar desde el panel.
+
+Comprueba con `rayelus` en una incursión de prueba: al derribar el primer Núcleo, la pelea se para, la barra dice «Núcleo purgado» y se vacía de luz, los enemigos se deshacen, el Núcleo estalla y su botín queda en el suelo con la baliza abierta.
+
+## Cuatro ataques nuevos de los Núcleos y combos (SIM 1.23.0)
+
+**Por qué.** Lote 1.1 (PR9): los Núcleos repetían los mismos once ataques. Ahora tienen cuatro más y en sus fases finales encadenan dos.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.23.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **Cuatro tipos de ataque nuevos** en `bosses[].phases[].patterns`, cada uno con su aviso, que se cancelan si el Núcleo queda aturdido:
+  - **`gravity`, «Pulso gravitatorio»:** marca un pozo y atrae a las sondas de dentro durante `duration`. Acaba con un anillo de `count` balas. La atracción nunca pasa del 80 % de la velocidad de la sonda más lenta (con la Escarcha incluida), así que siempre se puede salir andando (`GRAVITY_CAP`, en el código). Desde SIM 1.26.0 el tope es el `cap` del patrón, si lo trae.
+  - **`shadows`, «Réplicas»:** de 2 a 4 copias del Núcleo, repartidas alrededor de la sonda, que no reciben daño. Disparan sus abanicos de `shots` hacia ella a la vez que el Núcleo.
+  - **`cross`, «Cruz de rayos»:** de 2 a 8 rayos que giran `turn` grados mientras queman. Usan la misma quemadura que el láser.
+  - **`rain`, «Lluvia dirigida»:** `count` explosiones con aviso, una cada `step`, puestas donde estará la sonda dentro de `delay` si sigue en la misma dirección. Si te paras o cambias de rumbo al ver la marca, fallan.
+- **`combo` de una fase** (`{ every, gap }` o `null`): cada `every` ataques, el siguiente sale a los `gap` segundos, con su aviso, en vez de a los `interval` de siempre. La barra del Núcleo enseña «¡Combo!» y suena un aviso propio. Un contenido publicado antes no lo lleva y juega como antes.
+- **`DEFAULT_CONTENT`:**
+  - La Madre Glaciar lleva cruz y réplicas.
+  - La Anémona y el Yunque llevan el pulso. El Yunque lo encadena con su embestida.
+  - El Eco y la Señal llevan una mezcla.
+  - Las formas nuevas de la Colmena llevan lluvia o réplicas, y la Colmena Rota (`hive`), el primero de la Nebulosa, no cambia.
+  - Los combos: la Nebulosa solo en la fase 3, cada 3. Los demás en la fase 2 cada 3 y en la fase 3 cada 2, todos con `gap` 0,7.
+- **La caída del Núcleo** borra también las réplicas, los rayos y las explosiones de la lluvia.
+- **Web:**
+  - Los avisos y dibujos de los cuatro ataques en la arena, sus sonidos y las líneas de PERKINS.
+  - El chip «¡Combo!».
+  - En el Códice, el diagrama, el texto y los consejos de cada ataque, y la fila del combo en cada fase.
+  - En Admin › Contenido › Núcleos, los campos nuevos.
+  - Va en la nota de versión 1.1.
+
+**Después de desplegar no cambia nada en PRE hasta publicar `bosses`:** en `content` manda lo publicado y lo publicado no tiene los ataques nuevos. La carpeta es `ops/launch/2026-12-08-ataques-nucleo/`. Su `content.json` lleva solo `bosses`, tal como está vivo (v18, con la vida que el propietario subió en el panel), con las fases nuevas. Se publica con `check-config` y el OK del propietario (skill `galaxy-publicar-config`). Publicarlo antes del despliegue daría `config_invalid`.
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va del 1/12 al 1/1 (leído en PRE con `tournament-list` el 2026-12-08). Las partidas jugadas con la 1.22.0 dejan de poder comprobarse (`sim_version`). El panel lo avisa (`simChanged`) y se deciden en bloque. **Avisa al propietario y espera su OK antes de unir.**
+
+**Medido** (`difficulty.test.ts`, `GALAXY_CALIBRATE=1`, 16 semillas por perfil, sector a sector, prioridad baja y un hilo). Las bandas de la Nebulosa pasan:
+- el novato vence al primer Núcleo en 72 s (≤ 90) en 13 de 16 partidas, con 8,4 min de incursión;
+- el medio vence al primero en 35 s (30–60), con 24,5 min;
+- el avanzado tarda 9–18 s por capa (≤ 90), con 44,3 min;
+- ningún combate se atasca en ningún sector.
+
+Minutos de incursión (mediana) y semillas que llegan al límite de 50 minutos, con las fases nuevas frente a las de `develop` (mismo código, `GALAXY_CURVE_TRY` con las fases de antes):
+
+| Perfil | Nebulosa | Escarcha | Arrecife | Forja | Fisura |
+|---|---|---|---|---|---|
+| medio, ahora | 24,5 y 0 | 32,8 y 0 | 9,0 y 0 | 10,3 y 0 | 8,1 y 0 |
+| medio, antes | 24,4 y 0 | 20,5 y 1 | 8,4 y 0 | 9,8 y 0 | 11,0 y 0 |
+| veterano, ahora | 39,0 y 0 | 43,6 y 2 | 14,9 y 0 | 14,6 y 1 | 30,2 y 4 |
+| veterano, antes | 40,3 y 1 | 44,1 y 2 | 17,7 y 1 | 13,6 y 0 | 24,6 y 1 |
+| avanzado, ahora | 44,3 y 2 | 46,5 y 5 | 41,0 y 5 | 41,0 y 2 | 42,0 y 4 |
+| avanzado, antes | 44,7 y 4 | 47,4 y 7 | 40,9 y 4 | 40,3 y 2 | 43,4 y 3 |
+
+**Lectura de la tabla:**
+- **Los avisos suaves ya estaban en `develop`.** Más de 2 semillas del avanzado en el límite en la Escarcha, el Arrecife y la Fisura, y la mediana de la Escarcha por encima del tope: con las fases de antes salen igual o peor (20 semillas en el límite frente a 18 ahora).
+- **El veterano de la Fisura** pasa de 1 a 4 semillas en el límite. Es el único salto, y el avanzado del mismo sector solo pasa de 3 a 4.
+- **El medio de la Escarcha** sube de 20,5 a 32,8 min, pero su reparto es de dos bloques, uno que cae hacia el minuto 10 y otro que llega al 40. La mediana salta de uno a otro con una o dos semillas, y ninguna llega al límite.
+- **La palanca**, si hiciera falta, es `scaling.hpDoubleEvery` o la vida por capa (contenido, sin despliegue).
+
+Comprueba con `rayelus` en una incursión de prueba, después de publicar `bosses`, en la Escarcha y en el Arrecife:
+- en la fase 2 de la Madre Glaciar salen la cruz de rayos y las réplicas;
+- en la fase 2 de la Anémona sale el pulso, que atrae sin atraparte;
+- en la fase 3, la barra dice «¡Combo!» cuando encadena dos ataques.
+
+## Más vida según el nivel de cuenta y botín que se reduce (SIM 1.24.0)
+
+**Por qué.** Beta 1.2 (S1): un jugador de nivel alto barría los primeros sectores sin reto, y las partidas muy largas eran la mejor forma de juntar monedas. Además, los arreglos pendientes del lote 1.1 en la caída del Núcleo y en la Escarcha.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.24.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **`content.accountScaling`**, campo nuevo de la raíz, editable en Admin › Contenido › Reglas («Dificultad por nivel de cuenta»): la fauna y los Núcleos tienen × (1 + mín(`hpMax`, `hpPerLevel` × (nivel − `from`))) de vida, con el peso de cada uno. En grupo cuenta la media de quienes siguen en la partida. El servidor toma el nivel al empezar y lo guarda (`runs.upgrades.accountLevel`; en grupo, en cada jugador de `coop_runs.players`), y la repetición, «Comprobar», la vista en directo y la revisión de los torneos juegan con él. Las partidas de antes juegan como nivel 1.
+- **`content.lootDecay`**, campo nuevo de la raíz, en la misma zona («Botín que se reduce con el tiempo»): desde el minuto de cada escalón los enemigos sueltan menos monedas (o polvo). El cofre del Núcleo, los eventos y los objetos rompibles no cambian. La primera vez, PERKINS lo dice por radio y el HUD enseña cuánto menos sueltan.
+- **Los dos entran con sus valores en cuanto se despliega**, porque no están publicados en PRE: desde el nivel 5, +2 % de vida por nivel hasta +100 %; las monedas al 50 % desde el minuto 30 y al 10 % desde el 45; el polvo no cambia. Se retocan en el panel sin despliegue.
+- **Qué mató a la sonda:** cada daño dice qué lo hizo (fauna, élite, Núcleo, disparo, explosión, peligro o Estática) y de quién, y el final de una partida en solitario lo envía (`death`, opcional) y en grupo lo dice la simulación del árbitro. Se guarda en `death_cause` y `death_source` de `galaxy.runs` (las columnas de «Equilibrio», E1) solo si la partida acabó en muerte, así que la columna de causas de Admin › Equilibrio deja de decir «Sin registrar» con las partidas jugadas con la 1.24.0. En una incursión de prueba con «Nivel de cuenta de prueba», la partida juega y se repite con ese nivel (`upgrades.accountLevel`) y `account_level` sigue guardando el de la cuenta.
+- **Modo depuración:** en el aviso del borrador del hangar, «Nivel de cuenta de prueba» juega la incursión de prueba con otro nivel (vacío, el tuyo). Solo vale en una incursión de prueba de un admin con doble factor.
+- **Arreglos (A1, A2, A4 del lote 1.1):** tras el golpe final nadie dispara ni usa reliquias en ese tick y lo creado después se borra; el pulso gravitatorio se limita con lo que la sonda anda de verdad ese tick sobre el hielo; la caída del Núcleo reinicia la cuenta de la Estática, quien cae sale del hielo y quien se levanta cuenta de cero.
+- **Web:** la pastilla de monedas del HUD, la línea de PERKINS, los campos nuevos del editor y la nota de versión 1.2.
+
+**Medido** (`difficulty.test.ts`, `GALAXY_CALIBRATE=1` con `GALAXY_ACCOUNT_LEVEL`, 16 semillas, prioridad baja y un hilo). Solo una comprobación de que nada se atasca, sin retocar valores. Los perfiles de calibración juegan con nivel 5 como mucho, así que sus bandas no cambian:
+
+| Perfil, sector y nivel | Vida × | Mediana | Antes (nivel ≤ 5) | Combates con el Núcleo | Atascados |
+| --- | --- | --- | --- | --- | --- |
+| medio, Nebulosa, 30 | 1,5 | 11,7 min | 24,4 min | 49–61 s | 0 |
+| avanzado, Nebulosa, 50 | 1,9 | 41,0 min | 44,7 min | 16–27 s | 0 |
+| avanzado, Grieta de Señal, 55 | 2,0 | 35,1 min | 42–43 min | 54–158 s | 0 |
+
+Ningún error y ningún combate atascado. El jugador medio de nivel alto que se queda en la Nebulosa dura la mitad, que es lo que se busca: que suba de sector. Al avanzado apenas le cambia. En la Grieta de Señal, 4 de 16 partidas llegan al límite de 50 minutos (la banda pide 2 como mucho), igual que antes de este cambio (3 o 4 de 16).
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.23.0 dejan de poder comprobarse (`sim_version`). El panel lo avisa (`simChanged`) y se deciden en bloque. **Avisa al propietario y espera su OK antes de unir.**
+
+## Los Núcleos según el nivel de cuenta de cada sector (SIM 1.25.0)
+
+**Por qué.** Beta 1.2 (S2): el propietario pidió el 9/12/2026 que la vida **y el daño** de los Núcleos dependan del nivel de cuenta, y que sea más estricto cuanto más difícil es el sector.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.25.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **`content.sectors[].coreAccount`**, campo nuevo y opcional de cada sector, editable en Admin › Contenido › Sectores › Dificultad («Núcleo según el nivel de cuenta»): `{ hpPerLevel, hpMax, damagePerLevel, damageMax }`. Los Núcleos de ese sector, también el profundo, tienen × (1 + mín(`hpMax`, `hpPerLevel` × (nivel − `accountScaling.from`))) de vida, en lugar de la de `accountScaling`, y × (1 + mín(`damageMax`, `damagePerLevel` × los mismos niveles)) de daño. El daño vale para todos sus golpes (choque, disparos, explosiones, rayos y embestidas); lo que invoca es fauna y sigue con `accountScaling`. El nivel es la media de quienes siguen en la partida, y los dos se leen al salir el Núcleo.
+- **Sin publicar nada, el juego no cambia:** ningún sector lo trae, ni en `DEFAULT_CONTENT` ni en lo publicado, y sin el campo los Núcleos juegan como en la 1.24.0. Las partidas de referencia no se mueven.
+- **Calculadora** (Admin › Equilibrio): columna «Daño del Núcleo», la del Núcleo de esa capa, con lo que sube respecto al sector de arriba.
+- **Avisos del editor:** `sector_core_account_order` si un sector normal crece menos que el anterior en alguno de los cuatro valores (solo entre dos sectores que lo tienen), y `season_not_hardest` si el de temporada crece menos que alguno.
+- **Nota de versión:** una línea más en la 1.2 «Cada sector, un reto».
+
+**Los valores del propietario** (9/12/2026), que publica él después de desplegar. Por el panel, en cada sector (Dificultad, «Núcleo según el nivel de cuenta», «Añadir»; por nivel en %, los topes en tanto por uno), o con `publish-config content` partiendo de lo vivo, con la lista `sectors` entera (nunca desde `DEFAULT_CONTENT`). En cada sector va así:
+
+```json
+"coreAccount": { "hpPerLevel": 0.03, "hpMax": 0.75, "damagePerLevel": 0.02, "damageMax": 0.5 }
+```
+
+| Sector | `hpPerLevel` | `hpMax` | `damagePerLevel` | `damageMax` |
+|---|---|---|---|---|
+| `outer-nebula` | 0.01 | 0.25 | 0 | 0 |
+| `frost-rings` | 0.015 | 0.375 | 0.005 | 0.125 |
+| `hollow-reef` | 0.02 | 0.5 | 0.01 | 0.25 |
+| `broken-forge` | 0.025 | 0.625 | 0.015 | 0.375 |
+| `signal-rift` | 0.03 | 0.75 | 0.02 | 0.5 |
+
+Con `from` 5, todos llegan a su tope en el nivel de cuenta 30. La Nebulosa da menos vida a sus Núcleos que la regla general de hoy (+25 % frente a +50 % en el nivel 30) y ningún daño de más.
+
+**Medido** (9/12/2026, solo comprobar, sin retocar). `difficulty.test.ts` con `GALAXY_CALIBRATE`, `GALAXY_ACCOUNT_LEVEL` y `GALAXY_CURVE_TRY` con los sectores y Núcleos publicados en PRE (`ops/launch/2026-12-09-equilibrio-1-2/content.json`) más los valores de arriba; el resto, `DEFAULT_CONTENT`. 16 semillas por fila, un hilo, prioridad baja. Los combates son la mediana de cada Núcleo, en segundos.
+
+| Perfil, sector, nivel | Mediana | Ven el 1.er Núcleo | Lo vencen | Combates c1 · c2 · c3 · c4 · c5 | Atascados | Al límite de 50 min |
+|---|---|---|---|---|---|---|
+| medio, `outer-nebula`, 30 | 20,0 min | 16/16 | 16/16 | 84 · 44 · 24 · 76 · 104 | 0 | 0 |
+| avanzado, `signal-rift`, 30 | 24,5 min | 16/16 | 9/16 | 99 · 113 · 72 · 135 · 231 | 0 | 1 |
+| avanzado, `signal-rift`, 50 | 21,0 min | 16/16 | 10/16 | 102 · 85 · 73 · 121 · 136 | 0 | 2 |
+| avanzado, `signal-rift`, 30, **sin `coreAccount`** (1.24.0) | 38,7 min | 16/16 | 15/16 | 87 · 99 · 58 · 95 · 189 | 0 | 2 |
+
+- Ningún combate atascado y ningún error. Las filas de la Fisura pasan sus bandas.
+- **En la Fisura, el primer Núcleo pasa a decidir la partida:** con nivel 30, 7 de 16 avanzados mueren en él (hacia el minuto 6–8), frente a 1 de 16 sin `coreAccount`, y la mediana baja de 38,7 a 24,5 min. Es lo que pide «más estricto en los sectores difíciles». Si resulta demasiado, bastan `damagePerLevel` y `damageMax` de la Fisura.
+- En la Nebulosa, el medio tarda 84 s con el primer Núcleo y la banda pide unos 45 (60 como mucho). No sale de este cambio: con estos valores su Núcleo tiene menos vida que con la regla general y ningún daño de más.
+- El perfil avanzado lleva el laboratorio de antes de la 1.2, así que estos números son una referencia, no la medida final.
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.24.0 dejan de poder comprobarse (`sim_version`): el panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio su OK a esta subida durante el torneo.
+
+## El pozo de gravedad de los Núcleos, con tope ajustable (SIM 1.26.0)
+
+**Por qué.** Beta 1.2: el propietario pidió el 9/12/2026 que el pozo de gravedad del Núcleo y el suceso del pozo tengan «más poder (bastante) teniendo en cuenta que el jugador puede usar el dash». Hasta ahora el pulso del Núcleo nunca pasaba de 0,8 veces lo que anda la sonda más lenta (`GRAVITY_CAP`, en el código), así que siempre se salía andando.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.26.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **`cap`**, campo nuevo y opcional del patrón `gravity` (Admin › Contenido › Núcleos, «Tope de atracción»): lo más que tira el pozo, en veces lo que anda la sonda más lenta (de 0 a 5). Sin él, 0,8, como antes. Por encima de 1, cerca del centro ya no se sale andando: hay que usar el impulso.
+- **Sin publicar nada, el juego no cambia:** ningún patrón lo trae, ni en `DEFAULT_CONTENT` ni en lo publicado. Las partidas de referencia no se mueven.
+- **Textos:** el Códice, los consejos de PERKINS y el panel ya no prometen que siempre se sale andando; dicen que cerca del centro se sale con el impulso.
+
+**Los valores del propietario** (9/12/2026), en `ops/launch/2026-12-09-gravedad/`: atracción 150 en la fase 2 y 180 en la fase 3, con `cap` 2, en todos los Núcleos. Se publican nada más desplegar. El suceso del pozo (`events.well`: atracción 160 y radio 260) no necesita esta versión y ya se publicó antes (content v22).
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.25.0 dejan de poder comprobarse (`sim_version`): el panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio su OK a esta subida durante el torneo.
+
+## La supernova, con un solo reloj y radio máximo (SIM 1.27.0)
+
+**Por qué.** Beta 1.2: el propietario pidió el 9/12/2026 «nerfear muchísimo» la supernova. Un jugador puede equiparse varias galaxias con supernova, cada una estallaba con su propio reloj a plena potencia (la penalización por repetir solo cuenta galaxias del mismo tipo) y su radio crecía con la potencia y el área sin tope.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.27.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **`relics.phenomena.supernova.extra`**, campo nuevo y opcional (de 0 a 1; Admin › Contenido › Reliquias, «Fuerza de cada supernova más»): con él, las supernovas de una sonda comparten un solo reloj. Estalla la más fuerte (la primera en orden de ranura si empatan), con su frecuencia y su elemento, y cada una de las demás le suma `extra` × su daño. Sin él, cada supernova estalla por su cuenta, como antes.
+- **`relics.phenomena.supernova.maxRadius`**, campo nuevo y opcional («Radio máximo»): el radio del estallido, con la potencia y el área de la sonda incluidas, no pasa de ahí. Sin él, no tiene tope.
+- **`DEFAULT_CONTENT`**: la supernova pasa a 18 de daño, 64 de radio, cada 16 s, `extra` 0,2 y `maxRadius` 140. Las partidas de referencia no llevan reliquias y no se mueven.
+- **Textos:** la habilidad de la supernova en el Hangar y el Códice explica que con varias estalla la más fuerte reforzada por las demás. El Códice enseña los dos campos nuevos.
+
+**Los valores del propietario** (9/12/2026), en `ops/launch/2026-12-09-supernova/`: el daño, el radio y la espera ya se publicaron antes (content v24, sin esta versión). `extra` 0,2 y `maxRadius` 140 se publican nada más desplegar.
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.26.0 dejan de poder comprobarse (`sim_version`): el panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio su OK a esta subida durante el torneo.
+
+## Recompensas al máximo de nivel (SIM 1.28.0)
+
+**Por qué.** El propietario pidió el 10/12/2026 que, cuando una sonda lo tiene todo al máximo (6 armas y 6 pasivas en su nivel tope, sin evoluciones pendientes), subir de nivel siga valiendo la pena. Hasta ahora solo salía una tarjeta, la Reparación, que curaba un 30 % fijo en el código.
+
+**Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.28.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca. Despliega a una hora tranquila.
+- **`content.capRewards`**, clave nueva en la raíz, con `.default()`. El contenido publicado antes la recibe con los valores por defecto en cuanto se despliega:
+  - la Reparación cura `heal`;
+  - `cards` recursos distintos salen a su lado, entre monedas, polvo y componentes, cada uno con su cantidad y su peso;
+  - con `signal.chance`, el último es una señal, como mucho `signal.max` por partida (por grupo en cooperativo, y para todos).
+- **Las tarjetas van al botín de la capa**, sin el recorte de `lootDecay`. Las cobran la parte de muerte, la profundidad, el rendimiento diario, el sector y los topes de siempre.
+- **Servidor:** la partida en solitario lleva `capLoot` en su fin (opcional).
+  - `checkRun` lo acota con `capLootUpTo`: una tarjeta por nivel pasado `capFloor`, como mucho una cada 20 s, cada recurso a su máximo. Además lo suma a los topes de botín. Lo que se pase se recorta y lleva la bandera `cap_loot` («Más recursos de los que dan los niveles»), que no castiga la partida.
+  - Las señales de los niveles se pagan aparte de las de los satélites, en `payout.levels`.
+  - En grupo, el árbitro da la cuenta.
+  - Los resultados enseñan lo que dieron las tarjetas (`breakdown.capLoot`).
+- **Admin:** Contenido › Reglas › «Recompensas al máximo de nivel». Con `cards` a 0 vuelve la tarjeta única de antes.
+- **Nota de versión 1.3.** Las partidas de referencia no llegan al máximo y no se mueven.
+
+**Valores** en `ops/launch/2026-12-10-recompensas-nivel/`: se publican de forma explícita nada más desplegar, con el OK que el propietario dio al aprobar el plan.
+
+**Partidas en grupo a medias al desplegar:** como en cada subida de `SIM_VERSION`, `recover()` y `settleFromLog` las vuelven a jugar con la simulación nueva y pueden acabar distinto. Antes de desplegar, comprueba que no hay salas en curso o acéptalo.
+
+**Torneos: hay uno con premios en curso.** El Torneo Navideño (`torneo-navideno`) va hasta el 31/12 a las 23:59. Las partidas jugadas con la 1.27.0 dejan de poder comprobarse (`sim_version`): el panel lo avisa (`simChanged`) y se deciden en bloque. El propietario dio su OK a esta subida durante el torneo.

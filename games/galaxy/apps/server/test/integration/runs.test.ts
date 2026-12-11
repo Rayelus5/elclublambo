@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ENGINE_VERSION } from '@galaxy/engine';
-import { generateGalaxy, type FinishRunRequest, PROBE_TEST, type RunResult, type RunStart, type Wallet } from '@galaxy/shared';
-import { DEFAULT_CONTENT, encodeLog, eventLootUpTo, SIM_VERSION, toBase64, worldSchedule } from '@galaxy/sim';
+import { generateGalaxy, type FinishRunRequest, levelOf, parseConfig, PROBE_TEST, type RunResult, type RunStart, type Wallet } from '@galaxy/shared';
+import { capFloor, DEFAULT_CONTENT, encodeLog, eventLootUpTo, SIM_VERSION, toBase64, worldSchedule } from '@galaxy/sim';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { madridDay } from '../../src/economy/day';
@@ -94,6 +94,40 @@ test('empezar devuelve la semilla del servidor, el contenido y la foto de las re
   expect(run.relics[0]).toMatchObject({ tier: 4, level: 1, traits: expect.objectContaining({ galaxy_type: expect.any(String) }) });
   const again = await start(cookie);
   expect((again.json() as RunStart).seed).not.toBe(run.seed);
+});
+
+test('la partida guarda el nivel de cuenta con el que empieza (beta 1.2, Equilibrio)', async () => {
+  const { cookie, id } = await player();
+  const fresh = (await start(cookie)).json() as RunStart;
+  // The experience of level 10 with the default thresholds (this file's config is the defaults).
+  const xp = parseConfig('account', {}).levels[8]!;
+  await ctx.db.insertInto('galaxy.account_xp').values({ account_id: id, xp }).execute();
+  const later = (await start(cookie)).json() as RunStart;
+  const rows = await ctx.db.selectFrom('galaxy.runs').select(['id', 'account_level']).where('id', 'in', [fresh.id, later.id]).execute();
+  const levelAt = (runId: string) => rows.find((r) => r.id === runId)?.account_level;
+  expect(levelAt(fresh.id)).toBe(1);
+  expect(levelAt(later.id)).toBe(levelOf(xp, parseConfig('account', {})).level);
+  expect(levelAt(later.id)).toBe(10);
+});
+
+test('una muerte guarda qué acabó con la sonda; una extracción o un cliente viejo, nada (beta 1.2, SIM 1.24.0)', async () => {
+  const { cookie } = await player();
+  const died = await played(cookie, 7);
+  const death = { by: 'core' as const, source: 'hive', tick: 6 * 3600 - 1 };
+  expect((await finish(cookie, died.id, body({ outcome: 'died', death }))).statusCode).toBe(200);
+  const out = await played(cookie, 7);
+  // A death sent with an extraction (a forged or confused client) is not kept.
+  expect((await finish(cookie, out.id, body({ death }))).statusCode).toBe(200);
+  const old = await played(cookie, 7);
+  expect((await finish(cookie, old.id, body({ outcome: 'died' }))).statusCode).toBe(200);
+  const rows = await ctx.db.selectFrom('galaxy.runs').select(['id', 'death_cause', 'death_source']).where('id', 'in', [died.id, out.id, old.id]).execute();
+  const of = (id: string) => rows.find((r) => r.id === id);
+  expect(of(died.id)).toMatchObject({ death_cause: 'core', death_source: 'hive' });
+  expect(of(out.id)).toMatchObject({ death_cause: null, death_source: null });
+  expect(of(old.id)).toMatchObject({ death_cause: null, death_source: null });
+  // An unknown cause is refused like any other bad field.
+  const bad = await played(cookie, 7);
+  expect((await finish(cookie, bad.id, { ...body({ outcome: 'died' }), death: { by: 'meteor', source: null, tick: 10 } } as unknown as FinishRunRequest)).statusCode).toBe(400);
 });
 
 test('extraer paga el botín por la profundidad de cada capa, en el libro', async () => {
@@ -352,6 +386,34 @@ test('las señales de satélite solo se pagan si la semilla de la partida trajo 
   };
   expect(await paid(seedWith(0))).toBe(0);
   expect(await paid(seedWith(1))).toBe(1);
+});
+
+// Rewards at the level cap (SIM 1.28.0): a solo run is not replayed, so its cards are bounded by the level and the time,
+// and their signal is paid apart from the satellites'.
+test('al máximo de nivel: la señal de una tarjeta se cobra aparte de los satélites, y pedir más de lo posible se recorta', async () => {
+  const T = DEFAULT_CONTENT.satellites;
+  let seed = '';
+  for (let k = 1; !seed; k++) if (worldSchedule(String(k), T).length === 0) seed = String(k);
+  const floor = capFloor(DEFAULT_CONTENT);
+  const paid = async (level: number, capLoot: NonNullable<FinishRunRequest['capLoot']>) => {
+    const p = await player();
+    const run = await played(p.cookie, 7);
+    await ctx.db.updateTable('galaxy.runs').set({ seed }).where('id', '=', run.id).execute();
+    const loot = [{ coins: 40 + capLoot.coins, dust: 12 + capLoot.dust, components: capLoot.components, signals: capLoot.signals }];
+    const res = await finish(p.cookie, run.id, body({ level, loot, capLoot }));
+    expect(res.statusCode, res.body).toBe(200);
+    const row = await ctx.db.selectFrom('galaxy.runs').select('flags').where('id', '=', run.id).executeTakeFirstOrThrow();
+    return { payout: (res.json() as RunResult).payout, flags: row.flags };
+  };
+  const honest = await paid(floor + 3, { picks: 3, coins: 16, dust: 24, components: 4, signals: 1 });
+  expect(honest.payout.levels).toBe(1);
+  expect(honest.payout.satellites).toBe(0);
+  expect(honest.flags).not.toContain('satellite_cap');
+  expect(honest.flags).not.toContain('cap_loot');
+  // At the floor no card was possible yet: its signal is not paid, and the run is marked.
+  const forged = await paid(floor, { picks: 2, coins: 20, dust: 30, components: 10, signals: 1 });
+  expect(forged.payout.levels ?? 0).toBe(0);
+  expect(forged.flags).toContain('cap_loot');
 });
 
 test('una partida que acaba antes de la hora de su satélite no cobra su señal, y pedir más de las que hubo se marca', async () => {

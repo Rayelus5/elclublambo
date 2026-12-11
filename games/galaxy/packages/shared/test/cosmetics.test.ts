@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ART_AVATARS, ART_FRAMES, ART_SKINS, cosmeticsConfigSchema, DEFAULT_COSMETICS, FRAMES, profileCosmeticsSchema, portraitFor, skinParts } from '../src/index';
+import { ART_AVATARS, ART_FRAMES, ART_SKINS, cosmeticsConfigSchema, DEFAULT_COSMETICS, FRAMES, profileCosmeticsSchema, portraitFor, SKIN_PROBES, skinParts } from '../src/index';
 
 // Profile cosmetics (Nov plan C2): the live catalog of avatars, frames and titles, and what a player may wear.
 describe('el catálogo de cosméticos', () => {
@@ -45,11 +45,12 @@ test('el retrato de cada Núcleo', () => {
 });
 
 describe('skins de sondas (plan «skins», parte C)', () => {
-  test('diez por sonda: Chatarra, Coral, Aurora, Leyenda y los seis packs de la tienda, cada una con su arte y su sonda', () => {
-    expect(ART_SKINS).toHaveLength(80);
-    // The animated ones: Aurora rides the route; Leyenda and the six packs (2026-11-17) are the shop's, legendary.
+  test('once por sonda: Chatarra, Coral, Aurora, Leyenda, los seis packs de la tienda y Escarcha, cada una con su arte y su sonda', () => {
+    expect(ART_SKINS).toHaveLength(88);
+    // The animated ones: Aurora rides the route; Leyenda and the six packs (2026-11-17) are the shop's, legendary;
+    // Escarcha (Season 3) is sold in the season shop.
     const PACKS = ['navidad', 'fuego', 'agua', 'galaxia', 'carbono', 'rubi'];
-    expect(DEFAULT_COSMETICS.skins.filter((k) => k.animated).map((k) => skinParts(k.id)!.line).sort()).toEqual(['aurora', 'leyenda', ...PACKS].sort().flatMap((l) => Array(8).fill(l)));
+    expect(DEFAULT_COSMETICS.skins.filter((k) => k.animated).map((k) => skinParts(k.id)!.line).sort()).toEqual(['aurora', 'leyenda', 'escarcha', ...PACKS].sort().flatMap((l) => Array(8).fill(l)));
     for (const line of ['leyenda', ...PACKS]) {
       const skins = DEFAULT_COSMETICS.skins.filter((k) => skinParts(k.id)!.line === line);
       expect(skins, line).toHaveLength(8);
@@ -62,6 +63,18 @@ describe('skins de sondas (plan «skins», parte C)', () => {
     expect(skinParts('probe-lumen')).toBeNull();
     // galaxy.cosmetics.value holds 30 characters at most.
     for (const id of ART_SKINS) expect(id.length, id).toBeLessThanOrEqual(30);
+  });
+
+  // Season 3 «El Gran Frío» (lote 1.1, PR6): the Escarcha collection, sold with the season's currency in its shop. Not
+  // the real-money shop: a piece won playing (`reward`), whose hint says where it is.
+  test('Escarcha: ocho skins épicas y animadas de la tienda de temporada, «<Sonda> escarcha»', () => {
+    const frost = DEFAULT_COSMETICS.skins.filter((k) => skinParts(k.id)?.line === 'escarcha');
+    expect(frost.map((k) => k.id)).toEqual(SKIN_PROBES.map((p) => `skin-${p}-escarcha`));
+    expect(frost.map((k) => k.name)).toEqual(['Lumen escarcha', 'Bastión escarcha', 'Chispa escarcha', 'Vigía escarcha', 'Áncora escarcha', 'Prisma escarcha', 'Cometa escarcha', 'Eco escarcha']);
+    for (const k of frost) expect(k, k.id).toMatchObject({ rarity: 'epic', source: 'reward', hint: 'Tienda de temporada', enabled: true, animated: true });
+    // Its own name: not the «Escarcha» frame's.
+    expect(DEFAULT_COSMETICS.frames.find((f) => f.id === 'frost')!.name).toBe('Escarcha');
+    expect(frost.some((k) => k.name === 'Escarcha')).toBe(false);
   });
 
   test('una skin sin arte o repetida no vale en la configuración', () => {

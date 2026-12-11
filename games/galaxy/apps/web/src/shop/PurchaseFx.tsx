@@ -6,7 +6,8 @@ import { noise, tone } from '../audio/synth';
 import { copy } from '../copy/es';
 import { Celebration } from '../ui/Celebration';
 import { Icon } from '../ui/Icon';
-import { amountsText, CURRENCY_ICON } from './ProductCard';
+import { resourceIcon } from '../ui/resources';
+import { amountsText } from './ProductCard';
 
 // A purchase delivered (shop and lab plan, F5; the approved F0 mockup): the celebration (a flash, sparks and the
 // banner with what arrived), the resources flying from the middle of the screen into the wallet, more of them the
@@ -109,7 +110,7 @@ export function usePurchaseFx(reduced: boolean) {
                     className={`claim-chip shop-chip ${c.kind}`}
                     style={{ left: `${c.x}px`, top: `${c.y}px`, '--dx': `${c.dx}px`, '--dy': `${c.dy}px`, animationDelay: `${c.delay}ms` } as CSSProperties}
                   >
-                    <Icon name={CURRENCY_ICON[c.kind]} />
+                    <Icon name={resourceIcon(c.kind)} />
                   </span>
                 ))}
               </div>

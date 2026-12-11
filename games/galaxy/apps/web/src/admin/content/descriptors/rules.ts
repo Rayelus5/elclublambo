@@ -3,7 +3,7 @@ import type { DescriptorPart, FieldTable } from './types';
 
 // Descriptors of the run content (the content editor, 2026-11-16, P4). See types.ts for the rules of the texts.
 // The rules of a run: experience per level, the stats' caps, critical hits, the hit cap, healing, the Static
-// (standing still), the player's dash and the season anomalies.
+// (standing still), the player's dash, the loose items that expire on the ground and the season anomalies.
 
 /** Each stat's cap: its name and what it limits (diminishing returns towards it, systems/stats.ts). */
 const CAPS: Record<StatKey, [label: string, hint: string]> = {
@@ -128,6 +128,100 @@ export const part: DescriptorPart = {
       hint: 'Lo más que llega a quitar cada segundo, en tanto por uno de la vida máxima',
     },
 
+    // Loose items that expire on the ground (2026-11-22).
+    pickups: {
+      label: 'Objetos en el suelo',
+      hint: 'Cuánto duran en el suelo los fragmentos de datos y los kits de reparación que nadie recoge; las monedas, el polvo, los componentes, las señales y los imanes nunca desaparecen, ni lo que ya vuela hacia una sonda',
+    },
+    'pickups.lifeSeconds': {
+      label: 'Vida de la experiencia y los kits',
+      hint: 'Tiempo que un fragmento de datos o un kit de reparación sigue en el suelo antes de desaparecer; 0 hace que no desaparezcan',
+      unit: 'seconds',
+    },
+    'pickups.fadeSeconds': {
+      label: 'Aviso antes de desaparecer',
+      hint: 'Los últimos segundos de su vida, en los que parpadean cada vez más deprisa y se apagan; no puede durar más que la vida',
+      unit: 'seconds',
+    },
+
+    // Beta 1.2 (SIM 1.24.0): the enemies' life grows with the account level.
+    accountScaling: {
+      label: 'Dificultad por nivel de cuenta',
+      hint: 'Los enemigos y los Núcleos tienen más vida cuanto más alto es el nivel de cuenta de quien juega; en grupo cuenta la media de los que siguen en la partida',
+    },
+    'accountScaling.from': {
+      label: 'Desde el nivel',
+      hint: 'El nivel de cuenta a partir del cual los enemigos empiezan a tener más vida; hasta él, nada cambia',
+    },
+    'accountScaling.hpPerLevel': {
+      label: 'Vida de más por nivel',
+      hint: 'Cuánta vida de más tienen los enemigos por cada nivel de cuenta por encima del de partida',
+      unit: 'percent',
+    },
+    'accountScaling.hpMax': {
+      label: 'Vida de más como mucho',
+      hint: 'Lo más que puede sumar el nivel de cuenta a la vida de los enemigos, por alto que sea, en tanto por uno: 1 es el doble de vida',
+    },
+    'accountScaling.fauna': {
+      label: 'Peso en la fauna',
+      hint: 'Qué parte de esa vida de más reciben los enemigos corrientes y los élites; 0 los deja como están',
+      unit: 'percent',
+    },
+    'accountScaling.core': {
+      label: 'Peso en los Núcleos',
+      hint: 'Qué parte de esa vida de más recibe el Núcleo de cada capa; 0 lo deja como está',
+      unit: 'percent',
+    },
+
+    // Beta 1.2 (SIM 1.24.0): long runs drop fewer coins.
+    lootDecay: {
+      label: 'Botín que se reduce con el tiempo',
+      hint: 'Pasados ciertos minutos de incursión, los enemigos sueltan menos monedas o polvo. El cofre del Núcleo, los eventos y los objetos rompibles no cambian. PERKINS avisa la primera vez',
+    },
+    'lootDecay.coins': {
+      label: 'Monedas',
+      hint: 'Los escalones de las monedas, de menos a más minutos: los enemigos corrientes las sueltan con menos probabilidad y los élites sueltan menos. Sin escalones, nunca se reducen',
+    },
+    'lootDecay.coins[]': { label: 'Escalón', hint: 'Desde qué minuto de la incursión y qué parte del botín se conserva' },
+    'lootDecay.coins[].minute': { label: 'Desde el minuto', hint: 'El minuto de la incursión en el que empieza este escalón; cada escalón, más tarde que el anterior', unit: 'minutes' },
+    'lootDecay.coins[].keep': { label: 'Se conserva', hint: 'Qué parte de las monedas se sigue soltando desde ese minuto; 100 % es como siempre', unit: 'percent' },
+    'lootDecay.dust': {
+      label: 'Polvo',
+      hint: 'Los escalones del polvo estelar, igual que los de las monedas. Sin escalones, nunca se reduce',
+    },
+    'lootDecay.dust[]': { label: 'Escalón', hint: 'Desde qué minuto de la incursión y qué parte del botín se conserva' },
+    'lootDecay.dust[].minute': { label: 'Desde el minuto', hint: 'El minuto de la incursión en el que empieza este escalón; cada escalón, más tarde que el anterior', unit: 'minutes' },
+    'lootDecay.dust[].keep': { label: 'Se conserva', hint: 'Qué parte del polvo se sigue soltando desde ese minuto; 100 % es como siempre', unit: 'percent' },
+
+    // SIM 1.28.0 (the owner, 2026-12-10): the cards at the level cap.
+    capRewards: {
+      label: 'Recompensas al máximo de nivel',
+      hint: 'Cuando una sonda tiene todas sus armas y pasivas al máximo y ninguna evolución pendiente, cada nivel le ofrece la Reparación y varios recursos. Lo que elige va al botín de la capa, sin el recorte de las partidas largas',
+    },
+    'capRewards.heal': { label: 'Cura de la Reparación', hint: 'Qué parte de la vida máxima recupera la tarjeta de Reparación', unit: 'percent' },
+    'capRewards.cards': {
+      label: 'Tarjetas de recursos',
+      hint: 'Cuántos recursos distintos salen junto a la Reparación, de 0 a 3; con 0 solo queda la Reparación, como antes',
+    },
+    'capRewards.coins': { label: 'Monedas', hint: 'La tarjeta de monedas: cuántas da y lo a menudo que sale frente a las demás' },
+    'capRewards.dust': { label: 'Polvo', hint: 'La tarjeta de polvo estelar: cuánto da y lo a menudo que sale frente a las demás' },
+    'capRewards.components': { label: 'Componentes', hint: 'La tarjeta de componentes: cuántos da y lo a menudo que sale frente a las demás' },
+    'capRewards.coins.min': { label: 'Como poco', hint: 'Lo menos que da la tarjeta; cada vez sale una cantidad entera entre este valor y el máximo' },
+    'capRewards.coins.max': { label: 'Como mucho', hint: 'Lo más que da la tarjeta; no puede ser menor que el mínimo' },
+    'capRewards.coins.weight': { label: 'Peso', hint: 'Lo a menudo que sale frente a los otros recursos: con el doble de peso, el doble de veces; con 0, nunca' },
+    'capRewards.dust.min': { label: 'Como poco', hint: 'Lo menos que da la tarjeta; cada vez sale una cantidad entera entre este valor y el máximo' },
+    'capRewards.dust.max': { label: 'Como mucho', hint: 'Lo más que da la tarjeta; no puede ser menor que el mínimo' },
+    'capRewards.dust.weight': { label: 'Peso', hint: 'Lo a menudo que sale frente a los otros recursos: con el doble de peso, el doble de veces; con 0, nunca' },
+    'capRewards.components.min': { label: 'Como poco', hint: 'Lo menos que da la tarjeta; cada vez sale una cantidad entera entre este valor y el máximo' },
+    'capRewards.components.max': { label: 'Como mucho', hint: 'Lo más que da la tarjeta; no puede ser menor que el mínimo' },
+    'capRewards.components.weight': { label: 'Peso', hint: 'Lo a menudo que sale frente a los otros recursos: con el doble de peso, el doble de veces; con 0, nunca' },
+    'capRewards.signal': {
+      label: 'Señal',
+      hint: 'A veces uno de los recursos es una señal de galaxia. En grupo, una sola por grupo y para todos, como las de los satélites',
+    },
+    'capRewards.signal.chance': { label: 'Probabilidad', hint: 'La probabilidad, en cada subida de nivel al máximo, de que uno de los recursos sea una señal', unit: 'percent' },
+    'capRewards.signal.max': { label: 'Como mucho por partida', hint: 'Cuántas señales se pueden ganar así en una partida, de 0 a 3; con 0 no sale nunca' },
+
     // The player's dash.
     dash: {
       label: 'Dash',
@@ -229,5 +323,20 @@ export const part: DescriptorPart = {
       unit: 'seconds',
       section: 'Contagio',
     },
+    'anomalies[].frost': {
+      label: 'Escarcha',
+      hint: 'Si lo rellenas, parte de la fauna llega con escarcha y deja a su paso placas de hielo que frenan a la sonda hasta que se derriten; vacío, no hay hielo',
+      section: 'Escarcha',
+    },
+    'anomalies[].frost.chance': { label: 'Fauna con escarcha', unit: 'percent', hint: 'Qué parte de los enemigos llega con escarcha; los Núcleos nunca dejan hielo', section: 'Escarcha' },
+    'anomalies[].frost.every': { label: 'Cada cuánto deja hielo', unit: 'seconds', hint: 'Tiempo entre una placa y la siguiente de un enemigo con escarcha que se mueve', section: 'Escarcha' },
+    'anomalies[].frost.radius': { label: 'Tamaño del hielo', hint: 'El radio de cada placa al formarse, en unidades del mundo; encoge mientras se derrite', section: 'Escarcha' },
+    'anomalies[].frost.seconds': { label: 'Lo que dura el hielo', unit: 'seconds', hint: 'Tiempo hasta que una placa se derrite del todo', section: 'Escarcha' },
+    'anomalies[].frost.slow': {
+      label: 'Velocidad sobre el hielo',
+      hint: 'Parte de su velocidad con la que anda la sonda sobre el hielo, en tanto por uno: 0,7 es un 30 % más lenta; el dash no se frena',
+      section: 'Escarcha',
+    },
+    'anomalies[].frost.max': { label: 'Placas a la vez', hint: 'Lo más que puede haber en el campo; una nueva ocupa el sitio de la más vieja', section: 'Escarcha', advanced: true },
   },
 };

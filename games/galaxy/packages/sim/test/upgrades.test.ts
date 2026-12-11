@@ -26,8 +26,12 @@ test('con 6 armas no ofrece armas nuevas', () => {
 });
 
 test('no ofrece niveles por encima del máximo y, sin nada que ofrecer, da Reparación', () => {
-  // Without evolutions: with them, a maxed arsenal still has something to offer.
-  const sim = quietSim((c) => (c.weapons = c.weapons.filter((w) => !w.evolution)));
+  // Without evolutions: with them, a maxed arsenal still has something to offer. Without resource cards beside the
+  // repair (SIM 1.28.0, `capRewards.cards`; they have their own tests in cap-rewards.test.ts).
+  const sim = quietSim((c) => {
+    c.weapons = c.weapons.filter((w) => !w.evolution);
+    c.capRewards.cards = 0;
+  });
   const p = sim.probes[0]!;
   const max = (id: string) => sim.content.weapons.find((w) => w.id === id)!.levels.length;
   p.weapons = ['pulse', 'nova', 'lance', 'orbit', 'trail', 'arc'].map((id) => ({ id, level: max(id), t: 0 }));

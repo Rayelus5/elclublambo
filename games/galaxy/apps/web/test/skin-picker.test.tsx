@@ -29,9 +29,9 @@ test('el Taller enseña las skins bajo «Equipar», en mini tarjetas: la de seri
   // Under the bay's plate, not in the sheet.
   expect(group.closest('.workshop-bay')).not.toBeNull();
   expect(group.closest('.workshop-info')).toBeNull();
-  // The base and the one Lumen has (Coral) first, then the nine it can still win: eleven in all.
+  // The base and the one Lumen has (Coral) first, then the ten it can still win: twelve in all.
   const radios = within(group).getAllByRole('radio');
-  expect(radios).toHaveLength(11);
+  expect(radios).toHaveLength(12);
   expect(radios.slice(0, 2).map((r) => r.getAttribute('aria-label'))).toEqual([t.skinBase, 'Lumen de coral']);
   expect(radios[0]).toBeChecked();
   // With nothing pointed at, the line under the grid tells the one it wears.
@@ -49,6 +49,12 @@ test('el Taller enseña las skins bajo «Equipar», en mini tarjetas: la de seri
   await user.hover(fire.closest('label')!);
   expect(caption).toHaveTextContent('Exclusiva del Pack Fuego');
   expect(within(caption).getByRole('link', { name: t.skinShop })).toHaveAttribute('href', '/tienda?pestana=estilo');
+  // Escarcha (Season 3) is bought with the season's currency: it says so, and sends nobody to the real-money shop.
+  const frost = within(group).getByRole('radio', { name: 'Lumen escarcha' });
+  await user.hover(frost.closest('label')!);
+  expect(caption).toHaveTextContent('Tienda de temporada');
+  expect(within(caption).queryByRole('link')).toBeNull();
+  await user.hover(fire.closest('label')!);
   // The bay's big probe previews the one pointed at, locked or not (the owner: every skin seen in full).
   const bayProbe = () => document.querySelector('.workshop-probe')!;
   expect(bayProbe()).toHaveAttribute('data-drawing', 'skin-lumen-fuego');
@@ -65,6 +71,20 @@ test('el Taller enseña las skins bajo «Equipar», en mini tarjetas: la de seri
   await user.unhover(coral.closest('label')!);
   await waitFor(() => expect(bayProbe()).toHaveAttribute('data-drawing', 'skin-lumen-coral'));
   expect(screen.queryByText(t.preview('Lumen de fuego'))).toBeNull();
+});
+
+// Season 3 (lote 1.1, PR6): once bought in the season shop, an Escarcha skin is told by its collection, like the rest.
+test('una Escarcha tuya se presenta como «Colección Escarcha»', async () => {
+  const mine = view({ probes: PROBES.map((p) => (p.id === 'lumen' ? { ...p, skin: 'skin-lumen-escarcha', skins: ['skin-lumen-escarcha'], runs: 12 } : p)) });
+  mockApi({
+    'GET /galaxy/api/hangar': () => jsonResponse(200, mine),
+    'GET /galaxy/api/gacha': () => jsonResponse(200, gacha),
+    'GET /galaxy/api/profile/cosmetics': () => jsonResponse(200, { ...cosmetics, owned: { ...cosmetics.owned, skins: ['skin-lumen-escarcha'] } }),
+  });
+  renderAt('/taller?sonda=lumen', { '/taller': <WorkshopScreen /> });
+  const group = await screen.findByRole('radiogroup', { name: t.skins });
+  expect(within(group).getByRole('radio', { name: 'Lumen escarcha' })).toBeChecked();
+  expect(screen.getByTestId('skin-caption')).toHaveTextContent('Lumen escarchaColección Escarcha');
 });
 
 test('en el lobby, la sonda grande cambia de skin al momento entre las que tienes, y sin skins no hay selector', async () => {

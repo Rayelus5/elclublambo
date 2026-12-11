@@ -15,7 +15,7 @@ const t = copy.planetarium;
 /** The dome with one item per pedestal (its art has six: the rest of `items` is left out). */
 export function Dome({ items, empty }: { items: ReactNode[]; empty?: string }) {
   return (
-    <div className="dome">
+    <div className="dome" data-tour="planetarium-dome">
       <div className="dome-art" aria-hidden="true" style={domeUrl ? { backgroundImage: `url(${domeUrl})` } : undefined} />
       {empty ? <p className="dome-empty">{empty}</p> : null}
       <ul className="dome-pedestals" aria-label={t.pedestals}>

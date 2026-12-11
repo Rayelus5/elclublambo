@@ -98,9 +98,11 @@ export interface SimOptions {
   sector: string;
   /**
    * Each probe with its relics, its level's bonuses (one more stat source, GDD §6) and the starting-weapon variant it
-   * chose (null or absent: the base weapon). The server snapshots all three at the start of the run.
+   * chose (null or absent: the base weapon). The server snapshots all three at the start of the run. `accountLevel`
+   * (beta 1.2, SIM 1.24.0): the player's account level then, which makes the enemies tougher (content.accountScaling);
+   * absent, level 1.
    */
-  probes: { probe: string; relics: RelicInput[]; bonuses?: StatBonus[]; variant?: string | null }[];
+  probes: { probe: string; relics: RelicInput[]; bonuses?: StatBonus[]; variant?: string | null; accountLevel?: number }[];
   /** Keep the input log for replays (GDD §5.7). */
   record?: boolean;
   /** The season's anomaly (M7d-3): an id of `content.anomalies`, snapshotted at the start; absent or null, none. */
@@ -160,8 +162,14 @@ export interface Stats {
   movingDamage: number;
 }
 
-/** A level-up card. `evolve`: the evolution `id` replaces its base weapon (GDD §5.3). */
-export type Offer = { kind: 'weapon' | 'passive' | 'heal' | 'evolve'; id: string; level: number };
+/** What a resource card at the level cap gives (SIM 1.28.0). */
+export type LootId = 'coins' | 'dust' | 'components' | 'signal';
+
+/**
+ * A level-up card. `evolve`: the evolution `id` replaces its base weapon (GDD §5.3). `loot` (SIM 1.28.0, at the level
+ * cap beside the repair): `amount` of a resource into the layer's bag.
+ */
+export type Offer = { kind: 'weapon' | 'passive' | 'heal' | 'evolve'; id: string; level: number } | { kind: 'loot'; id: LootId; level: 0; amount: number };
 
 export interface OwnedWeapon {
   id: string;
@@ -219,6 +227,32 @@ export interface ProbeState {
   still: { x: number; y: number; t: number };
   /** Life it may still steal now (2026-11-16): refills by the healing budget each tick. */
   healBank: number;
+  /** The player's account level at the start of the run (beta 1.2, SIM 1.24.0): 1 when the options had none. */
+  accountLevel: number;
+  /**
+   * What took its life the last time it ran out (beta 1.2): the harm's kind and source and the tick; null while it has
+   * never fallen. Only for the results and the balance page: never hashed, nothing in the run reads it.
+   */
+  death: Death | null;
+}
+
+/**
+ * What hurt a probe (beta 1.2): an ordinary enemy's or an elite's body (`fauna`, `elite`), a Núcleo's body, charge or
+ * beams (`core`), an enemy bullet (`shot`), a warned blast — a Núcleo's mines, barrage or rain, a meteor, a volatile's
+ * death — (`blast`), an in-run hazard (`hazard`) or the Static (`static`).
+ */
+export type HarmKind = 'fauna' | 'elite' | 'core' | 'shot' | 'blast' | 'hazard' | 'static';
+export const HARM_KINDS = ['fauna', 'elite', 'core', 'shot', 'blast', 'hazard', 'static'] as const satisfies readonly HarmKind[];
+
+/** A harm and its source: the content id of the enemy, Núcleo or event kind (null for the Static or when unknown). */
+export interface Harm {
+  by: HarmKind;
+  source: string | null;
+}
+
+/** A probe's death (beta 1.2): its harm and the tick it came. */
+export interface Death extends Harm {
+  tick: number;
 }
 
 /** Who dealt a hit (for statuses, lifesteal and kill credit). */
@@ -230,10 +264,18 @@ export interface HitSource {
   /** Where the hit comes from (armoured fronts); the probe's position when absent. */
   x?: number;
   y?: number;
+  /**
+   * A jump from another enemy (2026-11-28, «Rayos que se ven»): where it jumped from and, for an element's or a
+   * reaction's jump, whose jump it is. Render only: the hit event carries them to the arena's bolt, nothing reads them.
+   */
+  fx?: number;
+  fy?: number;
+  fe?: ElementId;
 }
 
 export type SimStatus = 'running' | 'choosing' | 'extracted' | 'dead';
-export type Phase = 'waves' | 'boss' | 'beacon';
+/** A layer's phases: its waves, its Núcleo, the Núcleo's fall (lote 1.1, SIM 1.22.0) and the extraction beacon. */
+export type Phase = 'waves' | 'boss' | 'fall' | 'beacon';
 
 export interface BossState {
   /** Slot in the enemy pool. */
@@ -242,11 +284,19 @@ export interface BossState {
   phase: number;
   /**
    * Ticks until the next pattern, the pattern cursor and the running pattern (spiral, charge…). Nov plan B4: a laser
-   * keeps the signed turn of its beam in `arc`; a closing ring, its centre in `x`, `y`.
+   * keeps the signed turn of its beam in `arc`; a closing ring, its centre in `x`, `y`. Lote 1.1: a cross keeps its turn
+   * in `arc` too, and replicas their centre in `x`, `y`.
    */
   t: number;
   cursor: number;
   active: { kind: string; t: number; a: number; arc?: number; x?: number; y?: number } | null;
+  /** Lote 1.1 (SIM 1.23.0): true from a combo's first attack until the one it chains into is fired (the HUD's chip). */
+  chain: boolean;
+  /**
+   * Beta 1.2 S2 (SIM 1.25.0): its damage factor by the players' account level (`coreAccountDamage`), read when it spawned
+   * and kept for the whole fight, like its life. 1 in a sector without `coreAccount`.
+   */
+  harm: number;
 }
 
 /** A warned blast waiting to go off (systems/blasts.ts). */
@@ -257,6 +307,36 @@ export interface Blast {
   damage: number;
   /** The tick it goes off. */
   at: number;
+  /** Whose it is (beta 1.2, the death cause): a Núcleo's id, or the event kind (`meteors`). Never hashed. */
+  source?: string | null;
+}
+
+/**
+ * The Núcleo's fall (lote 1.1, SIM 1.22.0): from the killing blow at `start` (a tick) for `total` ticks the fight is
+ * stopped where it fell (x, y), its wave dissolves the fauna, and then it bursts (systems/fall.ts). `deep` for a deep
+ * Núcleo, which falls for longer.
+ */
+export interface FallState {
+  x: number;
+  y: number;
+  boss: string;
+  deep: boolean;
+  start: number;
+  total: number;
+}
+
+/** A patch of ice of the Escarcha anomaly (SIM 1.22.0): where, how big when laid, and the tick it was laid. */
+export interface IcePatch {
+  x: number;
+  y: number;
+  radius: number;
+  born: number;
+}
+
+/** The anomaly's ice (systems/frost.ts): a ring of at most `frost.max` patches, `next` the one the next replaces. */
+export interface FrostState {
+  patches: IcePatch[];
+  next: number;
 }
 
 export interface BeaconState {
@@ -286,7 +366,8 @@ export interface Sim {
   layer: number;
   phase: Phase;
   phaseTick: number;
-  rng: { spawn: Rng; combat: Rng; loot: Rng; offer: Rng; ai: Rng; relic: Rng };
+  /** `frost` (SIM 1.22.0) is only drawn from with the Escarcha anomaly: runs without it play as before. */
+  rng: { spawn: Rng; combat: Rng; loot: Rng; offer: Rng; ai: Rng; relic: Rng; frost: Rng };
   probes: ProbeState[];
   enemies: EnemyPool;
   shots: ShotPool;
@@ -299,11 +380,17 @@ export interface Sim {
   propGrid: SpatialGrid;
   terrain: TerrainState;
   boss: BossState | null;
+  /** The Núcleo's fall while it lasts (phase `fall`), else null. */
+  fall: FallState | null;
+  /** The Escarcha anomaly's ice, or null without it. */
+  frost: FrostState | null;
   beacon: BeaconState | null;
   /** Warned blasts in the order they were laid. */
   blasts: Blast[];
   /** Coins, star dust, components and satellite signals picked up in each layer (index = layer − 1). */
   loot: LayerLoot[];
+  /** What the resource cards at the level cap gave the whole run, every probe's (SIM 1.28.0; also in `loot`). */
+  capLoot: CapLoot;
   /** World events from the seed (SIM 1.10.0): the schedule and the abandoned satellites drifting now. */
   world: WorldState;
   kills: number;
@@ -330,6 +417,19 @@ export interface RunSummary {
   level: number;
   loot: LayerLoot[];
   hash: string;
+  /** What killed the run's first probe (beta 1.2): null while it has never fallen. Not part of the hash. */
+  death: Death | null;
+  /** What the resource cards at the level cap gave (SIM 1.28.0), only when one was picked. Not part of the hash. */
+  capLoot?: CapLoot;
+}
+
+/** The resource cards picked at the level cap (SIM 1.28.0): how many, and what they gave (already in the bags). */
+export interface CapLoot {
+  picks: number;
+  coins: number;
+  dust: number;
+  components: number;
+  signals: number;
 }
 
 export interface LayerLoot {

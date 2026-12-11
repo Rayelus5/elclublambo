@@ -13,8 +13,9 @@ import { NotesLink } from '../notes/NotesScreen';
 import { InstallPill } from '../pwa/InstallPill';
 
 // The left column of the title screen (GDD §4, DESIGN_SYSTEM §7): Jugar, the scanner and the station, the event and
-// today's missions, the six section tiles and the footer (Ajustes, Guía and, while it is open, the shop, all alike; and
-// the install pill while the browser offers it). Everything a later milestone builds is shown but locked: the
+// today's missions, the six section tiles and the footer (Torneos has its own panel in the right column, under the
+// season's: TournamentsHubPanel) (Ajustes, Guía and, while it is open, the shop, all alike; and the install pill while the browser
+// offers it). Everything a later milestone builds is shown but locked: the
 // player sees where the game is going, and nothing pretends to work.
 const style = (vars: Record<string, string>) => vars as CSSProperties;
 

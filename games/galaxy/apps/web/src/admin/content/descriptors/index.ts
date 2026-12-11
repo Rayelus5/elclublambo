@@ -33,7 +33,7 @@ export const AREAS: readonly AreaDesc[] = [
   { id: 'arsenal', title: 'Arsenal', summary: 'Armas, sus evoluciones y variantes, y las mejoras pasivas', icon: 'target', keys: ['weapons', 'passives'] },
   { id: 'sondas', title: 'Sondas', summary: 'Las naves que se juegan, su arma inicial y su rasgo', icon: 'probe', keys: ['probes'] },
   { id: 'fauna', title: 'Fauna', summary: 'Los enemigos, su comportamiento y sus élites', icon: 'radar', keys: ['enemies', 'elites'] },
-  { id: 'nucleos', title: 'Núcleos', summary: 'Los jefes de cada capa, sus formas, fases y ataques', icon: 'comet', keys: ['bosses'] },
+  { id: 'nucleos', title: 'Núcleos', summary: 'Los jefes de cada capa, sus formas, fases y ataques, y cómo caen', icon: 'comet', keys: ['bosses', 'coreFall'] },
   { id: 'sectores', title: 'Sectores', summary: 'Los escenarios: su fauna, oleadas, dificultad, botín y su Núcleo', icon: 'compass', keys: ['sectors'] },
   { id: 'elementos', title: 'Elementos', summary: 'Los efectos elementales, sus marcas y las reacciones entre ellos', icon: 'fuse', keys: ['elements'] },
   { id: 'reliquias', title: 'Reliquias', summary: 'Los poderes de las galaxias equipadas: familias, fenómenos, conjuntos y fondos', icon: 'star', keys: ['relics'] },
@@ -41,9 +41,9 @@ export const AREAS: readonly AreaDesc[] = [
   {
     id: 'reglas',
     title: 'Reglas de la incursión',
-    summary: 'Experiencia, topes de estadísticas, críticos, curación, la Estática, el dash y las anomalías',
+    summary: 'Experiencia, topes de estadísticas, críticos, curación, la Estática, el dash, los objetos del suelo, la dificultad por nivel de cuenta, el botín de las partidas largas, las recompensas al máximo de nivel y las anomalías',
     icon: 'sliders',
-    keys: ['xp', 'caps', 'crit', 'hitCap', 'healing', 'stillness', 'dash', 'anomalies'],
+    keys: ['xp', 'caps', 'crit', 'hitCap', 'healing', 'stillness', 'dash', 'pickups', 'accountScaling', 'lootDecay', 'capRewards', 'anomalies'],
   },
   { id: 'tecnico', title: 'Técnico', summary: 'Tamaños de la vista y límites del motor. Tócalos solo si sabes lo que haces', icon: 'gear', keys: ['arena', 'limits'] },
 ];

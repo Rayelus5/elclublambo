@@ -13,7 +13,7 @@ import {
   seasonOpen,
 } from '@galaxy/shared';
 import { copy } from '../copy/es';
-import type { IconName } from '../ui/Icon';
+import { type ResourceLook, resourceLook } from '../ui/resources';
 
 // What the panel knows and says of gifts (mail v2, P3): the catalog a message's gifts come from — the live config's
 // pieces, probes, open events, season and pack library, and the limits that make one big — and each gift's words. The
@@ -68,25 +68,13 @@ export function giftCatalog(rows: readonly Row[], probes: readonly GiftProbe[], 
   };
 }
 
-const BASE: Record<string, { icon: IconName; name: string; amount: (n: number) => string; tone: string }> = {
-  coins: { icon: 'coin', name: g.currency.coins, amount: g.amount.coins, tone: 'solar' },
-  dust: { icon: 'dust', name: g.currency.dust, amount: g.amount.dust, tone: 'uv' },
-  signal: { icon: 'ticket', name: g.currency.signal, amount: g.amount.signal, tone: 'ice' },
-  material: { icon: 'cube', name: g.currency.material, amount: g.amount.material, tone: 'terminal' },
-  components: { icon: 'wrench', name: g.currency.components, amount: g.amount.components, tone: 'terminal' },
-};
-
-/** A currency's icon, name, words for an amount and colour: the base five, an event's signals or the season's own. */
-export function currencyLook(currency: string, cat: Pick<GiftCatalog, 'events' | 'season'>): { icon: IconName; name: string; amount: (n: number) => string; tone: string } {
-  const base = BASE[currency];
-  if (base) return base;
-  if (currency.startsWith('signal:')) {
-    const id = currency.slice('signal:'.length);
-    const event = cat.events.find((e) => e.id === id)?.name ?? id;
-    return { icon: 'ticket', name: g.currency.eventSignal(event), amount: (n) => g.amount.eventSignal(n, event), tone: 'nova' };
-  }
-  const name = cat.season.currencyName;
-  return { icon: 'starOn', name, amount: (n) => g.amount.season(n, name), tone: 'sky' };
+/**
+ * A currency's icon, name, words for an amount and colour, from the resource registry (ui/resources.ts): the base five,
+ * an event's signals (with the event's name) or the season's own (with its live name). `name` is its plural.
+ */
+export function currencyLook(currency: string, cat: Pick<GiftCatalog, 'events' | 'season'>): ResourceLook & { name: string } {
+  const look = resourceLook(currency, { eventName: (id) => cat.events.find((e) => e.id === id)?.name ?? id, seasonName: cat.season.currencyName });
+  return { ...look, name: look.many };
 }
 
 /** A cosmetic piece's name in the catalog (a title is its own text). */

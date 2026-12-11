@@ -2,6 +2,7 @@ import { CELL, CELLET, HIVE, MITE, RAY, SHELL, SPITTER } from './fauna';
 import { BOSSES } from './bosses';
 import { DECOR } from './decor';
 import { EVENT_ART } from './event-art';
+import { FX_ART } from './fx-art';
 import { FAUNA2 } from './fauna2';
 import { FORMS } from './forms';
 import { ICONS } from './icons';
@@ -9,9 +10,9 @@ import { ITEMS } from './items';
 import { PROBE_ART, PROBE_NOZZLE, SKIN_ART } from './probe-art';
 import { PROPS } from './props';
 import { turnedProbe } from './rotate';
-import { rasterize, type SpriteDef } from './types';
+import { paint, rasterize, silhouettePixels, type SpriteDef } from './types';
 
-export { pixels, rasterize, type SpriteDef } from './types';
+export { pixels, rasterize, silhouettePixels, type SpriteDef } from './types';
 export { SKIN_ART } from './probe-art';
 
 /** Every sprite of the arena by id (the content's `sprite` and `icon` ids, plus loot, shots and decoration). */
@@ -30,6 +31,7 @@ export const SPRITES: Record<string, SpriteDef> = {
   ...DECOR,
   ...ITEMS,
   ...EVENT_ART,
+  ...FX_ART,
   ...PROPS,
   ...ICONS,
 };
@@ -63,7 +65,7 @@ export function probeDrawing(skin: string | null | undefined, sprite: string): s
   return skin && SKIN_ART[skin] ? skin : sprite;
 }
 
-/** A skin's own flame, embers and dash afterimages (plan «skins», part C2): Aurora's polar light, Leyenda's gold, and each shop pack's (2026-11-17). */
+/** A skin's own flame, embers and dash afterimages (plan «skins», part C2): Aurora's polar light, Leyenda's gold, each shop pack's (2026-11-17) and Escarcha's ice. */
 export interface ProbeFlame {
   flame: number[];
   embers: number[];
@@ -79,9 +81,11 @@ const FLAMES: Record<string, ProbeFlame> = {
   galaxia: { flame: [0xffffff, 0xff8ad8, 0xb39dff], embers: [0xffffff, 0xff8ad8, 0xd43aa8, 0xbfd0ff], dash: 0xd43aa8 },
   carbono: { flame: [0xffffff, 0xc8f8ff, 0x22d3ff], embers: [0x22d3ff, 0xc8f8ff, 0x8a94a8, 0x22d3ff], dash: 0x22d3ff },
   rubi: { flame: [0xffffff, 0xffd0dc, 0xff5a7a], embers: [0xff6a8a, 0xffe0ea, 0xe01848, 0xff8fb3], dash: 0xe01848 },
+  // Season 3's Escarcha (lote 1.1): a crystal flame shedding flakes of ice, as in the approved demo.
+  escarcha: { flame: [0xffffff, 0xbff4ff, 0x6fe3ff], embers: [0xffffff, 0xbfe6ff, 0x6fe3ff, 0xc3b0ff], dash: 0x6fe3ff },
 };
 
-/** The flame of what a probe is drawn as: a skin's own (Aurora, Leyenda, the shop's packs), or null for the usual one. */
+/** The flame of what a probe is drawn as: a skin's own (Aurora, Leyenda, the shop's packs, Escarcha), or null for the usual one. */
 export function probeFlame(drawing: string): ProbeFlame | null {
   const line = drawing.startsWith('skin-') ? drawing.slice(drawing.lastIndexOf('-') + 1) : '';
   return FLAMES[line] ?? null;
@@ -92,9 +96,15 @@ export function probeNozzle(sprite: string): number {
   return PROBE_NOZZLE[sprite] ?? 8;
 }
 
-/** A drawing of the arena or a skin by id (undefined: none). */
+/**
+ * A drawing of the arena or a skin by id (undefined: none), also a skin's turned drawings (`skin-…@n`), turned on first
+ * use: the Códice's hero turns the skin a probe wears through its eight headings (1.2, P1).
+ */
 export function spriteDef(id: string): SpriteDef | undefined {
-  return SPRITES[id] ?? SKIN_ART[id];
+  const def = SPRITES[id] ?? SKIN_ART[id];
+  if (def) return def;
+  const at = id.lastIndexOf('@');
+  return at > 0 ? skinSprites([id.slice(0, at)])[id] : undefined;
 }
 
 /**
@@ -107,13 +117,29 @@ export function drawableId(id: string, fallback: string, has: (id: string) => bo
 
 const urls = new Map<string, string>();
 
+/**
+ * A sprite's silhouette as an image URL (1.1, C1): what a locked Códice record shows, its shape without its colours, one
+ * `scale` pixel larger on every side for the outline ('' when there is no such drawing).
+ */
+export function spriteSilhouetteUrl(id: string, scale = 3, frame = 0): string {
+  const key = `sil:${id}:${scale}:${frame}`;
+  let url = urls.get(key);
+  if (url === undefined) {
+    const def = SPRITES[id] ?? SKIN_ART[id];
+    const sil = def ? silhouettePixels(def, frame) : null;
+    url = sil ? paint(sil.w, sil.h, sil.data, scale, true).toDataURL('image/png') : '';
+    urls.set(key, url);
+  }
+  return url;
+}
+
 /** A sprite as an image URL for the HUD and the hangar (`data:` URLs are allowed by the CSP). */
 export function spriteDataUrl(id: string, scale = 3, frame = 0): string {
   const key = `${id}:${scale}:${frame}`;
   let url = urls.get(key);
   if (!url) {
     const def = SPRITES[id] ?? SKIN_ART[id];
-    url = def ? rasterize(def, frame, scale).toDataURL('image/png') : '';
+    url = def ? rasterize(def, frame, scale, true).toDataURL('image/png') : '';
     urls.set(key, url);
   }
   return url;

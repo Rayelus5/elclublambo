@@ -1,6 +1,6 @@
 import { NOTICE_MODES, type NoticeMode, TIERS } from '@galaxy/shared';
-import { type CSSProperties, useEffect, useState, useSyncExternalStore } from 'react';
-import { useNavigate } from 'react-router';
+import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { useFriends, useSocialPrefs } from '../api/friends';
 import { useTutorialUpdate } from '../api/tutorial';
 import { type AudioSettings, getSettings, onSettings, setSettings } from '../audio/mixer';
@@ -22,7 +22,8 @@ import { installable, installBrowser, promptInstall, useInstall } from '../pwa/i
 import { ELEMENT_GLYPH } from '../arena/stage/palette';
 import { CHAT_NOTIFY_KEYS, COLOR_VISIONS, type Motion, MOTIONS, setPrefs, systemReduced, usePrefs } from './prefs';
 import { SettingRow } from './SettingRow';
-import { type Action, ACTIONS, keyCap, keyLabel, resetKeybinds, setBinding, useKeybinds } from './keybinds';
+import { type Action, ACTIONS, keyLabel, resetKeybinds, setBinding, useKeybinds } from './keybinds';
+import { KeyCapLabel } from '../ui/KeyCap';
 
 // What each tab of the settings holds (GDD §17.4; open beta; redesigned in the «escáner pro» plan, part A), shared by
 // the Ajustes screen and the run's pause so both are always the same: sound, display, accessibility, the run, and help
@@ -389,6 +390,11 @@ function Controls() {
   const binds = useKeybinds();
   const [capture, setCapture] = useState<{ action: Action; slot: 0 | 1 } | null>(null);
   const [said, setSaid] = useState('');
+  // The Guide's «Cambiar en Controles» opens Ajustes at the run's tab with #controles: scroll the keys into view.
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.hash === '#controles') box.current?.scrollIntoView?.({ block: 'start' });
+  }, []);
   const name = (a: Action) => t.controlActions[a];
   useEffect(() => {
     if (!capture) return;
@@ -423,7 +429,7 @@ function Controls() {
     };
   }, [capture]);
   return (
-    <section className="controls" aria-labelledby="controls-title">
+    <section ref={box} id="controles" className="controls" aria-labelledby="controls-title">
       <div className="controls-head">
         <h3 className="setting-label" id="controls-title">
           {t.controls}
@@ -463,7 +469,7 @@ function Controls() {
                         setTimeout(() => setCapture({ action: a, slot }), 0);
                       }}
                     >
-                      {waiting ? t.controlsCapture : keyCap(code) || '—'}
+                      {waiting ? t.controlsCapture : <KeyCapLabel code={code} empty="—" />}
                     </button>
                     {code && !waiting ? (
                       <button type="button" className="controls-clear" aria-label={t.controlsClear(name(a), slot + 1)} onClick={() => setBinding(a, slot, null)}>
@@ -491,13 +497,21 @@ function Controls() {
   );
 }
 
-/** Help from the home menu: PERKINS again, the first steps again, the tutorial again. */
+/** Help from the home menu: the Guide, PERKINS again, the first steps again, the tutorial again. */
 export function HelpSection() {
   const [done, setDone] = useState<string | null>(null);
   const restart = useTutorialUpdate();
   const navigate = useNavigate();
   return (
     <>
+      <SettingRow label={t.guideTitle} hint={t.guideHint}>
+        {() => (
+          <Link className="lip pill small setting-button" to="/guia">
+            <Icon name="book" />
+            {t.guide}
+          </Link>
+        )}
+      </SettingRow>
       <SettingRow label={t.radioTitle} hint={t.radioHint}>
         {() => (
           <button
@@ -527,6 +541,13 @@ export function HelpSection() {
             }}
           >
             {t.firstSteps}
+          </button>
+        )}
+      </SettingRow>
+      <SettingRow label={t.tipsTitle} hint={t.tipsHint}>
+        {() => (
+          <button type="button" className="lip pill small setting-button" onClick={() => restart.mutate({ action: 'tipsReset' }, { onSuccess: () => setDone(t.tipsDone) })}>
+            {t.tips}
           </button>
         )}
       </SettingRow>
@@ -569,6 +590,7 @@ export function HelpSectionInRun() {
         [
           [t.radioTitle, t.radioHint, t.radio],
           [t.firstStepsTitle, t.firstStepsHint, t.firstSteps],
+          [t.tipsTitle, t.tipsHint, t.tips],
           [t.tutorialTitle, t.tutorialHint, t.tutorial],
         ] as const
       ).map(([title, hint, action]) => (

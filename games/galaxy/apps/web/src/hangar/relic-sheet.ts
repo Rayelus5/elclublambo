@@ -5,12 +5,19 @@ import { copy } from '../copy/es';
 
 // What a galaxy does as a relic, in words (plan «escáner pro», part D; the owner: «se nos debe abrir otra ventana donde
 // se nos explique todas las pasivas/habilidades/potenciadores que tiene dicha galaxia»). Pure: from the galaxy, the
-// live content (so a retuned relic reads with its new numbers) and, when it is about to be equipped, the loadout it
-// would join — stacking, sets and the echo's copy all depend on the others. Alone, it is told as the only relic.
+// live content (so a retuned relic reads with its new numbers) and, when it is about to be equipped or already is, the
+// loadout it would join or is in — stacking, sets and the echo's copy all depend on the others. Alone (someone else's,
+// in the collection, the market or a trade), it is told as the only relic.
 
 const h = copy.hangar;
 const i = h.skillInfo;
 const s = h.sheet;
+
+/**
+ * A galaxy the sheet can tell: one's own (GalaxySummary) or someone else's, as a trade or the board shows it
+ * (PublicGalaxy, plan «lote 1.1», PR1). Its date of arrival plays no part.
+ */
+export type SheetGalaxy = Omit<GalaxySummary, 'createdAt'>;
 
 export type PowerKind = 'family' | 'count' | 'shape' | 'frequency' | 'element' | 'phenomenon' | 'mythic' | 'quasar' | 'double' | 'background' | 'power';
 
@@ -42,34 +49,40 @@ export interface RelicSheetModel {
   /** Relics of its family before it in the loadout, and what it yields because of them (stacking, GDD §8.6). */
   stacking: { count: number; factor: number } | null;
   /** The relic it would take the place of. */
-  replaces: GalaxySummary | null;
+  replaces: SheetGalaxy | null;
   /** Told as the only relic (no loadout given). */
   alone: boolean;
 }
 
-export function relicInput(g: GalaxySummary): RelicInput {
+/** A galaxy as the simulation reads a relic. */
+export function relicInput(g: SheetGalaxy): RelicInput {
   return { id: g.id, seed: g.seed, tier: TIERS.indexOf(g.tier), level: g.level, traits: g.traits };
 }
 
-function bonusLines(bonus: SetBonus): string[] {
+/** A set bonus in words, one line per effect (also the Guide's sets). */
+export function setBonusLines(bonus: SetBonus): string[] {
   const out = (bonus.stats ?? []).map((b) => h.setBonus.stat(b.stat, b.value));
   if (bonus.magnitude) out.push(h.setBonus.magnitude(bonus.magnitude));
   if (bonus.background) out.push(h.setBonus.background(bonus.background));
   return out;
 }
 
-export function relicSheet(g: GalaxySummary, content: Content, opts: { loadout?: readonly (GalaxySummary | null)[]; slot?: number } = {}): RelicSheetModel {
+/**
+ * What `g` does as a relic. With a loadout and a slot it is told among those relics: about to go into that slot, or
+ * already in it (the skills chip, plan «lote 1.1», PR1); without them, as the only relic.
+ */
+export function relicSheet(g: SheetGalaxy, content: Content, opts: { loadout?: readonly (SheetGalaxy | null)[]; slot?: number } = {}): RelicSheetModel {
   const placed = opts.loadout && opts.slot !== undefined;
   let all: RelicInput[];
   let before: RelicInput[] = [];
-  let replaces: GalaxySummary | null = null;
+  let replaces: SheetGalaxy | null = null;
   if (placed) {
     const next = opts.loadout!.map((x) => (x?.id === g.id ? null : x));
     const was = opts.loadout![opts.slot!] ?? null;
     replaces = was && was.id !== g.id ? was : null;
     next[opts.slot!] = g;
-    all = next.filter((x): x is GalaxySummary => !!x).map(relicInput);
-    before = opts.loadout!.filter((x): x is GalaxySummary => !!x).map(relicInput);
+    all = next.filter((x): x is SheetGalaxy => !!x).map(relicInput);
+    before = opts.loadout!.filter((x): x is SheetGalaxy => !!x).map(relicInput);
   } else {
     all = [relicInput(g)];
   }
@@ -105,7 +118,7 @@ export function relicSheet(g: GalaxySummary, content: Content, opts: { loadout?:
     .filter((x) => x.members.includes(g.id))
     .map((x) => {
       const key = `${x.id}:${[...x.members].sort().join(',')}`;
-      return { key, name: x.name, description: x.description, bonus: bonusLines(x.bonus), fresh: placed ? !was.has(key) : false };
+      return { key, name: x.name, description: x.description, bonus: setBonusLines(x.bonus), fresh: placed ? !was.has(key) : false };
     });
 
   // Stacking: the relics of its family before it, in slot order.

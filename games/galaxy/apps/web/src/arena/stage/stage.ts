@@ -1,29 +1,42 @@
 import 'pixi.js/unsafe-eval';
-import { AREA, type BiomeId, type Content, ELEMENT_IDS, SHOT, type Sim, type SimEvent, ticks } from '@galaxy/sim';
+import { AREA, type BiomeId, type Content, ELEMENT_IDS, pickupLeft, SHOT, type Sim, type SimEvent, ticks } from '@galaxy/sim';
 import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { singularityOf } from '../../api/content-read';
 import { copy } from '../../copy/es';
 import { drawableId, probeFlame, probeNozzle, skinSprites } from '../sprites';
 import { probeHeading, probeView } from '../sprites/rotate';
 import { BAYER, buildAtlas, ditherTexture, fbm, maskTexture } from './atlas';
+import { bossAnchor, bossScale } from './boss-scale';
 import { createEnvironment, hashSeed, OVERLAY_MAX } from './environment';
-import { baseZoom, type Camera, cameraFor, zoomSteps } from './camera';
+import { baseZoom, type Camera, cameraFor, inView, type StageView, zoomSteps } from './camera';
+import { pickupAlpha } from './pickup-fade';
 import { createFx, reactionLabel } from './fx';
 import { stagePalette, type StagePalette } from './palette';
 import type { ColorVisionMode } from '../../a11y/color-vision';
 import { BIOME_LOOK } from './biomes';
 import { CHUNK, terrainAt } from './terrain';
 import { mateMarkers } from './mates';
-import { type Insets, NO_INSETS } from './edge';
+import { createInsetsGlide, type Insets } from './edge';
 import { type Warning, warningFrom, warningProgress } from './warnings';
-import { drawCoreBeam, drawCoreWarning, isCoreWarning } from './core-attacks';
+import { drawCoreBeam, drawCoreWarning, isCoreWarning, replicaAt } from './core-attacks';
 import { type HitTone, hitboxShapes } from './hitboxes';
 import { type AnomalyMark, drawAnomaly, GLITCH_CYAN, GLITCH_LILAC, GLITCH_MAGENTA, GLITCH_RED, landingAlpha, splitOffset, SPLIT_S, TEAR_GAP } from './anomaly';
+import { coneEdge, createRayTextures, rayEnvelope, rayReach } from './beams';
+import { createBeacon } from './beacon';
+import { createZaps, crowdDim, drawElectrified, drawTether, drawZap, drawZapRing, mixColor, sparkFrame, zapColor, zapTint } from './zaps';
+import { createCoreFall } from './core-fall';
+import { createTexelLayer } from './texel-layer';
+import { createFoeFx } from './foe-fx';
+import { createWeaponFx } from './weapon-fx';
 
 // The arena renderer (GDD §18.4, DESIGN_SYSTEM §8 quater): PixiJS only draws the simulation. It interpolates between
 // ticks, follows the probe with a pixel-snapped camera capped at 21:9, and adds the juice: hit flashes, numbers,
 // particles, shake, the Static's glitch on elites and the boss, warnings before every strike and the beacon. Under the
-// world, the environment (environment.ts) turns the sky stormy while a Núcleo is up.
+// world, the environment (environment.ts) turns the sky stormy while a Núcleo is up. Lasers fade at their tip
+// (beams.ts) and every jump between enemies is a bolt with a spark on the enemy it strikes (zaps.ts). The extraction
+// beacon falls from the sky and lights up its pad and its column (beacon.ts), and a Núcleo is drawn at the size of its
+// body (boss-scale.ts). A Núcleo's fall (lote 1.1) is its own show over the world, and the Escarcha's ice lies on the
+// ground (core-fall.ts).
 
 export interface StageOptions {
   reduced: boolean;
@@ -58,6 +71,11 @@ export interface Stage {
   feed(events: readonly SimEvent[], tick?: number): void;
   resize(w: number, h: number): void;
   camera(): Camera | null;
+  /**
+   * Where the last frame drew the world (plan del lote 1.1, PR2), shake and zoom glide included; null before the first.
+   * The same object every frame, updated in place: read it, don't keep it.
+   */
+  view(): Readonly<StageView> | null;
   /** The mouse wheel: `steps` whole steps closer (negative: farther), within the camera's limits; it glides there. */
   zoom(steps: number): void;
   /** How many steps closer than the base view it is set to now. */
@@ -74,6 +92,17 @@ export interface Stage {
   setProbeGlow(on: boolean): void;
   /** The admin debug mode (2026-11-15): outlines every body with the radius the sim tests it with. */
   setDebug(flags: { hitboxes: boolean }): void;
+  /**
+   * How far (screen pixels) the followed probe is from the field's centre this frame: the camera leans towards a
+   * falling Núcleo (lote 1.1), and the mouse aims from the probe, not the centre.
+   */
+  aimShift(): { x: number; y: number };
+  /**
+   * The player's weapon effects now (beta 1.2, weapon-fx.ts): their particles alive, the budget they share and the
+   * milliseconds the last frame spent drawing them.
+   */
+  /** The player's effects (tests): particles and their budget, hit sparks and crit stars, the time it took; the enemies' flat blasts. */
+  playerFx(): { particles: number; budget: number; ms: number; sheets: number; stars: number; foeRings: number; foeBits: number };
   destroy(): void;
 }
 
@@ -110,6 +139,15 @@ const SHOT_SPRITE = [
 const ROTATES = new Set<number>([SHOT.bolt, SHOT.lance, SHOT.ray, SHOT.jet, SHOT.quasar, SHOT.missile, SHOT.shard, SHOT.split, SHOT.turret, SHOT.harpoon]);
 /** The November arsenal's light (Nov plan B3): the lighthouse's warm beam, the hologram's cyan, the sling's lilac. */
 const PHOTON = 0xffc94a;
+/** A laser with no element is the arc's lilac; the lighthouse's white core is warm. */
+const BEAM = 0xb39dff;
+const PHOTON_CORE = 0xfff3c4;
+/** Where a laser's nozzle flash sits, ahead of the probe's centre (world units), and where its tip's flare twinkles (share of its reach). */
+const NOZZLE = 11;
+const FLARE_AT = 0.8;
+/** A lighthouse's sweep leaves faint copies of its beam behind its turn: this far apart (radians), this bright. */
+const SWEEP_STEP = 0.045;
+const SWEEP_GLOW = [0.42, 0.22, 0.1] as const;
 const HOLO = 0x6fe3ff;
 const GRAVITY = 0xb39dff;
 /**
@@ -125,10 +163,14 @@ const KILL_COLOR: Record<string, number> = { mite: 0xff4d6d, cell: 0xb39dff, cel
 const STEP_RAD = (Math.PI * 2) / 4096;
 /** Sprite per pickup kind after the data fragments (world/pools.ts PICKUP). */
 const PICKUP_SPRITE: Record<number, string> = { 1: 'coin', 2: 'dust', 3: 'repair', 4: 'magnet', 5: 'component', 6: 'signal-ticket' };
+/** World units round the view where loose items still get a sprite (their size, the bob and the shake). */
+const PICKUP_MARGIN = 24;
 /** A quirk's jump glides over this long; afterimages fade over GHOST_LIFE. */
 const GLIDE_S = 0.12;
 const GHOST_LIFE = 0.28;
 const DASH_TINT = 0x6fe3ff;
+/** A frosty enemy's rime (the Escarcha, lote 1.1). */
+const FROST_TINT = 0xbfe3ff;
 /** Half a probe drawing (24 × 24 since part B of the plan «banda sonora, skins, perfil y entorno»): where its marks go. */
 const PROBE_HALF = 12;
 // The glow behind my own probe (Accesibilidad): about two and a half probes wide, at most 0.35 of white (the storm's
@@ -178,6 +220,30 @@ class SpritePool {
       if (s && (i >= top || !alive[i])) s.visible = false;
     }
   }
+}
+
+/**
+ * A laser's sprites («Rayos que se ven», 2026-11-28): its halo (tinted by its element) and white core laid along it,
+ * the copies a lighthouse's sweep leaves behind, the flash at its nozzle and the flare where it breaks up (each with
+ * its white-hot core). All add light.
+ */
+interface RaySprites {
+  sweep: Sprite[];
+  halo: Sprite;
+  core: Sprite;
+  muzzle: Sprite;
+  muzzleCore: Sprite;
+  flare: Sprite;
+  flareCore: Sprite;
+}
+
+/** `c` moved a share `k` of the way towards white (a tint that keeps a sprite's colours readable). */
+function towardWhite(c: number, k: number): number {
+  const ch = (shift: number) => {
+    const v = (c >> shift) & 255;
+    return Math.round(v + (255 - v) * k) << shift;
+  };
+  return ch(16) | ch(8) | ch(0);
 }
 
 /**
@@ -330,11 +396,17 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   // In-run events (2026-11-16): their areas on the ground, and the bounty hunter's mark over the enemies.
   const eventFloor = new Graphics({ label: 'events' });
   const eventMarks = new Container({ label: 'eventMarks' });
-  const pickups = new Container();
+  const pickups = new Container({ label: 'pickups' });
   const areas = new Graphics({ label: 'areas' });
   // Light that adds up (beams, flames, blasts): glows on the dark field instead of muddying it.
   const beams = new Graphics({ label: 'beams' });
   beams.blendMode = 'add';
+  // «Rayos que se ven» (2026-11-28): each laser as sprites along it (beams.ts), adding light too; the jumps' bolts and
+  // the struck enemies' rings (zaps.ts) over the fauna, and their sparks over the shots.
+  const rays = new Container({ label: 'rays' });
+  const zapLayer = new Graphics({ label: 'zaps' });
+  zapLayer.blendMode = 'add';
+  const sparkLayer = new Container({ label: 'sparks' });
   const warnings = new Graphics();
   const marks = new Graphics();
   const enemies = new Container({ label: 'enemies' });
@@ -362,14 +434,48 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   // The admin debug mode's collisions (2026-11-15), over everything in the world.
   const hitboxes = new Graphics({ label: 'hitboxes' });
   let showHitboxes = false;
-  world.addChild(decor, eventFloor, propLayer, propMarks, pickups, areas, warnings, marks, stillRing, enemies, eventMarks, ghostLayer, beams, shots, particles, glitchFx, glowLayer, probes, foeShots, hitboxes);
+  // A Núcleo's fall (lote 1.1): its show over the fauna and under the probes, its white-outs over the world; the
+  // Escarcha's ice on the ground.
+  const fall = createCoreFall({
+    atlas,
+    biome: opts.biome ?? 'nebula',
+    reduced: opts.reduced,
+    bossLook: (id) => {
+      const b = content.bosses.find((x) => x.id === id);
+      return b ? { sprite: drawableId(b.sprite, 'hive', inAtlas), radius: b.radius } : null;
+    },
+    enemySprite: (t) => drawableId(content.enemies[t]?.sprite ?? 'mite', 'mite', inAtlas),
+    zoom: () => cam?.zoom ?? 1,
+  });
+  let aimShift = { x: 0, y: 0 };
+  // The extraction beacon (plan del lote 1.1): its pad on the ground, under the fauna; its column and motes over the
+  // fauna and the shots, under the probes (they stay readable inside its light).
+  const beacon = createBeacon(atlas.pixel, { reduced: opts.reduced, shake: (amount) => fx.shake(amount) });
+  // The player's weapons (beta 1.2, V1; weapon-fx.ts): their looks in world texels, one layer on the floor under the
+  // fauna (wells, ribbons, reticles, shadows) and one over the fauna and the beams, under the shots and the probes
+  // (bolides, exhausts, blasts, sparks). Only my own probe's blasts shake the screen.
+  const fxUnder = createTexelLayer('playerFxUnder');
+  const fxOver = createTexelLayer('playerFxOver');
+  const weaponFx = createWeaponFx({
+    reduced: opts.reduced,
+    colorVision: opts.colorVision ?? 'none',
+    shake: (amount) => fx.shake(amount),
+    probeArt: (i) => {
+      const p = lastSim?.probes[i];
+      return p ? atlas.defs[drawingOf(i, p.def)] : undefined;
+    },
+  });
+  // The enemies' blasts are flat (V2): a ring in the palette's danger and a few square texels, drawn with the light.
+  const foeFx = createFoeFx({ reduced: opts.reduced });
+  let fxMs = 0;
+  world.addChild(decor, fall.ice, eventFloor, beacon.floor, propLayer, propMarks, pickups, areas, fxUnder.view, warnings, marks, stillRing, enemies, eventMarks, ghostLayer, beams, rays, fxOver.view, zapLayer, shots, sparkLayer, particles, glitchFx, fall.layer, beacon.light, glowLayer, probes, foeShots, hitboxes);
   const numbers = new Container();
   // Co-op: arrows at the field's edge towards teammates off screen (Nov plan A2), under the labels.
   const mateArrows = new Graphics();
   numbers.addChild(mateArrows);
   const bars = new Graphics();
   const hurtFlash = new Graphics();
-  app.stage.addChild(backdrop, veil, sky, world, numbers, bars, hurtFlash);
+  app.stage.addChild(backdrop, veil, sky, world, fall.flash, numbers, bars, hurtFlash);
 
   const enemyPool = new SpritePool(enemies);
   const glitchA = new SpritePool(enemies);
@@ -383,6 +489,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   const bountyPool = new SpritePool(eventMarks);
   // The hazards' meteors falling onto their circles (over the enemies), in their sector's look.
   const meteorPool = new SpritePool(eventMarks);
+  /** Lote 1.1: the ghosts of a Núcleo's replicas while they take aim (its own sprite, faint and violet). */
+  const replicaPool = new SpritePool(ghostLayer);
   let sectorId = 'outer-nebula';
   const ghostSprites: Sprite[] = [];
   /** Dashes being drawn: a quirk's jump glides from where it took off; every dash leaves afterimages. */
@@ -404,7 +512,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   const labelTexts: BitmapText[] = [];
   const tagTexts: BitmapText[] = [];
   const mateTexts: BitmapText[] = [];
-  let markerInsets: Insets = NO_INSETS;
+  // The HUD's bands for the teammates' arrows, gliding when a panel comes or goes (PERKINS's card, PR3 del lote 1.1).
+  const markerInsets = createInsetsGlide();
   /** Where the teammates were drawn this frame (their names go over them). */
   const tagAt: { i: number; x: number; y: number }[] = [];
   const pipPool = new SpritePool(enemies);
@@ -419,6 +528,16 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   const chunks = new Map<string, Container>();
 
   const fx = createFx(opts.reduced);
+  const zaps = createZaps();
+  /** Each arc in flight (by shot slot): where its tether starts, the heading it had (a turn is a bounce), its hops. */
+  const arcTethers = new Map<number, { gen: number; x: number; y: number; angle: number; hops: number }>();
+  const rayTex = createRayTextures();
+  /** Each laser's sprites, by shot slot, and when the shot in that slot (its generation) first showed. */
+  const raySprites: (RaySprites | undefined)[] = [];
+  const rayBorn = new Map<number, { gen: number; at: number }>();
+  const rayUsed: number[] = [];
+  /** The sparks on struck enemies: a tinted body and a white core each. */
+  const sparkSprites: { body: Sprite; core: Sprite }[] = [];
   const warns: Warning[] = [];
   /** The simulation tick of the last frame drawn (feeds without a tick use it). */
   let lastTick = 0;
@@ -432,6 +551,9 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   let last = performance.now();
   let clock = 0;
   let cam: Camera | null = null;
+  /** Where the last frame drew the world (the world cards read it right after the frame). */
+  const shown: StageView = { zoom: 1, posX: 0, posY: 0, w: 0, h: 0, camX: 0, camY: 0, bars: 0 };
+  let drawn = false;
   // The player's zoom: the steps asked for, and the value drawn now (it glides there in a few frames).
   let closer = Math.max(0, Math.round(opts.zoom ?? 0));
   let shownCloser = closer;
@@ -491,7 +613,9 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     areas.clear();
     beams.clear();
     for (let i = 0; i < a.top; i++) {
-      if (!a.alive[i]) continue;
+      // The player's wells, ribbons, strikes, bomblets and blasts, and a supernova relic's, have their own look
+      // (weapon-fx.ts).
+      if (!a.alive[i] || weaponFx.ownsArea(i)) continue;
       const x = a.x[i]!;
       const y = a.y[i]!;
       const r = a.radius[i]!;
@@ -500,10 +624,6 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       if (kind === AREA.nova) {
         const k = Math.max(0, Math.min(1, t / 18));
         areas.circle(x, y, r * (1 - k * 0.25)).stroke({ width: 2, color: 0xbfe3ff, alpha: k });
-      } else if (kind === AREA.supernova) {
-        const k = Math.max(0, Math.min(1, t / 24));
-        areas.circle(x, y, r * (1 - k * 0.2)).stroke({ width: 3, color: 0xffc94a, alpha: k });
-        areas.circle(x, y, r * (1 - k * 0.2)).fill({ color: 0xffc94a, alpha: k * 0.08 });
       } else if (kind === AREA.pulsar) {
         const k = Math.max(0, Math.min(1, t / 16));
         areas.circle(x, y, r * (1 - k * 0.3)).stroke({ width: 2, color: 0x6fe3ff, alpha: k });
@@ -515,16 +635,21 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         const mid = a.angle[i]! * STEP_RAD;
         const half = (a.arc[i]! * STEP_RAD) / 2;
         const flick = opts.reduced ? 0.75 : 0.65 + 0.2 * Math.sin(clock * 40 + i);
-        beams.moveTo(x, y).arc(x, y, r, mid - half, mid + half).closePath().fill({ color: 0xff6a1a, alpha: 0.06 }).stroke({ width: 1, color: 0xff9a3c, alpha: 0.35 });
-        // Tongues of flame of different lengths, flickering out of phase.
+        // Its body out to 70 % of its reach, then its far edge breaks up into a dither (beams.ts coneEdge: as bright as
+        // the body where it starts, fewer dots the farther out) instead of a hard rim; its sides fade with it.
+        beams.moveTo(x, y).arc(x, y, r * 0.7, mid - half, mid + half).closePath().fill({ color: 0xff6a1a, alpha: 0.06 });
+        for (const side of [mid - half, mid + half]) beams.moveTo(x, y).lineTo(x + Math.cos(side) * r * 0.7, y + Math.sin(side) * r * 0.7).stroke({ width: 1, color: 0xff9a3c, alpha: 0.3 });
+        for (const d of coneEdge(x, y, r, mid, half)) beams.rect(Math.round(d.x), Math.round(d.y), 1, 1);
+        beams.fill({ color: 0xff6a1a, alpha: 0.24 });
+        // Tongues of flame of different lengths, flickering out of phase, each fading out in steps at its tip.
         for (let k = -2; k <= 2; k++) {
           const ta = mid + k * half * 0.38;
           const len = r * (opts.reduced ? 0.8 : 0.5 + 0.45 * Math.abs(Math.sin(clock * 9 + k * 1.7 + i)));
           const tw = half * 0.22;
-          beams.moveTo(x, y).arc(x, y, len, ta - tw, ta + tw).closePath().fill({ color: 0xff9a3c, alpha: 0.2 });
+          fadingWedge(x, y, len, ta - tw, ta + tw, 0xff9a3c, 0.2);
         }
-        beams.moveTo(x, y).arc(x, y, r * flick * 0.6, mid - half * 0.45, mid + half * 0.45).closePath().fill({ color: 0xffc94a, alpha: 0.26 });
-        beams.moveTo(x, y).arc(x, y, r * flick * 0.3, mid - half * 0.25, mid + half * 0.25).closePath().fill({ color: 0xfff0c0, alpha: 0.3 });
+        fadingWedge(x, y, r * flick * 0.6, mid - half * 0.45, mid + half * 0.45, 0xffc94a, 0.26);
+        fadingWedge(x, y, r * flick * 0.3, mid - half * 0.25, mid + half * 0.25, 0xfff0c0, 0.3);
       } else if (kind === AREA.field) {
         // A gravity well: a deep violet disc with arcs spiralling in.
         areas.circle(x, y, r).fill({ color: 0x3a2a9a, alpha: 0.2 }).stroke({ width: 1, color: 0x7259ee, alpha: 0.6 });
@@ -578,19 +703,16 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       if (ring.fill) areas.circle(ring.x, ring.y, ring.radius).fill({ color: ring.color, alpha: ring.alpha * 0.8 });
       else areas.circle(ring.x, ring.y, ring.radius).stroke({ width: 3, color: ring.color, alpha: ring.alpha });
     }
-    // The beacon: a Terminal ring with turning braille dots, its hold arc and a beam of light.
-    const b = sim.beacon;
-    if (b) {
-      areas.rect(b.x - 5, b.y - 150, 10, 150).fill({ color: pal.good, alpha: 0.12 });
-      areas.rect(b.x - 1, b.y - 150, 2, 150).fill({ color: 0xbfe3ff, alpha: 0.35 });
-      areas.circle(b.x, b.y, b.radius).fill({ color: pal.good, alpha: 0.07 }).stroke({ width: 2, color: pal.good, alpha: 0.85 });
-      const progress = b.hold / b.holdNeeded;
-      if (progress > 0) arcFrom(areas, b.x, b.y, b.radius + 5, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2).stroke({ width: 3, color: 0xbfe3ff, alpha: 0.95 });
-      for (let k = 0; k < 12; k++) {
-        const ang = clock * 0.8 + (k * Math.PI) / 6;
-        areas.rect(Math.round(b.x + Math.cos(ang) * (b.radius - 6)), Math.round(b.y + Math.sin(ang) * (b.radius - 6)), 1, 1).fill({ color: 0xbfe3ff, alpha: 0.9 });
-      }
-    }
+  }
+
+  /**
+   * A slice of flame on the light layer whose tip fades in steps (2026-11-28: no hard rim): full `alpha` to 72 % of
+   * `len`, half to 88 %, a quarter to its end (three slices from (x, y) whose light adds up).
+   */
+  function fadingWedge(x: number, y: number, len: number, a0: number, a1: number, color: number, alpha: number): void {
+    beams.moveTo(x, y).arc(x, y, len, a0, a1).closePath().fill({ color, alpha: alpha * 0.25 });
+    beams.moveTo(x, y).arc(x, y, len * 0.88, a0, a1).closePath().fill({ color, alpha: alpha * 0.25 });
+    beams.moveTo(x, y).arc(x, y, len * 0.72, a0, a1).closePath().fill({ color, alpha: alpha * 0.5 });
   }
 
   /**
@@ -652,9 +774,10 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   }
 
   /** `now`: simulation time in ticks, with the frame's fraction (warnings wait while the simulation stops). */
-  function drawWarnings(now: number): void {
+  function drawWarnings(now: number, sim: Sim): void {
     warnings.clear();
     let meteors = 0;
+    let replicas = 0;
     for (let i = warns.length - 1; i >= 0; i--) {
       const wv = warns[i]!;
       const k = warningProgress(wv, now);
@@ -666,7 +789,26 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       // A charge and a lance warn with their line; a blink, like a blast, with the circle where it lands. A Core's laser
       // and closing ring (Nov plan B4) draw their own.
       if (isCoreWarning(wv)) {
-        drawCoreWarning(warnings, wv, k, pulse);
+        drawCoreWarning(warnings, wv, k, pulse, opts.reduced ? 0 : clock, pal);
+        // Lote 1.1: a replica is the Núcleo's own sprite, faint and violet, fading in where it stands.
+        if (wv.kind === 'shadows' && sim.boss) {
+          const id = enemySprite(sim, sim.boss.index);
+          const box = atlas.box(id);
+          const zoom = box ? bossScale(box, sim.enemies.radius[sim.boss.index]!, cam?.zoom ?? 1) : 1;
+          for (let j = 0; j < wv.count; j++) {
+            const at = replicaAt(wv, j);
+            const r = replicaPool.at(replicas++);
+            r.texture = atlas.frames[id]![frameOf(id, j * 0.5)]!;
+            if (box) {
+              const an = bossAnchor(atlas.defs[id]!, box);
+              r.anchor.set(an.x, an.y);
+            } else r.anchor.set(0.5);
+            r.scale.set(zoom);
+            r.position.set(Math.round(at.x), Math.round(at.y));
+            r.tint = 0xb39dff;
+            r.alpha = opts.reduced ? 0.55 : 0.3 + 0.35 * k + 0.1 * Math.sin(clock * 20 + j);
+          }
+        }
       } else if (wv.kind === 'charge' || wv.kind === 'lance') {
         const a = wv.angle * STEP_RAD;
         const ex = wv.x + Math.cos(a) * wv.radius;
@@ -700,6 +842,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       }
     }
     meteorPool.hideFrom(new Uint8Array(Math.max(1, meteors)).fill(1), meteors);
+    replicaPool.hideFrom(new Uint8Array(Math.max(1, replicas)).fill(1), replicas);
   }
 
   function drawEnemies(sim: Sim, alpha: number): void {
@@ -715,18 +858,39 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       const flash = en.flashT[i]! > 0;
       const fr = frameOf(id, i * 0.37);
       s.texture = (flash ? atlas.white[id] : atlas.frames[id])![fr]!;
-      s.anchor.set(0.5);
+      // A Núcleo is drawn at the size of its body (boss-scale.ts, plan del lote 1.1): its opaque box fills 2r in whole
+      // screen pixels, anchored on that box's centre. Its ring and its glitch copies follow the same scale.
+      const box = en.boss[i] ? atlas.box(id) : null;
+      const k = box ? bossScale(box, en.radius[i]!, cam?.zoom ?? 1) : 1;
+      if (box) {
+        const a = bossAnchor(atlas.defs[id]!, box);
+        s.anchor.set(a.x, a.y);
+      } else s.anchor.set(0.5);
       s.position.set(x, y);
       const def = content.enemies[en.type[i]!];
       const facingLeft = Math.cos(en.facing[i]! * STEP_RAD) < 0;
-      s.scale.set(en.boss[i] ? 1 : facingLeft ? -1 : 1, 1);
+      s.scale.set(en.boss[i] ? k : facingLeft ? -1 : 1, en.boss[i] ? k : 1);
       if (en.elite[i] && !en.boss[i]) s.scale.set((facingLeft ? -1 : 1) * 1.25, 1.25);
       // A Core away in its blink is a faint ghost until it lands (its mark is on the ground).
       const away = en.boss[i] === 1 && sim.boss?.active?.kind === 'blink';
       s.alpha = away ? 0.2 : en.fuseT[i]! > 0 ? 0.5 + 0.5 * Math.sin(clock * 30) : en.hackT[i]! > 0 ? 0.75 : 1;
       s.tint = en.hackT[i]! > 0 ? 0xffc94a : opts.reduced && (en.elite[i] || en.boss[i]) ? 0xffd0dc : 0xffffff;
+      // Struck by a jump (zaps.ts): its hit flash in the jump's colour, then electrified (flickering, fading) for half a
+      // second; the spark follows it as it moves.
+      const zapped = zaps.sparks.length > 0 ? zaps.zappedAt(x, y, en.radius[i]! + 3, clock) : null;
+      if (zapped !== null) {
+        zapped.x = x;
+        zapped.y = y;
+        zapped.r = en.radius[i]!;
+        const k = zapTint(clock - zapped.at, opts.reduced);
+        if (k > 0) s.tint = mixColor(s.tint, towardWhite(zapped.color, flash ? 0.35 : 0.5), k);
+      }
+      // A frosty enemy of the Escarcha (lote 1.1): pale, as if rimed.
+      if (en.frost[i]) s.tint = mixColor(s.tint, FROST_TINT, 0.45);
       const special = en.elite[i]! > 0 || en.boss[i] === 1;
-      if (special) marks.circle(x, y + en.radius[i]! * 0.6, en.radius[i]! + 2).stroke({ width: 1, color: pal.danger, alpha: 0.55 });
+      // Its danger ring hugs what is drawn: a Núcleo's half-size is its scaled box's, an elite's its body's.
+      const half = box ? (Math.max(box.w, box.h) * k) / 2 : en.radius[i]!;
+      if (special) marks.circle(x, y + half * 0.6, half + 2).stroke({ width: 1, color: pal.danger, alpha: 0.55 });
       // Any shield shows: elites' own and the one a corruptor lends.
       if (en.shield[i]! > 0) marks.circle(x, y, en.radius[i]! + 4).stroke({ width: 1, color: 0xbfe3ff, alpha: 0.8 });
       drawStates(sim, i, x, y);
@@ -742,8 +906,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         if (special && glitchOn) {
           const g = pool.at(i);
           g.texture = atlas.white[id]![fr]!;
-          g.anchor.set(0.5);
-          g.position.set(x + dx, y);
+          g.anchor.copyFrom(s.anchor);
+          g.position.set(x + dx * k, y);
           g.scale.copyFrom(s.scale);
           g.tint = tint;
           g.alpha = 0.7;
@@ -1004,10 +1168,23 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     fx.burst(tx, ty, 0xf3f5ff, 8, 55);
   }
 
-  function drawPickups(sim: Sim, alpha: number): void {
+  /**
+   * Loose items. Thousands may lie on the ground (2026-11-22), so only those near the view get a sprite. A data fragment
+   * or a kit about to expire warns (pickupAlpha), on the same count of ticks the simulation uses (pickupLeft). A slot's
+   * sprite is reused by the next pickup in it, so its alpha is set every frame.
+   */
+  function drawPickups(sim: Sim, alpha: number, c: Camera): void {
     const pk = sim.pickups;
+    const fade = ticks(sim.content.pickups.fadeSeconds);
     for (let i = 0; i < pk.top; i++) {
       if (!pk.alive[i]) continue;
+      const x = Math.round(lerp(pk.px[i]!, pk.x[i]!, alpha));
+      const y = Math.round(lerp(pk.py[i]!, pk.y[i]!, alpha));
+      if (!inView(c, x, y, PICKUP_MARGIN)) {
+        const off = pickupPool.list[i];
+        if (off) off.visible = false;
+        continue;
+      }
       const kind = pk.kind[i]!;
       const v = pk.value[i]!;
       const id = kind === 0 ? (v >= 25 ? 'xp-25' : v >= 5 ? 'xp-5' : 'xp-1') : (PICKUP_SPRITE[kind] ?? 'repair');
@@ -1015,9 +1192,128 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       s.texture = atlas.frames[id]![frameOf(id, i * 0.21)]!;
       s.anchor.set(0.5);
       const bob = pk.magnet[i] || opts.reduced ? 0 : Math.round(Math.sin(clock * 4 + i) * 1);
-      s.position.set(Math.round(lerp(pk.px[i]!, pk.x[i]!, alpha)), Math.round(lerp(pk.py[i]!, pk.y[i]!, alpha)) + bob);
+      s.position.set(x, y + bob);
+      s.alpha = pickupAlpha(pickupLeft(sim, i) - alpha, fade, opts.reduced);
     }
     pickupPool.hideFrom(pk.alive, pk.top);
+  }
+
+  /** When the shot in slot `i` (generation `gen`) first showed, on the stage's clock: a laser lights up from there. */
+  function bornAt(i: number, gen: number): number {
+    const b = rayBorn.get(i);
+    if (b && b.gen === gen) return b.at;
+    rayBorn.set(i, { gen, at: clock });
+    return clock;
+  }
+
+  function raySet(i: number): RaySprites {
+    let r = raySprites[i];
+    if (!r) {
+      const make = (ax = 0) => {
+        const s = new Sprite();
+        s.anchor.set(ax, 0.5);
+        s.blendMode = 'add';
+        rays.addChild(s);
+        return s;
+      };
+      const muzzleAx = atlas.defs['fx-muzzle']?.anchor[0] ?? 0.5;
+      r = { sweep: SWEEP_GLOW.map(() => make()), halo: make(), core: make(), muzzle: make(muzzleAx), muzzleCore: make(muzzleAx), flare: make(0.5), flareCore: make(0.5) };
+      raySprites[i] = r;
+    }
+    return r;
+  }
+
+  /**
+   * A laser out of (x0, y0) along `a` (radians): its texture `full` long and `width` wide with `coreRows` of white core,
+   * shown out to `shown` (it shoots out as it appears), tinted `color` with a `coreTint` core, at `env` of its light
+   * (lighting up, dimming) and `flick` for its halo; its nozzle's flash `nozzle` units out. `sweep`: a lighthouse's
+   * copies behind its turn.
+   */
+  function drawRay(i: number, x0: number, y0: number, a: number, full: number, shown: number, width: number, coreRows: number, color: number, coreTint: number, env: number, flick: number, nozzle: number, sweep: boolean): void {
+    const r = raySet(i);
+    rayUsed.push(i);
+    const tex = rayTex.get(full, width, coreRows);
+    const stretch = shown / Math.max(1, Math.round(full));
+    const lay = (s: Sprite, texture: Texture, rot: number, tint: number, al: number) => {
+      s.visible = al > 0.01 && stretch > 0.01;
+      s.texture = texture;
+      s.position.set(x0, y0);
+      s.rotation = rot;
+      s.scale.set(stretch, 1);
+      s.tint = tint;
+      s.alpha = Math.min(1, al);
+    };
+    r.sweep.forEach((s, k) => lay(s, tex.halo, a - (k + 1) * SWEEP_STEP, color, sweep ? env * flick * SWEEP_GLOW[k]! : 0));
+    lay(r.halo, tex.halo, a, color, env * flick);
+    lay(r.core, tex.core, a, coreTint, env * 0.95);
+    // The flash at the nozzle, turned with the beam, and the flare where it breaks up, twinkling.
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const spot = (s: Sprite, id: string, x: number, y: number, rot: number, tint: number, al: number, offset: number) => {
+      const frames = atlas.frames[id];
+      s.visible = !!frames && al > 0.01;
+      if (!frames) return;
+      s.texture = frames[frameOf(id, offset)]!;
+      s.position.set(Math.round(x), Math.round(y));
+      s.rotation = rot;
+      s.tint = tint;
+      s.alpha = Math.min(1, al);
+    };
+    const nx = x0 + cos * nozzle;
+    const ny = y0 + sin * nozzle;
+    spot(r.muzzle, 'fx-muzzle', nx, ny, a, color, env * 0.9, i * 0.7);
+    spot(r.muzzleCore, 'fx-muzzle-core', nx, ny, a, 0xffffff, env, i * 0.7);
+    const flareX = x0 + cos * shown * FLARE_AT;
+    const flareY = y0 + sin * shown * FLARE_AT;
+    spot(r.flare, 'fx-flare', flareX, flareY, 0, color, env * 0.7, i * 1.3);
+    spot(r.flareCore, 'fx-flare-core', flareX, flareY, 0, 0xffffff, env * 0.6, i * 1.3);
+  }
+
+  /** Lasers not drawn this frame (their shot is gone, or its slot holds another kind now) leave nothing behind. */
+  function hideRays(): void {
+    const used = new Set(rayUsed);
+    raySprites.forEach((r, i) => {
+      if (!r || used.has(i)) return;
+      for (const s of [...r.sweep, r.halo, r.core, r.muzzle, r.muzzleCore, r.flare, r.flareCore]) s.visible = false;
+    });
+    rayUsed.length = 0;
+  }
+
+  /** The jumps between enemies (zaps.ts): their bolts and rings on the light layer, the sparks over them. */
+  function drawZaps(): void {
+    zaps.update(clock);
+    const dim = crowdDim(zaps.bolts.length);
+    for (const b of zaps.bolts) drawZap(zapLayer, b, clock - b.at, opts.reduced, dim);
+    const body = atlas.frames['fx-spark'];
+    const core = atlas.frames['fx-spark-core'];
+    let k = 0;
+    for (const s of zaps.sparks) {
+      const age = clock - s.at;
+      drawZapRing(zapLayer, s, age, opts.reduced);
+      drawElectrified(zapLayer, s, age, opts.reduced);
+      const f = sparkFrame(age);
+      if (f < 0 || !body || !core) continue;
+      let sp = sparkSprites[k];
+      if (!sp) {
+        sp = { body: new Sprite(), core: new Sprite() };
+        sp.body.anchor.set(0.5);
+        sp.core.anchor.set(0.5);
+        sparkLayer.addChild(sp.body, sp.core);
+        sparkSprites.push(sp);
+      }
+      sp.body.visible = true;
+      sp.core.visible = true;
+      sp.body.texture = body[f]!;
+      sp.core.texture = core[f]!;
+      sp.body.tint = s.color;
+      sp.body.position.set(Math.round(s.x), Math.round(s.y));
+      sp.core.position.set(Math.round(s.x), Math.round(s.y));
+      k++;
+    }
+    for (; k < sparkSprites.length; k++) {
+      sparkSprites[k]!.body.visible = false;
+      sparkSprites[k]!.core.visible = false;
+    }
   }
 
   function drawShots(sim: Sim, alpha: number): void {
@@ -1027,19 +1323,27 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     for (let i = 0; i < s.top; i++) {
       if (!s.alive[i]) continue;
       const kind = s.kind[i]!;
+      // A mortar's bolide and a swarm's micro-missiles are drawn whole in light (weapon-fx.ts).
+      if (weaponFx.ownsShot(i)) {
+        if (shotPool.list[i]) shotPool.list[i]!.visible = false;
+        continue;
+      }
       if (drawNovember(sim, i, kind, alpha, live)) continue;
       if (kind === SHOT.beam) {
-        // A beam: a white core inside a halo of its element's colour, from the probe along its aim.
+        // A beam (beams.ts): its halo in its element's colour and a white core, from the probe along its aim, breaking
+        // up at its tip; it shoots out of the nozzle as it appears and dims over its last ticks.
         if (shotPool.list[i]) shotPool.list[i]!.visible = false;
         const a = s.angle[i]! * STEP_RAD;
         const x0 = lerp(s.px[i]!, s.x[i]!, alpha);
         const y0 = lerp(s.py[i]!, s.y[i]!, alpha);
-        const x1 = x0 + Math.cos(a) * s.reach[i]!;
-        const y1 = y0 + Math.sin(a) * s.reach[i]!;
-        const color = pal.element[ELEMENT_IDS[s.element[i]! - 1] ?? ''] ?? 0xb39dff;
-        const flick = opts.reduced ? 0.35 : 0.28 + 0.12 * Math.sin(clock * 50 + i);
-        beams.moveTo(x0, y0).lineTo(x1, y1).stroke({ width: s.radius[i]! * 2 + 2, color, alpha: flick });
-        beams.moveTo(x0, y0).lineTo(x1, y1).stroke({ width: 2, color: 0xf3f5ff, alpha: 0.95 });
+        const color = pal.element[ELEMENT_IDS[s.element[i]! - 1] ?? ''] ?? BEAM;
+        const age = clock - bornAt(i, s.gen[i]!);
+        const env = rayEnvelope(age, s.ttl[i]! + 1 - alpha);
+        const reach = s.reach[i]!;
+        const shown = reach * rayReach(age, opts.reduced);
+        const flick = opts.reduced ? 0.7 : 0.64 + 0.14 * Math.sin(clock * 50 + i);
+        drawRay(i, x0, y0, a, reach, shown, s.radius[i]! * 2 + 2, 2, color, 0xffffff, env, flick, NOZZLE, false);
+        if (live && env > 0.5) fx.drift(i, x0 + Math.cos(a) * shown * 0.95, y0 + Math.sin(a) * shown * 0.95, a, frameDt, color, shown * 0.2);
         continue;
       }
       const id = SHOT_SPRITE[kind] ?? 'bolt';
@@ -1050,7 +1354,10 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       sp.tint = 0xffffff;
       sp.alpha = 1;
       sp.scale.set(1);
-      sp.position.set(Math.round(lerp(s.px[i]!, s.x[i]!, alpha)), Math.round(lerp(s.py[i]!, s.y[i]!, alpha)));
+      // A missile weaves a little across its course, with its exhaust (weapon-fx.ts).
+      const weave = weaponFx.weave(i);
+      const along = s.angle[i]! * STEP_RAD;
+      sp.position.set(Math.round(lerp(s.px[i]!, s.x[i]!, alpha) - Math.sin(along) * weave), Math.round(lerp(s.py[i]!, s.y[i]!, alpha) + Math.cos(along) * weave));
       sp.rotation = ROTATES.has(kind)
         ? s.angle[i]! * STEP_RAD
         : kind === SHOT.blade
@@ -1058,8 +1365,30 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
           : kind === SHOT.disc && !opts.reduced
             ? clock * 14
             : 0;
+      if (kind === SHOT.arc) {
+        // The arc flies tethered by a bolt to where it jumped from (2026-11-28, the owner: «casi no se aprecia»): the
+        // probe that fired it, then each enemy it bounced off (where the bolt of that bounce ends), so its flight from
+        // one to the next is seen. A turn of its heading is a bounce. And a few motes behind it.
+        const color = pal.element[ELEMENT_IDS[s.element[i]! - 1] ?? ''] ?? pal.element['shock'] ?? BEAM;
+        const ax = lerp(s.px[i]!, s.x[i]!, alpha);
+        const ay = lerp(s.py[i]!, s.y[i]!, alpha);
+        let tether = arcTethers.get(i);
+        if (!tether || tether.gen !== s.gen[i]) {
+          tether = { gen: s.gen[i]!, x: s.px[i]!, y: s.py[i]!, angle: s.angle[i]!, hops: 0 };
+          arcTethers.set(i, tether);
+        } else if (tether.angle !== s.angle[i]) {
+          const hop = zaps.endNear(s.x[i]!, s.y[i]!, 24);
+          tether.x = hop ? hop.x1 : s.px[i]!;
+          tether.y = hop ? hop.y1 : s.py[i]!;
+          tether.angle = s.angle[i]!;
+          tether.hops++;
+        }
+        drawTether(zapLayer, tether.x, tether.y, ax, ay, color, i * 7919 + s.gen[i]! * 31 + tether.hops, Math.floor(clock * 24), opts.reduced);
+        if (live) fx.trail(i, ax, ay, color, frameDt);
+      }
     }
     shotPool.hideFrom(s.alive, s.top);
+    for (const [i, t] of arcTethers) if (!s.alive[i] || s.gen[i] !== t.gen || s.kind[i] !== SHOT.arc) arcTethers.delete(i);
     const f = sim.foeShots;
     for (let i = 0; i < f.top; i++) {
       if (!f.alive[i]) continue;
@@ -1083,9 +1412,9 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       if (shotPool.list[i]) shotPool.list[i]!.visible = false;
     };
     if (kind === SHOT.harpoon) {
-      // Its magnetic line back to the probe, with beads of light running along it.
+      // Its magnetic line back to the probe, with beads of light running along it (its chain, when weapon-fx.ts draws it).
       const owner = sim.probes[s.owner[i]!];
-      if (owner) {
+      if (owner && !weaponFx.dresses(i)) {
         const ox = lerp(owner.px, owner.x, alpha);
         const oy = lerp(owner.py, owner.y, alpha);
         beams.moveTo(ox, oy).lineTo(x, y).stroke({ width: 1, color: HOLO, alpha: 0.6 });
@@ -1097,24 +1426,22 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       return false;
     }
     if (kind === SHOT.photon) {
-      // The lighthouse's beam: a long thin ray of warm light out of the probe (which stays in sight), a faint wake
-      // behind its turn and a spark at its tip. Its turning angle (fractional) keeps it smooth between ticks.
+      // The lighthouse's beam (beams.ts): a long thin ray of warm light out of the probe (which stays in sight), a warm
+      // white core, faint copies of itself behind its turn, and its tip breaking up into motes, never a hard end. Its
+      // turning angle (fractional) keeps it smooth between ticks.
       hide();
       const len = Math.hypot(s.tx[i]! - s.x[i]!, s.ty[i]! - s.y[i]!);
       const a = s.reach[i]! * STEP_RAD;
       const cos = Math.cos(a);
       const sin = Math.sin(a);
-      const x0 = x + cos * 8;
-      const y0 = y + sin * 8;
-      const x1 = x + cos * len;
-      const y1 = y + sin * len;
       const color = pal.element[ELEMENT_IDS[s.element[i]! - 1] ?? ''] ?? PHOTON;
-      const flick = opts.reduced ? 0.32 : 0.26 + 0.08 * Math.sin(clock * 37 + i);
-      const back = a - 0.06;
-      beams.moveTo(x0, y0).lineTo(x1, y1).lineTo(x + Math.cos(back) * len, y + Math.sin(back) * len).lineTo(x + Math.cos(back) * 8, y + Math.sin(back) * 8).closePath().fill({ color, alpha: 0.04 });
-      beams.moveTo(x0, y0).lineTo(x1, y1).stroke({ width: s.radius[i]! + 2, color, alpha: flick });
-      beams.moveTo(x0, y0).lineTo(x1, y1).stroke({ width: 1, color: 0xfff3c4, alpha: 0.95 });
-      beams.circle(x1, y1, 2).fill({ color: 0xfff3c4, alpha: 0.9 });
+      const flick = opts.reduced ? 0.62 : 0.55 + 0.1 * Math.sin(clock * 37 + i);
+      const age = clock - bornAt(i, s.gen[i]!);
+      const env = rayEnvelope(age, Infinity);
+      const full = Math.max(8, len - 8);
+      const shown = full * rayReach(age, opts.reduced);
+      drawRay(i, x + cos * 8, y + sin * 8, a, full, shown, s.radius[i]! + 3, 1, color, PHOTON_CORE, env, flick, 1, true);
+      if (live) fx.drift(i, x + cos * (8 + shown * 0.95), y + sin * (8 + shown * 0.95), a, frameDt, color, shown * 0.2);
       return true;
     }
     if (kind === SHOT.sling) {
@@ -1129,7 +1456,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     }
     if (kind === SHOT.decoy) {
       // A hologram: its probe's own drawing, see-through and cyan, scanlines running down it and the reach of its lure
-      // faint on the ground; it flickers red when it is about to blow.
+      // faint on the ground; it flickers white when it is about to blow (beta 1.2: never the enemies' red).
       const owner = sim.probes[s.owner[i]!];
       const view = probeView(owner ? drawingOf(s.owner[i]!, owner.def) : 'probe-lumen', s.angle[i]! * STEP_RAD);
       const sp = shotPool.at(i);
@@ -1139,8 +1466,10 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       sp.rotation = 0;
       sp.scale.set(view.flip, 1);
       const ending = s.ttl[i]! < 30 && (opts.reduced || Math.sin(clock * 30) > 0);
-      sp.tint = ending ? 0xff6b7a : HOLO;
+      sp.tint = ending ? 0xf3f5ff : HOLO;
       sp.alpha = opts.reduced ? 0.55 : 0.42 + 0.14 * Math.sin(clock * 11 + i);
+      // Its scanlines and its lure's reach (or its projector, cone and scanline from weapon-fx.ts).
+      if (weaponFx.dresses(i)) return true;
       const half = Math.ceil((atlas.defs[view.id]?.h ?? 16) / 2);
       for (let k = 0; k < 3; k++) {
         const ly = Math.round(y - half + ((opts.reduced ? k * 5 : clock * 18 + k * 6) % (half * 2)));
@@ -1191,7 +1520,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       s.anchor.set(0.5);
       const at = glided(i, lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
       const x = Math.round(at.x);
-      const y = Math.round(at.y);
+      // Lifting off up the beacon's column with the extraction (beacon.ts): drawn higher and higher, only the drawing.
+      const y = Math.round(at.y) + beacon.rise(i);
       s.position.set(x, y);
       // Thrown by an anomaly: it tunes in, in steps, with its red and cyan copies coming together under it.
       const thrown = anomalyMarks.findLast((m) => m.e.probe === i && m.e.what === 'blink');
@@ -1405,7 +1735,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     mateArrows.clear();
     let g = 0;
     if (sim.coop) {
-      for (const m of mateMarkers(sim.probes, c, { width: w, height: h, bars: c.bars }, opts.me ?? opts.probe, markerInsets)) {
+      for (const m of mateMarkers(sim.probes, c, { width: w, height: h, bars: c.bars }, opts.me ?? opts.probe, markerInsets.at(performance.now()))) {
         const team = pal.team[m.index % pal.team.length]!;
         const tint = m.state === 'down' ? pal.danger : team;
         const alpha = m.state === 'away' ? 0.4 : m.state === 'down' && !opts.reduced ? 0.55 + 0.45 * Math.sin(clock * 10) : 1;
@@ -1529,7 +1859,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     const boss = bossAt(sim, alpha);
     if (boss) lastBoss = boss;
     else if (sim.phase === 'waves') lastBoss = null;
-    const anchor = boss ?? (sim.phase === 'beacon' ? lastBoss : null);
+    const anchor = boss ?? (sim.phase === 'beacon' || sim.phase === 'fall' ? lastBoss : null);
     // Art pixels: screen pixels ÷ zoom (the shake stays with the world; the sky holds still).
     const ox = (originX - Math.round(c.x * c.zoom)) / c.zoom;
     const oy = (originY - Math.round(c.y * c.zoom)) / c.zoom;
@@ -1573,6 +1903,17 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     });
   }
 
+  /** An arc shot in flight right at (x, y) (within its reach of an enemy's body): the bounce there was its own. */
+  function arcAt(x: number, y: number): boolean {
+    const s = lastSim?.shots;
+    if (!s) return false;
+    for (const i of arcTethers.keys()) {
+      if (!s.alive[i] || s.kind[i] !== SHOT.arc) continue;
+      if (Math.abs(s.x[i]! - x) <= 24 && Math.abs(s.y[i]! - y) <= 24) return true;
+    }
+    return false;
+  }
+
   return {
     app,
     feed(events, tick = lastTick) {
@@ -1580,7 +1921,11 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         switch (e.t) {
           case 'hit':
             fx.number(e.x, e.y - 8, e.amount, e.crit);
-            if (e.element) fx.burst(e.x, e.y, pal.element[e.element] ?? 0xffffff, 3, 40);
+            // Every hit's spark in its weapon's light, and a gold star on a crit (V2, weapon-fx.ts).
+            weaponFx.hit(e.x, e.y, e.element, e.crit);
+            // A jump from another enemy (2026-11-28): its bolt, and a spark on the one it struck. A jump in one tick grows
+            // from where it jumped; an arc's bounce does not (its tether already flew it there).
+            if (e.fx !== undefined && e.fy !== undefined) zaps.add(e.fx, e.fy, e.x, e.y, zapColor(pal.element, e), clock, !arcAt(e.x, e.y));
             break;
           case 'kill':
             fx.burst(e.x, e.y, KILL_COLOR[e.enemy] ?? 0xff4d6d, e.elite ? 16 : 8, e.elite ? 90 : 60);
@@ -1603,21 +1948,34 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
             fx.burst(e.tx, e.ty, 0xe05cff, 12, 80);
             break;
           case 'blast':
-            // A blast going off (a Core's mine, a volatile elite: the owner, 2026-11-14, «no hay ninguna animación»): a
-            // hot flash, a shockwave out to its reach, and sparks and embers flying.
-            fx.ring(e.x, e.y, 0xffb347, { radius: e.radius * 0.85, life: 0.26, fill: true });
-            fx.ring(e.x, e.y, 0xffffff, { radius: e.radius * 0.4, life: 0.12, fill: true });
-            fx.ring(e.x, e.y, 0xffa23a, { radius: e.radius, life: 0.42 });
-            fx.burst(e.x, e.y, 0xffa23a, 24, 140);
-            fx.burst(e.x, e.y, 0xff4d6d, 14, 180);
-            fx.burst(e.x, e.y, 0xfff1b8, 10, 70);
-            fx.shake(5);
+            // An enemy blast going off (a Core's mine, a volatile elite): flat, as everything of the enemy's (beta 1.2,
+            // V2, foe-fx.ts): one ring in the palette's danger out to its reach and a few square texels. No flash, no
+            // glow, no shake: those are the player's.
+            foeFx.blast(e.x, e.y, e.radius, pal.danger, pal.bad);
             break;
           case 'bossDown':
-            fx.burst(e.x, e.y, 0xffc94a, 40, 140);
-            fx.burst(e.x, e.y, 0xff4d6d, 30, 100);
-            fx.shake(6);
+            // Lote 1.1: the killing blow starts the Núcleo's fall (core-fall.ts); it bursts at `coreBurst`. What was
+            // warned is gone with it (sim systems/fall.ts): its replicas, its well, its marks.
+            warns.length = 0;
+            fall.feed(e);
+            fx.shake(7);
             break;
+          case 'dissolve':
+            fall.feed(e);
+            break;
+          case 'coreBurst':
+            fall.feed(e);
+            fx.shake(10);
+            break;
+          case 'frost': {
+            // Stepping onto the Escarcha's ice: a puff of shards under my probe.
+            const at = lastSim?.probes[e.probe];
+            if (e.on && at && e.probe === (opts.me ?? opts.probe)) {
+              fx.burst(at.x, at.y + 4, 0xbfe3ff, 8, 40);
+              fx.burst(at.x, at.y + 4, 0xffffff, 3, 30);
+            }
+            break;
+          }
           case 'element':
             fx.burst(e.x, e.y, pal.element[e.element] ?? 0xffffff, 2, 30);
             break;
@@ -1690,17 +2048,28 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         tickAt = clock;
       }
       const p = sim.probes[opts.probe] ?? sim.probes[0]!;
-      const focus = glided(opts.probe, lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
+      const probeAt = glided(opts.probe, lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
+      const focus = fall.focus(probeAt);
       clampCloser();
       shownCloser = opts.reduced || Math.abs(closer - shownCloser) < 0.02 ? closer : shownCloser + (closer - shownCloser) * (1 - Math.exp(-dt * 16));
       const c = cameraFor(w, h, focus, opts.vision, shownCloser);
       cam = c;
+      aimShift = { x: (probeAt.x - focus.x) * c.zoom, y: (probeAt.y - focus.y) * c.zoom };
       const shake = fx.update(dt);
       hurtAlpha *= 0.88;
       const originX = Math.round(c.bars + (c.worldW * c.zoom) / 2);
       const originY = Math.round(h / 2);
       world.scale.set(c.zoom);
       world.position.set(originX - Math.round(c.x * c.zoom) + shake.x, originY - Math.round(c.y * c.zoom) + shake.y);
+      shown.zoom = c.zoom;
+      shown.posX = world.position.x;
+      shown.posY = world.position.y;
+      shown.w = w;
+      shown.h = h;
+      shown.camX = c.x;
+      shown.camY = c.y;
+      shown.bars = c.bars;
+      drawn = true;
       for (const [layer, speed] of [
         [ground, 0.5],
         [nebula, 0.25],
@@ -1716,16 +2085,39 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       syncChunks(c);
       lastSim = sim;
       drawProps(sim, alpha);
+      const fxStart = performance.now();
+      fxUnder.begin();
+      fxOver.begin();
+      weaponFx.frame({
+        sim,
+        alpha,
+        clock,
+        dt,
+        live: sim.status === 'running' && clock - tickAt < 0.1,
+        me: opts.me ?? opts.probe,
+        under: fxUnder,
+        over: fxOver,
+        view: cam ? { x: cam.x, y: cam.y, w: cam.worldW, h: cam.worldH } : undefined,
+      });
+      foeFx.frame(dt, fxOver.over);
+      fxUnder.end();
+      fxOver.end();
+      fxMs = performance.now() - fxStart;
       drawAreas(sim);
       lastTick = sim.tick;
-      drawWarnings(sim.tick + alpha);
+      drawWarnings(sim.tick + alpha, sim);
       drawCoreBeam(beams, sim, opts.reduced, clock);
       drawEnemies(sim, alpha);
-      drawPickups(sim, alpha);
+      drawPickups(sim, alpha, c);
+      beacon.draw({ sim, alpha, cam: c, clock, dt, live: sim.status === 'running' && clock - tickAt < 0.1, good: pal.good, danger: pal.danger });
+      zapLayer.clear();
       drawShots(sim, alpha);
+      hideRays();
+      drawZaps();
       drawGhosts();
       drawProbes(sim, alpha);
       drawParticles();
+      fall.draw(sim, alpha, dt, { x: c.x - c.worldW / 2, y: c.y - c.worldH / 2, w: c.worldW, h: c.worldH }, { w, h });
       drawAnomalies();
       drawStill(sim);
       drawHitboxes(sim, alpha);
@@ -1741,6 +2133,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       paintVeil();
     },
     camera: () => cam,
+    view: () => (drawn ? shown : null),
     zoom(steps) {
       closer += Math.round(steps);
       clampCloser();
@@ -1750,15 +2143,20 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       opts.probe = probe;
     },
     setInsets(insets) {
-      markerInsets = insets;
+      markerInsets.set(insets);
     },
     setReduced(on) {
       opts.reduced = on;
       fx.setReduced(on);
+      fall.setReduced(on);
+      beacon.setReduced(on);
+      weaponFx.setReduced(on);
+      foeFx.setReduced(on);
     },
     setColorVision(mode) {
       opts.colorVision = mode;
       pal = stagePalette(mode);
+      weaponFx.setColorVision(mode);
     },
     setProbeGlow(on) {
       opts.probeGlow = on;
@@ -1767,10 +2165,19 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       showHitboxes = flags.hitboxes;
       if (!showHitboxes) hitboxes.clear();
     },
+    aimShift: () => aimShift,
+    playerFx: () => ({ particles: weaponFx.particles, budget: weaponFx.budget, ms: fxMs, sheets: weaponFx.sheets, stars: weaponFx.stars, foeRings: foeFx.rings, foeBits: foeFx.bits }),
     destroy() {
       for (const box of chunks.values()) box.destroy({ children: true });
       chunks.clear();
       atlas.destroy();
+      rayTex.destroy();
+      fall.destroy();
+      beacon.destroy();
+      weaponFx.clear();
+      foeFx.clear();
+      fxUnder.destroy();
+      fxOver.destroy();
       // Fonts are global to PixiJS: a second run would otherwise warn and keep the old pages (M3a minor 4).
       BitmapFont.uninstall(FONT);
       BitmapFont.uninstall(LABEL_FONT);

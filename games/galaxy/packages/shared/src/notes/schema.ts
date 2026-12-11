@@ -88,7 +88,7 @@ export function nextNoteVersion(versions: readonly string[], date: string): stri
   if (!(year >= FIRST_YEAR_VERSION)) {
     const beta = versions.filter((v) => Number(v.split('.')[0]) < FIRST_YEAR_VERSION % 100);
     if (beta.length === 0) return '1.0';
-    const top = beta.reduce((a, b) => (compareVersions(b, a) > 0 ? b : a));
+    const top = [...beta, ...RETIRED_NOTE_VERSIONS].reduce((a, b) => (compareVersions(b, a) > 0 ? b : a));
     const [major = 1, minor = 0] = top.split('.').map(Number);
     return `${major}.${minor + 1}`;
   }
@@ -96,6 +96,40 @@ export function nextNoteVersion(versions: readonly string[], date: string): stri
   const used = versions.filter((v) => Number(v.split('.')[0]) === yy).map((v) => Number(v.split('.')[1]));
   const next = (used.length > 0 ? Math.max(...used) : 0) + 1;
   return `${yy}.${String(next).padStart(2, '0')}`;
+}
+
+/**
+ * Numbers that were out and then joined an older note (the owner, 2026-12-10: one note per day, so 1.4 and 1.5 became
+ * part of the 1.3). Players who had opened them keep that number as the last note read, so the next one goes past them.
+ */
+export const RETIRED_NOTE_VERSIONS: readonly string[] = ['1.4', '1.5'];
+
+/**
+ * The beta's notes, 1.0 to 1.68, became a single 1.0 on 2026-12-05 (the owner). The players' old marker of the last
+ * note opened (`notesSeen`) counted in those numbers, so it would hide the next 1.1: the game now keeps a new one
+ * (`notesRead`), and from the old one only takes that whoever had opened the last of them has read the new 1.0.
+ */
+export const LAST_BETA_NOTE = '1.68';
+
+export function readSinceBeta(seen: string | null | undefined): string | null {
+  if (!seen || !/^\d{1,3}\.\d{1,3}$/.test(seen)) return null;
+  return compareVersions(seen, LAST_BETA_NOTE) >= 0 ? '1.0' : null;
+}
+
+const madridDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/**
+ * Whether a note is out at `now` (lote 1.1, PR7): one dated ahead ships with a deploy and stays hidden from the players
+ * until its day starts in Madrid, so a season's note (the 27.01 of Season 3, 1 January) appears with it by itself. The
+ * admin panel still lists it.
+ */
+export function noteOut(note: { date: string }, now: Date): boolean {
+  return note.date <= madridDay.format(now);
+}
+
+/** The notes the players read at `now`: those already out, in the order given. */
+export function notesOut<T extends { date: string }>(notes: readonly T[], now: Date): T[] {
+  return notes.filter((n) => noteOut(n, now));
 }
 
 /** A version as the players read it: «v1.22», «v27.01». */

@@ -1,4 +1,4 @@
-import { RELEASE_NOTES } from '@galaxy/shared';
+import { landingNotesBlock, type ReleaseNote } from '@galaxy/shared';
 import GALAXIES from '../assets/galaxies/galaxies.json';
 import { SITE } from '../site';
 import type { Locale } from '../i18n/locales';
@@ -98,11 +98,13 @@ function lore(d: Dict) {
 <div class="lip panel radio"><div class="who" aria-hidden="true">⠏</div><div><b>${esc(d.lore.who)}</b>${d.lore.lines.map((l) => `<p class="line">${esc(l)}</p>`).join('')}</div></div>`;
 }
 
-function news(d: Dict) {
-  const notes = RELEASE_NOTES.slice(0, 3)
-    .map((n) => `<article class="lip panel notecard"><small>${esc(d.news.version(n.version, n.date))}</small><h3>${esc(n.title)}</h3><p>${esc(n.summary ?? '')}</p></article>`)
-    .join('');
-  return `<div class="txt">${heading(d.news, 'solar')}</div><div class="notes">${notes}</div>`;
+/**
+ * «Novedades»: the newest notes out when the landing is built, between their markers. The server fills that block again
+ * on each request with the notes out then (beta 1.2, L1: apps/server/src/landing.ts), drawn by the same shared function
+ * (`landingNotesBlock`), so a note dated ahead shows on its day without a deploy.
+ */
+function news(d: Dict, notes: readonly ReleaseNote[]) {
+  return `<div class="txt">${heading(d.news, 'solar')}</div>${landingNotesBlock(notes)}`;
 }
 
 function faq(d: Dict) {
@@ -160,7 +162,8 @@ function structuredData(l: Locale) {
   ];
 }
 
-export function homePage(l: Locale): string {
+/** The home page, with the release notes already out when it is built (`notesOut`). */
+export function homePage(l: Locale, notes: readonly ReleaseNote[]): string {
   const d = l.dict;
   const main = [
     route,
@@ -180,7 +183,7 @@ export function homePage(l: Locale): string {
     stop({ id: 'grupo', biome: '#3a58e0', anchor: 50 }, group(d)),
     stop({ id: 'comunidad', biome: '#7a2fa0', anchor: 5, center: true }, community(d)),
     stop({ id: 'historia', biome: '#0f6b52', anchor: 95, center: true }, lore(d)),
-    stop({ id: 'novedades', biome: '#3346b8', anchor: 5, center: true }, news(d)),
+    stop({ id: 'novedades', biome: '#3346b8', anchor: 5, center: true }, news(d, notes)),
     stop({ id: 'preguntas', biome: '#2a3a9a', anchor: 95, center: true }, faq(d)),
     final(l),
   ].join('\n');

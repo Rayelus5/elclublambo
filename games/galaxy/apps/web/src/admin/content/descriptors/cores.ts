@@ -1,7 +1,8 @@
 import type { DescriptorPart } from './types';
 
 // Descriptors of the run content (the content editor, 2026-11-16, P4). See types.ts for the rules of the texts.
-// Núcleos: the bosses that close every layer (systems/boss.ts), their phases and their attack patterns.
+// Núcleos: the bosses that close every layer (systems/boss.ts), their phases and their attack patterns, and how they fall
+// (lote 1.1, systems/fall.ts).
 
 export const part: DescriptorPart = {
   fields: {
@@ -66,6 +67,20 @@ export const part: DescriptorPart = {
       hint: 'Cuánto antes de cada ataque se ve su aviso; las embestidas usan su propio aviso',
     },
     'bosses[].phases[].speed': { label: 'Velocidad en esta fase', unit: 'factor', hint: 'Multiplica su velocidad al andar mientras dura esta fase' },
+    // Lote 1.1 (SIM 1.23.0): combos.
+    'bosses[].phases[].combo': {
+      label: 'Combo',
+      hint: 'Cada cierto número de ataques encadena el siguiente tras una pausa corta, con su aviso de siempre; vacío, esta fase no hace combos',
+    },
+    'bosses[].phases[].combo.every': {
+      label: 'Cada cuántos ataques',
+      hint: 'Cada cuántos ataques de la fase encadena el siguiente; con 2 encadena uno sí y uno no. Cuenta desde el primero de la fase',
+    },
+    'bosses[].phases[].combo.gap': {
+      label: 'Pausa del combo',
+      unit: 'seconds',
+      hint: 'Cuánto espera entre los dos ataques del combo; si es menos que el aviso de la fase, espera lo que dura el aviso',
+    },
     'bosses[].phases[].patterns': {
       label: 'Ataques',
       noun: 'ataque',
@@ -127,6 +142,43 @@ export const part: DescriptorPart = {
     'bosses[].phases[].patterns[].length': { label: 'Largo del rayo', hint: 'Hasta qué distancia del Núcleo llega el rayo' },
     'bosses[].phases[].patterns[].width': { label: 'Ancho del rayo', hint: 'Lo grueso que es el rayo; más ancho, más difícil apartarse a tiempo' },
     'bosses[].phases[].patterns[].spacing': { label: 'Separación de la fila', hint: 'La distancia entre un círculo y el siguiente de la fila' },
+    // Lote 1.1 (SIM 1.23.0): the pulse, the replicas, the cross and the rain.
+    'bosses[].phases[].patterns[].pull': {
+      label: 'Fuerza de atracción',
+      hint: 'Lo rápido que arrastra el pozo hacia el Núcleo a la sonda que está en su centro, en unidades por segundo; en el borde no tira. Nunca pasa de su tope de atracción',
+    },
+    'bosses[].phases[].patterns[].shots': { label: 'Balas de cada abanico', hint: 'Cuántas balas dispara en su abanico cada réplica, y el Núcleo con ellas' },
+    'bosses[].phases[].patterns[].turn': {
+      label: 'Giro de la cruz',
+      hint: 'Los grados que giran los brazos mientras queman; el lado se elige al azar en cada cruz y lo enseña el aviso',
+    },
+    'bosses[].phases[].patterns[]<gravity>.windup': { label: 'Aviso antes de atraer', unit: 'seconds', hint: 'Cuánto se ve el pozo marcado antes de que empiece a tirar de las sondas' },
+    'bosses[].phases[].patterns[]<gravity>.duration': { label: 'Tiempo atrayendo', unit: 'seconds', hint: 'Cuánto tira el pozo antes de soltar su anillo de balas; mientras, el Núcleo no se mueve' },
+    'bosses[].phases[].patterns[]<gravity>.radius': { label: 'Alcance del pozo', hint: 'Hasta qué distancia del Núcleo tira el pozo de las sondas' },
+    // Beta 1.2 (SIM 1.26.0): the owner wanted it much stronger, the dash being the way out.
+    'bosses[].phases[].patterns[].cap': {
+      label: 'Tope de atracción',
+      unit: 'factor',
+      hint: 'Lo más que puede tirar, en veces lo que anda la sonda más lenta. Sin tope, 0,8: siempre se sale andando. Por encima de 1, cerca del centro solo se sale con el impulso',
+    },
+    'bosses[].phases[].patterns[]<gravity>.count': { label: 'Balas del anillo final', hint: 'Cuántas balas suelta en anillo al terminar de atraer; 0, ninguna' },
+    'bosses[].phases[].patterns[]<shadows>.count': { label: 'Réplicas', hint: 'Cuántas copias suyas aparecen alrededor de la sonda, de 2 a 4; no reciben daño' },
+    'bosses[].phases[].patterns[]<shadows>.offset': { label: 'Distancia de las réplicas', hint: 'A qué distancia de la sonda aparecen las réplicas; más lejos, más tiempo para salir' },
+    'bosses[].phases[].patterns[]<shadows>.windup': { label: 'Aviso antes de disparar', unit: 'seconds', hint: 'Cuánto se ven las réplicas apuntando antes de que disparen todas a la vez' },
+    'bosses[].phases[].patterns[]<shadows>.spread': { label: 'Apertura de cada abanico', hint: 'Los grados de cada abanico, medidos donde estaba la sonda; más apertura, más difícil salir por los huecos' },
+    'bosses[].phases[].patterns[]<cross>.count': { label: 'Brazos', hint: 'Cuántos rayos salen del Núcleo, repartidos en círculo, de 2 a 8' },
+    'bosses[].phases[].patterns[]<cross>.windup': { label: 'Aviso antes de quemar', unit: 'seconds', hint: 'Cuánto se ven los brazos y su giro marcados antes de que empiecen a quemar' },
+    'bosses[].phases[].patterns[]<cross>.duration': { label: 'Tiempo quemando', unit: 'seconds', hint: 'Cuánto queman los brazos mientras giran; mientras, el Núcleo no se mueve' },
+    'bosses[].phases[].patterns[]<cross>.length': { label: 'Largo de los brazos', hint: 'Hasta qué distancia del Núcleo llega cada brazo' },
+    'bosses[].phases[].patterns[]<cross>.width': { label: 'Ancho de los brazos', hint: 'Lo grueso que es cada brazo; más ancho, menos hueco entre ellos' },
+    'bosses[].phases[].patterns[]<cross>.damage': { label: 'Daño del rayo', hint: 'Lo que quita un brazo cada vez que quema a la sonda que sigue dentro; crece con la capa y el sector' },
+    'bosses[].phases[].patterns[]<rain>.count': { label: 'Explosiones', hint: 'Cuántas explosiones marca, una tras otra, donde va a estar la sonda' },
+    'bosses[].phases[].patterns[]<rain>.step': { label: 'Tiempo entre explosiones', unit: 'seconds', hint: 'Cuánto tarda en marcar cada explosión después de la anterior; mientras, el Núcleo sigue andando' },
+    'bosses[].phases[].patterns[]<rain>.delay': {
+      label: 'Espera hasta estallar',
+      unit: 'seconds',
+      hint: 'Cuánto se ve cada marca antes de estallar; también lo lejos que apunta, adonde llegaría la sonda en ese tiempo sin cambiar de dirección',
+    },
     'bosses[].scaling': {
       label: 'Crecimiento por capa',
       section: 'Dificultad',
@@ -139,6 +191,16 @@ export const part: DescriptorPart = {
     'bosses[].scaling.damagePerLayer': {
       label: 'Daño extra por capa',
       hint: 'Parte de su daño base que gana por cada capa más honda, sumada capa a capa en línea recta',
+    },
+    coreFall: {
+      label: 'Caída del Núcleo',
+      hint: 'Al derribar un Núcleo la pelea se detiene: no sale fauna, nadie recibe daño, una onda deshace a los enemigos que quedan y el Núcleo se llena de luz y estalla antes de soltar su botín',
+    },
+    'coreFall.seconds': { label: 'Duración de la caída', unit: 'seconds', hint: 'Lo que tarda en estallar un Núcleo normal desde que cae' },
+    'coreFall.deepSeconds': { label: 'Duración de la caída honda', unit: 'seconds', hint: 'Lo que tarda en estallar el Núcleo profundo de un sector, el que sale cada pocas capas' },
+    'coreFall.wave': {
+      label: 'Velocidad de la onda',
+      hint: 'Cuánto avanza cada segundo la onda que deshace a los enemigos que quedan, en unidades del mundo; los que no alcanza se deshacen al estallar',
     },
   },
   vocabs: {
@@ -157,6 +219,16 @@ export const part: DescriptorPart = {
       laser: { label: 'Láser', explain: 'Marca una línea hacia la sonda y luego un rayo que quema mientras barre hacia el lado que enseña el aviso' },
       closing: { label: 'Anillo que se cierra', explain: 'Marca un anillo alrededor de la sonda que, tras el aviso, se cierra sobre ella; siempre deja una salida marcada' },
       barrage: { label: 'Bombardeo', explain: 'Marca una fila de círculos desde el Núcleo hacia la sonda que estallan uno tras otro' },
+      gravity: {
+        label: 'Pulso gravitatorio',
+        explain: 'Se para y abre un pozo que atrae a las sondas hacia él hasta su tope de atracción, y al terminar suelta un anillo de balas',
+      },
+      shadows: {
+        label: 'Réplicas',
+        explain: 'Hace aparecer de 2 a 4 copias suyas alrededor de la sonda que no reciben daño; al acabar el aviso, ellas y el Núcleo disparan a la vez un abanico hacia donde estaba',
+      },
+      cross: { label: 'Cruz de rayos', explain: 'Marca de 2 a 8 brazos de rayo con la sonda entre dos de ellos; luego queman mientras giran hacia el lado que enseña el aviso' },
+      rain: { label: 'Lluvia dirigida', explain: 'Marca una explosión tras otra donde va a estar la sonda si sigue en la misma dirección; el Núcleo sigue andando mientras tanto' },
     },
   },
 };

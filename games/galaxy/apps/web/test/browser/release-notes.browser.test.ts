@@ -1,4 +1,4 @@
-import { RELEASE_NOTES } from '@galaxy/shared';
+import { notesOut, RELEASE_NOTES } from '@galaxy/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
@@ -39,9 +39,11 @@ function mount(path: string, element: ReturnType<typeof createElement>, client =
   flushSync(() => root!.render(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, { initialEntries: [path] }, createElement(Routes, null, createElement(Route, { path: '*', element }))))));
   return client;
 }
+// What the server serves in December 2026: the beta's notes, without one dated ahead (the 27.01 of 1 January).
+const BETA = notesOut(RELEASE_NOTES, new Date('2026-12-20T12:00:00Z'));
 const withNotes = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-  client.setQueryData(NOTES_KEY, { notes: [...RELEASE_NOTES] });
+  client.setQueryData(NOTES_KEY, { notes: BETA });
   return client;
 };
 
@@ -53,14 +55,14 @@ for (const [w, h] of [
 ] as const) {
   test(`las notas de versión caben y se leen a ${w}×${h}`, async () => {
     await page.viewport(w, h);
-    setPrefs({ notesSeen: '1.3' });
+    setPrefs({ notesRead: '1.3' });
     mount('/notas-de-version', createElement(NotesScreen), withNotes());
     await wait(700);
     // One version at a time, and its category (BETA) open in the index with every 1.x (the owner, 2026-11-14).
     const entries = document.querySelectorAll<HTMLElement>('.notes-entry');
     expect(entries).toHaveLength(1);
     expect(document.querySelector('.notes-shelf')!.getAttribute('aria-expanded')).toBe('true');
-    expect(document.querySelectorAll('.notes-versions a')).toHaveLength(RELEASE_NOTES.length);
+    expect(document.querySelectorAll('.notes-versions a')).toHaveLength(BETA.length);
     for (const e of entries) {
       const box = e.getBoundingClientRect();
       expect(box.left).toBeGreaterThanOrEqual(0);

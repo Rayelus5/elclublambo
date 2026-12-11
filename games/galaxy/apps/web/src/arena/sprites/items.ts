@@ -80,18 +80,20 @@ export const ITEMS: Record<string, SpriteDef> = {
   quasar: still(grid('..kkkkkkkkkk..', '.kssssssswwwk.', 'kssswwwwwwwwwk', '.kssssssswwwk.', '..kkkkkkkkkk..')),
   chaos: loop(10, grid('.kkk.', 'kcmck', 'kmwmk', 'kcmck', '.kkk.'), grid('.kkk.', 'kmcmk', 'kcwck', 'kmcmk', '.kkk.')),
   reflected: still(grid('.kkk.', 'kuwuk', 'kwwwk', 'kuwuk', '.kkk.')),
-  // M3b-1: the arsenal's shots and the enemies' states.
+  // M3b-1: the arsenal's shots and the enemies' states. Beta 1.2 (DESIGN_SYSTEM §8 quater, «Lenguaje visual de los
+  // ataques»): the player's missile, mine and strike mark carry no red, the enemies' colour: the missile's nose and the
+  // mine's light are cyan, its exhaust gold and white.
   'missile': loop(
     12,
-    grid('...kkkk..', 'okkTTTmk.', 'sokTYYmmk', 'okkTTTmk.', '...kkkk..'),
-    grid('...kkkk..', 'skkTTTmk.', 'oskTYYmmk', 'skkTTTmk.', '...kkkk..'),
+    grid('...kkkk..', 'skkTTTck.', 'wskTYYcck', 'skkTTTck.', '...kkkk..'),
+    grid('...kkkk..', 'wkkTTTck.', 'swkTYYcck', 'wkkTTTck.', '...kkkk..'),
   ),
   'shard': still(grid('..k..', '.kck.', 'kciwk', '.kck.', '..k..')),
   'split-shard': still(grid('.k.', 'ksk', '.k.')),
   'mine': loop(
     4,
-    grid('...kkk...', '..kTTTk..', '.kTYmYTk.', 'kTYmwmYTk', 'kTYYmYYTk', 'kTTYYYTTk', '.kTTTTTk.', '..kkkkk..', '.k.....k.'),
-    grid('...kkk...', '..kTTTk..', '.kTYxYTk.', 'kTYxexYTk', 'kTYYxYYTk', 'kTTYYYTTk', '.kTTTTTk.', '..kkkkk..', '.k.....k.'),
+    grid('...kkk...', '..kTTTk..', '.kTYcYTk.', 'kTYcwcYTk', 'kTYYcYYTk', 'kTTYYYTTk', '.kTTTTTk.', '..kkkkk..', '.k.....k.'),
+    grid('...kkk...', '..kTTTk..', '.kTYdYTk.', 'kTYdbdYTk', 'kTYYdYYTk', 'kTTYYYTTk', '.kTTTTTk.', '..kkkkk..', '.k.....k.'),
   ),
   'disc': loop(
     16,
@@ -107,8 +109,8 @@ export const ITEMS: Record<string, SpriteDef> = {
   ),
   'strike-mark': loop(
     6,
-    grid('....kmk....', '....kmk....', '...........', '..k.....k..', 'kk.......kk', 'mm...w...mm', 'kk.......kk', '..k.....k..', '...........', '....kmk....', '....kmk....'),
-    grid('...........', '....kmk....', '....kmk....', '..k.....k..', '.kk.....kk.', '.mm..w..mm.', '.kk.....kk.', '..k.....k..', '....kmk....', '....kmk....', '...........'),
+    grid('....kck....', '....kck....', '...........', '..k.....k..', 'kk.......kk', 'cc...w...cc', 'kk.......kk', '..k.....k..', '...........', '....kck....', '....kck....'),
+    grid('...........', '....kck....', '....kck....', '..k.....k..', '.kk.....kk.', '.cc..w..cc.', '.kk.....kk.', '..k.....k..', '....kck....', '....kck....', '...........'),
   ),
   'stun-star': loop(
     8,
@@ -123,8 +125,8 @@ export const ITEMS: Record<string, SpriteDef> = {
   harpoon: still(grid('...kk.....', '..kYTkkk..', 'kkkTYwwwwk', '..kYTkkk..', '...kk.....')),
   'mortar-shell': loop(
     10,
-    grid('...w...', '..kok..', '.ktYTk.', 'ktYwTtk', 'koooook', 'kttTttk', '.kkkkk.'),
-    grid('...s...', '..kok..', '.ktYTk.', 'ktYwTtk', 'koooook', 'kttTttk', '.kkkkk.'),
+    grid('...w...', '..ksk..', '.ktYTk.', 'ktYwTtk', 'kccccck', 'kttTttk', '.kkkkk.'),
+    grid('...s...', '..ksk..', '.ktYTk.', 'ktYwTtk', 'kccccck', 'kttTttk', '.kkkkk.'),
   ),
   'foe-bullet': loop(
     8,

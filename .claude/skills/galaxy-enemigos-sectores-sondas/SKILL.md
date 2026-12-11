@@ -51,17 +51,21 @@ Después, con AskUserQuestion (o preguntando con opciones, si no eres Claude):
 **Élite:** sus ids son un enum fijo del esquema (`shielded | swift | volatile`). Uno nuevo es código: `EliteDef`, `ELITE_CODE` en `enemies.ts` y `combat.ts`. Sube `SIM_VERSION`.
 
 **Núcleo:**
-1. En `bosses`: fases con `below` que empiecen en 1 y bajen, patrones existentes y `scaling`. Hay 11 tipos de patrón: `radial`, `aimed`, `spiral`, `summon`, `charge`, `wall`, `mines`, `blink` y, desde noviembre, `laser` (un rayo avisado que barre), `closing` (un anillo que se cierra sobre la sonda, con un hueco de al menos 20°) y `barrage` (círculos en fila hacia la sonda que estallan uno tras otro).
+1. En `bosses`: fases con `below` que empiecen en 1 y bajen, patrones existentes y `scaling`. Hay 15 tipos de patrón: `radial`, `aimed`, `spiral`, `summon`, `charge`, `wall`, `mines`, `blink`; desde noviembre, `laser` (un rayo avisado que barre), `closing` (un anillo que se cierra sobre la sonda, con un hueco de al menos 20°) y `barrage` (círculos en fila hacia la sonda que estallan uno tras otro); y desde el lote 1.1 (SIM 1.23.0), `gravity` (un pozo que atrae a las sondas hasta su `cap` en veces la más lenta, 0,8 sin él; desde SIM 1.26.0, por encima de 1 cerca del centro solo se sale con el impulso; acaba en un anillo de balas), `shadows` (de 2 a 4 réplicas sin vida que disparan abanicos a la vez que el Núcleo), `cross` (de 2 a 8 brazos de rayo que giran) y `rain` (explosiones avisadas donde va a estar la sonda según su velocidad). Todos avisan antes de hacer daño y un aturdimiento corta los que están en marcha (`STUN_DROPS`).
+   - **Combos (lote 1.1):** `phases[].combo: { every, gap } | null`. Cada `every` ataques (de 2 a 16) encadena el siguiente tras `gap` segundos, nunca menos que el aviso de la fase; el HUD enseña «¡Combo!» y suena. Sin el campo, como antes. En `DEFAULT_CONTENT`: el primer Núcleo de la Nebulosa (`hive`) sin combos ni ataques nuevos; el resto de la Nebulosa solo en la fase 3, cada 3; los demás, fase 2 cada 3 y fase 3 cada 2 (`content.test.ts` lo comprueba). Para encadenar dos ataques concretos, ponlos seguidos y cuadra la lista: el ataque de la posición `i` encadena el siguiente si `(i + 1) % every === 0` y el largo de la lista es múltiplo de `every` (así el Yunque encadena su pulso con su embestida).
    - **Formas por capa (noviembre):** un sector rota sus Núcleos con `bossCycle: [forma1, forma2, forma3]`. `bossCycle[0]` debe ser `boss`. Las capas del Núcleo profundo no cuentan. El Núcleo profundo rota con `deepBoss.cycle`, según las veces que ha salido. Sin estos campos, se usa siempre `boss`, como antes. La elección está en `bossIdAt()` (`systems/boss.ts`). Cada forma nueva lleva su sprite (`apps/web/src/arena/sprites/forms.ts`), su texto en el Códice y su frase de radio.
-2. Sprite de 40×40 y 2 fotogramas en `arena/sprites/bosses.ts` (`core(fn, fps)`).
+2. Sprite de 40×40 y 2 fotogramas en `arena/sprites/bosses.ts` (`core(fn, fps)`). En la arena se escala solo para que su dibujo llene el `radius` del cuerpo (`stage/boss-scale.ts`): no hace falta que ocupe todo el lienzo, pero el contorno exterior debe ser el del cuerpo.
 3. Su texto del Códice y la frase de PERKINS: en el propio contenido (`lore` y `radio` del Núcleo, CONTENIDO A7), o en código como respaldo (`CORE_TEXT` en `codex/texts.ts`, `copy.arena.radio.bosses[id]` en `es.ts`).
 4. **Patrón nuevo:** `BossPattern`, la unión en `schema.ts`, `systems/boss.ts` y los avisos. Sube `SIM_VERSION`.
+5. **Su caída** (lote 1.1, SIM 1.22.0) vale para todos: al derribarlo, la pelea se para `coreFall.seconds` (`deepSeconds` el profundo), una onda a `coreFall.wave` deshace la fauna sin botín y después estalla con su botín (`systems/fall.ts`). Son tres números de la raíz de `content`, en Admin › Contenido › Núcleos; la luz toma el color del bioma (`FALL_ACCENT` en `arena/stage/core-fall.ts`). Un bioma nuevo necesita su color ahí.
 
 **Sector:**
 1. En `sectors`: `{ ...SECTOR_BASE, id, name, description, biome, boss, deepBoss, season, enemyHp, enemyDamage, coreDamage, spawns, waves, drops }`.
    - `enemyHp` tiene que crecer en el orden de la lista; el de temporada es el más duro, con ×1,35 como mucho.
    - `coreDamage` (el daño de sus Núcleos) también crece en el orden de la lista y el de temporada es el mayor. `enemyDamage` es solo de la fauna y se ajusta junto con su `scaling`.
    - Mide la curva con el bot: `GALAXY_CALIBRATE=1 GALAXY_SECTOR=<id> pnpm -C games/galaxy exec vitest run --project unit packages/sim/test/difficulty.test.ts`. Cada sector dura entre un 2 % y un 30 % menos que el anterior.
+   - **Encima de todo eso** (beta 1.2, SIM 1.24.0) van dos reglas de la raíz de `content`, iguales para todos los sectores (CONTENIDO A8 bis): `accountScaling` da más vida a la fauna y a los Núcleos según el nivel de cuenta (la media del grupo), y `lootDecay` reduce las monedas que sueltan los enemigos en las partidas largas. Un sector no las cambia: se tocan en Admin › Contenido › Reglas. Para ver un sector con jugadores de nivel alto, `GALAXY_ACCOUNT_LEVEL=<n>` en la calibración.
+   - **Sus Núcleos según el nivel de cuenta** (beta 1.2 S2, SIM 1.25.0; CONTENIDO A8 bis): el campo opcional `coreAccount: { hpPerLevel, hpMax, damagePerLevel, damageMax }` da a los Núcleos del sector, también al profundo, su propia vida y su propio **daño** por nivel de cuenta, contados desde `accountScaling.from`, cada uno con su tope (esquema: por nivel ≤ 0,5, vida ≤ 3, daño ≤ 2). Sustituye la vida de `accountScaling` para esos Núcleos. Sin él, lo de la 1.24.0: solo la vida de la regla general. Va igual o por encima del sector anterior en los cuatro valores, y el de temporada, el que más (avisos `sector_core_account_order` y `season_not_hardest`). Se edita en Admin › Contenido › Sectores › Dificultad, «Núcleo según el nivel de cuenta», y se ve en Admin › Equilibrio › Calculadora, columna «Daño del Núcleo». Para medirlo, mételo con `GALAXY_CURVE_TRY` (`{ "sectors": { "<id>": { "coreAccount": { … } } } }`) junto a `GALAXY_ACCOUNT_LEVEL`.
 2. Clave viva `sectors` (`packages/shared/src/config/registry.ts`): condición en `unlocks` (o `season`, para el sector de temporada).
 3. Su texto del Códice, la frase de PERKINS y los nombres de sus peligros: en el propio contenido (`lore`, `radio` y `hazardNames` del sector, CONTENIDO A7), o en código como respaldo (`SECTOR_TEXT` en `codex/texts.ts`, `copy.arena.radio.sectors[id]` y `copy.arena.events.bySector` en `es.ts`).
 
@@ -70,11 +74,17 @@ Después, con AskUserQuestion (o preguntando con opciones, si no eres Claude):
 - `BIOME_LOOK` en `apps/web/src/arena/stage/biomes.ts`;
 - rocas `<prefijo>-1..3` en `sprites/decor.ts`;
 - objetos rompibles en `sprites/props.ts`;
-- su prefijo en `apps/web/test/terrain.test.ts`.
+- su prefijo en `apps/web/test/terrain.test.ts`;
+- **su fondo del lobby:**
+  - un script `art/lobby/paint-<bioma>.lua`, que usa `art/lobby/lib.lua` y toma como modelo los cinco que hay;
+  - su entrada en `SCENE_SPEC` (`apps/web/src/hangar/lobby-scene/art.ts`).
+
+  Mientras no los tenga, el lobby pinta su cielo en código. Revísalo con las capturas `lobby-<bioma>-1920.png` de `hangar.browser.test.ts` (DESIGN_SYSTEM §8 ter bis, CONTENIDO A6).
 
 **Anomalía:**
 - Con los multiplicadores existentes, entrada en `anomalies` (≤20, multiplicadores 0,25–4, descripción ≤160). Se activa con `season.anomaly`: ver la skill `galaxy-temporada`.
 - Una mecánica nueva es un campo con `.default()` y código en `systems/director.ts` o `combat.ts`. Sube `SIM_VERSION`.
+- **Ejemplo de mecánica propia, la Escarcha** (`frost-trail`, lote 1.1): el campo `frost` de la anomalía (`chance`, `every`, `radius`, `seconds`, `slow`, `max`), su sistema (`systems/frost.ts`) con su propio azar (`rng.frost`, para que las partidas sin ella no cambien), su dibujo (`core-fall.ts`), su sonido y su partida de referencia. Calíbrala con `GALAXY_ANOMALY=<id>` en `difficulty.test.ts`: con ella se dura al menos el 90 % de lo que se dura sin ella, en cada sector y perfil. Va en `DEFAULT_CONTENT`, pero en PRE no existe hasta publicar `anomalies` (con la temporada que la use).
 
 **Sonda:**
 1. En `probes`: `{ id, name, sprite: 'probe-<id>', description, hp, speed, pickup, armor, regen, weapon, bonus, quirk }`.

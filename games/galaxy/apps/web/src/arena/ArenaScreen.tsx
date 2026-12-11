@@ -13,6 +13,7 @@ import {
   debugSkipLayer,
   debugSummonCore,
   encodeLog,
+  fallProgress,
   hudSnapshot,
   type HudSnapshot,
   relicVision,
@@ -25,25 +26,29 @@ import {
   toBase64,
 } from '@galaxy/sim';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { musicStinger, setMusicScene, startMusic } from '../audio/music';
+import { claimMusicScene, musicStinger, startMusic } from '../audio/music';
 import { deepLayer, runScene } from '../audio/music/state';
 import { emitTour } from '../tour/bus';
 import { Briefing } from './hud/Briefing';
 import { copy } from '../copy/es';
 import { useReducedMotion } from '../ui/motion';
 import { announceFor } from './announce';
-import { playEvents } from './arena-sfx';
-import { coreRadio, sectorRadio } from '../codex/texts';
-import { BeaconMarker, BossBar, EventMarkers, Radio } from './hud/Overlays';
+import { createBeaconClock, fallSound, playEvents } from './arena-sfx';
+import { sectorRadio } from '../codex/texts';
+import { BossBar, FallBar } from './hud/Overlays';
+import { Comms } from './hud/Comms';
+import { createWorldPins, type PinCard, pinCards } from './hud/pins';
+import { WorldPins } from './hud/WorldPins';
+import { measureHud } from '../coop/hud-insets';
 import { Hud } from './hud/Hud';
 import { LevelUp } from './hud/LevelUp';
 import { PauseMenu } from './hud/PauseMenu';
+import { pauseFocus } from '../guide/pause';
 import { DASH_BUTTONS, dashWaits, emptyInput, mouseCode, pointerAngle, readInput } from './input';
 import { actionOf, isAction, keyLabels } from '../settings/keybinds';
 import { createLoop, type Loop } from './loop';
 import { arenaZoom, manualAim as storedAim, markRadioSeen, radioSeen, setManualAim } from './settings';
 import { useWheelZoom } from './zoom';
-import type { Camera } from './stage/camera';
 import { createStage, type Stage } from './stage/stage';
 import { useUi } from '../state/ui';
 import { typing } from '../ui/keys';
@@ -54,8 +59,7 @@ import { Dialog } from '../ui/Dialog';
 import { DebugInfo } from './debug/DebugInfo';
 import { DebugPanel } from './debug/DebugPanel';
 import { createRates } from './debug/rates';
-import { createNoticeQueue, noticesFor, type RunNotice as Notice } from './notices';
-import { RunNotice } from './hud/RunNotice';
+import { createComms, noticesFor, radioFor, radioLine } from './notices';
 
 // A run in the browser (GDD §5.1–5.2): the simulation stepped at 60 Hz by a fixed-step loop, drawn by the PixiJS
 // stage, with the React HUD on top. Pause with Escape, P or Start, and automatically when the tab hides or the
@@ -90,7 +94,8 @@ interface Clock {
 
 const HUD_EVERY_MS = 100;
 const END_DELAY_MS = 1500;
-const RADIO_MS = 7000;
+/** How long a burst Núcleo's bar stays fading out (its CSS fade ends before). */
+const PURGED_MS = 900;
 
 const browserClock: Clock = { now: () => performance.now(), schedule: (cb) => requestAnimationFrame(cb) };
 
@@ -130,13 +135,14 @@ export function ArenaScreen({
   const reduced = useReducedMotion();
   const colorVision = usePrefs((p) => p.colorVision);
   const probeGlow = usePrefs((p) => p.probeGlow);
-  // Centre-screen notices (2026-11-16): the run's moments, one at a time; the run's settings turn them off.
+  // PERKINS's channel (lote 1.1, arena/notices.ts): the run's moments and his radio, one card at a time; the run's
+  // settings turn the alerts off (his radio still talks).
   const runNotices = usePrefs((p) => p.runNotices);
-  const [notices] = useState(createNoticeQueue);
-  const [centre, setCentre] = useState<Notice | null>(null);
   const [hud, setHud] = useState<HudSnapshot>(() => hudSnapshot(sim, 0));
-  const [camera, setCamera] = useState<Camera | null>(null);
-  const [size, setSize] = useState({ w: 1280, h: 720 });
+  // The world cards (plan del lote 1.1, PR2): what they say with the HUD, where they sit every frame (pins.ts).
+  const [pins] = useState(createWorldPins);
+  const [cards, setCards] = useState<PinCard[]>([]);
+  useEffect(() => () => pins.destroy(), [pins]);
   const [paused, setPaused] = useState(false);
   // The music reads it a few times a second (plan «banda sonora»).
   const pausedRef = useRef(false);
@@ -145,25 +151,36 @@ export function ArenaScreen({
   }, [paused]);
   const [manualAim, setAim] = useState(storedAim);
   const aimRef = useRef(manualAim);
-  // PERKINS's first line, unless this player has heard it (marked as heard once shown, below).
-  // The first run ever explains the controls; after that, a new sector introduces itself once.
-  const [radio, setRadio] = useState<string | null>(() => {
-    if (!radioSeen('start')) return copy.arena.radio.start;
+  // PERKINS's first line, unless this player has heard it (marked as heard below).
+  // The first run ever explains the controls; after that, a new sector introduces itself once. The tutorial's first run
+  // starts silent: its briefing says the controls, and the coaching talks once the player takes off (tutorial v2).
+  const [opening] = useState<{ id: string; text: string } | null>(() => {
+    if (coached) return null;
+    if (!radioSeen('start')) return { id: 'start', text: copy.arena.radio.start };
     const intro = sectorRadio(run.content, run.sector);
-    return intro && !radioSeen(`sector:${run.sector}`) ? intro : null;
+    return intro && !radioSeen(`sector:${run.sector}`) ? { id: `sector:${run.sector}`, text: intro } : null;
   });
+  const [comms] = useState(() => {
+    const c = createComms();
+    if (opening) c.push([radioLine(opening.text, opening.id)]);
+    return c;
+  });
+  useEffect(() => {
+    if (opening) markRadioSeen(opening.id);
+  }, [opening]);
   const [over, setOver] = useState(false);
+  // The arena drawn and the world running: until then PERKINS's channel waits (his opening line is not lost to a slow
+  // first load).
+  const [drawn, setDrawn] = useState(false);
   const [announce, setAnnounce] = useState('');
   const [ending, setEnding] = useState<'extracted' | 'died' | null>(null);
-  const seen = useRef({ level: 1, boss: false, beacon: false, layer: 1, low: false });
+  const seen = useRef({ level: 1, boss: false, fall: false, beacon: false, layer: 1, low: false });
+  /** The Núcleo just burst: its bar fades out (its name), for a moment. */
+  const [purged, setPurged] = useState<string | null>(null);
   const [briefing, setBriefing] = useState(coached);
   const coachRef = useRef(coached);
   const [coaching, setCoaching] = useState(coached);
   const briefingRef = useRef(coached);
-  const radioRef = useRef<string | null>(null);
-  useEffect(() => {
-    radioRef.current = radio;
-  }, [radio]);
   // The tour's first run starts here (polish phase 3).
   useEffect(() => emitTour('run:started'), []);
   // Friends see «in a run, layer N» while it lasts (plan phase 3).
@@ -249,11 +266,15 @@ export function ArenaScreen({
     if (sim.status === 'running' && !loopRef.current?.paused && !briefingRef.current) dashAsked.current = true;
   }, [sim]);
 
-  const say = useCallback((id: string, text: string) => {
-    if (radioSeen(id)) return;
-    markRadioSeen(id);
-    setRadio(text);
-  }, []);
+  /** PERKINS says a line once per player: it waits its turn on his channel. */
+  const say = useCallback(
+    (id: string, text: string) => {
+      if (radioSeen(id)) return;
+      markRadioSeen(id);
+      comms.push([radioLine(text, id)]);
+    },
+    [comms],
+  );
 
   const pause = useCallback(() => {
     // While the debug mode asks about the test run, the question is the pause (2026-11-16).
@@ -378,29 +399,32 @@ export function ArenaScreen({
       if (debugRef.current) rates.onEvents(events, sim.tick);
       const said = announceFor(events, run.content, seenReactions.current);
       if (said) setAnnounce(said);
-      notices.push(noticesFor(events, 0, run.content, sim.sector.id), Date.now());
+      // The moment's alert first, then his line about it (the radio waits for the alert).
+      comms.push(noticesFor(events, 0, run.content, sim.sector.id));
+      for (const line of radioFor(events, run.content)) say(line.id, line.text);
       for (const e of events) {
         if (e.t === 'layer') musicStinger('layer');
         if (e.t === 'extracted') musicStinger('extract');
-        if (e.t === 'bossSpawn') {
-          const line = coreRadio(run.content, e.boss);
-          if (line) say(`boss:${e.boss}`, line);
-          else say('boss', copy.arena.radio.boss);
+        // Lote 1.1: the Núcleo's fall has its two stingers, the blow and the burst.
+        if (e.t === 'bossDown') musicStinger('coreFall');
+        if (e.t === 'coreBurst') {
+          musicStinger('coreDown');
+          setPurged(run.content.bosses.find((b) => b.id === e.boss)?.name ?? '');
         }
-        else if (e.t === 'beaconOpen') say('beacon', copy.arena.radio.beacon);
-        else if (e.t === 'satellite' && e.what === 'appear') say('satellite', copy.arena.radio.satellite);
-        else if (e.t === 'worldEvent' && e.what === 'appear') say(`event:${e.kind}`, copy.arena.radio.events[e.kind]);
-        else if (e.t === 'layer') say('layer', copy.arena.radio.layer(e.layer));
       }
     };
     onEventsRef.current = onEvents;
+    // The beacon's chimes and its countdown's ticks (plan del lote 1.1), from its state after every step.
+    const beaconClock = createBeaconClock();
     const loop = createLoop({
       now: clock.now,
       schedule: clock.schedule,
       step: () => {
         const cam = stageRef.current?.camera();
         const rect = canvasRef.current?.getBoundingClientRect();
-        const aimFrom = cam && rect ? { x: rect.left + cam.bars + (cam.worldW * cam.zoom) / 2, y: rect.top + rect.height / 2 } : undefined;
+        // The mouse aims from the probe: off the centre while the camera leans towards a falling Núcleo (lote 1.1).
+        const shift = stageRef.current?.aimShift() ?? { x: 0, y: 0 };
+        const aimFrom = cam && rect ? { x: rect.left + cam.bars + (cam.worldW * cam.zoom) / 2 + shift.x, y: rect.top + rect.height / 2 + shift.y } : undefined;
         const i = readInput(input.current, { manualAim: aimRef.current }, aimFrom);
         // A press a moment early (the pause between two dashes) waits for it; otherwise it goes now. One left from
         // before the cards opened is dropped (the pause menu drops it too).
@@ -415,6 +439,7 @@ export function ArenaScreen({
           pick.current = null;
         }
         step(sim, [i]);
+        beaconClock.update(sim.beacon, speedRef.current <= 2);
         if (sim.events.length) onEvents(sim.events);
         if ((sim.status === 'dead' || sim.status === 'extracted') && !ended.current) {
           ended.current = true;
@@ -426,7 +451,12 @@ export function ArenaScreen({
       },
       render: (alpha) => {
         if (debugRef.current) rates.onFrame(clock.now());
-        stageRef.current?.render(sim, sim.status === 'running' ? alpha : 1);
+        const a = sim.status === 'running' ? alpha : 1;
+        const stage = stageRef.current;
+        stage?.render(sim, a);
+        pins.frame(sim, a, stage?.view() ?? null);
+        // A Núcleo's fall hums as it fills with light; quiet in pause (lote 1.1).
+        fallSound(sim.fall && sim.status === 'running' && !loopRef.current?.paused && speedRef.current <= 2 ? fallProgress(sim) : null);
       },
     });
     loopRef.current = loop;
@@ -438,7 +468,6 @@ export function ArenaScreen({
       canvas.width = w;
       canvas.height = h;
       stageRef.current?.resize(w, h);
-      setSize({ w, h });
     };
     const biome = run.content.sectors.find((s) => s.id === run.sector)?.biome ?? 'nebula';
     void createStage(canvas, run.content, { reduced, colorVision, probeGlow, vision: relicVision(sim, sim.probes[0]!), probe: 0, seed: run.seed, biome, zoom: arenaZoom(), skins: [run.skin] }).then((stage) => {
@@ -449,6 +478,7 @@ export function ArenaScreen({
       stageRef.current = stage;
       fit();
       loop.start();
+      setDrawn(true);
       // The tutorial's run waits behind its briefing.
       if (coachRef.current) loop.pause();
     });
@@ -457,6 +487,7 @@ export function ArenaScreen({
     return () => {
       disposed = true;
       loop.stop();
+      fallSound(null);
       ro?.disconnect();
       stageRef.current?.destroy();
       stageRef.current = null;
@@ -472,22 +503,31 @@ export function ArenaScreen({
 
   // The HUD reads the simulation a few times per second.
   useEffect(() => {
+    // The run's music context, over the screens below it (lote 1.1: the lobby's), as long as the arena is mounted.
+    const music = claimMusicScene(null);
     const id = setInterval(() => {
       const h = hudSnapshot(sim, 0);
       setHud(h);
-      setCentre(notices.current(Date.now()));
-      setCamera(stageRef.current?.camera() ?? null);
+      // The cards' words, measured from where the camera looks; and where the HUD covers the arena, for their place.
+      const view = stageRef.current?.view();
+      setCards(pinCards({ sim, focus: view ? { x: view.camX, y: view.camY } : sim.probes[0]! }));
+      const canvas = canvasRef.current;
+      if (canvas?.parentElement) pins.setInsets(measureHud(canvas.parentElement, canvas));
       const s = seen.current;
       if (h.level > s.level) setAnnounce(copy.arena.announce.level(h.level));
+      else if (h.fall && !s.fall) setAnnounce(copy.arena.announce.purged);
       else if (h.boss && !s.boss) setAnnounce(copy.arena.announce.boss(h.boss.name));
       else if (h.beacon && !s.beacon) setAnnounce(copy.arena.announce.beacon);
       else if (h.layer > s.layer) setAnnounce(copy.arena.announce.layer(h.layer));
       else if (h.hp <= h.maxHp * 0.3 && !s.low) setAnnounce(copy.arena.announce.lowHp);
-      seen.current = { level: h.level, boss: !!h.boss, beacon: !!h.beacon, layer: h.layer, low: h.hp <= h.maxHp * 0.3 };
+      seen.current = { level: h.level, boss: !!h.boss, fall: !!h.fall, beacon: !!h.beacon, layer: h.layer, low: h.hp <= h.maxHp * 0.3 };
       // The first level-up ever (M7c): PERKINS says what it is, once.
       if (h.offer) say('levelup', copy.arena.radio.levelup);
-      // The tutorial's coaching (polish phase 3): one line at a time, never over another, each once.
-      if (coachRef.current && !radioRef.current) {
+      // The first cards at the level cap with resources (SIM 1.28.0): what they bring, once.
+      if (h.offer?.some((o) => o.kind === 'loot')) say('capRewards', copy.arena.radio.capRewards);
+      // The tutorial's coaching (polish phase 3): one line at a time, never over another, each once, and only after the
+      // briefing (a line behind it would time out unseen).
+      if (coachRef.current && !briefingRef.current && !comms.radioBusy()) {
         const c = copy.tour.coach;
         const line: [string, string] | null =
           h.hp <= h.maxHp * 0.3 && !radioSeen('coach:lowhp') ? ['coach:lowhp', c.lowHp]
@@ -501,28 +541,21 @@ export function ArenaScreen({
       }
       // The music follows the run (plan «banda sonora»): the sector's piece, its intensity, the Núcleo's, a choice.
       const scene = runScene({ hp: h.hp, maxHp: h.maxHp, phase: h.phase, layer: h.layer, status: h.status, boss: h.boss ? { phase: h.boss.phase } : null }, sim.sector.biome, deepLayer(sim), pausedRef.current);
-      if (scene) setMusicScene(scene);
+      if (scene) music.set(scene);
     }, HUD_EVERY_MS);
     startMusic();
     return () => {
       clearInterval(id);
-      setMusicScene({ kind: 'menu' });
+      music.release();
     };
-  }, [sim, say, notices]);
+  }, [sim, say, comms, pins]);
 
+  // The burst Núcleo's bar fades out, then goes.
   useEffect(() => {
-    if (radio === copy.arena.radio.start) {
-      markRadioSeen('start');
-      // It says what the tutorial's first coaching line would (polish phase 3).
-      markRadioSeen('coach:move');
-    } else if (radio && radio === sectorRadio(run.content, run.sector)) markRadioSeen(`sector:${run.sector}`);
-  }, [radio, run.sector, run.content]);
-
-  useEffect(() => {
-    if (!radio) return;
-    const id = setTimeout(() => setRadio(null), RADIO_MS);
+    if (purged === null) return;
+    const id = setTimeout(() => setPurged(null), PURGED_MS);
     return () => clearTimeout(id);
-  }, [radio]);
+  }, [purged]);
 
   // The chat sheet does not come into a run: it would take the keyboard and cover the playfield.
   useEffect(() => useUi.getState().closeChat(), []);
@@ -637,6 +670,7 @@ export function ArenaScreen({
   return (
     <div className={`arena${reduced ? ' reduced' : ''}`}>
       <canvas ref={canvasRef} className="arena-canvas" aria-label={copy.arena.loading} />
+      <WorldPins pins={pins} cards={cards} />
       <Hud hud={hud} content={run.content} onPause={pause} announce={announce} />
       {isTest ? <span className="arena-test-badge">{copy.arena.debug.badge}</span> : null}
       {debug && debugOpen ? (
@@ -685,13 +719,13 @@ export function ArenaScreen({
         </Dialog>
       ) : null}
       {hud.boss && <BossBar boss={hud.boss} />}
-      {runNotices && hud.status !== 'choosing' ? <RunNotice notice={centre} /> : null}
-      {hud.beacon && <BeaconMarker beacon={hud.beacon} camera={camera} width={size.w} height={size.h} />}
-      <EventMarkers hud={hud} sector={sim.sector.id} content={run.content} camera={camera} width={size.w} height={size.h} />
-      {radio && <Radio text={radio} onClose={() => setRadio(null)} />}
+      {hud.fall ? <FallBar fall={hud.fall} /> : purged !== null ? <FallBar fall={{ name: purged, title: '', progress: 1 }} gone /> : null}
+      <Comms comms={comms} hidden={!drawn || hud.status === 'choosing' || paused || briefing || !!asking || !!ending} alertsOff={!runNotices} />
       {briefing ? (
         <Briefing
           onLaunch={() => {
+            // The briefing said what the run's opening line would.
+            markRadioSeen('start');
             briefingRef.current = false;
             setBriefing(false);
             loopRef.current?.resume();
@@ -716,6 +750,7 @@ export function ArenaScreen({
       )}
       {paused && !over && !ending && !debugOpen && !asking && (
         <PauseMenu
+          guide={pauseFocus(hud)}
           onDebug={debug ? () => setDebugOpen(true) : undefined}
           manualAim={manualAim}
           onManualAim={(on) => {

@@ -1,11 +1,12 @@
 import type { CollectionPage, FinishRunRequest, RunResult, RunStart } from '@galaxy/shared';
-import { DEFAULT_CONTENT, describeRelic } from '@galaxy/sim';
+import { activeSets, DEFAULT_CONTENT, describeRelic } from '@galaxy/sim';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { clearPending, loadPending, savePending } from '../src/api/pending-run';
 import type { ArenaDebug, RunEnd } from '../src/arena/ArenaScreen';
 import { copy } from '../src/copy/es';
 import { HangarScreen } from '../src/hangar/HangarScreen';
+import { relicInput } from '../src/hangar/relic-sheet';
 import userEvent from '@testing-library/user-event';
 import { pickOption } from './pick';
 import { jsonResponse, locationOf, mockApi, renderAt } from './render';
@@ -226,7 +227,7 @@ test('con las incursiones cerradas no se puede lanzar y se dice por qué', async
 const started = { id: 'r1', seed: '1', sector: 'outer-nebula', probe: 'lumen', relics: [], content: DEFAULT_CONTENT, contentVersion: 0, startedAt: '2026-11-07T10:00:00Z' };
 const end: RunEnd = {
   outcome: 'died',
-  summary: { ticks: 21600, outcome: 'dead', depth: 1, kills: 640, bossKills: 0, level: 15, loot: [{ coins: 40.6, dust: 12.2, components: 0, signals: 0 }], hash: '0123456789abcdef' },
+  summary: { ticks: 21600, outcome: 'dead', depth: 1, kills: 640, bossKills: 0, level: 15, loot: [{ coins: 40.6, dust: 12.2, components: 0, signals: 0 }], hash: '0123456789abcdef', death: { by: 'core', source: 'hive', tick: 21000 } },
   inputs: 'AQEA',
 };
 
@@ -241,7 +242,8 @@ test('el resultado se guarda en cuanto acaba la partida y luego se envía con es
   await screen.findByTestId('arena');
   act(() => arena.props!.onSave!(end));
   const kept = loadPending();
-  expect(kept).toMatchObject({ runId: 'r1', body: { outcome: 'died', loot: [{ coins: 40, dust: 12 }] } });
+  // Beta 1.2: what took the probe goes with it.
+  expect(kept).toMatchObject({ runId: 'r1', body: { outcome: 'died', loot: [{ coins: 40, dust: 12 }], death: { by: 'core', source: 'hive', tick: 21000 } } });
   act(() => arena.props!.onEnd(end));
   expect(await screen.findByRole('heading', { name: copy.results.died })).toBeInTheDocument();
   const keys = fetch.mock.calls.filter(([url]) => url === '/galaxy/api/runs/r1/finish').map(([, init]) => (init!.headers as Record<string, string>)['idempotency-key']);
@@ -360,6 +362,34 @@ describe('borrador de contenido', () => {
     const sent = fetch.mock.calls.find(([url, init]) => url === '/galaxy/api/runs' && init?.method === 'POST')!;
     expect(JSON.parse(String(sent[1]!.body))).toMatchObject({ test: true, draft: 'd1', sector: 'draft-sector' });
     expect(arena.props!.debug).toMatchObject({ test: true, draft: true });
+  });
+
+  // Beta 1.2 (SIM 1.24.0): the test run may play as another account level (the fauna has more life from level 5).
+  test('el nivel de cuenta de prueba va con la prueba; vacío, la cuenta juega con el suyo', async () => {
+    for (const [typed, sent] of [
+      ['20', 20],
+      ['', undefined],
+    ] as const) {
+      arena.props = null;
+      const fetch = mockApi({
+        'GET /galaxy/api/auth/me': adminMe,
+        'GET /galaxy/api/hangar': () => jsonResponse(200, view()),
+        'GET /galaxy/api/admin/config-drafts/d1': draftView,
+        'POST /galaxy/api/runs': () => jsonResponse(200, started),
+      });
+      const { unmount } = renderAt('/incursion?borrador=d1', { '/incursion': <HangarScreen /> });
+      const notice = await screen.findByRole('status', { name: copy.hangar.draft.notice });
+      const level = await within(notice).findByRole('spinbutton', { name: copy.hangar.draft.accountLevel });
+      fireEvent.change(level, { target: { value: typed } });
+      await ready();
+      fireEvent.click(screen.getByRole('button', { name: copy.hangar.launch }));
+      await screen.findByTestId('arena');
+      const req = fetch.mock.calls.find(([url, init]) => url === '/galaxy/api/runs' && init?.method === 'POST')!;
+      const body = JSON.parse(String(req[1]!.body)) as Record<string, unknown>;
+      expect(body).toMatchObject({ test: true, draft: 'd1' });
+      expect(body['accountLevel']).toBe(sent);
+      unmount();
+    }
   });
 
   test('un jugador con ?borrador juega normal: no hay aviso ni prueba', async () => {
@@ -562,6 +592,16 @@ describe('la misma familia apilada (M4c-1, GDD §8.6)', () => {
     expect(screen.getByText(copy.hangar.stacking)).toBeInTheDocument();
   });
 
+  // Beta 1.2, M2: a loadout longer than the open slots (slots taken back) told the stacking of relics that do not fly.
+  test('una reliquia en una ranura que ya no está abierta no cuenta para el apilado', async () => {
+    const spiral = (id: string) => galaxy({ id, name: `Espiral ${id}` });
+    mockApi({ 'GET /galaxy/api/hangar': () => jsonResponse(200, view({ slots: 2, loadout: [spiral('s1'), spiral('s2'), spiral('s3')] })) });
+    renderAt('/incursion', { '/incursion': <HangarScreen /> });
+    await screen.findByRole('group', { name: copy.hangar.slot(2) });
+    expect(screen.queryByRole('group', { name: copy.hangar.slot(3) })?.querySelector('.lobby-slot-power') ?? null).toBeNull();
+    expect(screen.queryByText(copy.hangar.stacking)).toBeNull();
+  });
+
   test('con dos de cada familia no hay regla que explicar', async () => {
     mockApi({ 'GET /galaxy/api/hangar': () => jsonResponse(200, view({ loadout: [galaxy({ id: 'a' }), galaxy({ id: 'b' })] })) });
     renderAt('/incursion', { '/incursion': <HangarScreen /> });
@@ -618,12 +658,16 @@ describe('el lobby', () => {
     expect(screen.getByRole('region', { name: copy.hangar.relics })).toHaveTextContent(l.what);
     const zones = screen.getByRole('navigation', { name: l.zones });
     expect(within(zones).getByRole('link', { name: l.zone.workshop })).toHaveAttribute('href', '/taller');
-    expect(within(zones).getAllByRole('link')).toHaveLength(6);
+    // Torneos joined them (plan «temporadas como fichas», part 5).
+    expect(within(zones).getByRole('link', { name: l.zone.tournaments })).toHaveAttribute('href', '/torneos');
+    expect(within(zones).getAllByRole('link')).toHaveLength(7);
   });
 });
 
-test('cada reliquia lleva un chip con sus poderes, que abre lo que hace cada uno', async () => {
+// Plan «lote 1.1», PR1: the chip opens the relic's whole sheet (the card in 3D and every power), not a list of text.
+test('cada reliquia lleva un chip con sus poderes, que abre su ficha completa con lo que hace cada uno', async () => {
   const i = copy.hangar.skillInfo;
+  const s = copy.hangar.sheet;
   mockApi({ 'GET /galaxy/api/hangar': () => jsonResponse(200, view({ loadout: [galaxy(), null] })) });
   renderAt('/incursion', { '/incursion': <HangarScreen /> });
   const slot = await screen.findByRole('group', { name: copy.hangar.slot(1) });
@@ -632,14 +676,29 @@ test('cada reliquia lleva un chip con sus poderes, que abre lo que hace cada uno
   expect(chip).toHaveTextContent(copy.hangar.families.blades);
   expect(chip).toHaveTextContent('+2');
   fireEvent.click(chip);
-  const info = await screen.findByRole('dialog', { name: i.title('Kathra') });
-  const powers = within(info).getByRole('list', { name: i.tags('Kathra') });
-  const rows = within(powers).getAllByRole('listitem');
-  expect(rows).toHaveLength(4);
-  expect(rows[0]).toHaveTextContent(i.family.blades);
-  expect(rows[1]).toHaveTextContent(i.element.burn);
-  expect(rows[2]).toHaveTextContent(i.phenomenon.pulsar);
-  expect(rows[3]).toHaveTextContent(i.power);
+  const sheet = await screen.findByRole('dialog', { name: s.title('Kathra') });
+  expect(within(sheet).getByRole('region', { name: s.card })).toBeInTheDocument();
+  const powers = within(within(sheet).getByRole('region', { name: s.powers })).getAllByRole('listitem');
+  for (const text of [i.family.blades, i.element.burn, i.phenomenon.pulsar, i.power]) expect(powers.some((r) => r.textContent?.includes(text)), text).toBe(true);
+  // Only to look at: no «Equipar».
+  expect(within(sheet).queryByRole('button', { name: s.equip })).toBeNull();
+});
+
+// The sheet of an equipped relic is told with the loadout it is in (its sets, its stacking), not as if it were alone.
+test('la ficha que abre el chip cuenta con el resto del equipo: sus conjuntos y sin el aviso de reliquia única', async () => {
+  const s = copy.hangar.sheet;
+  const a = galaxy({ id: 'a', traits: { galaxy_type: 'spiral', arms: '4', size: 'large', inclination: 'tilted', core: 'quasar', star_density: 'dense', palette: 'solar_gold', background: 'starfield', phenomenon: 'pulsar' } });
+  const b = galaxy({ id: 'b', name: 'Orvel', tier: 'rare', finish: 'normal', traits: { galaxy_type: 'barred_spiral', arms: '2', size: 'medium', inclination: 'face_on', core: 'bright', star_density: 'normal', palette: 'solar_gold', background: 'cmb', phenomenon: 'satellite_galaxy' } });
+  const sets = activeSets([relicInput(a), relicInput(b)], DEFAULT_CONTENT).filter((x) => x.members.includes('a'));
+  expect(sets.length).toBeGreaterThan(0);
+  mockApi({ 'GET /galaxy/api/hangar': () => jsonResponse(200, view({ loadout: [a, b] })) });
+  renderAt('/incursion', { '/incursion': <HangarScreen /> });
+  const slot = await screen.findByRole('group', { name: copy.hangar.slot(1) });
+  fireEvent.click(within(slot).getByRole('button', { name: copy.hangar.skillInfo.open('Kathra') }));
+  const sheet = await screen.findByRole('dialog', { name: s.title('Kathra') });
+  for (const set of sets) expect(sheet).toHaveTextContent(set.name);
+  expect(sheet).not.toHaveTextContent(s.setsNone);
+  expect(sheet).not.toHaveTextContent(s.alone);
 });
 
 // Plan «rareza Mítica» M2: a mythic's own power, «Singularidad», is one more row of the same chip, with its time from
@@ -652,9 +711,8 @@ test('una mítica suma su Singularidad al chip de poderes, con el tiempo de la c
   const chip = within(slot).getByRole('button', { name: i.open('Kathra') });
   expect(chip).toHaveTextContent('+3');
   fireEvent.click(chip);
-  const info = await screen.findByRole('dialog', { name: i.title('Kathra') });
-  const rows = within(within(info).getByRole('list', { name: i.tags('Kathra') })).getAllByRole('listitem');
-  expect(rows).toHaveLength(5);
+  const info = await screen.findByRole('dialog', { name: copy.hangar.sheet.title('Kathra') });
+  const rows = within(within(info).getByRole('region', { name: copy.hangar.sheet.powers })).getAllByRole('listitem');
   const mythic = rows.find((r) => r.textContent?.includes(i.mythicName))!;
   expect(mythic).toHaveTextContent(i.kinds.mythic);
   expect(mythic).toHaveTextContent(i.singularity(DEFAULT_CONTENT.relics.singularity.cooldown));
@@ -676,6 +734,6 @@ test('con un contenido guardado de antes de la Singularidad, una mítica equipad
   const slot = await screen.findByRole('group', { name: copy.hangar.slot(1) });
   await waitFor(() => expect(within(slot).getByRole('button', { name: i.open('Kathra') })).toBeInTheDocument());
   fireEvent.click(within(slot).getByRole('button', { name: i.open('Kathra') }));
-  const info = await screen.findByRole('dialog', { name: i.title('Kathra') });
+  const info = await screen.findByRole('dialog', { name: copy.hangar.sheet.title('Kathra') });
   expect(info).toHaveTextContent(i.singularity(DEFAULT_CONTENT.relics.singularity.cooldown));
 });

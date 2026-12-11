@@ -37,6 +37,7 @@ import { registerCommunicationRoutes } from './admin/communication-routes';
 import { startMailJobs } from './mail/jobs';
 import { registerNewsRoutes } from './news/routes';
 import { registerStatsRoutes } from './admin/stats-routes';
+import { registerBalanceRoutes } from './admin/balance-routes';
 import { registerReferralRoutes } from './referrals/routes';
 import { type Disk, serverDisk } from './admin/storage';
 import { registerAdminRunRoutes } from './admin/runs-routes';
@@ -50,13 +51,22 @@ import { registerOnboardingRoutes } from './onboarding/routes';
 import { registerTutorialRoutes } from './onboarding/tutorial';
 import { registerSettingsRoutes } from './settings/routes';
 import { registerNotesRoutes } from './notes/routes';
+import { releaseNotes } from './notes/service';
 import { registerSeasonRoutes } from './season/routes';
+import { registerGuideRoutes } from './guide/routes';
 import type { ShopGateway } from './shop/gateway';
 import { registerShopAdminRoutes } from './shop/admin-routes';
 import { registerShopRoutes } from './shop/routes';
 import { shopFlag } from './shop/service';
 import { createStripeGateway } from './shop/stripe-gateway';
 import { type ConfigService, createConfigService } from './config/service';
+import { createSeasonStore, seasonAwareConfig, startSeasonImport } from './season/records';
+import { registerSeasonAdminRoutes } from './season/admin-routes';
+import { startSeasonJobs } from './season/jobs';
+import { startTournamentJobs } from './tournaments/jobs';
+import { REPLAY_WORKER_URL, workerReplayer } from './tournaments/replayer';
+import { registerTournamentRoutes } from './tournaments/routes';
+import { registerPopupRoutes } from './popups/routes';
 import type { DB } from './db/schema';
 import type { Env } from './env';
 import { HttpError } from './errors';
@@ -80,7 +90,13 @@ export type AppDeps = {
   /** The server's disk for «Almacenamiento»: by default the root's (statfs); tests pass a fixed one. */
   disk?: () => Promise<Disk | null>;
   /** Background jobs that need the live config and socket (mail v2, P5: scheduled mail): only the production entry. */
-  jobs?: { mail?: boolean };
+  jobs?: { mail?: boolean; seasons?: boolean; tournaments?: boolean };
+  /**
+   * Seasons as records (plan «temporadas como fichas», 2026-11-21): the live `season`, `seasonRoute`, `missions.season`
+   * and `lab.season` come from galaxy.seasons and can no longer be published the old way. On in production; tests that
+   * check it turn it on (the rest keep reading the old keys, so their seasons never meet another file's records).
+   */
+  seasons?: boolean;
 };
 
 /**
@@ -130,8 +146,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const shell = await registerStatic(app, deps.env.WEB_DIST, deps.env.GALAXY_CANONICAL_ORIGIN, deps.env.GALAXY_PWA);
   // The installable app's service worker, or its kill switch with GALAXY_PWA=off (galaxysurvivor.es plan, PR 3).
   if (shell) registerPwa(app, { enabled: deps.env.GALAXY_PWA, webDist: deps.env.WEB_DIST });
-  // The landing of galaxysurvivor.es at the site root (plan «galaxysurvivor.es», PR 4); /galaxy stays the game's.
-  landing = await registerLanding(app, deps.env.LANDING_DIST, deps.env.legal);
+  // The landing of galaxysurvivor.es at the site root (plan «galaxysurvivor.es», PR 4); /galaxy stays the game's. Its
+  // «Novedades» are the notes the players read at each moment (beta 1.2, L1), so a note dated ahead needs no deploy.
+  landing = await registerLanding(app, deps.env.LANDING_DIST, deps.env.legal, {
+    read: (at) => releaseNotes(deps.db, at),
+    ...(deps.now ? { now: deps.now } : {}),
+    onError: (err) => app.log.warn({ err: { name: (err as Error).name, code: (err as { code?: unknown }).code } }, 'landing_notes_failed'),
+  });
   app.setNotFoundHandler((req, reply) => {
     if (shell && wantsSpaShell(req)) return shell(req, reply);
     const path = req.url.split('?')[0] ?? '';
@@ -141,11 +162,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   const now = deps.now ?? (() => new Date());
-  const config =
+  const baseConfig =
     deps.config ??
     createConfigService(deps.db, {
       onInvalid: (key, err) => app.log.error({ key, err: (err as Error).name }, 'config_invalid_stored_row'),
     });
+  const seasons = deps.seasons ? createSeasonStore(deps.db, { onInvalid: (id, err) => app.log.error({ season: id, err: (err as Error).name }, 'season_invalid_stored_row') }) : null;
+  const config = seasons ? seasonAwareConfig(baseConfig, seasons, now) : baseConfig;
+  // The first deploy turns what was live into records; tried until it works, never fatal.
+  if (seasons && deps.jobs?.seasons) {
+    const stopImport = startSeasonImport(deps.db, baseConfig, seasons, app.log);
+    app.addHook('onClose', async () => stopImport());
+  }
   // Plan phase 6: the co-op runs (their clock, logs and pay); tests reach it as app.galaxyCoop.
   const coop = new CoopService({ db: deps.db, config, now, log: app.log, autoRecover: process.env.NODE_ENV !== 'test' });
   app.decorate('galaxyCoop', coop);
@@ -229,17 +257,38 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerCatalogRoutes(api, { db: deps.db, config });
     registerCodexRoutes(api, { db: deps.db, config });
     registerOnboardingRoutes(api, { db: deps.db });
-    registerTutorialRoutes(api, { db: deps.db, config });
+    registerTutorialRoutes(api, { db: deps.db, config, now, live });
     registerSettingsRoutes(api, { db: deps.db });
     registerNotesRoutes(api, { db: deps.db, env: deps.env });
-    registerSeasonRoutes(api, { db: deps.db, config, now });
+    registerSeasonRoutes(api, { db: deps.db, config, now, seasons });
+    // The Guide's live numbers (beta 1.2, G1).
+    registerGuideRoutes(api, { config });
+    // The panel's «Temporadas» (plan «temporadas como fichas»).
+    registerSeasonAdminRoutes(api, { db: deps.db, config, env: deps.env, now, seasons });
     registerCommunicationRoutes(api, { db: deps.db, config, env: deps.env, now, live });
     if (deps.jobs?.mail) {
       const stopMail = startMailJobs({ db: deps.db, config, now, live }, app.log);
       api.addHook('onClose', async () => stopMail());
     }
+    // Seasons close and start on their own (plan «temporadas como fichas», PR 2).
+    if (deps.jobs?.seasons && seasons) {
+      const stopSeasons = startSeasonJobs({ db: deps.db, config, store: seasons, now, live }, app.log);
+      api.addHook('onClose', async () => stopSeasons());
+    }
+    // Tournaments (plan «temporadas como fichas», part 5): their routes, and their job with the review's replays in a
+    // worker thread (only the production entry).
+    registerTournamentRoutes(api, { db: deps.db, config, now, live, trustCfIp: deps.env.TRUST_CF_IP });
+    if (deps.jobs?.tournaments) {
+      const replayer = workerReplayer({ url: REPLAY_WORKER_URL(), onError: (err) => app.log.error({ err: { name: (err as Error).name } }, 'replay_worker_failed') });
+      const stopTournaments = startTournamentJobs({ db: deps.db, config, now, live, replayer }, app.log);
+      api.addHook('onClose', async () => stopTournaments());
+    }
+    // «Encuestas y avisos» (plan 2026-11-22, part A): the popups shown when a player opens the game.
+    registerPopupRoutes(api, { db: deps.db, config, now, trustCfIp: deps.env.TRUST_CF_IP });
     registerNewsRoutes(api, { db: deps.db, env: deps.env, now });
     registerStatsRoutes(api, { db: deps.db, config, hub: sockets, now, disk: deps.disk ?? (() => serverDisk()) });
+    // «Equilibrio» (beta 1.2, E1): real runs by sector and account level.
+    registerBalanceRoutes(api, { db: deps.db, config, now });
     registerAdminRunRoutes(api, { db: deps.db, env: deps.env });
     registerAdminProgressRoutes(api, { db: deps.db, config, env: deps.env });
     // The resource shop's routes and its admin (shop and lab plan, F4).

@@ -1,6 +1,6 @@
 import { HScroll } from '../../ui/HScroll';
-import { TIERS, type GalaxySummary, type HangarView } from '@galaxy/shared';
-import { activeSets, describeRelic, type RelicInput } from '@galaxy/sim';
+import type { GalaxySummary, HangarView } from '@galaxy/shared';
+import { activeSets, describeRelic } from '@galaxy/sim';
 import { useLiveContent } from '../../api/content';
 import { type CSSProperties, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useGacha } from '../../api/economy';
@@ -13,6 +13,7 @@ import { Dialog } from '../../ui/Dialog';
 import { Icon } from '../../ui/Icon';
 import { RelicPicker } from '../RelicPicker';
 import { RelicSheet } from '../RelicSheet';
+import { relicInput } from '../relic-sheet';
 import { SetsPanel } from '../SetsPanel';
 import { SkillsChip, skillTags } from '../SkillTags';
 import { StepHead } from './WherePanel';
@@ -21,13 +22,8 @@ import { usePrefs } from '../../settings/prefs';
 
 // Step 3, with what (GDD §8.4): the relic slots along the lobby's foot. A relic is a card with its galaxy as the
 // backdrop coming in from the side, edged in its tier's colour: its name, tier and power, and one chip with its powers
-// that opens what each does (pressing the card changes the relic); an empty slot asks for one; the next slot shows what opens it (and «Abrir
+// that opens its whole sheet (pressing the card changes the relic); an empty slot asks for one; the next slot shows what opens it (and «Abrir
 // ranura» once it is earned); the rest are small locks. The sets the relics make open in their own window.
-
-
-export function relicInput(g: GalaxySummary): RelicInput {
-  return { id: g.id, seed: g.seed, tier: TIERS.indexOf(g.tier), level: g.level, traits: g.traits };
-}
 
 /** The relic's galaxy as the card's backdrop: big, turned, coming in from the right edge and fading into the card. */
 function RelicArt({ seed }: { seed: string }) {
@@ -112,7 +108,10 @@ export function RelicStrip({ view }: { view: HangarView }) {
   const [preview, setPreview] = useState<GalaxySummary | null>(null);
   const [sets, setSets] = useState(false);
   const ids = view.loadout.map((g) => g?.id ?? null);
-  const all = view.loadout.filter((g): g is GalaxySummary => g !== null).map(relicInput);
+  // What flies: the relics in the open slots. A loadout can be longer than them (a slot taken back), and those relics
+  // neither stack nor make sets (beta 1.2, M2).
+  const equipped = view.loadout.slice(0, view.slots);
+  const all = equipped.filter((g): g is GalaxySummary => g !== null).map(relicInput);
   // The same family stacked (GDD §8.6): said when some family has as many relics as the rule starts at.
   const families = all.map((r) => describeRelic(r, all, content).family);
   const stacked = families.some((f) => families.filter((x) => x === f).length >= content.relics.stacking.from);
@@ -163,7 +162,7 @@ export function RelicStrip({ view }: { view: HangarView }) {
                   {copy.tiers[g.tier]}
                   <span className="lobby-slot-power">{copy.hangar.power(skill.magnitude)}</span>
                 </span>
-                <SkillsChip skill={skill} galaxy={g.name} content={content} />
+                <SkillsChip skill={skill} galaxy={g} loadout={equipped} slot={i} content={content} />
                 <span className="sr-only">{names.join(', ')}</span>
               </span>
               <button
@@ -207,7 +206,7 @@ export function RelicStrip({ view }: { view: HangarView }) {
         <RelicSheet
           mode="equip"
           galaxy={preview}
-          loadout={view.loadout.slice(0, view.slots)}
+          loadout={equipped}
           slot={picking}
           busy={setLoadout.isPending}
           onBack={() => setPreview(null)}

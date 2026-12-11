@@ -18,6 +18,8 @@ const LONG = process.env['GALAXY_CALIBRATE'] === '1';
 // { sectors: { id: {...} }, bosses: { id: {...} }, enemies: { id: {...} }, passives: { id: {...} }, enemyHpScale: n, bossHpScale: n, hitCap: n }
 // (the two scales multiply the life of every enemy and every Núcleo). GALAXY_CURVE_OUT=<file> appends every measurement as a JSON line.
 const TRY = process.env['GALAXY_CURVE_TRY'];
+// GALAXY_ACCOUNT_LEVEL=<n> plays every profile at that account level (beta 1.2, `accountScaling`).
+const ACCOUNT_LEVEL = Number(process.env['GALAXY_ACCOUNT_LEVEL'] ?? '') || null;
 const OUT = process.env['GALAXY_CURVE_OUT'];
 interface Trial {
   sectors?: Record<string, object>;
@@ -80,6 +82,12 @@ interface Profile {
   wiggle?: number;
   /** Takes these upgrades first whenever a card offers them (2026-11-16: the Sifón build). */
   prefer?: string[];
+  /**
+   * Its account level (beta 1.2, SIM 1.24.0: `accountScaling` gives the fauna and the Núcleos more life from level
+   * `from`). Missing: 1. The curve was measured before it, so every profile stays at or below `from` (the same runs as
+   * before) until the players' real levels are known.
+   */
+  accountLevel?: number;
 }
 
 /**
@@ -89,13 +97,13 @@ interface Profile {
  */
 export const PROFILES = {
   /** A new account: the starting probe, nothing equipped, no Laboratorio. */
-  novato: { relics: (_seed: string): RelicInput[] => [], bonuses: [] as StatBonus[], target: 9, band: 2 },
+  novato: { relics: (_seed: string): RelicInput[] => [], bonuses: [] as StatBonus[], target: 9, band: 2, accountLevel: 1 },
   /** A few weeks in: the welcome Legendary and an Uncommon at level 1, half the Laboratorio and probe levels. */
-  medio: { relics: (seed: string) => [relic(seed, 0, 4, 1), relic(seed, 1, 1, 1)], bonuses: VETERAN.map((b) => ({ ...b, value: b.value / 2 })), target: 23.5, band: 6 },
+  medio: { relics: (seed: string) => [relic(seed, 0, 4, 1), relic(seed, 1, 1, 1)], bonuses: VETERAN.map((b) => ({ ...b, value: b.value / 2 })), target: 23.5, band: 6, accountLevel: 5 },
   /** Months in: four levelled relics (Legendary, Epic, two Rare) and the whole Laboratorio at probe level 10. */
-  veterano: { relics: (seed: string) => [relic(seed, 0, 4, 5), relic(seed, 1, 3, 5), relic(seed, 2, 2, 4), relic(seed, 3, 2, 3)], bonuses: VETERAN, target: 38.5, band: 5 },
+  veterano: { relics: (seed: string) => [relic(seed, 0, 4, 5), relic(seed, 1, 3, 5), relic(seed, 2, 2, 4), relic(seed, 3, 2, 3)], bonuses: VETERAN, target: 38.5, band: 5, accountLevel: 5 },
   /** The strongest account: six top relics at level 10 and the whole Laboratorio. */
-  avanzado: { relics: TOP, bonuses: VETERAN, target: 42.5, band: 5 },
+  avanzado: { relics: TOP, bonuses: VETERAN, target: 42.5, band: 5, accountLevel: 5 },
   /** The same account standing still 80 % of the run (the farm the owner reported): it moves 1 second out of 5. */
   quieto: { relics: TOP, bonuses: VETERAN, still: 0.8 },
   /** «La Estática te alcanza» (2026-11-16): the same account never moving at all. */
@@ -121,6 +129,11 @@ const AT_LIMIT = 2;
 const CROWD_MAX = 150;
 
 export interface Outcome {
+  /**
+   * Minutes played: the run's clock without the Núcleos' falls (lote 1.1, SIM 1.22.0). A fall is a show of 7–9 s where
+   * nobody fights; an advanced run sees seven or eight, so its clock gains about a minute that is not play. The bands
+   * below were set on play time, and the bot's 50-minute limit counts it too.
+   */
   minutes: number;
   layer: number;
   /** The team's level at the end. */
@@ -152,19 +165,22 @@ function idles(p: Profile, tick: number): boolean {
   return tick % window >= 60;
 }
 
-export function botOutcome(content: Content, sector: string, profile: ProfileId, seed: string, maxMinutes = 50): Outcome {
+export function botOutcome(content: Content, sector: string, profile: ProfileId, seed: string, maxMinutes = 50, anomaly?: string): Outcome {
   const p: Profile = PROFILES[profile];
-  const sim = createSim({ seed, content, sector, probes: [{ probe: 'lumen', relics: p.relics(seed), bonuses: p.bonuses }] });
+  const accountLevel = ACCOUNT_LEVEL ?? p.accountLevel ?? 1;
+  const sim = createSim({ seed, content, sector, probes: [{ probe: 'lumen', relics: p.relics(seed), bonuses: p.bonuses, accountLevel }], ...(anomaly ? { anomaly } : {}) });
   let sawBoss = false;
   let beatBoss = false;
   let bossAt = -1;
   const fights: Outcome['fights'] = [];
   const crowd: Outcome['crowd'] = CROWD_AT.map(() => null);
-  while (sim.tick < maxMinutes * 3600 && (sim.status === 'running' || sim.status === 'choosing')) {
+  let falling = 0;
+  while (sim.tick - falling < maxMinutes * 3600 && (sim.status === 'running' || sim.status === 'choosing')) {
     const probe = sim.probes[0]!;
     if (sim.status === 'choosing') step(sim, [{ mx: 0, my: 0, aim: -1, pick: probe.offer ? pickFor(p, probe.offer) : -1 }]);
     else if (p.wiggle) step(sim, [{ ...IDLE, mx: Math.floor(sim.tick / Math.max(1, Math.round(p.wiggle / 2))) % 2 === 0 ? 127 : -127 }]);
     else step(sim, [idles(p, sim.tick) ? IDLE : botInput(sim, 0, 99)]);
+    if (sim.phase === 'fall') falling++;
     const at = CROWD_AT.indexOf(sim.tick / 3600);
     if (at >= 0) crowd[at] = sim.enemies.count - (sim.boss ? 1 : 0);
     for (const e of sim.events) {
@@ -179,7 +195,7 @@ export function botOutcome(content: Content, sector: string, profile: ProfileId,
     }
   }
   const stuck = sim.status !== 'dead' && sim.phase === 'boss' && bossAt >= 0 && sim.tick - bossAt > 300 * 60;
-  return { minutes: sim.tick / 3600, layer: sim.layer, level: Math.max(...sim.probes.map((q) => q.level)), sawBoss, beatBoss, fights, stuck, crowd };
+  return { minutes: (sim.tick - falling) / 3600, layer: sim.layer, level: Math.max(...sim.probes.map((q) => q.level)), sawBoss, beatBoss, fights, stuck, crowd };
 }
 
 /** The mean of the middle half (a trimmed mean): steadier than a median with the bot's long tails. */
@@ -275,6 +291,37 @@ describe.skipIf(!LONG)('curva de dificultad (GALAXY_CALIBRATE=1)', () => {
       }
       if (medians[profile]!['signal-rift'] !== undefined && order.length > 0) {
         expect.soft(medians[profile]!['signal-rift']!, `${profile}: la Fisura es la más difícil`).toBeLessThanOrEqual(Math.min(...order.map((s) => medians[profile]![s]!)));
+      }
+    }
+  }, 14_400_000);
+});
+
+// A season anomaly's sanity check (lote 1.1, Escarcha): GALAXY_ANOMALY=<id> plays the same seeds with and without it.
+// An anomaly flavours the season, it is not a wall: with it a run lasts at least 90 % of what it lasts without (the
+// first Núcleo's fight with and without it is logged too). GALAXY_SECTOR / GALAXY_PROFILE narrow it (default: the
+// beginner, the medium and the advanced player in every sector).
+const ANOMALY = process.env['GALAXY_ANOMALY'];
+const ANOMALY_SHARE = 0.9;
+
+describe.skipIf(!ANOMALY)('anomalía de temporada (GALAXY_ANOMALY)', () => {
+  const onlySector = process.env['GALAXY_SECTOR'];
+  const onlyProfile = process.env['GALAXY_PROFILE'];
+  const sectors = DEFAULT_CONTENT.sectors.map((s) => s.id).filter((id) => !onlySector || id === onlySector);
+  const profiles = (onlyProfile ? onlyProfile.split(',') : ['novato', 'medio', 'avanzado']) as ProfileId[];
+
+  test(`con ${ANOMALY} se dura al menos el 90 % de lo que se dura sin ella`, () => {
+    const content = contentToMeasure();
+    for (const profile of profiles) {
+      for (const sector of sectors) {
+        const plain = SEEDS.map((seed) => botOutcome(content, sector, profile, seed));
+        const odd = SEEDS.map((seed) => botOutcome(content, sector, profile, seed, 50, ANOMALY));
+        const m = median(plain.map((r) => r.minutes));
+        const a = median(odd.map((r) => r.minutes));
+        const f = fightsByLayer(plain)[1];
+        const fa = fightsByLayer(odd)[1];
+        if (OUT) appendFileSync(OUT, JSON.stringify({ anomaly: ANOMALY, profile, sector, plain: m, with: a, ratio: a / m, fight: f, fightWith: fa }) + String.fromCharCode(10));
+        console.log(`anomalía ${ANOMALY} ${profile} ${sector}: ${m.toFixed(1)} min sin ella, ${a.toFixed(1)} con ella (${((a / m) * 100).toFixed(0)} %) · primer Núcleo ${f?.toFixed(0)} s / ${fa?.toFixed(0)} s`);
+        expect.soft(a, `${profile} en ${sector} con ${ANOMALY}`).toBeGreaterThanOrEqual(m * ANOMALY_SHARE);
       }
     }
   }, 14_400_000);

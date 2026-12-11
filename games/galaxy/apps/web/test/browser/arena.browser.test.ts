@@ -1,9 +1,10 @@
 import { coopRulesOf, parseConfig } from '@galaxy/shared';
-import { AREA, botInput, botPick, createSim, damageProp, DEFAULT_CONTENT, dropPickup, IDLE, PICKUP, SHOT, type Sim, spawnBoss, spawnEnemy, startEvent, step } from '@galaxy/sim';
+import { AREA, botInput, botPick, createSim, damageProp, DEFAULT_CONTENT, dropPickup, IDLE, PICKUP, SHOT, type Sim, spawnBoss, spawnEnemy, startEvent, step, ticks } from '@galaxy/sim';
 import { BlurFilter } from 'pixi.js';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { createStage, type Stage } from '../../src/arena/stage/stage';
+import { changed, distinctColours, mount, pixels, played } from './arena-boot';
 
 // The arena renderer in a real browser (WebGL via SwiftShader): it draws a played run without errors, the image is a
 // real scene (not one flat colour), and with VITE_ARENA_SHOTS=1 it saves screenshots for review.
@@ -14,41 +15,6 @@ afterEach(() => {
   stage = null;
   document.body.innerHTML = '';
 });
-
-function played(ticks: number): { sim: Sim; feed: (s: Stage) => void } {
-  const sim = createSim({ seed: '20261107', content: DEFAULT_CONTENT, sector: 'outer-nebula', probes: [{ probe: 'lumen', relics: [] }] });
-  const tail: { ev: Sim['events']; tick: number }[] = [];
-  while (sim.tick < ticks && (sim.status === 'running' || sim.status === 'choosing')) {
-    const p = sim.probes[0]!;
-    if (sim.status === 'choosing') step(sim, [{ mx: 0, my: 0, aim: -1, pick: botPick(p.offer!) }]);
-    else step(sim, [botInput(sim, 0, 99)]);
-    if (sim.tick > ticks - 20) tail.push({ ev: [...sim.events], tick: sim.tick });
-  }
-  return { sim, feed: (s) => tail.forEach(({ ev, tick }) => s.feed(ev, tick)) };
-}
-
-async function mount(width: number, height: number): Promise<HTMLCanvasElement> {
-  await page.viewport(width, height);
-  document.body.style.margin = '0';
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  canvas.style.display = 'block';
-  document.body.appendChild(canvas);
-  return canvas;
-}
-
-function distinctColours(canvas: HTMLCanvasElement): number {
-  const copy = document.createElement('canvas');
-  copy.width = canvas.width;
-  copy.height = canvas.height;
-  const ctx = copy.getContext('2d')!;
-  ctx.drawImage(canvas, 0, 0);
-  const data = ctx.getImageData(0, 0, copy.width, copy.height).data;
-  const seen = new Set<number>();
-  for (let i = 0; i < data.length; i += 4 * 97) seen.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
-  return seen.size;
-}
 
 test('dibuja una partida jugada: fauna, disparos, botín y suelo', async () => {
   const { sim, feed } = played(90 * 60);
@@ -308,27 +274,6 @@ for (const sector of DEFAULT_CONTENT.sectors) {
   }, 90_000);
 }
 
-/** The canvas's pixels (RGBA), copied through a 2D canvas. */
-function pixels(canvas: HTMLCanvasElement): Uint8ClampedArray {
-  const copy = document.createElement('canvas');
-  copy.width = canvas.width;
-  copy.height = canvas.height;
-  const ctx = copy.getContext('2d')!;
-  ctx.drawImage(canvas, 0, 0);
-  return ctx.getImageData(0, 0, copy.width, copy.height).data;
-}
-
-/** The share of pixels (one in 7) that changed visibly between two frames, in the first `bytes` (default: all). */
-function changed(a: Uint8ClampedArray, b: Uint8ClampedArray, bytes = a.length): number {
-  let n = 0;
-  let seen = 0;
-  for (let i = 0; i < bytes; i += 4 * 7) {
-    seen++;
-    if (Math.abs(a[i]! - b[i]!) + Math.abs(a[i + 1]! - b[i + 1]!) + Math.abs(a[i + 2]! - b[i + 2]!) > 12) n++;
-  }
-  return n / seen;
-}
-
 // Plan «banda sonora, skins, perfil y entorno», part E: the Núcleo's storm at full strength in every biome, against
 // the same scene calm, with its fauna around so the review sees it still reads; and its still version (reduced motion).
 for (const sector of DEFAULT_CONTENT.sectors) {
@@ -518,6 +463,48 @@ test('un satélite abandonado a la deriva y una señal en el suelo', async () =>
   if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/arena-satellite.png', element: canvas });
 }, 90_000);
 
+// Loose items that expire (2026-11-22): a fragment or a kit about to go fades (blinking, or steady with reduced motion),
+// a coin stays whole, and a crowd far from the view gets no sprite at all.
+for (const reduced of [false, true]) {
+  test(`la experiencia y los kits a punto de caducar se apagan${reduced ? ' sin parpadear' : ' parpadeando'}, y lejos de la vista no hay sprites`, async () => {
+    const now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      const sim = createSim({ seed: '5', content: DEFAULT_CONTENT, sector: 'outer-nebula', probes: [{ probe: 'lumen', relics: [] }] });
+      step(sim, [IDLE]);
+      const p = sim.probes[0]!;
+      for (let k = 0; k < 6; k++) dropPickup(sim, PICKUP.xp, k < 3 ? 1 : 25, p.x - 80 + k * 18, p.y + 70);
+      dropPickup(sim, PICKUP.repair, 1, p.x + 36, p.y + 70);
+      dropPickup(sim, PICKUP.coin, 1, p.x + 56, p.y + 70);
+      for (let k = 0; k < 400; k++) dropPickup(sim, PICKUP.xp, 1, p.x + 3000 + (k % 20) * 10, p.y + Math.floor(k / 20) * 10);
+      const canvas = await mount(1280, 720);
+      stage = await createStage(canvas, DEFAULT_CONTENT, { reduced, vision: 0, probe: 0, seed: '5', preserve: true });
+      stage.resize(1280, 720);
+      stage.render(sim, 1);
+      const layer = stage.app.stage.getChildByLabel('world')!.getChildByLabel('pickups')!;
+      expect(layer.children).toHaveLength(8);
+      expect(layer.children.every((s) => s.visible && s.alpha === 1)).toBe(true);
+      const whole = pixels(canvas);
+      if (import.meta.env['VITE_ARENA_SHOTS'] && !reduced) await page.screenshot({ path: '__shots__/pickups-whole.png', element: canvas });
+      // Halfway through the warning.
+      const { lifeSeconds, fadeSeconds } = DEFAULT_CONTENT.pickups;
+      sim.tick = 1 + ticks(lifeSeconds) - ticks(fadeSeconds / 2);
+      stage.render(sim, 1);
+      const alphas = layer.children.map((s) => s.alpha);
+      for (const a of alphas.slice(0, 7)) {
+        expect(a).toBeLessThan(reduced ? 0.7 : 0.68);
+        expect(a).toBeGreaterThan(0.1);
+      }
+      expect(alphas[7]).toBe(1);
+      expect(changed(whole, pixels(canvas))).toBeGreaterThan(0);
+      expect(layer.children).toHaveLength(8);
+      if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/pickups-fade${reduced ? '-reduced' : ''}.png`, element: canvas });
+    } finally {
+      clock.mockRestore();
+    }
+  }, 90_000);
+}
+
 // Plan «skins», part C: each probe drawn with its skin (only drawing), the rest with their own drawing.
 test('cada sonda se dibuja con su skin: Lumen de coral, Bastión de chatarra y Prisma de serie', async () => {
   const sim = createSim({
@@ -571,6 +558,63 @@ test('Aurora y Leyenda en la arena, con su llama propia', async () => {
   if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/arena-skins-animadas.png', element: canvas });
 }, 90_000);
 
+// Season 3 «El Gran Frío» (lote 1.1, PR6): the Escarcha skins in a run. Mine in a played run, flying with its crystal
+// flame; then four of them together, as a group would fly.
+test('Escarcha en la incursión: su hielo y su llama de cristal, sola y cuatro juntas', async () => {
+  const icy = (canvas: HTMLCanvasElement, x0: number, x1: number, y0: number, y1: number) => {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.canvas.width = canvas.width;
+    ctx.canvas.height = canvas.height;
+    ctx.drawImage(canvas, 0, 0);
+    const data = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+    let n = 0;
+    // The body's pale ice blue (#8ec7ef).
+    for (let i = 0; i < data.length; i += 4) if (Math.abs(data[i]! - 0x8e) < 20 && Math.abs(data[i + 1]! - 0xc7) < 20 && Math.abs(data[i + 2]! - 0xef) < 20) n++;
+    return n;
+  };
+  const { sim, feed } = played(40 * 60);
+  const canvas = await mount(1280, 720);
+  stage = await createStage(canvas, DEFAULT_CONTENT, { reduced: false, vision: 0, probe: 0, me: 0, seed: '20261107', preserve: true, zoom: 2, skins: ['skin-lumen-escarcha'] });
+  stage.resize(1280, 720);
+  feed(stage);
+  // A few more ticks drawn one by one, so its thruster has a flame behind it.
+  for (let i = 0; i < 24 && sim.status === 'running'; i++) {
+    step(sim, [botInput(sim, 0, 99)]);
+    stage.feed(sim.events, sim.tick);
+    stage.render(sim, 1);
+  }
+  // The camera follows my probe: its ice is at the centre.
+  expect(icy(canvas, 560, 720, 280, 440)).toBeGreaterThan(20);
+  if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/arena-escarcha.png', element: canvas });
+  stage.destroy();
+  stage = null;
+  document.body.innerHTML = '';
+
+  const group = createSim({
+    seed: '20261112',
+    content: DEFAULT_CONTENT,
+    sector: 'outer-nebula',
+    probes: (['lumen', 'comet', 'spark', 'prism'] as const).map((probe) => ({ probe, relics: [] })),
+    coop: coopRulesOf(parseConfig('coop', {})),
+  });
+  step(group, [IDLE, IDLE, IDLE, IDLE]);
+  const me = group.probes[0]!;
+  group.probes.forEach((p, i) => {
+    p.x = p.px = me.x + [0, 44, -44, 0][i]!;
+    p.y = p.py = me.y + [0, 0, 0, 40][i]!;
+  });
+  const four = await mount(1280, 720);
+  stage = await createStage(four, DEFAULT_CONTENT, { reduced: false, vision: 0, probe: 0, me: 0, seed: '20261112', preserve: true, names: ['yo', 'vega', 'orion', 'lyra'], zoom: 2, skins: ['skin-lumen-escarcha', 'skin-comet-escarcha', 'skin-spark-escarcha', 'skin-prism-escarcha'] });
+  stage.resize(1280, 720);
+  stage.render(group, 1);
+  // Ice on each of them: mine at the centre, Cometa to the right, Chispa to the left and Prisma below.
+  expect(icy(four, 590, 690, 310, 410)).toBeGreaterThan(10);
+  expect(icy(four, 760, 880, 310, 410)).toBeGreaterThan(10);
+  expect(icy(four, 400, 520, 310, 410)).toBeGreaterThan(10);
+  expect(icy(four, 580, 700, 460, 570)).toBeGreaterThan(10);
+  if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/arena-escarcha-grupo.png', element: four });
+}, 120_000);
+
 // The owner: your probe is drawn over its own abilities (shots, beams, blasts, sparks), never under them; the foes'
 // bullets stay over it, so you see what hits you. The glow behind it sits right under the probes.
 test('tu sonda va encima de tus habilidades; las balas enemigas, encima de tu sonda', async () => {
@@ -578,7 +622,9 @@ test('tu sonda va encima de tus habilidades; las balas enemigas, encima de tu so
   stage = await createStage(canvas, DEFAULT_CONTENT, { reduced: true, vision: 0, probe: 0, seed: '5' });
   const world = stage.app.stage.getChildByLabel('world')!;
   const at = (label: string) => world.getChildIndex(world.getChildByLabel(label)!);
-  for (const own of ['shots', 'beams', 'particles', 'areas']) expect(at('probes')).toBeGreaterThan(at(own));
+  for (const own of ['shots', 'beams', 'rays', 'zaps', 'sparks', 'particles', 'areas']) expect(at('probes')).toBeGreaterThan(at(own));
+  // The jumps' bolts and sparks go over the fauna they strike.
+  for (const over of ['zaps', 'sparks']) expect(at(over)).toBeGreaterThan(at('enemies'));
   expect(at('probeGlow')).toBe(at('probes') - 1);
   expect(at('foeShots')).toBeGreaterThan(at('probes'));
 });
@@ -609,7 +655,6 @@ test('el brillo detrás de tu sonda solo se ve si lo activas, y es suave', async
     clock.mockRestore();
   }
 });
-
 
 // «La Estática te alcanza» (2026-11-16): a ring around the area where the probe stopped, amber when warned and red
 // while it hurts; nothing before.
@@ -717,264 +762,3 @@ test('las colisiones de depuración se dibujan solo encendidas, sobre el mundo',
     clock.mockRestore();
   }
 });
-
-// Plan «rareza Mítica» M2: a mythic's own power in the arena. The singularity is a dark core with an iridescent ring
-// (the mythic's four tones) and motes spiralling in, drawn under the probes; it collapses in a burst. With reduced
-// motion: no motes, a soft ring that stays still, and the burst only fades.
-const IRIS_RGB: [number, number, number][] = [
-  [0xff, 0x4f, 0xd8],
-  [0x6f, 0xe3, 0xff],
-  [0xff, 0xc9, 0x4a],
-  [0xb3, 0x9d, 0xff],
-];
-const MYTHIC = {
-  id: 'm',
-  seed: '1',
-  tier: 5,
-  level: 1,
-  traits: { galaxy_type: 'elliptical', size: 'medium', core: 'bright', star_density: 'normal', palette: 'monochrome', background: 'deep_void', phenomenon: 'none', inclination: 'face_on' },
-};
-
-/** A probe with a mythic and a group of fauna to its right: one step opens the singularity on it. */
-function withSingularity(): { sim: Sim; hole: number } {
-  const sim = createSim({ seed: '20261113', content: DEFAULT_CONTENT, sector: 'outer-nebula', probes: [{ probe: 'lumen', relics: [MYTHIC] }] });
-  step(sim, [IDLE]);
-  const p = sim.probes[0]!;
-  const mite = DEFAULT_CONTENT.enemies.find((e) => e.id === 'mite')!;
-  for (const [dx, dy] of [
-    [110, -30],
-    [130, 10],
-    [95, 35],
-    [150, -15],
-    [120, 45],
-  ] as const)
-    spawnEnemy(sim, mite, p.x + dx, p.y + dy);
-  step(sim, [IDLE]);
-  let hole = -1;
-  for (let i = 0; i < sim.areas.top; i++) if (sim.areas.alive[i] && sim.areas.kind[i] === AREA.singularity) hole = i;
-  expect(hole).toBeGreaterThanOrEqual(0);
-  // The fauna gone (its sprites animate), so only the singularity moves on screen; then most of a second on, open wide.
-  for (let i = 0; i < sim.enemies.top; i++) if (sim.enemies.alive[i]) sim.enemies.kill(i);
-  for (let t = 0; t < 50; t++) step(sim, [IDLE]);
-  expect(sim.areas.alive[hole]).toBe(1);
-  return { sim, hole };
-}
-
-function visibleParticles(s: Stage): number {
-  const layer = s.app.stage.getChildByLabel('world')!.getChildByLabel('particles')!;
-  return layer.children.filter((c) => c.visible).length;
-}
-
-/**
- * Whether a pixel in one of the mythic's tones (at any brightness from 45 %: a soft ring is one) lies within `half`
- * screen pixels of (cx, cy).
- */
-function hasIris(canvas: HTMLCanvasElement, cx: number, cy: number, half: number): boolean {
-  const data = pixels(canvas);
-  for (let y = Math.max(0, cy - half); y < Math.min(canvas.height, cy + half); y++) {
-    for (let x = Math.max(0, cx - half); x < Math.min(canvas.width, cx + half); x++) {
-      const i = (y * canvas.width + x) * 4;
-      const px = [data[i]!, data[i + 1]!, data[i + 2]!];
-      for (const tone of IRIS_RGB) {
-        const k = (px[0]! * tone[0] + px[1]! * tone[1] + px[2]! * tone[2]) / (tone[0] ** 2 + tone[1] ** 2 + tone[2] ** 2);
-        if (k < 0.45 || k > 1.1) continue;
-        if (px.every((v, c) => Math.abs(v - tone[c]! * k) < 28)) return true;
-      }
-    }
-  }
-  return false;
-}
-
-for (const reduced of [false, true]) {
-  test(`la singularidad de una mítica: núcleo oscuro con anillo iridiscente bajo tu sonda${reduced ? ', y con movimiento reducido sin motas y quieta' : ' y motas que caen en espiral'}`, async () => {
-    let now = 0;
-    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
-    try {
-      const { sim, hole } = withSingularity();
-      const p = sim.probes[0]!;
-      const canvas = await mount(1280, 720);
-      stage = await createStage(canvas, DEFAULT_CONTENT, { reduced, vision: 0, probe: 0, seed: '20261113', preserve: true });
-      stage.resize(1280, 720);
-      /** `n` frames of 1/60 s; with `play`, the run advances a tick in each (the motes only fall while it does). */
-      const frames = (n: number, play = false) => {
-        for (let k = 0; k < n; k++) {
-          if (play) step(sim, [IDLE]);
-          now += 1000 / 60;
-          stage!.render(sim, 1);
-        }
-      };
-      frames(30, !reduced);
-      const world = stage.app.stage.getChildByLabel('world')!;
-      // Drawn on the abilities' layers, which lie under the probes (only the foes' bullets go over them).
-      const areas = world.getChildByLabel('areas')!.getLocalBounds();
-      const hx = sim.areas.x[hole]!;
-      const hy = sim.areas.y[hole]!;
-      expect(areas.x).toBeLessThanOrEqual(hx);
-      expect(areas.x + areas.width).toBeGreaterThanOrEqual(hx);
-      expect(areas.y).toBeLessThanOrEqual(hy);
-      expect(areas.y + areas.height).toBeGreaterThanOrEqual(hy);
-      expect(world.getChildIndex(world.getChildByLabel('probes')!)).toBeGreaterThan(world.getChildIndex(world.getChildByLabel('areas')!));
-      // On screen (the camera on the probe, ×2): its ring in the mythic's tones.
-      const sx = Math.round(640 + (hx - p.x) * 2);
-      const sy = Math.round(360 + (hy - p.y) * 2);
-      expect(hasIris(canvas, sx, sy, 40)).toBe(true);
-      if (reduced) {
-        expect(visibleParticles(stage)).toBe(0);
-        // The singularity stays still: the same pixels round it, frame after frame.
-        const around = (data: Uint8ClampedArray) => {
-          const out: number[] = [];
-          for (let y = sy - 60; y < sy + 60; y++) for (let x = sx - 60; x < sx + 60; x++) out.push(data[(y * 1280 + x) * 4]!, data[(y * 1280 + x) * 4 + 1]!, data[(y * 1280 + x) * 4 + 2]!);
-          return out;
-        };
-        const still = around(pixels(canvas));
-        frames(10);
-        expect(around(pixels(canvas))).toEqual(still);
-      } else {
-        expect(visibleParticles(stage)).toBeGreaterThan(10);
-      }
-      if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/arena-singularidad${reduced ? '-reducida' : ''}.png`, element: canvas });
-      // Paused (a card to choose): no new motes, and the ones falling are gone within a second (review of PR #180).
-      sim.status = 'choosing';
-      frames(60);
-      expect(visibleParticles(stage)).toBe(0);
-      sim.status = 'running';
-      // The collapse: a burst in its tones (with reduced motion, only a short fade where it was).
-      const before = visibleParticles(stage);
-      for (let t = 0; t < 200 && !sim.events.some((e) => e.t === 'singularity' && e.what === 'collapse'); t++) step(sim, [IDLE]);
-      stage.feed(sim.events, sim.tick);
-      frames(3);
-      expect(hasIris(canvas, sx, sy, 160)).toBe(true);
-      if (reduced) expect(visibleParticles(stage)).toBe(0);
-      else expect(visibleParticles(stage)).toBeGreaterThan(before / 4);
-      if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/arena-singularidad-colapso${reduced ? '-reducida' : ''}.png`, element: canvas });
-    } finally {
-      clock.mockRestore();
-    }
-  }, 90_000);
-}
-
-// The review's captures (plan «rareza Mítica» M2): a run with two mythics and a swarm coming in, mid-pull, at 1280 and
-// 1920. Only the last seconds before the capture are drawn (the software WebGL of CI is slow at 1920).
-for (const [w, h] of [
-  [1280, 720],
-  [1920, 1080],
-] as const) {
-  test(`una partida con míticas a ${w}: la singularidad tirando de la fauna`, async () => {
-    let now = 0;
-    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
-    try {
-      const spiral = { ...MYTHIC, id: 'n', traits: { ...MYTHIC.traits, galaxy_type: 'spiral', arms: '3', palette: 'solar_gold' } };
-      const sim = createSim({ seed: '2026111302', content: DEFAULT_CONTENT, sector: 'outer-nebula', probes: [{ probe: 'lumen', relics: [MYTHIC, spiral] }] });
-      const p = sim.probes[0]!;
-      p.hp = 1e9;
-      const canvas = await mount(w, h);
-      stage = await createStage(canvas, DEFAULT_CONTENT, { reduced: false, vision: 0, probe: 0, seed: '2026111302', preserve: true });
-      stage.resize(w, h);
-      const play = () => {
-        if (sim.status === 'choosing') step(sim, [{ mx: 0, my: 0, aim: -1, pick: botPick(p.offer!) }]);
-        else step(sim, [botInput(sim, 0, 99)]);
-        stage!.feed(sim.events, sim.tick);
-      };
-      while (sim.tick < 30 * 60) play();
-      // A swarm off to the right, sturdy enough to be pulled in before it dies.
-      const mite = DEFAULT_CONTENT.enemies.find((e) => e.id === 'mite')!;
-      for (let k = 0; k < 28; k++) {
-        const e = spawnEnemy(sim, mite, p.x + 110 + (k % 7) * 16, p.y - 50 + Math.floor(k / 7) * 26);
-        sim.enemies.hp[e] = sim.enemies.maxHp[e] = 600;
-      }
-      let opened = -1;
-      let shot = false;
-      for (let t = 0; t < 30 * 60 && !shot; t++) {
-        play();
-        const open = sim.events.find((e) => e.t === 'singularity' && e.what === 'open');
-        if (open && open.t === 'singularity' && Math.abs(open.x - p.x) < 260 && Math.abs(open.y - p.y) < 140) opened = sim.tick;
-        if (opened > 0 && sim.tick >= opened + 30) {
-          now += 1000 / 60;
-          stage.render(sim, 1);
-        }
-        if (opened > 0 && sim.tick === opened + 75) {
-          expect(visibleParticles(stage)).toBeGreaterThan(10);
-          expect(distinctColours(canvas)).toBeGreaterThan(12);
-          if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/arena-singularidad-partida-${w}.png`, element: canvas });
-          shot = true;
-        }
-      }
-      expect(shot).toBe(true);
-    } finally {
-      clock.mockRestore();
-    }
-  }, 180_000);
-}
-
-// A relic's anomaly (the owner: «parece más un bug del juego que algo intencionado»): it now glitches on purpose. Thrown
-// aside, the probe leaves red and cyan copies, a broken line of static and a tear behind, glides (the camera with it,
-// never a jump) and tunes in; a freeze closes a ring of static; a strike throws broken bolts. With reduced motion: still
-// outlines, no glide.
-const ANOMALY = { ...MYTHIC, id: 'a', tier: 2, traits: { ...MYTHIC.traits, phenomenon: 'anomaly' } };
-const OUTCOME = { blink: 0, freeze: 1, strike: 2 } as const;
-
-function withAnomaly(what: keyof typeof OUTCOME): { sim: Sim; event: Extract<Sim['events'][number], { t: 'anomaly' }> } {
-  const sim = createSim({ seed: '20261113', content: DEFAULT_CONTENT, sector: 'outer-nebula', probes: [{ probe: 'lumen', relics: [ANOMALY] }] });
-  const p = sim.probes[0]!;
-  const mite = DEFAULT_CONTENT.enemies.find((e) => e.id === 'mite')!;
-  for (const [dx, dy] of [
-    [40, 10],
-    [90, -60],
-    [-70, 80],
-    [120, 70],
-  ] as const) {
-    const e = spawnEnemy(sim, mite, p.x + dx, p.y + dy);
-    sim.enemies.hp[e] = sim.enemies.maxHp[e] = 5000;
-  }
-  let k = 0;
-  sim.rng.relic.int = (n: number) => (k++ === 0 ? OUTCOME[what] : n - 1);
-  step(sim, [IDLE]);
-  const event = sim.events.find((e) => e.t === 'anomaly');
-  expect(event?.t).toBe('anomaly');
-  return { sim, event: event as Extract<Sim['events'][number], { t: 'anomaly' }> };
-}
-
-for (const reduced of [false, true]) {
-  test(`la anomalía se ve como un fallo a propósito: salto, congelación y descarga${reduced ? ', quietos con movimiento reducido' : ''}`, async () => {
-    let now = 0;
-    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
-    try {
-      for (const what of ['blink', 'freeze', 'strike'] as const) {
-        const { sim, event } = withAnomaly(what);
-        document.body.innerHTML = '';
-        const canvas = await mount(1280, 720);
-        stage?.destroy();
-        stage = await createStage(canvas, DEFAULT_CONTENT, { reduced, vision: 0, probe: 0, seed: '20261113', preserve: true });
-        stage.resize(1280, 720);
-        const world = stage.app.stage.getChildByLabel('world')!;
-        const layer = world.getChildByLabel('anomaly')!;
-        expect(world.getChildIndex(world.getChildByLabel('probes')!)).toBeGreaterThan(world.getChildIndex(layer));
-        const frames = (n: number) => {
-          for (let f = 0; f < n; f++) {
-            now += 1000 / 60;
-            stage!.render(sim, 1);
-          }
-        };
-        stage.feed(sim.events, sim.tick);
-        frames(1);
-        if (what === 'blink') {
-          // The camera glides with the probe: on the first frame it is still on its way (at once with reduced motion).
-          const cam = stage.camera()!;
-          if (reduced) expect(cam.x).toBeCloseTo(event.tx, 0);
-          else expect(Math.abs(cam.x - event.tx)).toBeGreaterThan(5);
-        }
-        frames(4);
-        const box = layer.getLocalBounds();
-        expect(box.width).toBeGreaterThan(4);
-        if (what === 'strike') expect(box.width).toBeGreaterThan(30);
-        if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: `__shots__/arena-anomalia-${what}${reduced ? '-reducida' : ''}.png`, element: canvas });
-        // Over within half a second: nothing left of it.
-        frames(30);
-        expect(layer.getLocalBounds().width).toBe(0);
-        expect(stage.camera()!.x).toBeCloseTo(sim.probes[0]!.x, 0);
-      }
-    } finally {
-      clock.mockRestore();
-    }
-  }, 90_000);
-}

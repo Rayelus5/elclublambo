@@ -1,10 +1,12 @@
 import { hudSnapshot, type HudSnapshot, relicVision } from '@galaxy/sim';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { BeaconMarker, BossBar } from '../arena/hud/Overlays';
+import { BossBar } from '../arena/hud/Overlays';
+import { createWorldPins, type PinCard, pinCards } from '../arena/hud/pins';
+import { WorldPins } from '../arena/hud/WorldPins';
+import { measureHud } from '../coop/hud-insets';
 import { Hud } from '../arena/hud/Hud';
 import { createLoop } from '../arena/loop';
-import type { Camera } from '../arena/stage/camera';
 import { createStage, type Stage } from '../arena/stage/stage';
 import { copy } from '../copy/es';
 import { usePrefs } from '../settings/prefs';
@@ -141,8 +143,10 @@ function LiveArena({ feed, clock, closed, onTick }: { feed: LiveFeed; clock: Clo
   const sim = feed.sim!;
   const start = feed.hello!.start;
   const [hud, setHud] = useState<HudSnapshot>(() => hudSnapshot(sim, 0));
-  const [camera, setCamera] = useState<Camera | null>(null);
-  const [size, setSize] = useState({ w: 1280, h: 720 });
+  // The world cards as the player sees them (plan del lote 1.1, PR2): their words here, their place every frame.
+  const [pins] = useState(createWorldPins);
+  const [cards, setCards] = useState<PinCard[]>([]);
+  useEffect(() => () => pins.destroy(), [pins]);
 
   // The stage and the fixed-step loop: one step per tick at the player's pace, many while far behind (then without the
   // effects, which would only pile up).
@@ -158,7 +162,11 @@ function LiveArena({ feed, clock, closed, onTick }: { feed: LiveFeed; clock: Clo
           while (feed.behind > LAG && feed.advance(CATCH_UP) > 0 && performance.now() < until);
         } else feed.advance(behind > 30 ? 2 : 1, (events) => stageRef.current?.feed(events, sim.tick));
       },
-      render: (alpha) => stageRef.current?.render(sim, sim.status === 'running' && feed.behind > 0 ? alpha : 1),
+      render: (alpha) => {
+        const a = sim.status === 'running' && feed.behind > 0 ? alpha : 1;
+        stageRef.current?.render(sim, a);
+        pins.frame(sim, a, stageRef.current?.view() ?? null);
+      },
     });
     const canvas = canvasRef.current!;
     const fit = () => {
@@ -168,7 +176,6 @@ function LiveArena({ feed, clock, closed, onTick }: { feed: LiveFeed; clock: Clo
       canvas.width = w;
       canvas.height = h;
       stageRef.current?.resize(w, h);
-      setSize({ w, h });
     };
     const biome = start.content.sectors.find((x) => x.id === start.sector)?.biome ?? 'nebula';
     void createStage(canvas, start.content, { reduced, colorVision, probeGlow, vision: relicVision(sim, sim.probes[0]!), probe: 0, seed: start.seed, biome, skins: [start.skin ?? null] }).then((stage) => {
@@ -201,20 +208,23 @@ function LiveArena({ feed, clock, closed, onTick }: { feed: LiveFeed; clock: Clo
   useEffect(() => {
     const id = setInterval(() => {
       setHud(hudSnapshot(sim, 0));
-      setCamera(stageRef.current?.camera() ?? null);
+      const view = stageRef.current?.view();
+      setCards(pinCards({ sim, focus: view ? { x: view.camX, y: view.camY } : sim.probes[0]! }));
+      const canvas = canvasRef.current;
+      if (canvas?.parentElement) pins.setInsets(measureHud(canvas.parentElement, canvas));
       onTick();
     }, SYNC_MS);
     return () => clearInterval(id);
-  }, [sim, onTick]);
+  }, [sim, onTick, pins]);
 
   const status = statusOf(feed, closed);
   return (
     <div className="replay-player">
       <div className={`replay-stage${reduced ? ' reduced' : ''}`}>
         <canvas ref={canvasRef} className="arena-canvas" role="img" aria-label={s.stage} />
+        <WorldPins pins={pins} cards={cards} />
         <Hud hud={hud} content={start.content} announce="" />
         {hud.boss ? <BossBar boss={hud.boss} /> : null}
-        {hud.beacon ? <BeaconMarker beacon={hud.beacon} camera={camera} width={size.w} height={size.h} /> : null}
         <p className={`replay-ended solo-status${status ? '' : ' is-quiet'}`} role="status">
           {status ?? ''}
         </p>

@@ -4,13 +4,16 @@ import { Link, useSearchParams } from 'react-router';
 import { useLab, useUpgradeLabNode } from '../api/lab';
 import { errorText } from '../auth/useMe';
 import { copy, fmt } from '../copy/es';
+import { Resource } from '../hub/WalletBar';
 import { Icon, type IconName } from '../ui/Icon';
+import { resourceLook } from '../ui/resources';
 import { labIconUrl } from './icons';
 import { BackLink } from '../ui/BackLink';
 import { Dialog } from '../ui/Dialog';
 import { useReducedMotion } from '../ui/motion';
 import { LabBoard } from './board/LabBoard';
 import { Redshift, useRedshiftShown } from './Redshift';
+import { useMusicScene } from '../audio/music';
 
 // The Laboratorio (GDD §10.6, DESIGN_SYSTEM §8 octies): a lab blueprint with four branches, each a tree: a node's item
 // holds the list of the nodes it opens. Each node says
@@ -20,15 +23,9 @@ import { Redshift, useRedshiftShown } from './Redshift';
 const t = copy.lab;
 const BRANCHES = ['probe', 'relics', 'station', 'extraction'] as const;
 const BRANCH_ICON: Record<(typeof BRANCHES)[number], IconName> = { probe: 'probe', relics: 'cards', station: 'station', extraction: 'radar' };
-
-function Resource({ kind, icon, amount, label }: { kind: string; icon: IconName; amount: number; label: string }) {
-  return (
-    <span className={`res ${kind}`} role="img" aria-label={label} title={label}>
-      <Icon name={icon} />
-      <b aria-hidden="true">{fmt(amount)}</b>
-    </span>
-  );
-}
+// What the lab costs, drawn as everywhere else (DESIGN_SYSTEM §2.1 «Recursos»).
+const DUST = resourceLook('dust');
+const COMPONENTS = resourceLook('components');
 
 /** The nodes each node opens, in config order (a node whose requirement is not in the branch is a root). */
 function childrenOf(nodes: LabNodeView[]): { roots: LabNodeView[]; kids: Map<string, LabNodeView[]> } {
@@ -95,12 +92,12 @@ function NodeCard({ node, view, names, upgrade }: { node: LabNodeView; view: Lab
               <span className="lab-buy-text">{t.upgrade(node.level + 1)}</span>
               <span className="lab-cost" aria-hidden="true">
                 <span className={short && short.dust > 0 ? 'short' : undefined}>
-                  <Icon name="dust" />
+                  <Icon name={DUST.icon} />
                   {fmt(next.dust)}
                 </span>
                 {next.components > 0 ? (
                   <span className={short && short.components > 0 ? 'short' : undefined}>
-                    <Icon name="wrench" />
+                    <Icon name={COMPONENTS.icon} />
                     {fmt(next.components)}
                   </span>
                 ) : null}
@@ -134,6 +131,8 @@ function NodeItem(props: { node: LabNodeView; kids: Map<string, LabNodeView[]>; 
 }
 
 export function LabScreen() {
+  // The lab plays the station's piece in the OST (lote 1.1).
+  useMusicScene({ kind: 'station' });
   const lab = useLab();
   const upgrade = useUpgradeLabNode();
   const reduced = useReducedMotion();
@@ -159,11 +158,11 @@ export function LabScreen() {
               ))}
             </div>
           ) : null}
-          <div className="lip panel hud">
+          <div className="lip panel hud" data-tour="lab-hud">
             {v ? (
               <>
-                <Resource kind="dust" icon="dust" amount={v.wallet.dust} label={copy.hub.resource.dust(v.wallet.dust)} />
-                <Resource kind="components" icon="wrench" amount={v.wallet['components'] ?? 0} label={copy.station.resource.components(v.wallet['components'] ?? 0)} />
+                <Resource kind="dust" amount={v.wallet.dust} label={copy.hub.resource.dust(v.wallet.dust)} />
+                <Resource kind="components" amount={v.wallet['components'] ?? 0} label={copy.station.resource.components(v.wallet['components'] ?? 0)} />
               </>
             ) : (
               <span className="res pending" role="img" aria-label={copy.loading}>

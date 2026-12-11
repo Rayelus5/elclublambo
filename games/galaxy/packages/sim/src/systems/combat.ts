@@ -1,16 +1,18 @@
 import { PICKUP } from '../world/pools';
+import type { SimEvent } from '../events';
 import type { HitSource, Sim } from '../types';
 import { ticks } from '../version';
 import { curseOf, scaleAt } from './director';
 import { ELITE_CODE, hitsFront, spawnEnemy } from './enemies';
 import { applyElement, critBonus, damageFactor, resolveElement } from './elements';
-import { onBossDown } from './layers';
+import { startFall } from './fall';
 import { bossAway } from './boss';
 import { react } from './reactions';
 import { dropPickup } from './pickups';
 import { onKill } from './quirks';
 import { enemiesNear } from './weapons';
 import { healProbe } from './healing';
+import { lootKeep } from './loot-decay';
 
 // The damage pipeline (GDD §5.3–5.5): critical hits, elite shields, life, the hit flash, lifesteal and death with its
 // drops. Elements (Task 6) and bosses (Task 8) hook in here.
@@ -25,7 +27,8 @@ export const combatHooks: { afterHit: (sim: Sim, e: number, dealt: number, x: nu
 /** Deals `amount` to enemy `e`; returns the damage done (shield included). Kills it at 0 life. */
 export function dealDamage(sim: Sim, e: number, amount: number, src: HitSource): number {
   const en = sim.enemies;
-  if (!en.alive[e] || en.fuseT[e]! > 0 || !(amount > 0) || bossAway(sim, e)) return 0;
+  // Nothing is hurt while a Núcleo falls (systems/fall.ts).
+  if (!en.alive[e] || en.fuseT[e]! > 0 || !(amount > 0) || bossAway(sim, e) || sim.phase === 'fall') return 0;
   const p = sim.probes[src.probe];
   const element = resolveElement(sim, src);
   let dmg = amount;
@@ -75,7 +78,14 @@ export function dealDamage(sim: Sim, e: number, amount: number, src: HitSource):
   en.flashT[e] = FLASH_TICKS;
   const x = en.x[e]!;
   const y = en.y[e]!;
-  sim.events.push({ t: 'hit', x, y, amount: dmg, crit, element });
+  const hit: Extract<SimEvent, { t: 'hit' }> = { t: 'hit', x, y, amount: dmg, crit, element };
+  // A jump (2026-11-28): where it came from, for the arena's bolt.
+  if (src.fx !== undefined && src.fy !== undefined) {
+    hit.fx = src.fx;
+    hit.fy = src.fy;
+    if (src.fe) hit.fe = src.fe;
+  }
+  sim.events.push(hit);
   if (p && p.alive && p.stats.lifesteal > 0) healProbe(sim, p, real * p.stats.lifesteal, 'steal');
   if (en.hp[e]! <= 0) killEnemy(sim, e, src);
   if (element) {
@@ -88,7 +98,7 @@ export function dealDamage(sim: Sim, e: number, amount: number, src: HitSource):
       y,
       src,
       (o, amt) => {
-        dealDamage(sim, o, amt, { probe: src.probe, weapon: null, relic: src.relic, element: null, x, y });
+        dealDamage(sim, o, amt, { probe: src.probe, weapon: null, relic: src.relic, element: null, x, y, fx: x, fy: y, fe: element });
       },
       real,
     );
@@ -98,11 +108,11 @@ export function dealDamage(sim: Sim, e: number, amount: number, src: HitSource):
   return real;
 }
 
-/** Death: credit, data fragments and loot; the slot is freed. */
+/** Death: credit, data fragments and loot; the slot is freed. A Núcleo's starts its fall. */
 export function killEnemy(sim: Sim, e: number, src: HitSource): void {
   const en = sim.enemies;
   if (en.boss[e]) {
-    onBossDown(sim, e, src);
+    startFall(sim, e, src);
     return;
   }
   const def = sim.content.enemies[en.type[e]!]!;
@@ -127,14 +137,18 @@ export function killEnemy(sim: Sim, e: number, src: HitSource): void {
     }
   }
   const luck = (p ? p.stats.luck : 1) * (1 + curseOf(sim));
+  // Beta 1.2: what the run's time leaves of the enemies' coins and dust (1 before the first step: the same bits).
+  const coinKeep = lootKeep(sim, 'coins');
+  const dustKeep = lootKeep(sim, 'dust');
   if (elite) {
-    dropPickup(sim, PICKUP.coin, sector.elite.coins, x + 4, y);
-    dropPickup(sim, PICKUP.dust, sector.elite.dust, x - 4, y);
+    dropPickup(sim, PICKUP.coin, sector.elite.coins * coinKeep, x + 4, y);
+    dropPickup(sim, PICKUP.dust, sector.elite.dust * dustKeep, x - 4, y);
     dropPickup(sim, PICKUP.repair, 1, x, y + 4);
     if (sim.rng.loot.chance(sector.drops.eliteMagnet)) dropPickup(sim, PICKUP.magnet, 1, x, y - 4);
   } else {
-    if (sim.rng.loot.chance(sector.drops.coin * luck)) dropPickup(sim, PICKUP.coin, 1, x + 3, y);
-    if (sim.rng.loot.chance(sector.drops.dust * luck)) dropPickup(sim, PICKUP.dust, 1, x - 3, y);
+    // One float each, whatever the chance: the loot stream never shifts.
+    if (sim.rng.loot.chance(sector.drops.coin * luck * coinKeep)) dropPickup(sim, PICKUP.coin, 1, x + 3, y);
+    if (sim.rng.loot.chance(sector.drops.dust * luck * dustKeep)) dropPickup(sim, PICKUP.dust, 1, x - 3, y);
     if (sim.rng.loot.chance(sector.drops.repair * (1 + curseOf(sim)))) dropPickup(sim, PICKUP.repair, 1, x, y + 3);
     if (sim.rng.loot.chance(sector.drops.magnet)) dropPickup(sim, PICKUP.magnet, 1, x, y - 3);
   }

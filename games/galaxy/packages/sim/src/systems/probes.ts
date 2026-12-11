@@ -1,7 +1,8 @@
 import { angleTo } from '../math/trig';
-import { IDLE, type ProbeInput, type ProbeState, type Sim } from '../types';
+import { type Harm, IDLE, type ProbeInput, type ProbeState, type Sim } from '../types';
 import { ticks } from '../version';
 import { downProbe } from './coop';
+import { iceSlow, leaveIce } from './frost';
 import { tickDash } from './dash';
 import { onContact, rescue, tickQuirk } from './quirks';
 import { healProbe, refillHealBank } from './healing';
@@ -38,9 +39,11 @@ export function moveProbes(sim: Sim, inputs: readonly ProbeInput[]): void {
     const mx = clampAxis(input.mx);
     const my = clampAxis(input.my);
     const len = Math.sqrt(mx * mx + my * my);
+    // The Escarcha anomaly's ice slows the walk (systems/frost.ts), never the dash.
+    const slow = iceSlow(sim, p);
     if (len > 0) {
       const scale = (len > 127 ? 127 / len : 1) / 127;
-      const perTick = p.stats.speed / 60;
+      const perTick = (p.stats.speed / 60) * slow;
       p.x += mx * scale * perTick;
       p.y += my * scale * perTick;
       p.facing = angleTo(mx, my);
@@ -56,9 +59,11 @@ export function moveProbes(sim: Sim, inputs: readonly ProbeInput[]): void {
 /**
  * Damage to a probe: armor first, then the shield, then life. Starts the invulnerability window. With `keep`, the hit
  * takes at most `1 - keep` of the life the probe has (a volatile elite's blast never kills on its own: 2026-11-14).
+ * `harm` says what hit it (beta 1.2): kept as its death if it takes the last of its life.
  */
-export function hurtProbe(sim: Sim, p: ProbeState, amount: number, opts?: { keep?: number }): void {
-  if (!p.alive || p.invulnT > 0 || amount <= 0) return;
+export function hurtProbe(sim: Sim, p: ProbeState, amount: number, harm: Harm, opts?: { keep?: number }): void {
+  // Nothing hurts while a Núcleo falls (systems/fall.ts).
+  if (!p.alive || p.invulnT > 0 || amount <= 0 || sim.phase === 'fall') return;
   // Admin debug mode (2026-11-15): an invulnerable probe takes nothing and leaves no trace (no roll, no breather).
   if (sim.debug?.god) return;
   // Fase cuántica (Nov plan B2): the hit goes through; the usual breather follows, so contact does not hit next tick.
@@ -79,13 +84,18 @@ export function hurtProbe(sim: Sim, p: ProbeState, amount: number, opts?: { keep
   p.invulnT = ticks(INVULN_SECONDS);
   p.fx['lastHurt'] = sim.tick;
   sim.events.push({ t: 'hurt', probe: p.index, amount: dmg + absorbed });
-  loseLife(sim, p);
+  loseLife(sim, p, harm);
 }
 
-/** Out of life: a quirk may rescue it; in a group it falls and waits for a teammate; alone it is lost. */
-function loseLife(sim: Sim, p: ProbeState): void {
+/**
+ * Out of life: a quirk may rescue it; in a group it falls and waits for a teammate; alone it is lost. Either way its
+ * death keeps what took it (beta 1.2) and it leaves the ice it stood on (A4: the arena's skid stops with it).
+ */
+function loseLife(sim: Sim, p: ProbeState, harm: Harm): void {
   if (p.hp > 0) return;
   if (rescue(sim, p)) return;
+  p.death = { by: harm.by, source: harm.source, tick: sim.tick };
+  leaveIce(sim, p);
   // Co-op: it falls and waits for a teammate (systems/coop.ts).
   if (sim.coop) {
     downProbe(sim, p);
@@ -97,17 +107,19 @@ function loseLife(sim: Sim, p: ProbeState): void {
   if (sim.probes.every((q) => !q.alive)) sim.status = 'dead';
 }
 
+const STATIC_HARM: Harm = Object.freeze({ by: 'static', source: null });
+
 /**
  * The Static's harm («La Estática te alcanza», 2026-11-16): a steady drain, not a hit — no armour, cap or breather, and
  * no flash or sound every tick — but the shield takes it first and it holds the shield's recharge like any harm.
  */
 export function staticHurt(sim: Sim, p: ProbeState, amount: number): void {
-  if (!p.alive || !(amount > 0) || sim.debug?.god) return;
+  if (!p.alive || !(amount > 0) || sim.debug?.god || sim.phase === 'fall') return;
   const absorbed = Math.min(p.shield, amount);
   p.shield -= absorbed;
   p.hp -= amount - absorbed;
   p.fx['lastHurt'] = sim.tick;
-  loseLife(sim, p);
+  loseLife(sim, p, STATIC_HARM);
 }
 
 /**
@@ -115,8 +127,8 @@ export function staticHurt(sim: Sim, p: ProbeState, amount: number): void {
  * hit, but it leaves no breather — a hazard that hits every 0,5 s would otherwise keep the probe invulnerable to every
  * enemy. A dash's window still dodges it, and nothing rolls to evade a cloud.
  */
-export function hazardHurt(sim: Sim, p: ProbeState, amount: number): void {
-  if (!p.alive || p.invulnT > 0 || !(amount > 0) || sim.debug?.god) return;
+export function hazardHurt(sim: Sim, p: ProbeState, amount: number, harm: Harm): void {
+  if (!p.alive || p.invulnT > 0 || !(amount > 0) || sim.debug?.god || sim.phase === 'fall') return;
   const cap = sim.content.hitCap;
   let dmg = (cap < 1 ? Math.min(amount, p.stats.maxHp * cap) : amount) * (1 - p.stats.armor);
   const absorbed = Math.min(p.shield, dmg);
@@ -125,7 +137,14 @@ export function hazardHurt(sim: Sim, p: ProbeState, amount: number): void {
   p.hp -= dmg;
   p.fx['lastHurt'] = sim.tick;
   sim.events.push({ t: 'hurt', probe: p.index, amount: dmg + absorbed });
-  loseLife(sim, p);
+  loseLife(sim, p, harm);
+}
+
+/** What an enemy's body is (beta 1.2): a Núcleo, an elite or ordinary fauna, with its content id. */
+export function bodyHarm(sim: Sim, e: number): Harm {
+  const en = sim.enemies;
+  if (en.boss[e]) return { by: 'core', source: sim.content.bosses[en.type[e]!]?.id ?? null };
+  return { by: en.elite[e]! > 0 ? 'elite' : 'fauna', source: sim.content.enemies[en.type[e]!]?.id ?? null };
 }
 
 const near: number[] = [];
@@ -150,7 +169,7 @@ export function contactDamage(sim: Sim, maxRadius: number): void {
       const r = PROBE_RADIUS + en.radius[e]!;
       if (dx * dx + dy * dy < r * r) {
         const before = p.hp + p.shield;
-        hurtProbe(sim, p, en.damage[e]!);
+        hurtProbe(sim, p, en.damage[e]!, bodyHarm(sim, e));
         if (p.hp + p.shield < before) onContact(sim, p, e, en.damage[e]!);
         break;
       }

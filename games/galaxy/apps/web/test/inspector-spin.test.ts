@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
-import { dragSpin, faceOf, settle, toFace } from '../src/inspector/spin';
+import { approach, dragSpin, faceOf, settle, toFace } from '../src/inspector/spin';
 
 // Turning the 3D inspector's card by dragging (M6d-1 request): a drag across the whole card is a turn and a half
 // (dragSpin), letting go settles on the nearest face (settle), and the button turns to the other face from wherever it
-// rests (toFace). faceOf says which face shows.
+// rests (toFace). faceOf says which face shows. The card eases towards its pose by time, never by frame (approach).
 
 test('arrastrar todo el ancho gira una vuelta y media; sin arrastre no gira', () => {
   expect(dragSpin(0, 0, 400)).toBe(0);
@@ -31,4 +31,16 @@ test('el botón lleva a la otra cara desde donde esté, por el camino corto', ()
   expect(toFace(Math.PI * 2, 'back')).toBeCloseTo(Math.PI * 3);
   expect(toFace(-Math.PI, 'front')).toBeCloseTo(0);
   expect(toFace(Math.PI, 'back')).toBeCloseTo(Math.PI);
+});
+
+test('el suavizado depende del tiempo y no de los fotogramas: dos medios pasos son un paso entero', () => {
+  const whole = approach(1, 0, 8, 0.1);
+  const halves = approach(approach(1, 0, 8, 0.05), 0, 8, 0.05);
+  expect(halves).toBeCloseTo(whole, 12);
+  expect(whole).toBeGreaterThan(0);
+  expect(whole).toBeLessThan(1);
+  // No time, no movement; at the goal it stays; given long enough it arrives.
+  expect(approach(1, 0, 8, 0)).toBe(1);
+  expect(approach(0.3, 0.3, 8, 1)).toBe(0.3);
+  expect(approach(1, 0, 8, 10)).toBeCloseTo(0, 9);
 });

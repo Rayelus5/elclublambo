@@ -1,4 +1,4 @@
-import { RELEASE_NOTES } from '@galaxy/shared';
+import { fillLandingNotes, LANDING_NOTES_CLOSE, LANDING_NOTES_OPEN, landingNotesBlock, notesOut, RELEASE_NOTES } from '@galaxy/shared';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { LEGAL_TOKENS, PAGES, renderSite } from '../src/render/entry';
@@ -7,8 +7,10 @@ import { LEGAL_TOKENS, PAGES, renderSite } from '../src/render/entry';
 // portada-design.md): every page carries its full SEO head, nothing the server's CSP would block, and the copy the
 // owner chose.
 
-const NOW = new Date('2026-11-17T12:00:00Z');
+// A build in December 2026: the 27.01 of Season 3 is dated 1 January and is not out yet.
+const NOW = new Date('2026-12-20T12:00:00Z');
 const files = renderSite({ now: NOW });
+const OUT = notesOut(RELEASE_NOTES, NOW);
 const byFile = (f: string) => files.find((x) => x.file === f)!;
 const pages = files.filter((f) => f.type.startsWith('text/html') && f.role !== 'moved');
 const ORIGIN = 'https://galaxysurvivor.es';
@@ -126,13 +128,42 @@ test('la portada: el título, el H1 y la descripción que eligió el propietario
   expect(h).toMatch(/<dialog\b[^>]*id="desktop-only"/);
 });
 
-test('las novedades son las tres últimas notas de versión, con su resumen', () => {
+test('las novedades son las últimas notas de versión, con su resumen', () => {
   const h = byFile('index.html').body;
-  for (const n of RELEASE_NOTES.slice(0, 3)) {
+  expect(OUT.length).toBeGreaterThan(0);
+  for (const n of OUT.slice(0, 3)) {
     expect(h).toContain(n.title.replace(/&/g, '&amp;'));
     expect(h).toContain(n.summary!.replace(/&/g, '&amp;'));
   }
-  expect(h).not.toContain(RELEASE_NOTES[3]!.title);
+});
+
+// Scheduled notes (lote 1.1, PR7): a note dated ahead is not on the landing built before its day (Madrid); a build from
+// that day on shows it, and the home's date in the sitemap follows the newest note out.
+test('una nota con fecha futura no sale en la portada compilada antes de su día', () => {
+  const ahead = RELEASE_NOTES.filter((n) => !OUT.includes(n));
+  expect(ahead.map((n) => n.version)).toContain('27.01');
+  for (const n of ahead) expect(byFile('index.html').body).not.toContain(n.summary.replace(/&/g, '&amp;'));
+  const later = renderSite({ now: new Date('2027-01-01T00:30:00+01:00') });
+  const home = later.find((x) => x.file === 'index.html')!.body;
+  const note = RELEASE_NOTES.find((n) => n.version === '27.01')!;
+  expect(home).toContain(note.summary.replace(/&/g, '&amp;'));
+  expect(later.find((x) => x.file === 'sitemap.xml')!.body).toContain(`<lastmod>${note.date}</lastmod>`);
+});
+
+// Beta 1.2, L1: the server fills the «Novedades» on each request (apps/server/src/landing.ts) with the notes out then.
+// The build leaves them between their markers, once, drawn by the same shared function the server uses; no other page
+// has them. The cards themselves are tested in packages/shared (landing-notes).
+test('las novedades van entre sus marcas, una vez y solo en la portada, como las pinta el servidor', () => {
+  const h = byFile('index.html').body;
+  expect(h.split(LANDING_NOTES_OPEN)).toHaveLength(2);
+  expect(h.split(LANDING_NOTES_CLOSE)).toHaveLength(2);
+  expect(h).toContain(landingNotesBlock(OUT));
+  // Filling it with the same notes gives the same page: what the server serves before anything changes.
+  expect(fillLandingNotes(h, OUT)).toBe(h);
+  for (const p of pages.filter((x) => x.file !== 'index.html')) expect(p.body, p.file).not.toContain(LANDING_NOTES_OPEN);
+  // scripts/finish.mjs fails the build if Vite dropped them.
+  expect(byFile('index.html').keep).toEqual([LANDING_NOTES_OPEN, LANDING_NOTES_CLOSE]);
+  expect(files.filter((f) => f.keep).map((f) => f.file)).toEqual(['index.html']);
 });
 
 test('el JSON-LD de la portada: juego gratis de 1 a 4, la web, la organización y las preguntas', () => {
@@ -188,7 +219,7 @@ test('sitemap.xml: las cinco páginas indexables, con su fecha fija', () => {
   expect(s.type).toBe('application/xml; charset=utf-8');
   const locs = all(s.body, /<loc>([^<]+)<\/loc>/g).map((m) => m[1]);
   expect(locs).toEqual(['/', '/aviso-legal', '/privacidad', '/cookies', '/condiciones'].map((p) => ORIGIN + p));
-  expect(s.body).toContain(`<lastmod>${RELEASE_NOTES[0]!.date}</lastmod>`);
+  expect(s.body).toContain(`<lastmod>${OUT[0]!.date}</lastmod>`);
   expect(s.body).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/);
 });
 

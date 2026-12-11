@@ -15,6 +15,8 @@ export interface AccountsTable {
   ban_reason: string | null;
   /** M6a: left out of the season leaderboard by an admin. */
   leaderboard_excluded: Generated<boolean>;
+  /** Plan «temporadas como fichas», PR 2: can win prizes for its place (off: ranks with a mark, the prize goes on). */
+  prize_eligible: Generated<boolean>;
   /** M7a: the title and the frame the account shows (among its cosmetics). */
   title: ColumnType<string | null, string | null | undefined, string | null>;
   frame: ColumnType<string | null, string | null | undefined, string | null>;
@@ -283,6 +285,44 @@ export interface SeasonArchiveTable {
   ends_at: ColumnType<Date, Date | string, Date | string>;
   players: Generated<number>;
   closed_at: Timestamp;
+  /** What the season was, frozen at its close (SeasonStats); null for seasons closed before it existed. */
+  stats: ColumnType<unknown, string | null | undefined, never>;
+}
+
+/**
+ * Seasons as records (plan «temporadas como fichas», 2026-11-21): past, current and upcoming seasons side by side.
+ * `state` draft (being prepared, invisible), scheduled (open while starts_at <= now < ends_at) or closed (archived).
+ * `rules`, `route`, `missions` and `lab` hold what the live keys `season` (minus id, name and dates), `seasonRoute`,
+ * `missions.season` and `lab.season` held.
+ */
+export interface SeasonsTable {
+  id: string;
+  name: string;
+  starts_at: ColumnType<Date, Date | string, Date | string>;
+  ends_at: ColumnType<Date, Date | string, Date | string>;
+  state: ColumnType<'draft' | 'scheduled' | 'closed', 'draft' | 'scheduled' | 'closed' | undefined, 'draft' | 'scheduled' | 'closed'>;
+  rules: ColumnType<unknown, string, string>;
+  route: ColumnType<unknown, string, string>;
+  missions: ColumnType<unknown, string | undefined, string>;
+  lab: ColumnType<unknown, string | undefined, string>;
+  version: ColumnType<number, number | undefined, number>;
+  announced_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  created_at: Timestamp;
+  created_by: string | null;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  updated_by: string | null;
+  scheduled_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  scheduled_by: string | null;
+}
+
+/** Every saved state of a season (append-only), with who and why. */
+export interface SeasonRevisionsTable {
+  season: string;
+  version: number;
+  data: ColumnType<unknown, string, never>;
+  created_at: Timestamp;
+  created_by: string | null;
+  note: string;
 }
 
 /** M7d-2: an account's final place in a closed season, with the rewards kept from that close. */
@@ -313,7 +353,11 @@ export interface RedshiftTable {
   updated_at: Timestamp;
 }
 
-/** Polish phase 3: an account's guided tutorial (chapter reached, skipped, done, and its one gift). */
+/**
+ * Polish phase 3: an account's guided tutorial (chapter reached, skipped, done, and its one gift). Tutorial plan D–G:
+ * the exact step, the sped-up first refinery load and the material top-up (once per account), the tips seen, the
+ * station chapter's replay and its offer to veterans (null: still to be offered).
+ */
 export interface TutorialTable {
   account_id: string;
   chapter: string;
@@ -322,6 +366,12 @@ export interface TutorialTable {
   skipped_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
   done_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
   gift_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  step: ColumnType<string | null, string | null | undefined, string | null>;
+  rush_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  material_gift_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  tips: ColumnType<string[], string[] | undefined, string[]>;
+  replay: ColumnType<'station' | null, 'station' | null | undefined, 'station' | null>;
+  station_offer_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
 }
 
 /** M7a: the titles and frames an account has earned (and avatars, Nov plan C2; probe skins, part C of the plan «skins»). */
@@ -725,6 +775,8 @@ export interface MailboxMessagesTable {
   scheduled_at: ColumnType<Date | null, Date | string | null | undefined, never>;
   sent_at: ColumnType<Date | null, Date | string | null | undefined, Date | string>;
   big: ColumnType<boolean, boolean | undefined, never>;
+  /** Tournaments (plan «temporadas como fichas», part 5): the in-game page a system message's button opens. */
+  link: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** A message's receipt by an account (M6d-1): read, and its gift claimed once; mail v2: archived, deleted, what it gave. */
@@ -780,6 +832,160 @@ export interface MediaAssetsTable {
   sha256: string;
   data: Buffer;
   created_by: string | null;
+  created_at: Timestamp;
+}
+
+type Stamp = ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+
+/**
+ * Tournaments (plan «temporadas como fichas», part 5; GDD §13.3): a competition inside a season with its own ranking.
+ * `filters`, `entry`, `prizes` and `participation` hold the record's fields as TournamentRecord has them.
+ */
+export interface TournamentsTable {
+  id: Generated<string>;
+  slug: string;
+  season_id: string;
+  title: string;
+  summary: ColumnType<string, string | undefined, string>;
+  rules: ColumnType<string, string | undefined, string>;
+  banner_media: ColumnType<string | null, string | null | undefined, string | null>;
+  details_media: ColumnType<string | null, string | null | undefined, string | null>;
+  starts_at: ColumnType<Date, Date | string, Date | string>;
+  ends_at: ColumnType<Date, Date | string, Date | string>;
+  state: ColumnType<'draft' | 'scheduled' | 'running' | 'review' | 'finished' | 'cancelled', 'draft' | undefined, 'draft' | 'scheduled' | 'running' | 'review' | 'finished' | 'cancelled'>;
+  exclusive: ColumnType<boolean, boolean | undefined, boolean>;
+  metric: string;
+  filters: ColumnType<unknown, string, string>;
+  entry: ColumnType<unknown, string | null, string | null>;
+  prizes: ColumnType<unknown, string, string>;
+  participation: ColumnType<unknown, string | null, string | null>;
+  review_hours: ColumnType<number, number | undefined, number>;
+  max_entrants: ColumnType<number | null, number | null | undefined, number | null>;
+  version: ColumnType<number, number | undefined, number>;
+  created_at: Timestamp;
+  created_by: string | null;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  updated_by: string | null;
+  scheduled_at: Stamp;
+  scheduled_by: ColumnType<string | null, string | null | undefined, string | null>;
+  published_at: Stamp;
+  cancelled_at: Stamp;
+  /** The simulation version the server ran when the tournament started (the panel warns when it changes). */
+  started_sim_version: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+/** Who signed up for a tournament, their fee and refund, a disqualification and the frozen result with its collection. */
+export interface TournamentEntriesTable {
+  tournament_id: string;
+  account_id: string;
+  joined_at: ColumnType<Date, Date | string | undefined, never>;
+  left_at: Stamp;
+  entry_key: ColumnType<string, string, never>;
+  /** What the entry cost ({ currency, amount }; null: free). */
+  fee: ColumnType<unknown, string | null | undefined, never>;
+  refunded_at: Stamp;
+  disqualified: ColumnType<boolean, boolean | undefined, boolean>;
+  disqualified_reason: ColumnType<string | null, string | null | undefined, string | null>;
+  final_rank: ColumnType<number | null, number | null | undefined, number | null>;
+  final_score: ColumnType<string | null, number | null | undefined, number | null>;
+  final_runs: ColumnType<number | null, number | null | undefined, number | null>;
+  rewards: ColumnType<unknown, string | null | undefined, string | null>;
+  eligible: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+  claimed_at: Stamp;
+}
+
+/** The review's replay of one run of a tournament, and an admin's decision on one that could not be checked. */
+export interface TournamentChecksTable {
+  tournament_id: string;
+  run_id: string;
+  status: ColumnType<'pending' | 'ok' | 'mismatch' | 'error' | 'unverifiable', 'pending' | undefined, 'ok' | 'mismatch' | 'error' | 'unverifiable'>;
+  detail: ColumnType<unknown, string | null | undefined, string | null>;
+  decision: ColumnType<'accept' | 'discard' | null, never, 'accept' | 'discard'>;
+  decided_by: ColumnType<string | null, never, string | null>;
+  decided_at: ColumnType<Date | null, never, Date | string>;
+  checked_at: Stamp;
+  /** Tries a dead or stuck worker cost (retried up to MAX_REPLAY_ATTEMPTS). */
+  attempts: ColumnType<number, number | undefined, number>;
+  created_at: Timestamp;
+}
+
+/** A money prize owed by a tournament, and when an admin marked it paid (once). */
+export interface TournamentCashTable {
+  tournament_id: string;
+  account_id: string;
+  rank: number;
+  amount_eur: ColumnType<string, number | string, never>;
+  note: ColumnType<string, string | undefined, never>;
+  paid_at: Stamp;
+  paid_by: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: Timestamp;
+}
+
+/**
+ * «Encuestas y avisos» (plan 2026-11-22, part A; GDD §16.5): a popup shown when a player opens the game. `questions`,
+ * `link`, `audience` and `reward` hold the record's fields as PopupRecord has them. Published, its record never changes.
+ */
+export interface PopupCampaignsTable {
+  id: Generated<string>;
+  kind: string;
+  title: string;
+  body: ColumnType<string, string | undefined, string>;
+  questions: ColumnType<unknown, string, string>;
+  image_media: ColumnType<string | null, string | null | undefined, string | null>;
+  link: ColumnType<unknown, string | null, string | null>;
+  audience: ColumnType<unknown, string, string>;
+  starts_at: ColumnType<Date, Date | string, Date | string>;
+  ends_at: ColumnType<Date, Date | string, Date | string>;
+  priority: ColumnType<number, number | undefined, number>;
+  reward: ColumnType<unknown, string, string>;
+  /** Its reward needed a superadmin when it was published. */
+  big: ColumnType<boolean, boolean | undefined, boolean>;
+  state: ColumnType<'draft' | 'published', 'draft' | undefined, 'draft' | 'published'>;
+  version: ColumnType<number, number | undefined, number>;
+  created_at: Timestamp;
+  created_by: string | null;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  updated_by: string | null;
+  published_at: Stamp;
+  published_by: ColumnType<string | null, string | null | undefined, string | null>;
+  ended_at: Stamp;
+  ended_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+/** What an account did with a campaign: its shows (3 at most, one popup a day), «Más tarde», done and «Ver más». */
+export interface PopupViewsTable {
+  campaign_id: string;
+  account_id: string;
+  shows: ColumnType<number, number | undefined, number>;
+  first_shown_at: Stamp;
+  last_shown_at: Stamp;
+  /** A `date` (the Madrid day of the last show): read it with to_char(…, 'YYYY-MM-DD'). */
+  last_shown_day: ColumnType<string | null, string | null | undefined, string | null>;
+  dismissals: ColumnType<number, number | undefined, number>;
+  done_at: Stamp;
+  clicked_at: Stamp;
+}
+
+/** The guard row of an answer (one per account and campaign): its key, and the reward paid or why it was not. */
+export interface PopupResponsesTable {
+  campaign_id: string;
+  account_id: string;
+  op_key: ColumnType<string, string, never>;
+  answered_at: Timestamp;
+  /** What each gift of the reward gave (GrantedItem[]; null: no reward, or skipped). */
+  reward: ColumnType<unknown, string | null | undefined, never>;
+  reward_skipped: ColumnType<'self' | 'staff' | 'newcomer' | null, 'self' | 'staff' | 'newcomer' | null | undefined, never>;
+}
+
+/** One question answered: a score, some options or a text, exactly one. Never changed. */
+export interface PopupAnswersTable {
+  id: Generated<string>;
+  campaign_id: string;
+  account_id: string;
+  question_id: string;
+  score: ColumnType<number | null, number | null | undefined, never>;
+  choices: ColumnType<string[] | null, string[] | null | undefined, never>;
+  text: ColumnType<string | null, string | null | undefined, never>;
   created_at: Timestamp;
 }
 
@@ -930,6 +1136,11 @@ export interface RunsTable {
   sector_factor: ColumnType<number, number | undefined, never>;
   /** Phase 6c: when the player left this group run on purpose (null: stayed, or a solo run). */
   left_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  /** Beta 1.2 (E1): the player's account level at the run's start; null for runs started before it. */
+  account_level: ColumnType<number | null, number | null | undefined, never>;
+  /** Beta 1.2: what destroyed the probe (fauna, elite, core, shot, blast, hazard, static) and its content id; null until SIM 1.24.0. */
+  death_cause: ColumnType<string | null, string | null | undefined, string | null>;
+  death_source: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** Plan phase 6: a co-op run and its sealed inputs. */
@@ -1058,6 +1269,8 @@ export interface DB {
   'galaxy.season_route_claims': SeasonRouteClaimsTable;
   'galaxy.season_purchases': SeasonPurchasesTable;
   'galaxy.season_archive': SeasonArchiveTable;
+  'galaxy.seasons': SeasonsTable;
+  'galaxy.season_revisions': SeasonRevisionsTable;
   'galaxy.clan_event_progress': ClanEventProgressTable;
   'galaxy.redshift': RedshiftTable;
   'galaxy.tutorial': TutorialTable;
@@ -1101,4 +1314,12 @@ export interface DB {
   'galaxy.station_rooms': StationRoomsTable;
   'galaxy.refinery': RefineryTable;
   'galaxy.antenna': AntennaTable;
+  'galaxy.tournaments': TournamentsTable;
+  'galaxy.tournament_entries': TournamentEntriesTable;
+  'galaxy.tournament_checks': TournamentChecksTable;
+  'galaxy.tournament_cash': TournamentCashTable;
+  'galaxy.popup_campaigns': PopupCampaignsTable;
+  'galaxy.popup_views': PopupViewsTable;
+  'galaxy.popup_responses': PopupResponsesTable;
+  'galaxy.popup_answers': PopupAnswersTable;
 }

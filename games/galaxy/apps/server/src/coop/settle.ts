@@ -9,6 +9,7 @@ import { type LiveSink, Notices } from '../realtime/notices';
 import { creditRunExtras } from '../runs/extras';
 import { settleRun } from '../runs/service';
 import { invalidateLeaderboard } from '../social/leaderboard';
+import { invalidateTournamentRankings } from '../tournaments/scoring';
 import type { CoopSlot, Gone } from './relay';
 
 // Paying a co-op run (multiplayer plan, phase 6), from what the referee saw. Each player is paid on its own row, in
@@ -85,6 +86,11 @@ export async function settleCoop(deps: SettleDeps, s: CoopSettlement): Promise<(
       level: gone ? gone.level : probe.level,
       loot: scaled(gone ? gone.loot : summary.loot, lootFactor),
       hash: summary.hash,
+      // What brought this player down the last time (beta 1.2), from the referee's simulation.
+      death: outcome === 'died' && probe.death ? { ...probe.death } : null,
+      // The level cap's cards the group picked (SIM 1.28.0), from the referee: its signal goes to every player still in
+      // the group at the end, like the satellites'.
+      ...(!gone && summary.capLoot ? { capLoot: { ...summary.capLoot } } : {}),
     };
     const out = new Notices();
     const result = await runOperation(deps.db, who.accountId, `coop:${s.coopRunId}`, 'coop.finish', `coop:${s.coopRunId}:${slot}`, async (trx) => {
@@ -115,5 +121,6 @@ export async function settleCoop(deps: SettleDeps, s: CoopSettlement): Promise<(
     .where('state', '=', 'running')
     .execute();
   invalidateLeaderboard();
+  invalidateTournamentRankings(s.slots.map((x) => x.accountId));
   return results;
 }

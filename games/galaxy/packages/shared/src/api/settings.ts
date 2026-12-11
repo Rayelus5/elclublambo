@@ -8,8 +8,11 @@ import { z } from 'zod';
 export const SETTINGS_MOTIONS = ['system', 'reduced', 'full'] as const;
 export const SETTINGS_COLOR_VISIONS = ['none', 'protan', 'deutan', 'tritan'] as const;
 export const SETTINGS_CURSOR_SIZES = ['small', 'medium', 'large'] as const;
-/** The soundtrack's styles (plan «banda sonora»), and «Mi música» (the owner's own files). */
-export const SETTINGS_MUSIC_STYLES = ['ambient', 'lofi', 'synthwave', 'own'] as const;
+/**
+ * The soundtrack's styles (plan «banda sonora»), «Mi música» (the owner's own files) and the «OST», the composer's
+ * original soundtrack (lote 1.1, PR13; offered once its minimum is there, Ambiente espacial until then).
+ */
+export const SETTINGS_MUSIC_STYLES = ['ambient', 'lofi', 'synthwave', 'own', 'ost'] as const;
 export type MusicStyleChoice = (typeof SETTINGS_MUSIC_STYLES)[number];
 
 const unit = z.number().min(0).max(1);
@@ -46,6 +49,8 @@ export const accountSettingsSchema = z.object({
   /** Which chats tell me with a notice while I do not have them open (the owner, 2026-11-14). */
   chatNotify: z.object({ global: z.boolean(), clan: z.boolean(), room: z.boolean(), mentions: z.boolean() }).partial().strict().optional(),
   /** The highest release note («Notas de versión») the player has opened, e.g. `1.4`. */
+  notesRead: z.string().regex(/^\d{1,3}\.\d{1,3}$/).nullable().optional(),
+  /** The same before the beta's notes became one 1.0 (2026-12-05): only read, through `readSinceBeta`. */
   notesSeen: z.string().regex(/^\d{1,3}\.\d{1,3}$/).nullable().optional(),
 });
 

@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { type AdminReleaseNotesView, compareVersions, RELEASE_NOTES, type ReleaseNotesView } from '@galaxy/shared';
+import { type AdminReleaseNotesView, compareVersions, noteOut, notesOut, RELEASE_NOTES, type ReleaseNotesView } from '@galaxy/shared';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createAdminViaCli, get, post, put, sessionCookie, testApp, totpNow, uniqueName } from '../helpers';
 
@@ -35,7 +35,9 @@ test('los jugadores ven las notas del juego, de la más nueva a la más antigua,
   const res = await get(ctx.app, '/galaxy/api/notes', { cookie });
   expect(res.statusCode).toBe(200);
   const list = (res.json() as ReleaseNotesView).notes;
-  for (const n of RELEASE_NOTES) expect(list.map((x) => x.id)).toContain(n.id);
+  // The code's notes already out; one dated ahead (the 27.01 of Season 3) waits for its day (lote 1.1, PR7).
+  for (const n of notesOut(RELEASE_NOTES, new Date())) expect(list.map((x) => x.id)).toContain(n.id);
+  for (const n of RELEASE_NOTES.filter((x) => !noteOut(x, new Date()))) expect(list.map((x) => x.id)).not.toContain(n.id);
   for (let i = 1; i < list.length; i++) expect(compareVersions(list[i - 1]!.version, list[i]!.version)).toBeGreaterThanOrEqual(0);
   const etag = res.headers['etag'] as string;
   expect(etag).toMatch(/^"notes-/);
@@ -61,6 +63,22 @@ test('crear una nota la publica con su fecha tal cual, y nunca pisa otra que ya 
   expect((await post(ctx.app, '/galaxy/api/admin/notes', { id: freeId(), ...body(freeVersion()), date: '2026-02-31' }, { cookie: admin })).statusCode).toBe(400);
 });
 
+// Scheduled notes (lote 1.1, PR7): a note dated ahead, of the code or of the panel, stays out of the players' list until
+// its day starts in Madrid; the panel lists it all along.
+test('una nota con fecha futura no la ven los jugadores hasta su día, y el panel sí', async () => {
+  const admin = await staff('admin');
+  const cookie = await player();
+  const id = freeId();
+  expect((await post(ctx.app, '/galaxy/api/admin/notes', { id, ...body(freeVersion()), date: '2099-01-01' }, { cookie: admin })).statusCode).toBe(200);
+  expect((await notes(cookie)).map((n) => n.id)).not.toContain(id);
+  const note = (await panel(admin)).find((n) => n.id === id)!;
+  expect(note).toMatchObject({ source: 'panel', hidden: false, date: '2099-01-01' });
+  // Dated today instead, it is out at once.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
+  expect((await put(ctx.app, `/galaxy/api/admin/notes/${id}`, { version: note.version, date: today, title: note.title, summary: note.summary, items: note.items }, { cookie: admin })).statusCode).toBe(200);
+  expect((await notes(cookie)).map((n) => n.id)).toContain(id);
+});
+
 test('corregir una nota del juego, ocultarla y mostrarla otra vez conserva la corrección; volver al texto del juego la deshace', async () => {
   const admin = await staff('admin');
   const cookie = await player();
@@ -84,7 +102,7 @@ test('corregir una nota del juego, ocultarla y mostrarla otra vez conserva la co
 test('las notas del juego se ocultan pero no se eliminan; las del panel sí', async () => {
   const admin = await staff('admin');
   const cookie = await player();
-  const code = RELEASE_NOTES.at(-2)!;
+  const code = RELEASE_NOTES[0]!;
   expect((await post(ctx.app, `/galaxy/api/admin/notes/${code.id}/delete`, {}, { cookie: admin })).json()).toEqual({ error: 'note_from_code' });
   expect((await post(ctx.app, `/galaxy/api/admin/notes/${code.id}/revert`, {}, { cookie: admin })).statusCode).toBe(200);
   const id = freeId();
