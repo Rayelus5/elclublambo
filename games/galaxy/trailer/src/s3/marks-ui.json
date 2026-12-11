@@ -1,1 +1,137 @@
-{}
+{
+  "s3-shop": {
+    "frames": 480,
+    "moments": {
+      "start": 0,
+      "scroll": 0,
+      "shop": 130,
+      "buy": 170,
+      "bought": 172,
+      "celebration": 178,
+      "celebrationEnd": 312
+    },
+    "square": [
+      {
+        "from": 0,
+        "x": 264,
+        "y": 0
+      }
+    ],
+    "notes": "Season 3 shop at 2.450 Esquirlas. 0-130 the page glides down from the route's last cards to the shop (its head at the top, 6+2 Escarcha skins at 900 in two rows); still from 130. 170 «Chispa escarcha» bought: «Comprado: Chispa escarcha» in the head from 172, its button «Agotado», the skin card pops over it; «Skin nueva / Chispa escarcha» banner whole 178-302, fades out by 312; still to 479. Square x=264 keeps Chispa's card (x 658-951) and the banner (x ~700-1220) in."
+  },
+  "s3-route": {
+    "frames": 480,
+    "moments": {
+      "start": 0,
+      "scroll": 20,
+      "title": 120,
+      "titleCaminante": 150,
+      "title2": 270,
+      "titleCorazon": 300,
+      "legendary": 426,
+      "end": 430
+    },
+    "square": [
+      {
+        "from": 0,
+        "x": 420,
+        "y": 0
+      },
+      {
+        "from": 400,
+        "x": 840,
+        "y": 0
+      }
+    ],
+    "notes": "Season route of 32 steps at 23.450 points (Oro): 1-9 collected, 10-19 ready (gold, «Recoger», «Recoger todo (10)»), 20-32 locked. 0-20 still on the first steps, then one eased glide (no stops): «Caminante del hielo» (step 10, 8000) whole on screen 91-205, centred at 150; «Corazón de hielo» (step 19, 22 000) whole 245-343, centred at 300; the legendary andromeda_blue galaxy (step 32, 55 000, with «Leyenda de la Temporada 3») at the right edge, whole from 426, scroll stops at 430, still to 479. Square: centred while the titles pass; x=840 from 400 for the last step."
+  },
+  "s3-taller": {
+    "frames": 360,
+    "moments": {
+      "start": 0,
+      "lumen": 0,
+      "bastion": 30,
+      "spark": 60,
+      "sentinel": 90,
+      "anchor": 120,
+      "prism": 150,
+      "comet": 180,
+      "echo": 210,
+      "sparkHold": 240
+    },
+    "square": [
+      {
+        "from": 0,
+        "x": 338,
+        "y": 0
+      }
+    ],
+    "notes": "Taller de sondas, every probe wearing its Escarcha skin: down the roster on the beat (a new probe every 30 frames, each beams onto the bay in ~10 frames, then whole ~20), back to Chispa escarcha at 240 and held to 359. Square x=338 centres the bay (x 457-1299)."
+  },
+  "s3-event-fuegos": {
+    "frames": 900,
+    "moments": {
+      "start": 0,
+      "banner": 20,
+      "screen": 160,
+      "pull": 170,
+      "flare": 240,
+      "warp": 380,
+      "surge": 440,
+      "fall": 500,
+      "impact": 552,
+      "card": 625,
+      "turn": 655,
+      "galaxy": 668,
+      "featured": 680,
+      "phenomenon": 700,
+      "end": 899
+    },
+    "square": [
+      {
+        "from": 0,
+        "x": 96,
+        "y": 0
+      },
+      {
+        "from": 172,
+        "x": 420,
+        "y": 0
+      }
+    ],
+    "notes": "Escáner de evento, «Escáner de Fuegos de Año Nuevo» (wall clock 3 Jan 2027 19:00 UTC, «Termina el 1 de febrero a las 00:00»), featured «Cometa» with its galaxy, the radar and «Puede salirte». 10-160 the page glides down 125 px so the featured block is whole (it starts 8 px under the bottom edge); 170 one scan with an event signal (×1): the pro reveal, letterbox from 172, ignition flare 200-280, warp 300-430, gold surge 440, falling star 460-540, impact 552, card back 600-640, turn 650-665 (gold rays), face up from 668 (legendary «Vizenro», holo), «¡Destacada!» ribbon from ~675, «Fenómeno detectado Cometa» from ~700, still on the card to 899 («Pulsa para seguir» from ~800). Square: the featured block and banner name (x 120-1152) until 171, centred on the card from 172."
+  },
+  "s3-event-corazones": {
+    "frames": 900,
+    "moments": {
+      "start": 0,
+      "banner": 20,
+      "screen": 160,
+      "pull": 170,
+      "flare": 240,
+      "warp": 380,
+      "surge": 440,
+      "fall": 500,
+      "impact": 552,
+      "card": 625,
+      "turn": 655,
+      "galaxy": 668,
+      "featured": 680,
+      "phenomenon": 700,
+      "end": 899
+    },
+    "square": [
+      {
+        "from": 0,
+        "x": 96,
+        "y": 0
+      },
+      {
+        "from": 172,
+        "x": 420,
+        "y": 0
+      }
+    ],
+    "notes": "As s3-event-fuegos, with «Escáner de Corazones gemelos» (wall clock 3 Feb 2027 19:00 UTC, «Termina el 1 de marzo a las 00:00»), featured «En fusión» (galaxy type merger). Same timing: glide 10-160, scan 170, face up 668 (legendary merger «Drareili», holo), «¡Destacada!» ~675, «Fenómeno detectado Supernova» ~700 (the pulled merger also has a supernova), still to 899."
+  }
+}

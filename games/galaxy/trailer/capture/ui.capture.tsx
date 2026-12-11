@@ -1,18 +1,25 @@
-import { generateGalaxy, type CollectionPage, type GachaView, type GalaxySummary, type HangarView, type LabView, type ProbeCard, type PulledGalaxy, type PullResponse, type SectorCard, type StationView, labEffects, labNodeStatus, parseConfig, sectorPay } from '@galaxy/shared';
+import { generateGalaxy, type BannerView, type CollectionPage, type CosmeticsView, type FeaturedTrait, type FindsView, type GachaView, type GalaxySummary, type Gift, type HangarView, type LabView, type ProbeCard, type PulledGalaxy, type PullResponse, type SeasonConfig, type SeasonReward, type SeasonView, type SectorCard, type StationView, labEffects, labNodeStatus, parseConfig, sectorPay, seasonTier, SHOWCASE_SEEDS, showcaseExample } from '@galaxy/shared';
 import { DEFAULT_CONTENT } from '@galaxy/sim';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { test } from 'vitest';
+import { commands } from 'vitest/browser';
 import { CollectionScreen } from '../../apps/web/src/collection/CollectionScreen';
 import { HangarScreen } from '../../apps/web/src/hangar/HangarScreen';
 import { Inspector } from '../../apps/web/src/inspector/Inspector';
 import { LabScreen } from '../../apps/web/src/lab/LabScreen';
 import { ScannerScreen } from '../../apps/web/src/scanner/ScannerScreen';
+import { SeasonScreen } from '../../apps/web/src/season/SeasonScreen';
 import { StationScreen } from '../../apps/web/src/station/StationScreen';
+import { WorkshopScreen } from '../../apps/web/src/workshop/WorkshopScreen';
 import { levelOne } from '../../apps/web/test/probe-cards';
 import '../../apps/web/src/styles/app.css';
+// Season 3 «El Gran Frío» as it will be published (its launch folder): the route and shop, the skins, the scanners.
+import s3Cosmetics from '../../ops/launch/2027-01-01-temporada-3/cosmetics.json';
+import s3Gacha from '../../ops/launch/2027-01-01-temporada-3/gacha.json';
+import s3Season from '../../ops/launch/2027-01-01-temporada-3/temporada.json';
 import { installVirtualTime, record, type VirtualTime } from './vt';
 
 // The game's screens for the trailer, with their data fixed in the page (no server, no database) and the galaxies
@@ -30,7 +37,11 @@ function api(routes: Record<string, (init?: RequestInit) => unknown>): void {
     const path = u.pathname.replace(/^\/galaxy\/api/, '');
     const method = init?.method ?? 'GET';
     const h = routes[`${method} ${path}${u.search}`] ?? routes[`${method} ${path}`];
-    if (!h) return json({ error: 'not_found' }, 404);
+    if (!h) {
+      // In the run's output: the screen asked for something the scene does not give.
+      notes.push(`sin datos para ${method} ${path}${u.search}`);
+      return json({ error: 'not_found' }, 404);
+    }
     const out = h(init);
     return out instanceof Response ? out : json(out);
   }) as typeof fetch;
@@ -45,7 +56,7 @@ function mount(route: string, el: ReactElement): void {
 }
 
 /** A real galaxy of this tier from the game's generator (deterministic by `n`). */
-function galaxy(n: number, tier: number, finish = 'normal', featured?: { trait: 'phenomenon'; value: string }): GalaxySummary & PulledGalaxy {
+function galaxy(n: number, tier: number, finish = 'normal', featured?: { trait: FeaturedTrait; value: string }): GalaxySummary & PulledGalaxy {
   const gen = generateGalaxy(BigInt(100_003 + n * 7919), tier, featured);
   return {
     id: `g${n}`,
@@ -143,7 +154,7 @@ const gachaView = (over: Partial<GachaView> = {}): GachaView => ({
     { id: 'deep-scan', kind: 'standard', name: 'Escáner profundo', currency: 'signal', nextRates: rates, sinceLegendary: 12, untilGuarantee: 8, welcome: false },
     { id: 'primer-contacto', kind: 'event', name: 'Escáner de Primer contacto', currency: 'signal:primer-contacto', featured: { trait: 'phenomenon', value: 'supernova' }, endsAt: '2026-11-23T23:00:00.000Z', nextRates: rates, sinceLegendary: 0, untilGuarantee: 20, welcome: false, untilFeatured: 31, featuredEvery: 45 },
   ],
-  costs: { coins: 100, coinsTen: 900, signals: 1 },
+  costs: { coins: 100, coinsFive: 475, coinsTen: 900, signals: 1 },
   freePullAvailable: false,
   wallet: { coins: 18_420, dust: 1_260, signal: 24, 'signal:primer-contacto': 12 },
   leftovers: [],
@@ -160,6 +171,123 @@ const collectionPage = (): CollectionPage => {
   items.sort((a, b) => TIERS.indexOf(b.tier as (typeof TIERS)[number]) - TIERS.indexOf(a.tier as (typeof TIERS)[number]));
   return { items, counts: { mythic: 0, common: 12, uncommon: 9, rare: 6, epic: 6, legendary: 3 }, fusion: { count: 5, dust: [20, 50, 120, 300] } } as CollectionPage;
 };
+
+// ---------- Season 3 «El Gran Frío» ----------
+// A player a month in (the wall clock is VITE_EPOCH): past «Corazón de hielo» (22 000 points, Oro), every step up to
+// 7 200 collected and the ten after it waiting, with 2 450 Esquirlas to spend in the shop.
+type S3Item = { id: string; name: string; price: number; limit: number; reward: SeasonReward; gifts: Gift[] };
+const S3 = s3Season as unknown as {
+  id: string;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  rules: SeasonConfig;
+  route: { currency: { name: string }; steps: { at: number; reward: SeasonReward; gifts: Gift[] }[]; shop: S3Item[] };
+};
+const S3_SCORE = 23_450;
+const S3_COLLECTED = 7_200;
+const S3_BALANCE = 2_450;
+const s3View = (bought: readonly string[] = []): SeasonView => ({
+  season: { id: S3.id, name: S3.name, startsAt: S3.startsAt, endsAt: S3.endsAt, tiers: S3.rules.tiers },
+  score: S3_SCORE,
+  tier: seasonTier(S3_SCORE, S3.rules),
+  currency: { name: S3.route.currency.name, balance: S3_BALANCE - S3.route.shop.filter((i) => bought.includes(i.id)).reduce((sum, i) => sum + i.price, 0) },
+  steps: S3.route.steps.map((s) => ({ at: s.at, reward: s.reward, gifts: s.gifts, reached: s.at <= S3_SCORE, claimed: s.at <= S3_COLLECTED })),
+  shop: S3.route.shop.map((i) => ({ ...i, bought: bought.includes(i.id) ? 1 : 0 })),
+  closing: null,
+});
+/** The live pieces' catalog with Season 3's skins (cosmetics.json). */
+const s3CosmeticsView: CosmeticsView = {
+  equipped: { avatar: null, frame: null, title: null, banner: null, backdrop: [] },
+  owned: { avatars: [], frames: [], titles: [], skins: [] },
+  catalog: parseConfig('cosmetics', { skins: s3Cosmetics.skins }),
+};
+const s3Me = { id: 'a1', username: 'piloto_rayo', roles: [], mfa: false, level: 31 };
+
+/** The scanners open on that day: the deep one and the event's (gacha.json). */
+const s3Banner = (id: string): BannerView => {
+  const b = s3Gacha.banners.find((x) => x.id === id)!;
+  const event = b.kind === 'event';
+  return {
+    id: b.id,
+    kind: b.kind as BannerView['kind'],
+    name: b.name,
+    currency: b.currency,
+    ...(b.featured ? { featured: b.featured } : {}),
+    ...(b.endsAt ? { endsAt: b.endsAt } : {}),
+    nextRates: rates,
+    sinceLegendary: event ? 9 : 12,
+    untilGuarantee: event ? 41 : 8,
+    welcome: false,
+    ...(event ? { untilFeatured: 27, featuredEvery: 45 } : {}),
+  };
+};
+const s3GachaView = (event: string, signals = 12): GachaView =>
+  gachaView({ banners: [s3Banner('deep-scan'), s3Banner(event)], wallet: { coins: 21_380, dust: 2_140, signal: 18, material: 645, components: 236, [`signal:${event}`]: signals } });
+const EPOCH = Date.parse(import.meta.env['VITE_EPOCH'] ?? '2027-01-03T19:00:00.000Z');
+/** The scanner's finds: a few legendaries found lately, the showcase's examples and the event's featured galaxy. */
+const s3Finds = (event: string, featured: PulledGalaxy): FindsView => ({
+  recent: ['nova_azul', 'piloto_rayo', 'orbita_k', 'cometa_77', 'polar_9'].map((by, i) => ({
+    id: `f${i}`,
+    by,
+    at: new Date(EPOCH - (4 + i * 11) * 60_000).toISOString(),
+    banner: i % 2 ? 'deep-scan' : event,
+    galaxy: galaxy(60 + i, 4, i === 1 ? 'holo' : 'normal'),
+  })),
+  mine: [],
+  showcase: SHOWCASE_SEEDS.filter((s) => s.tier === 4).map(showcaseExample),
+  featured: { [event]: featured },
+});
+
+/** The Workshop's roster, each probe wearing its Escarcha skin (bought in the season shop). */
+const s3Hangar = (): HangarView => ({
+  ...hangarView,
+  probe: 'spark',
+  test: { taken: true, probe: 'lumen' },
+  probes: ['lumen', 'bastion', 'spark', 'sentinel', 'anchor', 'prism', 'comet', 'echo'].map((id, i) => {
+    const p = DEFAULT_CONTENT.probes.find((x) => x.id === id)!;
+    const skin = `skin-${id}-escarcha`;
+    return probeCard(id, { ...levelOne(p, [4, 3, 5, 3, 2, 3, 2, 3][i]!), skin, skins: [skin], runs: 40 + i * 7 });
+  }),
+});
+
+/** A camera path through keys (frame, value, slope per frame): eased between them (cubic Hermite), held outside. */
+function glide(keys: readonly (readonly [number, number, number?])[]): (f: number) => number {
+  return (f) => {
+    if (f <= keys[0]![0]) return keys[0]![1];
+    for (let i = 1; i < keys.length; i++) {
+      const [f0, x0, m0 = 0] = keys[i - 1]!;
+      const [f1, x1, m1 = 0] = keys[i]!;
+      if (f > f1) continue;
+      const h = f1 - f0;
+      const t = (f - f0) / h;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      return (2 * t3 - 3 * t2 + 1) * x0 + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * x1 + (t3 - t2) * h * m1;
+    }
+    return keys.at(-1)![1];
+  };
+}
+/** Hides what is not the screen (the shell's radio, Comms and pins never mount here, but just in case). */
+function onlyTheScreen(): void {
+  const style = document.createElement('style');
+  style.textContent = '.hud-radio, .rn-wrap, .pin-layer, .tour, .update-notice, .cookie-banner { display: none !important; }';
+  document.head.appendChild(style);
+}
+/** Notes for the marks (where things are, when they show), written to frames/<scene>.log.txt at the end. */
+const notes: string[] = [];
+const note = (line: string) => void notes.push(line);
+async function saveNotes(scene: string): Promise<void> {
+  const bytes = new TextEncoder().encode(notes.join('\n') + '\n');
+  await commands.save(`frames/${scene}.log.txt`, btoa(String.fromCharCode(...bytes)));
+}
+/** Where an element is on the 1920×1080 picture (the layout is 1280×720 at CAPTURE_SCALE 1.5), in the notes. */
+function where(label: string, el: Element | null | undefined, f?: number): void {
+  if (!el) return note(`${f ?? ''} ${label}: no está`);
+  const r = el.getBoundingClientRect();
+  const s = window.devicePixelRatio;
+  note(`${f ?? ''} ${label}: x=${Math.round(r.left * s)} y=${Math.round(r.top * s)} w=${Math.round(r.width * s)} h=${Math.round(r.height * s)}`);
+}
 
 test(`pantalla ${SCENE}`, async () => {
   const vt = installVirtualTime();
@@ -260,4 +388,143 @@ test(`pantalla ${SCENE}`, async () => {
       if (f === 300) c.dispatchEvent(new PointerEvent('pointerup', opts(640)));
     });
   }
+  // ---------- Season 3 (CAPTURE_SCALE=1.5, VITE_EPOCH=2027-01-03T19:00:00Z) ----------
+  if (SCENE === 's3-shop' || SCENE === 's3-route') {
+    let bought: string[] = [];
+    api({
+      'GET /season': () => s3View(bought),
+      'POST /season/shop/skin-spark-escarcha/buy': () => {
+        bought = ['skin-spark-escarcha'];
+        return s3View(bought);
+      },
+      'GET /gacha': () => s3GachaView('fuegos-ano-nuevo'),
+      'GET /auth/me': () => s3Me,
+      'GET /profile/cosmetics': () => s3CosmeticsView,
+    });
+    onlyTheScreen();
+    mount('/temporada', createElement(SeasonScreen));
+    await warm(vt, 60);
+    await until(vt, () => document.querySelectorAll('.season-shop li').length > 0 && document.querySelectorAll('.season-track li').length > 0);
+    await warm(vt, 20);
+    const root = document.querySelector<HTMLElement>('.missions-root')!;
+    const top = (el: Element) => el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
+    where('raíz', root);
+    note(`alto ${root.scrollHeight}, ventana ${root.clientHeight}, scroll máx ${root.scrollHeight - root.clientHeight}`);
+    if (SCENE === 's3-shop') {
+      const shop = document.querySelector('.season-shop')!;
+      const buyAt = 170;
+      // From the route's end down to the shop, its head under the top edge (or the page's end): the skins on screen.
+      const end = Math.min(top(shop) - 28, root.scrollHeight - root.clientHeight);
+      const y = glide([
+        [0, end - 300],
+        [130, end],
+      ]);
+      await record(vt, 's3-shop', FRAMES || 480, (f) => {
+        root.scrollTop = y(f);
+        if (f === 0 || f === 130) where('tienda', shop, f);
+        if (f === buyAt - 1) where('chispa escarcha', document.querySelector('[data-claim="item-skin-spark-escarcha"]')?.closest('li'), f);
+        if (f === buyAt) note(`${f} compra: ${click('[data-claim="item-skin-spark-escarcha"]')}`);
+        if (f > buyAt && document.querySelector('.claim-celebration') && !notes.some((l) => l.includes('celebración'))) where('celebración', document.querySelector('.claim-celebration .celebrate-banner') ?? document.querySelector('.claim-celebration'), f);
+      });
+    } else {
+      const ol = document.querySelector<HTMLOListElement>('.season-track ol')!;
+      ol.style.scrollBehavior = 'auto';
+      const lis = [...ol.children] as HTMLElement[];
+      const steps = s3View().steps;
+      const centre = (i: number) => Math.max(0, lis[i]!.offsetLeft + lis[i]!.offsetWidth / 2 - ol.clientWidth / 2);
+      const max = ol.scrollWidth - ol.clientWidth;
+      const walker = steps.findIndex((s) => s.reward.title === 'Caminante del hielo');
+      const heart = steps.findIndex((s) => s.reward.title === 'Corazón de hielo');
+      // The route from its start to the legendary galaxy at its end, slowing by each title.
+      const x = glide([
+        [20, 0],
+        [150, centre(walker), 2],
+        [300, centre(heart), 2],
+        [430, max],
+      ]);
+      where('ruta', ol);
+      // When each title and the last step are whole on screen (for the marks).
+      const seen = new Map<string, number[]>();
+      const look = (f: number, label: string, li: HTMLElement) => {
+        const r = li.getBoundingClientRect();
+        const o = ol.getBoundingClientRect();
+        if (r.left >= o.left && r.right <= o.right) seen.set(label, [...(seen.get(label) ?? []), f]);
+      };
+      ol.scrollLeft = 0;
+      await record(vt, 's3-route', FRAMES || 480, (f) => {
+        ol.scrollLeft = x(f);
+        look(f, 'caminante', lis[walker]!);
+        look(f, 'corazon', lis[heart]!);
+        look(f, 'legendaria', lis.at(-1)!);
+      });
+      for (const [label, fs] of seen) note(`${label} entero en ${fs[0]}..${fs.at(-1)}`);
+    }
+  }
+  if (SCENE === 's3-event-fuegos' || SCENE === 's3-event-corazones') {
+    // VITE_EPOCH=2027-01-03T19:00:00Z (Fuegos) or 2027-02-03T19:00:00Z (Corazones): the scanner open that day.
+    const event = SCENE === 's3-event-fuegos' ? 'fuegos-ano-nuevo' : 'corazones-gemelos';
+    const featured = s3Gacha.banners.find((b) => b.id === event)!.featured as { trait: FeaturedTrait; value: string };
+    const shown = galaxy(event === 'fuegos-ano-nuevo' ? 301 : 302, 4, 'normal', featured);
+    const found = { ...galaxy(event === 'fuegos-ano-nuevo' ? 311 : 312, 4, 'holo', featured), id: 'g-s3-featured' };
+    const view = s3GachaView(event);
+    const response: PullResponse = { pulls: [found], wallet: { ...view.wallet, [`signal:${event}`]: 11 }, view: s3GachaView(event, 11) };
+    api({
+      'GET /gacha': () => view,
+      'GET /gacha/finds': () => s3Finds(event, shown),
+      'POST /gacha/pull': () => response,
+      'GET /tutorial': () => ({ status: 'done', chapter: 'done', gift: 0, step: null, rush: false, tips: [], stationOffer: false, replay: null }),
+    });
+    onlyTheScreen();
+    mount('/escaner?tipo=evento', createElement(ScannerScreen));
+    await warm(vt, 60);
+    await until(vt, () => !!document.querySelector('.scan-featured-galaxy'));
+    await warm(vt, 20);
+    // The page glides down until the featured galaxy is whole on screen (at 1280×720 it starts under the edge), then
+    // one scan with an event signal: the pro reveal ends on the featured galaxy, «¡Destacada!».
+    const page = document.querySelector<HTMLElement>('.collection.scanner')!;
+    const feat = document.querySelector('.scan-featured')!;
+    const featBottom = feat.getBoundingClientRect().bottom - page.getBoundingClientRect().top;
+    const low = Math.min(page.scrollHeight - page.clientHeight, Math.max(0, featBottom - page.clientHeight + 120));
+    const pullAt = Number(import.meta.env['VITE_PULL'] ?? 170);
+    const y = glide([
+      [10, 0],
+      [pullAt - 10, low],
+    ]);
+    note(`bajada ${Math.round(low)} px de ${page.scrollHeight - page.clientHeight}`);
+    await record(vt, SCENE, FRAMES || 900, async (f) => {
+      if (f <= pullAt) page.scrollTop = y(f);
+      if (f === 0 || f === pullAt - 1) {
+        where('destacada', document.querySelector('.scan-featured'), f);
+        where('nombre', document.querySelector('.banner-head'), f);
+        where('escanear 1', document.querySelector('.pull-btn.pull-event[data-count="1"]'), f);
+      }
+      if (f === pullAt) note(`${f} escaneo: ${click('.pull-btn.pull-event[data-count="1"]')}`);
+      await imagesReady(vt);
+    });
+  }
+  if (SCENE === 's3-taller') {
+    let hangar = s3Hangar();
+    api({
+      'GET /hangar': () => hangar,
+      'GET /gacha': () => s3GachaView('fuegos-ano-nuevo'),
+      'GET /auth/me': () => s3Me,
+      'GET /profile/cosmetics': () => s3CosmeticsView,
+      'PUT /hangar/probe': (init) => (hangar = { ...hangar, probe: JSON.parse(String(init?.body ?? '{}')).probe ?? hangar.probe }),
+    });
+    onlyTheScreen();
+    mount('/taller?sonda=lumen', createElement(WorkshopScreen));
+    await warm(vt, 60);
+    await until(vt, () => !!document.querySelector('.workshop-probe'));
+    await warm(vt, 20);
+    // Down the roster on the beat (every 30 frames), each probe in its Escarcha skin on the bay, then back to Chispa.
+    const names = hangar.probes.map((p) => p.name);
+    const every = 30;
+    const pick = (f: number, name: string) => note(`${f} ${name}: ${click('.workshop-pick', new RegExp(`^${name}$`))}`);
+    await record(vt, 's3-taller', FRAMES || 360, (f) => {
+      if (f === 0) where('bahía', document.querySelector('.workshop-bay-frame'), f);
+      if (f > 0 && f % every === 0 && f / every < names.length) pick(f, names[f / every]!);
+      if (f === names.length * every) pick(f, 'Chispa');
+    });
+  }
+  if (SCENE.startsWith('s3-')) await saveNotes(SCENE);
 });

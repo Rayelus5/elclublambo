@@ -1,1 +1,119 @@
-{}
+{
+  "s3-frost": {
+    "frames": 720,
+    "moments": {
+      "firstIce": 0,
+      "skid": [187, 215],
+      "skids": [[48, 66], [162, 173], [187, 215], [261, 277], [542, 674]],
+      "dash": 150,
+      "dashes": [150, 350, 674]
+    },
+    "notes": "Same run in both shapes: these frames hold for <id>.mp4 (1920x1080) and <id>-v.mp4 (1080x1920). firstIce: the first patches appear (the clip opens with none). skid: a clear one mid-clip. skids: [on, off] the probe on ice (crunch and shards on entry, shards while it moves), 8+ frames. dashes: frame each SHIFT dash starts (over or onto a patch). Fauna rimed ice-blue, ice builds up through the clip (sparse first, a carpet by the end)"
+  },
+  "s3-skin-lumen": {
+    "frames": 240,
+    "moments": {
+      "best": [156, 215],
+      "alsoGood": []
+    },
+    "notes": "Same run in both shapes: these frames hold for <id>.mp4 (1920x1080) and <id>-v.mp4 (1080x1920). 6 screen px per art pixel (the 24-px probe ~144 px). best: [from, to] the probe centred with its flame, no enemy over it (alsoGood: other such stretches); the camera follows the probe all clip long. No fully clear second here: best is the 60 frames with the fewest covered (59 of 60 clear)"
+  },
+  "s3-skin-bastion": {
+    "frames": 240,
+    "moments": {
+      "best": [54, 113],
+      "alsoGood": []
+    },
+    "notes": "Same run in both shapes: these frames hold for <id>.mp4 (1920x1080) and <id>-v.mp4 (1080x1920). 6 screen px per art pixel (the 24-px probe ~144 px). best: [from, to] the probe centred with its flame, no enemy over it (alsoGood: other such stretches); the camera follows the probe all clip long. No fully clear second here: best is the 60 frames with the fewest covered (50 of 60 clear)"
+  },
+  "s3-skin-spark": {
+    "frames": 240,
+    "moments": {
+      "best": [96, 155],
+      "alsoGood": []
+    },
+    "notes": "Same run in both shapes: these frames hold for <id>.mp4 (1920x1080) and <id>-v.mp4 (1080x1920). 6 screen px per art pixel (the 24-px probe ~144 px). best: [from, to] the probe centred with its flame, no enemy over it (alsoGood: other such stretches); the camera follows the probe all clip long. No fully clear second here: best is the 60 frames with the fewest covered (31 of 60 clear)"
+  },
+  "s3-skin-sentinel": {
+    "frames": 240,
+    "moments": {
+      "best": [59, 130],
+      "alsoGood": []
+    },
+    "notes": "Same run in both shapes: these frames hold for <id>.mp4 (1920x1080) and <id>-v.mp4 (1080x1920). 6 screen px per art pixel (the 24-px probe ~144 px). best: [from, to] the probe centred with its flame, no enemy over it (alsoGood: other such stretches); the camera follows the probe all clip long"
+  },
+  "s3-skin-anchor": {
+    "frames": 240,
+    "moments": {
+      "best": [0, 59],
+      "alsoGood": []
+    },
+    "notes": "Same run in both shapes: these frames hold for <id>.mp4 (1920x1080) and <id>-v.mp4 (1080x1920). 6 screen px per art pixel (the 24-px probe ~144 px). best: [from, to] the probe centred with its flame, no enemy over it (alsoGood: other such stretches); the camera follows the probe all clip long. No fully clear second here: best is the 60 frames with the fewest covered (54 of 60 clear)"
+  },
+  "s3-skin-prism": {
+    "frames": 240,
+    "moments": {
+      "best": [0, 59],
+      "alsoGood": []
+    },
+    "notes": "Same run in both shapes: these frames hold for <id>.mp4 (1920x1080) and <id>-v.mp4 (1080x1920). 6 screen px per art pixel (the 24-px probe ~144 px). best: [from, to] the probe centred with its flame, no enemy over it (alsoGood: other such stretches); the camera follows the probe all clip long. No fully clear second here: best is the 60 frames with the fewest covered (45 of 60 clear)"
+  },
+  "s3-skin-comet": {
+    "frames": 240,
+    "moments": {
+      "best": [18, 77],
+      "alsoGood": []
+    },
+    "notes": "Same run in both shapes: these frames hold for <id>.mp4 (1920x1080) and <id>-v.mp4 (1080x1920). 6 screen px per art pixel (the 24-px probe ~144 px). best: [from, to] the probe centred with its flame, no enemy over it (alsoGood: other such stretches); the camera follows the probe all clip long. No fully clear second here: best is the 60 frames with the fewest covered (54 of 60 clear)"
+  },
+  "s3-skin-echo": {
+    "frames": 240,
+    "moments": {
+      "best": [0, 59],
+      "alsoGood": []
+    },
+    "notes": "Same run in both shapes: these frames hold for <id>.mp4 (1920x1080) and <id>-v.mp4 (1080x1920). 6 screen px per art pixel (the 24-px probe ~144 px). best: [from, to] the probe centred with its flame, no enemy over it (alsoGood: other such stretches); the camera follows the probe all clip long. No fully clear second here: best is the 60 frames with the fewest covered (23 of 60 clear)"
+  },
+  "s3-coop-a": {
+    "frames": 600,
+    "moments": {
+      "windows": [[150, 209], [180, 239], [210, 269], [120, 179]],
+      "load": [80, 80, 76, 76]
+    },
+    "notes": "Same run in both shapes: these frames hold for <id>.mp4 (1920x1080) and <id>-v.mp4 (1080x1920). windows: the busiest 60-frame windows (on half-bar steps) with all four probes in frame; load: enemies in view on average. Names over the teammates: nova_k, rigel, vega"
+  },
+  "s3-coop-b": {
+    "frames": 600,
+    "moments": {
+      "windows": [[150, 209], [0, 59], [180, 239], [120, 179]],
+      "load": [57, 56, 55, 55]
+    },
+    "notes": "Same run in both shapes: these frames hold for <id>.mp4 (1920x1080) and <id>-v.mp4 (1080x1920). windows: the busiest 60-frame windows (on half-bar steps) with all four probes in frame; load: enemies in view on average. Names over the teammates: nova_k, rigel, vega"
+  },
+  "s3-boss": {
+    "frames": 1040,
+    "moments": {
+      "arrival": 35,
+      "crossWarn": 27,
+      "crossBurn": 81,
+      "shadows": 197,
+      "gravity": 277,
+      "gravityPull": 313,
+      "gravityRing": 385,
+      "rain": 417,
+      "cross2Warn": 521,
+      "kill": 542,
+      "burst": 962,
+      "beacon": 962,
+      "spectacular": {
+        "fourBeams": [81, 165],
+        "replicasFire": [197, 267],
+        "gravityWell": [277, 415],
+        "rainBlasts": [417, 537],
+        "fallRays": [782, 962],
+        "burst": [932, 1022]
+      }
+    },
+    "notes": "Same run in both shapes: these frames hold for <id>.mp4 (1920x1080) and <id>-v.mp4 (1080x1920). La Madre Glaciar (frost-rings) in its last phase, its patterns set to the lote 1.1 attacks back to back: four turning beams (crossWarn: warning lines, crossBurn: the beams burn), shadows (three replicas fire), gravity (well marked, gravityPull: pulls, gravityRing: its ring of shots, the probe dashes out), rain (blasts aimed where the probe goes). kill: the killing blow starts the 7 s fall (rays, the camera leans to it); burst: the Núcleo bursts in a white flash; beacon: the extraction beacon opens then and falls in the last frames. The clip opens already in that phase: the cross's warning lines sweep in from 27 and the Núcleo enters the frame (top right) at 35. The four attacks back to back need until ~520, so the kill is at 542, not ~470; 78 frames follow the burst"
+  }
+}

@@ -7,3 +7,4 @@ music-mono.raw
 capture/public/
 public/music.wav
 public/s3/
+tools/__pycache__/
