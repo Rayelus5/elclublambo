@@ -1,10 +1,12 @@
 // The Season 3 trailer's clock. The music (public/s3/music.wav, made by tools/s3_music.sh) is the owner's track
-// «7.boss&nova» (120 BPM, C minor), cut on its own grid: its kick lands on 1.000 s + 2 s per bar, sample-exact, so
-// trailer frame 0 is a downbeat and every bar starts on a multiple of 120 frames.
-//   Trailer bars 0–17  = track bars 4–21  (9.000–45.000 s): quiet intro, the build (bar 3), the drop (bar 4).
-//   Trailer bars 18–28 = track bars 46–56 (93.000–115.000 s): the break (18), the build (19), the climax (20 on),
-//   then the track's own fade, with a 2 s fade-out over bar 28.
-// The join sits 6 bars into an 8-bar phrase on both sides, so it sounds as if that phrase ended in the break.
+// «7.boss&nova» (120 BPM, C minor), cut on its own grid: its kick lands on 1.000 s + 0.5 s per beat, sample-exact, so
+// trailer frame 0 is a beat and every bar starts on a multiple of 120 frames.
+// The track brings its big entries in half a bar early (the kick into the drop at 16.0 s, the climax at 96.0 s), so
+// the excerpts start half a bar before its bars and those entries land on the trailer's downbeats:
+//   Trailer bars 0–17  = track 8.000–44.000 s: quiet intro, the build (bar 3), the kick and the drop (bar 4).
+//   Trailer bars 18–28 = track 92.000–114.000 s: full to 18.5, kick alone to 19, a hush (bar 19), the climax
+//   (bar 20 on), then the track's own fade, with a 2 s fade-out over bar 28.
+// The join sits at the same place of an 8-bar phrase on both sides (5.5 bars in).
 
 export const FPS = 60;
 /** Frames per beat (120 BPM). */
@@ -22,18 +24,18 @@ export const bar = (b: number) => Math.round(b * BAR);
 export const JOIN_BAR = 18;
 
 /** Where trailer frame `f` is in the original track, in seconds (for lining a sound up with the music). */
-export const trackSeconds = (f: number) => (f < bar(JOIN_BAR) ? 9 + f / FPS : 93 + (f - bar(JOIN_BAR)) / FPS);
+export const trackSeconds = (f: number) => (f < bar(JOIN_BAR) ? 8 + f / FPS : 92 + (f - bar(JOIN_BAR)) / FPS);
 
 /**
- * What the music does, by trailer bar [from, to). Measured on the track (RMS and the bass band, bar by bar):
- * quiet intro 0.03–0.06, the bass enters on the build, a steady 0.11 from the drop, the break drops the bass, the
- * climax peaks at 0.129 and fades from bar 22.
+ * What the music does, by trailer bar [from, to). Measured on the cut (bands every half-beat): a quiet intro, the
+ * build, the kick and hats from the drop (a steady 0.11 RMS), the kick alone from 18.5, a hush through bar 19 (only
+ * the pads), the climax's groove from bar 20 (the loudest, 0.129), fading from bar 22.
  */
 export const MUSIC = {
   intro: [0, 3],
   build: [3, 4],
-  drop: [4, 18],
-  break: [18, 19],
+  drop: [4, 18.5],
+  break: [18.5, 19],
   rise: [19, 20],
   climax: [20, 24],
   fade: [24, 29],
