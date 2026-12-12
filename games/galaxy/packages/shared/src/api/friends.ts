@@ -106,7 +106,10 @@ export const liveMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('chat'), open: z.enum(CHAT_CHANNELS).nullable() }).strict(),
   /** Staff: moderation is open on screen (it hears new messages and reports). */
   z.object({ type: z.literal('mod'), open: z.boolean() }).strict(),
-  /** «Are you there?» (plan «amigos en vivo»): the hub answers `pong` itself; a socket that hears nothing reconnects. */
-  z.object({ type: z.literal('ping') }).strict(),
+  /**
+   * «Are you there?» (plan «amigos en vivo»): the hub answers `pong` itself; a socket that hears nothing reconnects.
+   * `hidden`: it comes from a hidden tab, the first one a fourth tab closes.
+   */
+  z.object({ type: z.literal('ping'), hidden: z.literal(true).optional() }).strict(),
 ]);
 export type LiveMessage = z.infer<typeof liveMessageSchema>;

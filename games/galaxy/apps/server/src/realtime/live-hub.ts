@@ -11,7 +11,9 @@ import type { WebSocket } from 'ws';
 // that slept, a network that changed) is dropped instead of swallowing its player's events and keeping them «online»;
 // and the client may ask «are you there?» (`ping`) at any moment and hears `pong` at once. Two silent rounds are
 // forgiven: a protocol pong lost on the way (a proxy) or a hidden tab whose own ping comes once a minute (a throttled
-// timer can leave two rounds in a row without it).
+// timer can leave two rounds in a row without it). A fourth tab of an account closes another (4008), never the one in
+// use if there is a better pick (plan «pulir los detalles»): first one that stopped answering, then a hidden tab (its
+// own pings say so), then the one heard from longest ago.
 
 const MAX_BUFFERED = 1_000_000;
 const PING_MS = 25_000;
@@ -25,6 +27,8 @@ const SOCKETS_TOTAL = 5000;
 const MESSAGES_PER_SECOND = 10;
 /** The client's «are you there?», answered here, before any route sees it. */
 const PING = JSON.stringify({ type: 'ping' });
+/** The same from a hidden tab: the first to close when a fourth one opens. */
+const PING_HIDDEN = JSON.stringify({ type: 'ping', hidden: true });
 const PONG = JSON.stringify({ type: 'pong' } satisfies LiveEvent);
 
 interface Client {
@@ -38,6 +42,17 @@ interface Client {
   /** Heard from since the last ping round (a pong or any message), and the silent rounds in a row before it. */
   alive: boolean;
   silent: number;
+  /** Its last «are you there?» came from a hidden tab. */
+  hidden: boolean;
+  /** When it last sent a message (its own pings included; the protocol's pongs come even from hidden tabs). */
+  heardAt: number;
+}
+
+/** Which of an account's sockets a new one closes: one that stopped answering, a hidden tab, the longest unheard. */
+function evictee(mine: readonly Client[]): Client {
+  const rank = (c: Client) => (!c.alive || c.silent > 0 ? 0 : c.hidden ? 1 : 2);
+  // Ties keep the oldest first (a stable sort over the order they joined).
+  return [...mine].sort((x, y) => rank(x) - rank(y) || x.heardAt - y.heardAt)[0]!;
 }
 
 export interface LiveHubDeps {
@@ -89,11 +104,12 @@ export class LiveHub {
     }
     const mine = [...this.clients].filter((c) => c.accountId === who.accountId);
     if (mine.length >= LIVE_SOCKETS_PER_ACCOUNT) {
-      this.clients.delete(mine[0]!);
-      mine[0]!.socket.close(4008, 'too many');
+      const out = evictee(mine);
+      this.clients.delete(out);
+      out.socket.close(4008, 'too many');
     }
     const wasOnline = this.isOnline(who.accountId);
-    const client: Client = { socket, ...who, tokens: MESSAGES_PER_SECOND, at: this.now(), alive: true, silent: 0 };
+    const client: Client = { socket, ...who, tokens: MESSAGES_PER_SECOND, at: this.now(), alive: true, silent: 0, hidden: false, heardAt: this.now() };
     this.clients.add(client);
     this.names.set(who.accountId, who.username);
     const pendingOffline = this.leaving.get(who.accountId);
@@ -115,8 +131,10 @@ export class LiveHub {
         return;
       }
       client.tokens -= 1;
+      client.heardAt = t;
       const raw = typeof data === 'string' ? data : data.toString('utf8');
-      if (raw === PING) {
+      if (raw === PING || raw === PING_HIDDEN) {
+        client.hidden = raw === PING_HIDDEN;
         if (socket.readyState === socket.OPEN) socket.send(PONG);
         return;
       }
