@@ -79,6 +79,7 @@ import { registerSecurityHeaders } from './security/headers';
 import { registerHostRedirects } from './security/host';
 import { registerOriginGuard } from './security/origin';
 import { registerPwa } from './pwa';
+import { registerDesktopDownloads } from './desktop';
 import { registerStatic, wantsSpaShell } from './static';
 
 export type AppDeps = {
@@ -147,6 +148,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const shell = await registerStatic(app, deps.env.WEB_DIST, deps.env.GALAXY_CANONICAL_ORIGIN, deps.env.GALAXY_PWA);
   // The installable app's service worker, or its kill switch with GALAXY_PWA=off (galaxysurvivor.es plan, PR 3).
   if (shell) registerPwa(app, { enabled: deps.env.GALAXY_PWA, webDist: deps.env.WEB_DIST });
+  // The Windows app's installer and its updater's manifest (plan «Galaxy Survivor para Windows»).
+  registerDesktopDownloads(app);
   const now = deps.now ?? (() => new Date());
   const baseConfig =
     deps.config ??

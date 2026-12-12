@@ -657,3 +657,52 @@ test('la primera incursión del tutorial espera tras la tarjeta de controles y P
   expect(skipped).toBe(1);
   expect(screen.queryByRole('dialog', { name: copy.arena.pause })).toBeNull();
 });
+
+// The Windows app (plan «Galaxy Survivor para Windows»): closing it during a run asks first, as the browser does with
+// the tab. The arena tells the shell's bridge when a run is on, and when it is not any more.
+test('en la app de Windows, la incursión avisa de que está en marcha hasta que termina', async () => {
+  const guard = vi.fn();
+  (window as unknown as { galaxyDesktop?: unknown }).galaxyDesktop = {
+    version: '1.0.0',
+    fullscreen: async () => true,
+    setFullscreen: async (on: boolean) => on,
+    guard,
+  };
+  try {
+    const view = await mount();
+    clock.frames(3);
+    expect(guard).toHaveBeenLastCalledWith(true);
+    lose();
+    expect(guard).toHaveBeenLastCalledWith(false);
+    view.unmount();
+    expect(guard).toHaveBeenLastCalledWith(false);
+  } finally {
+    delete (window as unknown as { galaxyDesktop?: unknown }).galaxyDesktop;
+  }
+});
+
+test('en la app de Windows, abandonar también deja de avisar, y al salir de la arena nunca queda puesto', async () => {
+  const guard = vi.fn();
+  (window as unknown as { galaxyDesktop?: unknown }).galaxyDesktop = {
+    version: '1.0.0',
+    fullscreen: async () => true,
+    setFullscreen: async (on: boolean) => on,
+    guard,
+  };
+  try {
+    const view = await mount();
+    clock.frames(20);
+    fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: copy.arena.abandon }));
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: copy.arena.abandon })).getByRole('button', { name: copy.arena.abandonConfirm }));
+    expect(guard).toHaveBeenLastCalledWith(false);
+    view.unmount();
+    const again = await mount();
+    clock.frames(3);
+    expect(guard).toHaveBeenLastCalledWith(true);
+    again.unmount();
+    expect(guard).toHaveBeenLastCalledWith(false);
+  } finally {
+    delete (window as unknown as { galaxyDesktop?: unknown }).galaxyDesktop;
+  }
+});

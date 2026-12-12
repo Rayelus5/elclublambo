@@ -1,6 +1,7 @@
 import { type CSSProperties, useState } from 'react';
 import { copy } from '../copy/es';
 import { Icon } from '../ui/Icon';
+import { desktopApp } from './desktop';
 import { promptInstall, useInstall } from './install';
 
 // The install pill at the foot of the title screen (galaxysurvivor.es plan, PR 3; the owner: small and dismissible).
@@ -22,7 +23,8 @@ function readHidden(): boolean {
 export function InstallPill({ style }: { style?: CSSProperties }) {
   const { canPrompt, standalone } = useInstall();
   const [hidden, setHidden] = useState(readHidden);
-  if (!canPrompt || standalone || hidden) return null;
+  // Never inside the Windows app, which is an app already (plan «Galaxy Survivor para Windows»).
+  if (!canPrompt || standalone || hidden || desktopApp()) return null;
   const hide = () => {
     setHidden(true);
     try {

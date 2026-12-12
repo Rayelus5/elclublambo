@@ -5672,6 +5672,8 @@ export const copy = {
     } satisfies Record<InstallBrowser, string>,
     fullscreen: 'Pantalla completa',
     fullscreenHint: 'Sin barras ni bordes. Esc sigue pausando la incursión; para salir, mantén pulsado Esc',
+    // Inside the Windows app (plan «Galaxy Survivor para Windows»): the app window's own full screen.
+    fullscreenHintApp: 'Sin bordes ni barra de título. F11 también lo cambia',
     scannerPro: 'Presentación pro',
     scannerProHint: 'Escanear y fusionar a mano son una cinemática: bandas de cine, un salto por el espacio o un remolino de galaxias, y cada carta revelada con su música. «Saltar» siempre a mano',
     motion: 'Movimiento',
