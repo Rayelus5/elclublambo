@@ -9,6 +9,7 @@ import { countdownParts, step, stripFrames } from './season-clock';
 const DWELL_MS = 2600;
 const CD_KEYS = ['d', 'h', 'm', 's'] as const;
 
+/** The season's countdown and skins' carousel, when the server wrote a season into the home (nothing otherwise). */
 export function startSeason({ reduce }: { reduce: MediaQueryList }): void {
   countdown();
   skins(reduce);
@@ -62,8 +63,9 @@ function skins(reduce: MediaQueryList) {
   for (const img of panel.querySelectorAll<HTMLImageElement>('.ss-spr img')) animateStrip(img);
 
   let current = 0;
-  // Stopped by the visitor (or by reduced motion until they press play), held while the pointer or the focus is on
-  // the panel or while it is off screen.
+  // Stopped by the visitor (a pick of theirs, or pause; with reduced motion until they press play), held while the
+  // pointer or the keyboard's focus is on the panel or while it is off screen (a click leaves the focus on a button
+  // without holding it: only a visible focus does).
   let stopped = reduce.matches;
   let hovered = false;
   let focused = false;
@@ -113,9 +115,14 @@ function skins(reduce: MediaQueryList) {
     restart();
   };
 
-  opts.forEach((o, j) => o.addEventListener('click', () => show(j)));
-  panel.querySelector('[data-prev]')?.addEventListener('click', () => show(step(current, opts.length, -1)));
-  panel.querySelector('[data-next]')?.addEventListener('click', () => show(step(current, opts.length, 1)));
+  // The visitor's pick stays: the carousel stops until they press play (WAI-ARIA carousel pattern).
+  const pick = (i: number) => {
+    setStopped(true);
+    show(i);
+  };
+  opts.forEach((o, j) => o.addEventListener('click', () => pick(j)));
+  panel.querySelector('[data-prev]')?.addEventListener('click', () => pick(step(current, opts.length, -1)));
+  panel.querySelector('[data-next]')?.addEventListener('click', () => pick(step(current, opts.length, 1)));
   pause?.addEventListener('click', () => setStopped(!stopped));
   panel.addEventListener('pointerenter', () => {
     hovered = true;
@@ -125,8 +132,8 @@ function skins(reduce: MediaQueryList) {
     hovered = false;
     hold();
   });
-  panel.addEventListener('focusin', () => {
-    focused = true;
+  panel.addEventListener('focusin', (ev) => {
+    focused = (ev.target as Element).matches(':focus-visible');
     hold();
   });
   panel.addEventListener('focusout', (ev) => {

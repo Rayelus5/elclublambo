@@ -28,11 +28,13 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 
 const { fillLandingSeason, landingSeasonView } = await import(pathToFileURL(here('../dist-ssr/entry.js')).href);
 const launch = (f) => JSON.parse(readFileSync(here(`../../../ops/launch/2027-01-01-temporada-3/${f}.json`), 'utf8'));
 const S3 = { ...launch('temporada'), state: 'scheduled' };
+// As on PRE: the Season 2 stays open until the 3 starts (stretched for the Torneo Navideño); the landing shows the 3.
+const S2 = { ...JSON.parse(readFileSync(here('../../../ops/launch/2026-12-01-torneo-navideno/temporada.json'), 'utf8')), state: 'scheduled' };
 const SEASON_AT = { llega: new Date('2026-12-15T12:00:00Z'), disponible: new Date('2027-01-10T12:00:00Z') };
 const seasonHome = (now) =>
   fillLandingSeason(
     readFileSync(dist + 'index.html', 'utf8'),
-    landingSeasonView({ now, seasons: [S3], anomalies: launch('content').anomalies, skins: launch('cosmetics').skins, events: launch('events').list }),
+    landingSeasonView({ now, seasons: [S2, S3], anomalies: launch('content').anomalies, skins: launch('cosmetics').skins, events: launch('events').list }),
     now,
   );
 
@@ -270,10 +272,25 @@ for (const [w, h] of [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]) {
   await page.locator('[data-prev]').click();
   await page.locator('[data-prev]').click();
   if ((await pressed(page)) !== 7) fail(`season ${w}: «previous» does not wrap (${await pressed(page)})`);
+  // The visitor's pick stops the turning (WAI-ARIA carousel): it waits for «play», which turns it again; pause stops it.
+  const label = () => page.locator('[data-pause]').getAttribute('aria-label');
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(3000);
+  if ((await pressed(page)) !== 7 || (await label()) !== 'Reanudar el carrusel') fail(`season ${w}: a pick does not stop the carousel (${await pressed(page)})`);
   await page.locator('[data-pause]').click();
   await page.mouse.move(2, 2);
   await page.waitForTimeout(3000);
-  if ((await pressed(page)) !== 7 || (await page.locator('[data-pause]').getAttribute('aria-label')) !== 'Reanudar el carrusel') fail(`season ${w}: pause does not stop it`);
+  if ((await pressed(page)) !== 0 || (await label()) !== 'Pausar el carrusel') fail(`season ${w}: «play» does not turn it again (${await pressed(page)})`);
+  await page.locator('[data-pause]').click();
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(3000);
+  if ((await pressed(page)) !== 0 || (await label()) !== 'Reanudar el carrusel') fail(`season ${w}: pause does not stop it`);
+  // From the keyboard, the focus on the panel holds it.
+  await page.locator('[data-pause]').click();
+  await page.mouse.move(2, 2);
+  await page.keyboard.press('Shift+Tab');
+  await page.waitForTimeout(3000);
+  if ((await pressed(page)) !== 0) fail(`season ${w}: the keyboard focus does not hold the carousel`);
   // The countdown ticks, and opens the season at zero without a reload.
   await page.clock.runFor(3000);
   if ((await cd()) !== '16:10:59:56') fail(`season ${w}: the countdown does not tick (${await cd()})`);
@@ -284,6 +301,21 @@ for (const [w, h] of [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]) {
   console.log(`season ${w}×${h}: ok`);
   await ctx.close();
 }
+// The header keeps one line with the season's link in the menu, down to where the menu hides.
+for (const w of [1081, 1100, 1180]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: 800 } });
+  const page = await ctx.newPage();
+  await page.goto(base + '/?temporada=llega', { waitUntil: 'load' });
+  await page.evaluate(() => document.fonts.ready);
+  const bad = await page.evaluate(() => {
+    const tops = [...document.querySelectorAll('.top nav a, .top .acts > *')].map((a) => [a.textContent, a.getBoundingClientRect()]);
+    return tops.filter(([, r]) => r.height > 48 || r.top < 0 || r.bottom > 76).map(([t]) => t);
+  });
+  if (bad.length) fail(`season header ${w}: wraps or overflows (${bad.join(', ')})`);
+  await page.screenshot({ path: `${shots}season-header-${w}.png`, clip: { x: 0, y: 0, width: w, height: 90 } });
+  await ctx.close();
+}
+
 // Open: «Ya disponible» and no countdown; on a phone, upright, whole; without JavaScript, whole; with reduced motion,
 // the carousel waits for a press.
 {

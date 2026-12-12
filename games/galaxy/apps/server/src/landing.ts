@@ -155,9 +155,18 @@ export function liveHomePage(built: Served, o: { notes?: LandingNotes | undefine
       notes ? attempt(() => notes.read(now), wait, notes.onError) : undefined,
       season ? attempt(() => season.read(now), wait, season.onError) : undefined,
     ]).then(([list, shown]) => {
+      // A block that cannot be drawn keeps the build's, told to its source: the home never falls with it.
+      const fill = (html: string, draw: () => string | null, onError?: (err: unknown) => void) => {
+        try {
+          return draw() ?? html;
+        } catch (err) {
+          onError?.(err);
+          return html;
+        }
+      };
       let html = template;
-      if (list) html = fillLandingNotes(html, list.value) ?? html;
-      if (shown) html = fillLandingSeason(html, shown.value, now) ?? html;
+      if (list) html = fill(html, () => fillLandingNotes(html, list.value), notes?.onError);
+      if (shown) html = fill(html, () => fillLandingSeason(html, shown.value, now), season?.onError);
       return html === template ? built : served(Buffer.from(html), built.type);
     });
     cached = { at: t, page };

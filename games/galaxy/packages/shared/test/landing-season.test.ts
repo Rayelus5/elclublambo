@@ -79,6 +79,17 @@ describe('qué temporada enseña la portada', () => {
     expect(landingSeasonView(base('2026-12-12T12:00:00Z', { seasons: [S2, { ...S3, state: 'draft' }] }))).toBeNull();
   });
 
+  test('la que llega gana a la que sigue abierta: la Temporada 2 dura hasta el 31/12 y la 3 llega el 1/1', () => {
+    // As on PRE on 12 December: the 2 still open (stretched for the Torneo Navideño), the 3 scheduled right after it.
+    const open2 = { ...S2, state: 'scheduled' as const };
+    const v = landingSeasonView(base('2026-12-12T12:00:00Z', { seasons: [open2, S3] }))!;
+    expect([v.id, v.state]).toEqual(['season-3', 'upcoming']);
+    // Further than 45 days from the next one, the open one is shown.
+    const later3 = { ...S3, startsAt: '2027-03-01T00:00:00.000Z', endsAt: '2027-04-30T22:00:00.000Z' };
+    const w = landingSeasonView(base('2026-12-12T12:00:00Z', { seasons: [{ ...open2, endsAt: '2027-03-01T00:00:00.000Z' }, later3] }))!;
+    expect([w.id, w.state]).toEqual(['season-2', 'live']);
+  });
+
   test('lo que trae sale de la configuración viva: anomalía, skins de la tienda, títulos, galaxia legendaria y eventos', () => {
     const v = landingSeasonView(base('2026-12-12T12:00:00Z'))!;
     expect(v.anomaly).toEqual({ id: 'frost-trail', name: 'Escarcha', description: 'Algunos enemigos dejan un rastro de hielo que te frena hasta que se derrite' });
@@ -117,6 +128,8 @@ describe('las fechas, en hora de Madrid', () => {
     expect(landingEventWhen('2026-12-31T23:00:00.000Z', '2027-01-31T23:00:00.000Z')).toBe('En enero');
     expect(landingEventWhen('2027-01-02T23:00:00.000Z', '2027-01-09T23:00:00.000Z')).toBe('Del 3 al 9 de enero');
     expect(landingEventWhen('2027-01-27T23:00:00.000Z', '2027-02-03T23:00:00.000Z')).toBe('Del 28 de enero al 3 de febrero');
+    // A one-day event is that day.
+    expect(landingEventWhen('2027-01-05T23:00:00.000Z', '2027-01-06T23:00:00.000Z')).toBe('El 6 de enero');
   });
 });
 

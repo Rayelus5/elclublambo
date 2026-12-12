@@ -69,6 +69,7 @@ export interface LandingSeasonInput {
   events: readonly { name: string; description: string; startsAt: string; endsAt: string }[];
 }
 
+/** What the landing tells of a season: its state, dates, anomaly, shop skins, route and events, all from live data. */
 export interface LandingSeasonView {
   state: 'upcoming' | 'live';
   id: string;
@@ -87,13 +88,17 @@ export interface LandingSeasonView {
 
 const DAY = 86_400_000;
 
-/** The season the landing shows at `now`: the open one, else the next starting within 45 days; null otherwise. */
+/**
+ * The season the landing shows at `now`: the next one when it starts within 45 days (it takes the landing from the open
+ * one, which its players already know: on 12 December the Season 2 was still open and the landing had to announce the
+ * 3), else the open one; null otherwise.
+ */
 export function landingSeasonView(input: LandingSeasonInput): LandingSeasonView | null {
   const t = input.now.getTime();
   const counted = input.seasons.filter((s) => s.state !== 'draft').sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   const open = counted.find((s) => s.state === 'scheduled' && Date.parse(s.startsAt) <= t && t < Date.parse(s.endsAt));
   const next = counted.find((s) => s.state === 'scheduled' && Date.parse(s.startsAt) > t && Date.parse(s.startsAt) - t <= LANDING_SEASON_LEAD_DAYS * DAY);
-  const s = open ?? next;
+  const s = next ?? open;
   if (!s) return null;
   const digits = /(\d+)$/.exec(s.id);
   const anomaly = s.rules.anomaly ? (input.anomalies.find((a) => a.id === s.rules.anomaly) ?? null) : null;
@@ -110,7 +115,7 @@ export function landingSeasonView(input: LandingSeasonInput): LandingSeasonView 
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
     .map((e) => ({ name: e.name, tagline: e.description.split(/\.\s/)[0]!.replace(/\.$/, ''), startsAt: e.startsAt, endsAt: e.endsAt }));
   return {
-    state: open ? 'live' : 'upcoming',
+    state: s === open ? 'live' : 'upcoming',
     id: s.id,
     number: digits ? Number(digits[1]) : counted.indexOf(s) + 1,
     name: s.name,
@@ -144,12 +149,13 @@ export function landingSeasonDates(s: { startsAt: string; endsAt: string }) {
   return { starts: `Llega el ${startDay}`, range: `Del ${startDay} al ${lastDay}`, until: `Hasta el ${lastDay}`, startDay };
 }
 
-/** When an event runs: «En enero» for a whole month, else its days. */
+/** When an event runs: «En enero» for a whole month, «El 6 de enero» for one day, else its days. */
 export function landingEventWhen(startsAt: string, endsAt: string): string {
   const a = madrid(Date.parse(startsAt));
   const b = madrid(Date.parse(endsAt));
   if (a.d === 1 && a.midnight && b.d === 1 && b.midnight && b.m === (a.m % 12) + 1) return `En ${MONTHS[a.m - 1]}`;
   const last = madrid(Date.parse(endsAt) - 1);
+  if (last.m === a.m && last.d === a.d) return `El ${a.d} de ${MONTHS[a.m - 1]}`;
   return last.m === a.m ? `Del ${a.d} al ${last.d} de ${MONTHS[a.m - 1]}` : `Del ${a.d} de ${MONTHS[a.m - 1]} al ${last.d} de ${MONTHS[last.m - 1]}`;
 }
 

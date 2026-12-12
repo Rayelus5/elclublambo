@@ -96,6 +96,23 @@ test('la temporada y las novedades se rellenan juntas, y una que falla no tumba 
   expect(onError).toHaveBeenCalledTimes(2);
 });
 
+test('si la temporada no se puede pintar, la portada sale igual, con sus notas, y no se queda caída', async () => {
+  const onError = vi.fn();
+  // A view the renderer chokes on (it never comes from a valid record, but the landing must not fall with it).
+  let broken = true;
+  const read = vi.fn(async (now: Date) => (broken ? ({ ...view(now)!, skins: null } as unknown as LandingSeasonView) : view(now)));
+  await start({ read, onError }, { read: async () => [TODAY, BETA] });
+  const res = await get('/');
+  expect(res.statusCode).toBe(200);
+  expect(res.body).toContain('Título 1.2');
+  expect(res.body).toContain('Sobrevive a la Estática');
+  expect(onError).toHaveBeenCalledTimes(1);
+  // The next minute, a good season shows.
+  broken = false;
+  clock = new Date(clock.getTime() + NOTES_TTL_MS);
+  expect((await get('/')).body).toContain('El Gran Frío');
+});
+
 test('la temporada se lee una vez por minuto, como las notas', async () => {
   const read = vi.fn(async (now: Date) => view(now));
   await start({ read });

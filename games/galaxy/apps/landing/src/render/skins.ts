@@ -6,6 +6,7 @@ import { encodePng } from './png';
 // /skins/<probe>-<line>.png. Each strip is drawn from the game's own art, its frames side by side, so the landing
 // shows what the game shows; scripts/prerender.mjs writes them and scripts/finish.mjs serves them.
 
+/** Every skin's animated strip as a PNG named `<probe>-<line>.png`, drawn from the game's own art. */
 export function skinStrips(): { file: string; png: Uint8Array }[] {
   return Object.entries(SKIN_ART).map(([id, def]) => {
     const n = def.frames.length;
