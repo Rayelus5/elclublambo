@@ -1,17 +1,18 @@
 import { landingSeasonBlocks, landingSeasonView } from '@galaxy/shared';
 import { expect, test } from 'vitest';
-import { CSP } from '../../server/src/security/headers';
+import { CSP, LANDING_CSP } from '../../server/src/security/headers';
 import { embedUrl, pickVideo } from '../src/client/trailer';
 import { LEGAL_ES } from '../src/i18n/legal/es';
 
 // Portada v2, PR 3: the trailer from YouTube, loaded only on a click (client/trailer.ts). The page holds our poster and
 // a link to YouTube; the click opens a dialog with YouTube's privacy-enhanced player, the Short on a phone held upright.
 
-test('el reproductor es el de privacidad mejorada de YouTube, y la CSP del servidor lo deja entrar', () => {
+test('el reproductor es el de privacidad mejorada de YouTube, y solo la CSP de la portada lo deja entrar', () => {
   const url = embedUrl('BplLUfiuIM8');
   expect(url).toBe('https://www.youtube-nocookie.com/embed/BplLUfiuIM8?autoplay=1&rel=0&playsinline=1');
-  const frames = CSP.split('; ').find((d) => d.startsWith('frame-src '))!.split(' ');
-  expect(frames).toContain(new URL(url).origin);
+  const frames = (csp: string) => csp.split('; ').find((d) => d.startsWith('frame-src '))!.split(' ');
+  expect(frames(LANDING_CSP)).toContain(new URL(url).origin);
+  expect(frames(CSP)).not.toContain(new URL(url).origin);
   // An id that is not one is never put into the address.
   expect(() => embedUrl('x"><script>')).toThrow();
 });

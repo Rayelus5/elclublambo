@@ -21,6 +21,10 @@ mkdirSync(shots, { recursive: true });
 const headers = readFileSync(here('../../server/src/security/headers.ts'), 'utf8');
 const CSP = [...headers.matchAll(/^\s+"([a-z-]+ [^"]+)",?$/gm)].map((m) => m[1]).join('; ');
 if (!CSP.includes("style-src 'self'")) throw new Error('could not read the CSP');
+// The home's own: the game's and the trailer's frame (LANDING_CSP); the other pages keep the game's.
+const TRAILER_FRAME = headers.match(/TRAILER_FRAME = '([^']+)'/)?.[1];
+if (!TRAILER_FRAME) throw new Error('could not read the trailer frame');
+const HOME_CSP = CSP.replace(/frame-src [^;]+/, (d) => `${d} ${TRAILER_FRAME}`);
 const routes = Object.fromEntries(JSON.parse(readFileSync(dist + 'routes.json', 'utf8')).files.filter((f) => f.route).map((f) => [f.route, f.file]));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.txt': 'text/plain', '.xml': 'application/xml' };
 
@@ -44,14 +48,14 @@ const server = createServer((req, res) => {
   const path = decodeURIComponent(url.pathname);
   const season = SEASON_AT[url.searchParams.get('temporada')];
   if (path === '/' && season) {
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP });
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': HOME_CSP });
     res.end(seasonHome(season));
     return;
   }
   let file = routes[path] ?? path.slice(1);
   let status = 200;
   if (!file || !existsSync(dist + file) || statSync(dist + file).isDirectory()) [file, status] = ['404.html', 404];
-  res.writeHead(status, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-security-policy': CSP });
+  res.writeHead(status, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-security-policy': path === '/' ? HOME_CSP : CSP });
   createReadStream(join(dist, file)).pipe(res);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
