@@ -175,6 +175,19 @@ describe('socket vivo y presencia', () => {
     sa.ws.terminate();
   });
 
+  test('quien envió la solicitud se entera al momento de que se la rechazan, y el socket contesta a «¿sigues ahí?»', async () => {
+    const [a, b] = [await player(), await player()];
+    const sa = await live(a);
+    await ask(a, b.username);
+    await act(b, a.username, 'remove');
+    await settle();
+    expect(sa.events).toContainEqual({ type: 'friends', reason: 'declined', username: b.username });
+    sa.ws.send(JSON.stringify({ type: 'ping' }));
+    await settle();
+    expect(sa.events).toContainEqual({ type: 'pong' });
+    sa.ws.terminate();
+  });
+
   test('sin sesión 4401, desde otro origen 4403, y cerrar sesión cierra sus sockets', async () => {
     const a = await player();
     const anon = await live(null);

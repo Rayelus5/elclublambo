@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { create } from 'zustand';
-import { FRIENDS_KEY, refreshFriends, setPresence } from '../api/friends';
+import { FRIEND_ACTION_KEY, FRIENDS_KEY, refreshFriends, setPresence } from '../api/friends';
 import { setMyRoom } from '../api/rooms';
 import { onPurchaseDelivered } from '../api/shop';
 import { CHAT_KEY } from '../api/chat';
@@ -20,16 +20,25 @@ import { applyNotice } from './notices';
 // The live socket (multiplayer plan, phase 3): open while signed in, anywhere in the game. It says hello with the
 // friends list, pushes their presence and every change to it, and carries what I am doing now (the screen I am on, or
 // the run and its layer, which the arena reports). A dropped socket comes back after 1, 2, 4… seconds; without a
-// session, from another origin or replaced by a newer tab it stops. What arrives that a player should notice (a
+// session or from another origin it stops. Plan «amigos en vivo» (2026-12-12): a socket that went quiet without closing
+// (a laptop that slept, a network that changed) swallowed its player's news until a reload, so every 20 s, and as soon
+// as the tab is shown again or the network is back, it asks «are you there?» and one that does not answer in 10 s is
+// replaced; a tab replaced by a newer one (4008) waits quietly and comes back when the player uses it again. What arrives that a player should notice (a
 // request, an acceptance, an invite to a room, being taken out of mine, and (real-time notices plan) a trade, a sale, a
 // mail, my clan, an achievement) goes to the toasts, unless the player chose «Silencio»; what it touches is read again
 // either way. During a run the toasts wait for it to end, and an invite that arrives then is dropped (joining would end
 // the run).
 
 const FINAL = new Set([4401, 4403, 4008]);
+/** Replaced by a newer tab of the same account. */
+const REPLACED = 4008;
+const PING = JSON.stringify({ type: 'ping' });
+/** How often the socket asks «are you there?», and how long it waits for any answer. */
+export const LIVE_BEAT_MS = 20_000;
+export const LIVE_ANSWER_MS = 10_000;
 
 export type LiveToast =
-  | { id: number; kind: 'request' | 'accepted'; username: string }
+  | { id: number; kind: 'request' | 'accepted' | 'declined'; username: string }
   | { id: number; kind: 'invite'; username: string; invite: RoomInvite }
   | { id: number; kind: 'kicked' | 'closed'; username: string }
   /** A group run I had left ended (phase 6c): what it paid me. */
@@ -91,6 +100,12 @@ export function pushToast(toast: NewToast, mode: NoticeMode = 'sound'): void {
   useLive.setState((s) => ({ toasts: [...s.toasts.slice(-(QUEUE - 1)), { ...toast, id: ++toastId } as LiveToast] }));
 }
 
+/** A request answered, cancelled or gone (the socket says so, or I answered it anywhere): its toast stops offering it. */
+export function dropRequestToasts(username: string): void {
+  const name = username.toLowerCase();
+  useLive.setState((s) => ({ toasts: s.toasts.filter((x) => !(x.kind === 'request' && x.username.toLowerCase() === name)) }));
+}
+
 /** What the screen says I am doing (the arena's report wins). */
 function activityOf(path: string): Activity {
   return path.startsWith('/incursion') ? 'hangar' : 'hub';
@@ -120,15 +135,66 @@ function LiveSocket() {
   const mod = JSON.stringify({ type: 'mod', open: useModLive((s) => s.open) });
   const latestMod = useRef(mod);
 
+  // A request I answer anywhere (the sheet, a profile, its own toast) stops being offered by its toast.
+  useEffect(
+    () =>
+      qc.getMutationCache().subscribe((e) => {
+        if (e.type !== 'updated' || e.action.type !== 'success' || e.mutation.options.mutationKey?.[0] !== FRIEND_ACTION_KEY[0]) return;
+        const vars = e.mutation.state.variables as { username?: string } | undefined;
+        if (vars?.username) dropRequestToasts(vars.username);
+      }),
+    [qc],
+  );
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let beat: ReturnType<typeof setInterval> | undefined;
+    let silence: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
     let stopped = false;
+    let replaced = false;
+    const heard = () => {
+      clearTimeout(silence);
+      silence = undefined;
+    };
+    // No answer: this socket is gone without saying so. A new one says hello with everything as it is now.
+    const stale = () => {
+      silence = undefined;
+      const s = socket.current;
+      if (!s) return;
+      s.onclose = null;
+      s.onmessage = null;
+      s.close();
+      socket.current = null;
+      clearInterval(beat);
+      useLive.setState({ connected: false, dropped: true });
+      timer = setTimeout(connect, retryDelay(attempt++));
+    };
+    const check = () => {
+      const s = socket.current;
+      if (!s || s.readyState !== WebSocket.OPEN || silence) return;
+      s.send(PING);
+      silence = setTimeout(stale, LIVE_ANSWER_MS);
+    };
+    // The tab is shown again, or the network is back: a replaced tab comes back; any other checks its socket now.
+    const wake = () => {
+      if (stopped) return;
+      if (replaced) {
+        if (document.visibilityState !== 'visible') return;
+        replaced = false;
+        attempt = 0;
+        connect();
+        return;
+      }
+      check();
+    };
     const connect = () => {
       const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/galaxy/api/live/ws`);
       socket.current = s;
       s.onopen = () => {
         attempt = 0;
+        clearInterval(beat);
+        beat = setInterval(check, LIVE_BEAT_MS);
         useLive.setState({ connected: true, dropped: false });
         s.send(latest.current);
         s.send(latestChat.current);
@@ -138,6 +204,7 @@ function LiveSocket() {
       const mode = (): NoticeMode => qc.getQueryData<FriendsView>(FRIENDS_KEY)?.prefs.notices ?? 'sound';
       const toast = (t: NewToast) => pushToast(t, mode());
       s.onmessage = (e: MessageEvent) => {
+        heard();
         let event: LiveEvent;
         try {
           event = JSON.parse(String(e.data)) as LiveEvent;
@@ -152,7 +219,8 @@ function LiveSocket() {
         else if (event.type === 'presence') setPresence(qc, event.username, event.presence);
         else if (event.type === 'friends') {
           refreshFriends(qc);
-          if (event.reason === 'request' || event.reason === 'accepted') toast({ kind: event.reason, username: event.username });
+          if (event.reason !== 'request') dropRequestToasts(event.username);
+          if (event.reason === 'request' || event.reason === 'accepted' || event.reason === 'declined') toast({ kind: event.reason, username: event.username });
         } else if (event.type === 'room') {
           setMyRoom(qc, event.room);
           // The leader launched: whoever is elsewhere (not in a run) goes to the room, which is the run now.
@@ -175,15 +243,24 @@ function LiveSocket() {
       };
       s.onclose = (e: CloseEvent) => {
         socket.current = null;
+        clearInterval(beat);
+        heard();
         useLive.setState({ connected: false, dropped: !stopped && !FINAL.has(e.code) });
+        replaced = e.code === REPLACED;
         if (stopped || FINAL.has(e.code)) return;
         timer = setTimeout(connect, retryDelay(attempt++));
       };
     };
     connect();
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('online', wake);
     return () => {
       stopped = true;
       clearTimeout(timer);
+      clearInterval(beat);
+      heard();
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('online', wake);
       socket.current?.close();
       useLive.setState({ connected: false, dropped: false });
     };

@@ -258,7 +258,7 @@ function Toast({ toast }: { toast: LiveToast }) {
     <Shell
       toast={toast}
       face={<PlayerFace p={{ username: toast.username }} />}
-      title={toast.kind === 'request' ? t.toastRequest(toast.username) : t.toastAccepted(toast.username)}
+      title={toast.kind === 'request' ? t.toastRequest(toast.username) : toast.kind === 'declined' ? t.toastDeclined(toast.username) : t.toastAccepted(toast.username)}
       actions={
         <>
           {toast.kind === 'request' ? (

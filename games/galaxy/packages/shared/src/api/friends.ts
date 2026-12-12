@@ -95,7 +95,9 @@ export type LiveEvent =
   | { type: 'chatRead'; channel: ChatChannel; id: string }
   /** Staff watching moderation: a new message in a chat (by its key), or a new report (read the queue again). */
   | { type: 'modChat'; channel: string }
-  | { type: 'modReport' };
+  | { type: 'modReport' }
+  /** The answer to the client's `ping` (plan «amigos en vivo»): the socket is alive. */
+  | { type: 'pong' };
 
 /** The live socket, client → server: what I am doing now. */
 export const liveMessageSchema = z.discriminatedUnion('type', [
@@ -104,5 +106,7 @@ export const liveMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('chat'), open: z.enum(CHAT_CHANNELS).nullable() }).strict(),
   /** Staff: moderation is open on screen (it hears new messages and reports). */
   z.object({ type: z.literal('mod'), open: z.boolean() }).strict(),
+  /** «Are you there?» (plan «amigos en vivo»): the hub answers `pong` itself; a socket that hears nothing reconnects. */
+  z.object({ type: z.literal('ping') }).strict(),
 ]);
 export type LiveMessage = z.infer<typeof liveMessageSchema>;

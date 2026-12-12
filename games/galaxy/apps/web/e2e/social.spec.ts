@@ -112,3 +112,49 @@ test('jugar una incursión, verse en la clasificación y que otro abra tu perfil
   expect(csp).toEqual([]);
   expect(visitorCsp).toEqual([]);
 });
+
+// Friends live (plan «amigos en vivo», 2026-12-12), the owner's case with real players on the real server: whoever
+// sends a request hears the answer, yes or no, at once and sees the panel right, with no reload.
+test('quien envía una solicitud se entera al momento de que se la aceptan o rechazan, sin recargar', async ({ page, baseURL, browser }) => {
+  test.setTimeout(120_000);
+  const player = async () => {
+    const b = randomBytes(3);
+    const ctx = await browser.newContext({ baseURL, extraHTTPHeaders: { 'cf-connecting-ip': `10.${b[0]}.${b[1]}.${b[2]}` } });
+    const p = await ctx.newPage();
+    return { ctx, page: p, name: await newAccount(p) };
+  };
+  const a = { page, name: await newAccount(page) };
+  const b = await player();
+  const c = await player();
+  const sheet = (p: Page) => p.getByRole('dialog', { name: 'Amigos' });
+  const openSheet = async (p: Page) => {
+    if (!(await sheet(p).isVisible())) await p.getByRole('button', { name: /^Amigos:/ }).click();
+    await expect(sheet(p)).toBeVisible();
+  };
+  const ask = async (to: string) => {
+    await openSheet(a.page);
+    await sheet(a.page).getByLabel('Nombre de usuario').fill(to);
+    await sheet(a.page).getByRole('button', { name: 'Enviar solicitud' }).click();
+    await expect(sheet(a.page)).toContainText(`Solicitud enviada a ${to}`);
+  };
+  const toast = (p: Page, text: string) => p.getByRole('listitem').filter({ hasText: text });
+
+  // B accepts from the toast: A hears it and sees B under Amigos.
+  await ask(b.name);
+  await toast(b.page, `${a.name} quiere ser tu amigo`).getByRole('button', { name: 'Aceptar' }).click();
+  await expect(toast(a.page, `${b.name} ha aceptado tu solicitud`)).toBeVisible();
+  await sheet(a.page).getByRole('tab', { name: /^Amigos/ }).click();
+  await expect(sheet(a.page).getByRole('tabpanel')).toContainText(b.name);
+
+  // C declines in its sheet: A hears it, and the request leaves A's list.
+  await ask(c.name);
+  await sheet(a.page).getByRole('tab', { name: /^Solicitudes/ }).click();
+  await expect(sheet(a.page).getByRole('tabpanel')).toContainText(c.name);
+  await openSheet(c.page);
+  await sheet(c.page).getByRole('tab', { name: /^Solicitudes/ }).click();
+  await sheet(c.page).getByRole('tabpanel').getByRole('button', { name: 'Rechazar' }).click();
+  await expect(toast(a.page, `${c.name} ha rechazado tu solicitud`)).toBeVisible();
+  await expect(sheet(a.page).getByRole('tabpanel')).not.toContainText(c.name);
+  await b.ctx.close();
+  await c.ctx.close();
+});

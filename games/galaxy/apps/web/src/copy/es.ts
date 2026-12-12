@@ -3154,6 +3154,7 @@ export const copy = {
     saved: 'Guardado',
     toastRequest: (name: string) => `${name} quiere ser tu amigo`,
     toastAccepted: (name: string) => `${name} ha aceptado tu solicitud`,
+    toastDeclined: (name: string) => `${name} ha rechazado tu solicitud`,
     see: 'Ver',
     dismiss: 'Cerrar aviso',
     profile: { add: 'Añadir amigo', sent: 'Solicitud enviada', accept: 'Aceptar solicitud', friends: 'Amigos', remove: 'Quitar amigo', block: 'Bloquear', unblock: 'Desbloquear' },
