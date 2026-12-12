@@ -86,12 +86,38 @@ a.lip:active, button.lip:active { transform: translateY(var(--lip-h, 6px)); box-
 @media (max-width: 560px) { .top .acts .btn-ghost { display: none; } .brand b { font-size: .9rem; } }
 
 /* The sky: three layers of stars at different depths, and the light of the current sector. */
-.sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(1100px 760px at 50% 40%, color-mix(in srgb, var(--biome) 34%, transparent), transparent 70%), var(--void); transition: background 1.2s; }
+.sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(1100px 760px at 50% 40%, color-mix(in srgb, var(--biome) 34%, transparent), transparent 70%), var(--void); transition: background 1.2s, opacity .8s ease; }
 /* The layers move their pattern, not their box: it repeats forever, so the sky never runs out further down. */
 .sky i { position: absolute; inset: 0; background-repeat: repeat; }
 .sky .l1 { background-image: radial-gradient(1px 1px at 20px 30px, #fff9 50%, transparent), radial-gradient(1px 1px at 140px 90px, #bfe3ff99 50%, transparent), radial-gradient(1px 1px at 230px 200px, #fff7 50%, transparent); background-size: 260px 260px; background-position: 0 calc(var(--sy) * -.08px); }
 .sky .l2 { background-image: radial-gradient(1.5px 1.5px at 60px 120px, #fffb 50%, transparent), radial-gradient(1.5px 1.5px at 300px 40px, #ffc94aaa 50%, transparent); background-size: 380px 380px; background-position: 0 calc(var(--sy) * -.2px); }
 .sky .l3 { background-image: radial-gradient(2px 2px at 100px 300px, #fff 50%, transparent), radial-gradient(2px 2px at 420px 120px, #9b86ffcc 50%, transparent); background-size: 560px 560px; background-position: 0 calc(var(--sy) * -.42px); }
+
+/* Portada v2: the live sky (client/sky.ts), one canvas drawn small and scaled up pixelated. It fades in over the CSS
+   sky once its first frame is ready; the CSS sky stays for visitors without JavaScript. */
+.sky-canvas, .wi-snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; opacity: 0; }
+.sky-canvas { z-index: -2; transition: opacity .8s ease; }
+.wi-snow { z-index: -1; transition: opacity 1.6s ease; }
+.sky-on .sky-canvas, .sky-on .wi-snow { opacity: 1; }
+.sky-on .sky { opacity: 0; }
+
+/* Winter, from 1 December to 31 January (client/winter-window.ts): a few flakes behind the content, frost on the
+   hero's corners, icicles under the header once it turns solid, a little snow on some panels. Never over the text. */
+.wi-frost { display: none; position: absolute; width: 280px; height: 165px; background-size: 100% 100%; image-rendering: pixelated; pointer-events: none; opacity: .85; }
+.winter .wi-frost { display: block; animation: wi-in 1.4s ease both; }
+@keyframes wi-in { from { opacity: 0; } }
+.wi-tl { left: 0; top: 0; background-image: url('../assets/winter/frost-tl.png'); }
+.wi-tr { right: 0; top: 0; background-image: url('../assets/winter/frost-tr.png'); }
+.wi-bl { left: 0; bottom: 0; background-image: url('../assets/winter/frost-bl.png'); }
+.wi-br { right: 0; bottom: 0; background-image: url('../assets/winter/frost-br.png'); }
+@media (max-width: 700px) { .wi-frost { width: 168px; height: 99px; } }
+/* The top corners sit in the margin beside the header, never behind the logo or the buttons: smaller as the margin
+   narrows, gone when there is none. */
+.wi-tl, .wi-tr { width: min(280px, (100vw - var(--max)) / 2 - 12px); height: auto; aspect-ratio: 56 / 33; }
+@media (max-width: 1599px) { .winter :is(.wi-tl, .wi-tr) { display: none; } }
+.winter .top::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 22px; background: url('../assets/winter/icicles.png') repeat-x 0 0 / 256px 22px; image-rendering: pixelated; opacity: 0; transform: translateY(-6px); transition: opacity .4s, transform .4s var(--out); pointer-events: none; }
+.winter .top.scrolled::after { opacity: .9; transform: none; }
+.winter :is(.up, .radio, .notecard)::before { content: ''; position: absolute; left: 14px; right: 14px; top: -9px; height: 14px; background: url('../assets/winter/snowcap.png') repeat-x 0 0 / 128px 14px; image-rendering: pixelated; pointer-events: none; }
 
 /* Pixel sprites: horizontal strips of N frames, stepped. */
 .spr { display: block; --fw: 24px; --fh: 24px; --n: 4; --s: 4; width: calc(var(--fw) * var(--s)); height: calc(var(--fh) * var(--s)); background-size: calc(var(--fw) * var(--n) * var(--s)) 100%; background-repeat: no-repeat; image-rendering: pixelated; animation: spr-run calc(var(--n) * 125ms) steps(var(--n)) infinite; }

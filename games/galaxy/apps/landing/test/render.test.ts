@@ -292,6 +292,14 @@ test('el aviso de la mudanza: su título, su botón al dominio nuevo y nada que 
   expect(css.body).toContain("url('/galaxy/fonts/bungee-latin.woff2')");
 });
 
+// Portada v2, PR 1: the four frost corners of the hero are in the page, decoration only; the CSS shows them in winter.
+test('el inicio lleva las cuatro esquinas de escarcha, solo como decoración', () => {
+  const h = byFile('index.html').body;
+  const hero = h.slice(h.indexOf('<section class="hero"'), h.indexOf('</section>', h.indexOf('<section class="hero"')));
+  const corners = all(hero, /<div class="wi-frost wi-(tl|tr|bl|br)" aria-hidden="true"><\/div>/g).map((m) => m[1]);
+  expect(corners).toEqual(['tl', 'tr', 'bl', 'br']);
+});
+
 // The hero says only what the game is (the owner, 2026-11-17: the rest «es información innecesaria», and the tags go).
 test('el inicio solo dice qué es el juego: una frase y sin etiquetas', () => {
   const h = byFile('index.html').body;

@@ -41,6 +41,7 @@ function hero(l: Locale) {
   const d = l.dict;
   return `<section class="hero" data-biome="#3346b8" data-anchor="50">
 <div class="station" aria-hidden="true"></div><div class="planet" aria-hidden="true"></div>
+<div class="wi-frost wi-tl" aria-hidden="true"></div><div class="wi-frost wi-tr" aria-hidden="true"></div><div class="wi-frost wi-bl" aria-hidden="true"></div><div class="wi-frost wi-br" aria-hidden="true"></div>
 <div class="wrap">
 <h1>${esc(d.hero.h1[0])} <span>${esc(d.hero.h1[1])}</span></h1>
 <p class="lead">${esc(d.hero.lead)}</p>
