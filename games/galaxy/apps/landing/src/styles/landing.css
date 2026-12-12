@@ -82,6 +82,15 @@ a.lip:active, button.lip:active { transform: translateY(var(--lip-h, 6px)); box-
 .top nav a:hover { color: var(--ink); }
 .top .acts { margin-left: auto; display: flex; gap: 12px; align-items: center; }
 .top .acts .btn { font-size: .95rem; padding: .6em 1.15em; --lip-h: 4px; }
+.top nav a, .top .acts .btn { white-space: nowrap; }
+/* With the season's link the menu is six: from 1081 px, where it shows, to 1240 px it closes up to keep one line. */
+@media (min-width: 1081px) and (max-width: 1240px) {
+  .top-in { gap: 16px; }
+  .top nav { gap: 15px; margin-left: 0; }
+  .top nav a { font-size: .94rem; }
+  .top .acts { gap: 10px; }
+  .top .acts .btn { padding: .6em .9em; }
+}
 @media (max-width: 1080px) { .top nav { display: none; } }
 @media (max-width: 560px) { .top .acts .btn-ghost { display: none; } .brand b { font-size: .9rem; } }
 

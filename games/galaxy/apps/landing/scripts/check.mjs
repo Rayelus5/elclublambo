@@ -306,7 +306,8 @@ for (const w of [1081, 1100, 1180]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: 800 } });
   const page = await ctx.newPage();
   await page.goto(base + '/?temporada=llega', { waitUntil: 'load' });
-  await page.evaluate(() => document.fonts.ready);
+  // Every web font loaded before measuring (a fallback font is narrower and hides the wrap).
+  await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
   const bad = await page.evaluate(() => {
     const tops = [...document.querySelectorAll('.top nav a, .top .acts > *')].map((a) => [a.textContent, a.getBoundingClientRect()]);
     return tops.filter(([, r]) => r.height > 48 || r.top < 0 || r.bottom > 76).map(([t]) => t);
