@@ -690,7 +690,12 @@ function CoopWorld({
   // The end: the world's last moment, then what I was paid.
   useEffect(() => {
     if (!ending) return;
-    const id = setTimeout(() => setShowResult(true), endAfter.ms);
+    // The keys are the page's from this moment, not from when React gets to its effects (a key pressed in between).
+    const id = setTimeout(() => {
+      resultsRef.current = true;
+      dyingRef.current = false;
+      setShowResult(true);
+    }, endAfter.ms);
     return () => clearTimeout(id);
   }, [ending, endAfter]);
   /** A key or a click while my probe dies at the end: past its flash the stage jumps to the mosaic, the results sooner. */

@@ -1,6 +1,7 @@
 import 'pixi.js/unsafe-eval';
 import { Application, Sprite, Texture } from 'pixi.js';
 import { afterEach, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
 import { createMosaicFilter } from '../../src/arena/stage/mosaic-filter';
 
 // The death's pixel mosaic (probe-death.ts) in a real WebGL (plan «pulir los detalles», 2026-12-12): a square that
@@ -30,6 +31,7 @@ test('el mosaico no oscurece los cuadros que cruzan el borde derecho o el de aba
   mosaic.block = 56;
   app.stage.filters = [mosaic.filter];
   app.render();
+  if (import.meta.env['VITE_ARENA_SHOTS']) await page.screenshot({ path: '__shots__/mosaico-borde.png', element: canvas });
   const copy = document.createElement('canvas');
   copy.width = 640;
   copy.height = 360;

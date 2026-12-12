@@ -383,6 +383,29 @@ test('a los cuatro anchos: la carga y el estallido (capturas)', async () => {
   }
 }, 300_000);
 
+test('en grupo, la caída con un compañero lejos: su flecha en el borde (capturas)', async () => {
+  if (!SHOTS) return;
+  for (const size of [
+    { w: 1280, h: 720 },
+    { w: 1920, h: 1080 },
+  ]) {
+    const { sim, canvas, frame } = await scene({ coop: true, size });
+    const mate = sim.probes[1]!;
+    mate.x = mate.px = sim.probes[0]!.x + 2000;
+    mate.y = mate.py = sim.probes[0]!.y - 400;
+    frame();
+    downProbe(sim, sim.probes[0]!);
+    stage!.feed(sim.events, sim.tick);
+    stage!.die('fall');
+    await play(frame, 0, 0.6);
+    await shoot(canvas, `caida-flecha-${size.w}`);
+    stage!.destroy();
+    stage = null;
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  }
+}, 300_000);
+
 test('vídeo para el propietario: solitario, caída en grupo, final del grupo y movimiento reducido', async () => {
   if (!VIDEO) return;
   const parts: { name: string; coop?: boolean; reduced?: boolean; variant: DeathVariant }[] = [

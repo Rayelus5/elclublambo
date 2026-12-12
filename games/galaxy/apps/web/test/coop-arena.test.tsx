@@ -532,6 +532,30 @@ describe('la muerte de mi sonda en grupo', () => {
     }
   });
 
+  test('una tecla pulsada justo cuando sale el resultado ya es de la página', async () => {
+    const { clock, ws, sim } = await mount();
+    onTo(ws, clock, 20);
+    act(() => fall(sim().probes[0]!));
+    onTo(ws, clock, 21);
+    // The moment the result is in the DOM (a microtask after React writes it, before its effects run), Tab.
+    const pressed: boolean[] = [];
+    const watch = new MutationObserver(() => {
+      if (pressed.length || !document.body.textContent?.includes(t.waitResult)) return;
+      const key = new KeyboardEvent('keydown', { code: 'Tab', key: 'Tab', bubbles: true, cancelable: true });
+      window.dispatchEvent(key);
+      pressed.push(key.defaultPrevented);
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    act(() => {
+      fall(sim().probes[1]!);
+      sim().status = 'dead';
+    });
+    onTo(ws, clock, 22);
+    await screen.findByText(t.waitResult, {}, { timeout: 3000 });
+    watch.disconnect();
+    expect(pressed).toEqual([false]);
+  });
+
   test('al agotarse mi cuenta atrás, la cámara se queda en mi sonda mientras se deshace y después sigue a un compañero', async () => {
     const { clock, ws, sim } = await mount();
     onTo(ws, clock, 20);
