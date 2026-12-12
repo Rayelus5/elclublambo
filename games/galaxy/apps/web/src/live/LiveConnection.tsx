@@ -213,6 +213,8 @@ function LiveSocket() {
         if (document.visibilityState !== 'visible') return;
         replaced = false;
         attempt = 0;
+        // Another tab of the account was live meanwhile and told the news: its hello is not a comeback.
+        greeted = false;
         connect();
         return;
       }
@@ -244,6 +246,8 @@ function LiveSocket() {
         s.send(latest.current);
         s.send(latestChat.current);
         if (useModLive.getState().open) s.send(latestMod.current);
+        // A tab opened in the background says so now, not at its first beat: a fourth tab closes it first.
+        if (document.visibilityState === 'hidden') check();
       };
       // The player's choice for notices (the friends view carries it; with sound until it is known).
       const mode = (): NoticeMode => qc.getQueryData<FriendsView>(FRIENDS_KEY)?.prefs.notices ?? 'sound';

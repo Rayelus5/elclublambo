@@ -474,3 +474,36 @@ test('si una lectura vieja de la lista llega después de aceptar, se queda lo qu
   await act(() => new Promise((r) => setTimeout(r, 100)));
   expect(within(sheet).queryByRole('button', { name: t.accept })).not.toBeInTheDocument();
 });
+
+test('una pestaña que se abre oculta lo dice nada más conectar, sin esperar a su primera pregunta', async () => {
+  mockApi({ 'GET /galaxy/api/auth/me': () => jsonResponse(200, me), 'GET /galaxy/api/friends': () => jsonResponse(200, view()) });
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  renderAt('/', shell);
+  await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const ws = FakeSocket.last!;
+  act(() => ws.open());
+  expect(ws.sent).toContain(JSON.stringify({ type: 'ping', hidden: true }));
+});
+
+test('una pestaña sustituida que vuelve no repite los avisos que ya dio la pestaña que se usaba', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const before = view({ incoming: [], outgoing: [{ username: 'orion', level: 5, at: '2026-12-12T09:00:00Z' }] });
+  mockApi({ 'GET /galaxy/api/auth/me': () => jsonResponse(200, me), 'GET /galaxy/api/friends': () => jsonResponse(200, before) });
+  let state: DocumentVisibilityState = 'hidden';
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => state);
+  renderAt('/', shell);
+  await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const first = FakeSocket.last!;
+  act(() => first.open());
+  act(() => first.push({ type: 'hello', friends: before }));
+  // Another tab of the account takes its place; the news meanwhile is told there.
+  act(() => first.onclose?.({ code: 4008 }));
+  state = 'visible';
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  const back = FakeSocket.last!;
+  expect(back).not.toBe(first);
+  act(() => back.open());
+  const after = view({ incoming: [{ username: 'rigel', level: 3, at: '2026-12-12T09:05:00Z' }], outgoing: [], friends: [...view().friends, orionFriend] });
+  act(() => back.push({ type: 'hello', friends: after }));
+  expect(useLive.getState().toasts).toEqual([]);
+});
