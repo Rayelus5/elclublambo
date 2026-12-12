@@ -56,11 +56,11 @@ jobs:
       - name: Format
         run: cargo fmt --check
 
-      - name: Lint
-        run: cargo clippy --all-targets -- -D warnings
-
       - name: Tests
         run: cargo test
+
+      - name: Lint
+        run: cargo clippy --all-targets -- -D warnings
 
       # The lockfile this build resolved (commit it the first time; later builds are --locked).
       - uses: actions/upload-artifact@v4
