@@ -114,10 +114,67 @@ test('el cliente pregunta si sigue conectado y el servidor le contesta al moment
   expect(heard).toEqual([]);
 });
 
-test('el socket de más de una cuenta cierra el más antiguo con 4008', () => {
+test('si todas sus pestañas están igual, la cuarta de una cuenta cierra la más antigua con 4008', () => {
   const socks = Array.from({ length: LIVE_SOCKETS_PER_ACCOUNT + 1 }, sock);
   for (const s of socks) join(s, 'a');
   expect(socks[0]!.closed).toBe(4008);
   expect(socks.slice(1).every((s) => s.closed === null)).toBe(true);
   expect(hub.size()).toBe(LIVE_SOCKETS_PER_ACCOUNT);
+});
+
+// Plan «pulir los detalles» (2026-12-12): a fourth tab never closes the one in use if another is a better pick: first
+// one that stopped answering, then a hidden tab (its own pings say so), then the one heard from longest ago.
+const HIDDEN_PING = JSON.stringify({ type: 'ping', hidden: true });
+const PLAIN_PING = JSON.stringify({ type: 'ping' });
+
+test('el cuarto socket cierra primero el que ha dejado de contestar, aunque no sea el más antiguo', () => {
+  const socks = Array.from({ length: LIVE_SOCKETS_PER_ACCOUNT }, sock);
+  for (const s of socks) join(s, 'a');
+  vi.advanceTimersByTime(25_000);
+  socks[0]!.emit('pong');
+  socks[2]!.emit('pong');
+  const fourth = sock();
+  join(fourth, 'a');
+  expect(socks[1]!.closed).toBe(4008);
+  expect([socks[0], socks[2], fourth].every((s) => s!.closed === null)).toBe(true);
+});
+
+test('si todos contestan, el cuarto socket cierra una pestaña oculta antes que la que se usa', () => {
+  const socks = Array.from({ length: LIVE_SOCKETS_PER_ACCOUNT }, sock);
+  for (const s of socks) join(s, 'a');
+  vi.advanceTimersByTime(5_000);
+  socks[0]!.emit('message', PLAIN_PING);
+  socks[1]!.emit('message', HIDDEN_PING);
+  socks[2]!.emit('message', PLAIN_PING);
+  join(sock(), 'a');
+  expect(socks[1]!.closed).toBe(4008);
+  expect(socks[0]!.closed).toBeNull();
+  // Its «are you there?» is answered all the same.
+  expect(socks[1]!.sent).toContain(JSON.stringify({ type: 'pong' }));
+});
+
+test('si ninguna está oculta, el cuarto socket cierra la que hace más que no se oye', () => {
+  const socks = Array.from({ length: LIVE_SOCKETS_PER_ACCOUNT }, sock);
+  for (const s of socks) join(s, 'a');
+  vi.advanceTimersByTime(5_000);
+  socks[0]!.emit('message', PLAIN_PING);
+  vi.advanceTimersByTime(1_000);
+  socks[2]!.emit('message', PLAIN_PING);
+  join(sock(), 'a');
+  expect(socks[1]!.closed).toBe(4008);
+  expect(socks[0]!.closed).toBeNull();
+  expect(socks[2]!.closed).toBeNull();
+});
+
+test('una pestaña que estuvo oculta y vuelve deja de ser la que se cierra', () => {
+  const socks = Array.from({ length: LIVE_SOCKETS_PER_ACCOUNT }, sock);
+  for (const s of socks) join(s, 'a');
+  vi.advanceTimersByTime(5_000);
+  socks[0]!.emit('message', HIDDEN_PING);
+  socks[0]!.emit('message', PLAIN_PING);
+  socks[1]!.emit('message', HIDDEN_PING);
+  socks[2]!.emit('message', PLAIN_PING);
+  join(sock(), 'a');
+  expect(socks[1]!.closed).toBe(4008);
+  expect(socks[0]!.closed).toBeNull();
 });

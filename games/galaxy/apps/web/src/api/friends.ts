@@ -55,7 +55,11 @@ export function useRelation(username: string, enabled = true) {
 
 type Action = { kind: 'request' } | { kind: 'accept' | 'remove' | 'block' | 'unblock' };
 
-/** Every friend action: it answers my whole view, which replaces the cache; profiles read their relation again. */
+/**
+ * Every friend action: it answers my whole view, which replaces the cache; profiles read their relation again. A read
+ * of the list already on its way started before the action: it is dropped first, or its older answer would land on top
+ * (plan «pulir los detalles»).
+ */
 export function useFriendAction() {
   const qc = useQueryClient();
   return useMutation({
@@ -64,7 +68,8 @@ export function useFriendAction() {
       action === 'request'
         ? api<FriendsView>('/friends/requests', { method: 'POST', body: { username } })
         : api<FriendsView>(`/friends/${encodeURIComponent(username)}/${action}`, { method: 'POST' }),
-    onSuccess: (view, { username }) => {
+    onSuccess: async (view, { username }) => {
+      await qc.cancelQueries({ queryKey: FRIENDS_KEY, exact: true });
       qc.setQueryData(FRIENDS_KEY, view);
       void qc.invalidateQueries({ queryKey: [RELATION_KEY, username.toLowerCase()] });
       void qc.invalidateQueries({ queryKey: [RELATION_KEY, username] });
@@ -76,6 +81,9 @@ export function useSocialPrefs() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (prefs: SocialPrefs) => api<FriendsView>('/friends/prefs', { method: 'PUT', body: prefs }),
-    onSuccess: (view) => qc.setQueryData(FRIENDS_KEY, view),
+    onSuccess: async (view) => {
+      await qc.cancelQueries({ queryKey: FRIENDS_KEY, exact: true });
+      qc.setQueryData(FRIENDS_KEY, view);
+    },
   });
 }
