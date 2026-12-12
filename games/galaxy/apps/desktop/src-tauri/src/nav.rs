@@ -26,14 +26,23 @@ fn local(url: &Url) -> bool {
 
 /// A page moving the window itself somewhere.
 pub fn route(url: &Url) -> Nav {
-    let _ = local(url);
-    Nav::Block
+    match url.scheme() {
+        // The game, and any https page it sends the window to: Stripe's redirects and the bank's 3-D Secure.
+        "https" => Nav::Stay,
+        "http" if local(url) => Nav::Stay,
+        "about" if url.as_str() == "about:blank" => Nav::Stay,
+        "http" | "mailto" => Nav::Outside,
+        _ => Nav::Block,
+    }
 }
 
 /// A page asking for a new window (a link to another tab, `window.open`).
 pub fn new_window(url: &Url) -> Nav {
-    let _ = url;
-    Nav::Block
+    match url.scheme() {
+        "http" if local(url) => Nav::Block,
+        "https" | "http" | "mailto" => Nav::Outside,
+        _ => Nav::Block,
+    }
 }
 
 #[cfg(test)]
