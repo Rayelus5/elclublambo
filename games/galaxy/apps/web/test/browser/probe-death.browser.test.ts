@@ -1,4 +1,5 @@
 import { type Content, createSim, DEFAULT_CONTENT, DEFAULT_COOP_RULES, IDLE, type Sim, spawnBoss, spawnEnemy, step, ticks } from '@galaxy/sim';
+import { RenderTexture } from 'pixi.js';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { createStage, type Stage } from '../../src/arena/stage/stage';
@@ -382,6 +383,18 @@ test('a los cuatro anchos: la carga y el estallido (capturas)', async () => {
     document.body.innerHTML = '';
   }
 }, 300_000);
+
+test('si no se pueden preparar los filtros de la muerte, la escena se crea igual', async () => {
+  vi.spyOn(RenderTexture, 'create').mockImplementation(() => {
+    throw new Error('context lost');
+  });
+  const { sim, canvas, frame } = await scene();
+  vi.mocked(RenderTexture.create).mockRestore();
+  dieSolo(sim);
+  const end = stage!.die('solo');
+  await play(frame, 0, end + 0.05);
+  expect(light(canvas).mean).toBeLessThan(6);
+}, 60_000);
 
 test('en grupo, la caída con un compañero lejos: su flecha en el borde (capturas)', async () => {
   if (!SHOTS) return;

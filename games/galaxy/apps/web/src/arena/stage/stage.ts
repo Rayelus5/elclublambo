@@ -500,14 +500,19 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   const death = createProbeDeath({ atlas, reduced: opts.reduced, webgl: app.renderer.name === 'webgl', shake: (amount) => fx.shake(amount) });
   app.stage.addChild(backdrop, veil, sky, world, death.layer, fall.flash, mates, numbers, bars, hurtFlash, death.screen);
   // The death's filters compiled now, under the loading screen, not on the frame its drain starts (a hitch there).
+  // Only a head start: if it fails (a context lost while loading), they compile on that frame as before.
   if (death.mosaic) {
     const warm = new Sprite(Texture.WHITE);
     warm.filters = [death.filter, death.mosaic.filter];
-    const into = RenderTexture.create({ width: 4, height: 4 });
-    app.renderer.render({ container: warm, target: into });
+    try {
+      const into = RenderTexture.create({ width: 4, height: 4 });
+      app.renderer.render({ container: warm, target: into });
+      into.destroy(true);
+    } catch {
+      // The run plays without the head start.
+    }
     warm.filters = [];
     warm.destroy();
-    into.destroy(true);
   }
   const backdropFilters = backdrop.filters ? [...backdrop.filters] : [];
   /** The layers the death drains (with the backdrop): on while it plays, off after (never a pass for nothing). */
