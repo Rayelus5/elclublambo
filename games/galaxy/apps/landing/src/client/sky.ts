@@ -90,6 +90,7 @@ function makeGalaxy(color: RGB, size: number): Galaxy {
   return { pts, color: `rgb(${color.join(',')})`, x: 0, y: 0, depth: 0, spin: rnd(0.025, 0.045) * (Math.random() < 0.5 ? -1 : 1), tilt: rnd(0.5, 0.75) };
 }
 
+/** The live sky behind the landing (and its snow in winter): one still frame with reduced motion, paused while hidden. */
 export function startSky(opts: { reduce: MediaQueryList; winter: boolean }): Sky {
   const root = document.documentElement;
   const sky = document.createElement('canvas');

@@ -1,4 +1,4 @@
-import { landingNotesBlock, type ReleaseNote } from '@galaxy/shared';
+import { LANDING_SEASON_MARKS, landingNotesBlock, type ReleaseNote } from '@galaxy/shared';
 import GALAXIES from '../assets/galaxies/galaxies.json';
 import { SITE } from '../site';
 import type { Locale } from '../i18n/locales';
@@ -37,16 +37,22 @@ interface StopOpts {
 const stop = (o: StopOpts, inner: string) =>
   `<section class="stop${o.center ? ' center' : ''}${o.extra ? ` ${o.extra}` : ''}"${o.id ? ` id="${o.id}"` : ''} data-biome="${o.biome}" data-anchor="${o.anchor}">\n<div class="wrap${o.center ? '' : ' lane'}">${inner}</div>\n</section>`;
 
+/**
+ * The hero. Between its season markers, the evergreen one («Sobrevive a la Estática»), which the server swaps for the
+ * season's while one is open or coming (portada v2, PR 2); the frost and the launchpad stay either way.
+ */
 function hero(l: Locale) {
   const d = l.dict;
+  const [open, close] = LANDING_SEASON_MARKS.hero;
+  const frost = ['tl', 'tr', 'bl', 'br'].map((c) => `<div class="wi-frost wi-${c}" aria-hidden="true"></div>`).join('');
   return `<section class="hero" data-biome="#3346b8" data-anchor="50">
-<div class="station" aria-hidden="true"></div><div class="planet" aria-hidden="true"></div>
-<div class="wi-frost wi-tl" aria-hidden="true"></div><div class="wi-frost wi-tr" aria-hidden="true"></div><div class="wi-frost wi-bl" aria-hidden="true"></div><div class="wi-frost wi-br" aria-hidden="true"></div>
+${frost}
+${open}<div class="station" aria-hidden="true"></div><div class="planet" aria-hidden="true"></div>
 <div class="wrap">
 <h1>${esc(d.hero.h1[0])} <span>${esc(d.hero.h1[1])}</span></h1>
 <p class="lead">${esc(d.hero.lead)}</p>
 <div class="ctas">${playLink(l, 'lip btn btn-xl btn-solar')}<a class="lip btn btn-ghost" href="#hangar">${esc(d.cta.follow)}</a></div>
-</div>
+</div>${close}
 <div class="pad" aria-hidden="true"></div>
 </section>`;
 }
@@ -170,6 +176,8 @@ export function homePage(l: Locale, notes: readonly ReleaseNote[]): string {
     route,
     '<div class="sky" aria-hidden="true"><i class="l1"></i><i class="l2"></i><i class="l3"></i></div>',
     hero(l),
+    // The season's section, which the server fills while one is open or coming (portada v2, PR 2).
+    LANDING_SEASON_MARKS.section.join(''),
     stop({ id: 'hangar', biome: '#4a3bb0', anchor: 50 }, `<div class="l txt">${heading(d.hangar, 'uv')}${points(d.hangar.points, 'uv')}</div>${clip(d, 'lobby', 'r')}`),
     stop({ id: 'incursion', biome: '#13805c', anchor: 50 }, `${clip(d, 'horde', 'l')}<div class="r txt">${heading(d.run, 'terminal')}</div>`),
     stop({ biome: '#5a43d6', anchor: 5, center: true }, levelUp(d)),

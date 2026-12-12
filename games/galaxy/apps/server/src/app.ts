@@ -15,6 +15,7 @@ import { SoloFeeds } from './runs/solo-feeds';
 import { registerSoloStreamRoutes } from './runs/stream-routes';
 import { registerStationRoutes } from './station/routes';
 import { type Landing, registerLanding } from './landing';
+import { landingSeasonReader } from './landing-season';
 import { registerLabRoutes } from './lab/routes';
 import { registerPlanetariumRoutes } from './planetarium/routes';
 import { registerSocialRoutes } from './social/routes';
@@ -146,21 +147,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const shell = await registerStatic(app, deps.env.WEB_DIST, deps.env.GALAXY_CANONICAL_ORIGIN, deps.env.GALAXY_PWA);
   // The installable app's service worker, or its kill switch with GALAXY_PWA=off (galaxysurvivor.es plan, PR 3).
   if (shell) registerPwa(app, { enabled: deps.env.GALAXY_PWA, webDist: deps.env.WEB_DIST });
-  // The landing of galaxysurvivor.es at the site root (plan «galaxysurvivor.es», PR 4); /galaxy stays the game's. Its
-  // «Novedades» are the notes the players read at each moment (beta 1.2, L1), so a note dated ahead needs no deploy.
-  landing = await registerLanding(app, deps.env.LANDING_DIST, deps.env.legal, {
-    read: (at) => releaseNotes(deps.db, at),
-    ...(deps.now ? { now: deps.now } : {}),
-    onError: (err) => app.log.warn({ err: { name: (err as Error).name, code: (err as { code?: unknown }).code } }, 'landing_notes_failed'),
-  });
-  app.setNotFoundHandler((req, reply) => {
-    if (shell && wantsSpaShell(req)) return shell(req, reply);
-    const path = req.url.split('?')[0] ?? '';
-    const game = path === '/galaxy' || path.startsWith('/galaxy/');
-    if (landing && !game && (req.method === 'GET' || req.method === 'HEAD')) return landing.notFound(req, reply);
-    return reply.code(404).send({ error: 'not_found' });
-  });
-
   const now = deps.now ?? (() => new Date());
   const baseConfig =
     deps.config ??
@@ -169,6 +155,29 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     });
   const seasons = deps.seasons ? createSeasonStore(deps.db, { onInvalid: (id, err) => app.log.error({ season: id, err: (err as Error).name }, 'season_invalid_stored_row') }) : null;
   const config = seasons ? seasonAwareConfig(baseConfig, seasons, now) : baseConfig;
+  // The landing of galaxysurvivor.es at the site root (plan «galaxysurvivor.es», PR 4); /galaxy stays the game's. Its
+  // «Novedades» are the notes the players read at each moment (beta 1.2, L1), so a note dated ahead needs no deploy;
+  // its hero and season section, the season open or coming then (portada v2, PR 2).
+  const errInfo = (err: unknown) => ({ err: { name: (err as Error).name, code: (err as { code?: unknown }).code } });
+  landing = await registerLanding(
+    app,
+    deps.env.LANDING_DIST,
+    deps.env.legal,
+    {
+      read: (at) => releaseNotes(deps.db, at),
+      ...(deps.now ? { now: deps.now } : {}),
+      onError: (err) => app.log.warn(errInfo(err), 'landing_notes_failed'),
+    },
+    seasons ? { read: landingSeasonReader(seasons, baseConfig), onError: (err) => app.log.warn(errInfo(err), 'landing_season_failed') } : undefined,
+  );
+  app.setNotFoundHandler((req, reply) => {
+    if (shell && wantsSpaShell(req)) return shell(req, reply);
+    const path = req.url.split('?')[0] ?? '';
+    const game = path === '/galaxy' || path.startsWith('/galaxy/');
+    if (landing && !game && (req.method === 'GET' || req.method === 'HEAD')) return landing.notFound(req, reply);
+    return reply.code(404).send({ error: 'not_found' });
+  });
+
   // The first deploy turns what was live into records; tried until it works, never fatal.
   if (seasons && deps.jobs?.seasons) {
     const stopImport = startSeasonImport(deps.db, baseConfig, seasons, app.log);

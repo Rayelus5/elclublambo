@@ -2,12 +2,14 @@
 // every size without sideways overflow nor console or CSP errors, the page whole without JavaScript, nothing moving or
 // playing with reduced motion, no clip downloaded before it is reached, and the phone notice for «Jugar gratis».
 // Portada v2: the live sky (it fades in, covers the screen, moves, stays still with reduced motion, costs under 2 ms a
-// frame) and the winter (snow and frost on 15 December, none on 15 March).
+// frame) and the winter (snow and frost on 15 December, none on 15 March). Portada v2, PR 2: the home as the server
+// fills it with Season 3 (its real records in ops/launch), coming and open: the countdown ticks and opens the season by
+// itself, the skins' carousel turns, holds and pauses, nothing overflows.
 // Screenshots go to __shots__/ (ignored). Run after `pnpm build`:  node scripts/check.mjs
 import { createReadStream, existsSync, readFileSync, statSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, devices } from 'playwright';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -21,8 +23,30 @@ if (!CSP.includes("style-src 'self'")) throw new Error('could not read the CSP')
 const routes = Object.fromEntries(JSON.parse(readFileSync(dist + 'routes.json', 'utf8')).files.filter((f) => f.route).map((f) => [f.route, f.file]));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.txt': 'text/plain', '.xml': 'application/xml' };
 
+// The home as the server fills it (apps/server/src/landing.ts) with Season 3, at a moment of each state: /?temporada=llega
+// on 15 December, /?temporada=disponible on 10 January.
+const { fillLandingSeason, landingSeasonView } = await import(pathToFileURL(here('../dist-ssr/entry.js')).href);
+const launch = (f) => JSON.parse(readFileSync(here(`../../../ops/launch/2027-01-01-temporada-3/${f}.json`), 'utf8'));
+const S3 = { ...launch('temporada'), state: 'scheduled' };
+// As on PRE: the Season 2 stays open until the 3 starts (stretched for the Torneo Navideño); the landing shows the 3.
+const S2 = { ...JSON.parse(readFileSync(here('../../../ops/launch/2026-12-01-torneo-navideno/temporada.json'), 'utf8')), state: 'scheduled' };
+const SEASON_AT = { llega: new Date('2026-12-15T12:00:00Z'), disponible: new Date('2027-01-10T12:00:00Z') };
+const seasonHome = (now) =>
+  fillLandingSeason(
+    readFileSync(dist + 'index.html', 'utf8'),
+    landingSeasonView({ now, seasons: [S2, S3], anomalies: launch('content').anomalies, skins: launch('cosmetics').skins, events: launch('events').list }),
+    now,
+  );
+
 const server = createServer((req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const url = new URL(req.url, 'http://x');
+  const path = decodeURIComponent(url.pathname);
+  const season = SEASON_AT[url.searchParams.get('temporada')];
+  if (path === '/' && season) {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP });
+    res.end(seasonHome(season));
+    return;
+  }
   let file = routes[path] ?? path.slice(1);
   let status = 200;
   if (!file || !existsSync(dist + file) || statSync(dist + file).isDirectory()) [file, status] = ['404.html', 404];
@@ -201,6 +225,162 @@ for (const [day, want] of [['2026-12-15T12:00:00', true], ['2027-01-31T20:00:00'
     await page.screenshot({ path: `${shots}winter-scrolled.png` });
   }
   if (errors.length) fail(`winter ${day}: ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
+// 8. The season, as the server fills the home.
+const pressed = (page) => page.evaluate(() => [...document.querySelectorAll('.ss-opt')].findIndex((b) => b.getAttribute('aria-pressed') === 'true'));
+for (const [w, h] of [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+  const page = await ctx.newPage();
+  const mp4 = [];
+  page.on('request', (r) => r.url().endsWith('.mp4') && mp4.push(r.url()));
+  // The visitor's clock a little before the server's moment, then stopped on it: the countdown is then exact.
+  await page.clock.install({ time: new Date(SEASON_AT.llega.getTime() - 5000) });
+  const errors = await open(page, '/?temporada=llega');
+  if ((await page.locator('h1').innerText()).trim() !== 'El Gran Frío') fail(`season ${w}: the hero is not the season's`);
+  if (mp4.length) fail(`season ${w}: clips requested at the top`);
+  await page.clock.pauseAt(SEASON_AT.llega);
+  await page.clock.runFor(1000);
+  const cd = () => page.evaluate(() => [...document.querySelectorAll('[data-cd]')].map((b) => b.textContent).join(':'));
+  if ((await cd()) !== '16:10:59:59') fail(`season ${w}: countdown ${await cd()}`);
+  await page.waitForTimeout(1600);
+  await page.screenshot({ path: `${shots}season-${w}-hero.png` });
+  // Every section without overflow; the season's own section shot whole.
+  const n = await page.evaluate(() => document.querySelectorAll('main > section').length);
+  for (let i = 0; i < n; i++) {
+    await page.evaluate((i) => document.querySelectorAll('main > section')[i].scrollIntoView({ block: 'center', behavior: 'instant' }), i);
+    if ((await overflow(page)) > 0) fail(`season ${w}: overflow at section ${i}`);
+  }
+  await page.locator('#temporada').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(600);
+  await page.locator('#temporada').screenshot({ path: `${shots}season-${w}-section.png` });
+  // The strips step through their frames (Escarcha: six).
+  const n6 = await page.evaluate(() => getComputedStyle(document.querySelector('.ss-big')).getPropertyValue('--n').trim());
+  if (n6 !== '6' || !(await page.locator('.ss-big.run').count())) fail(`season ${w}: the big skin is not animated (--n ${n6})`);
+  // The carousel turns by itself (a real 2.6 s), holds under the pointer, and the controls move it.
+  await page.locator('[data-skins]').scrollIntoViewIfNeeded();
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(3000);
+  if ((await pressed(page)) !== 1) fail(`season ${w}: the carousel did not turn (${await pressed(page)})`);
+  await page.locator('.ss-stage').hover();
+  await page.waitForTimeout(3000);
+  if ((await pressed(page)) !== 1) fail(`season ${w}: the carousel turned under the pointer`);
+  await page.locator('[data-next]').click();
+  if ((await pressed(page)) !== 2 || (await page.locator('.ss-name').innerText()) !== 'Chispa escarcha') fail(`season ${w}: «next» shows ${await page.locator('.ss-name').innerText()}`);
+  await page.locator('[data-prev]').click();
+  await page.locator('[data-prev]').click();
+  await page.locator('[data-prev]').click();
+  if ((await pressed(page)) !== 7) fail(`season ${w}: «previous» does not wrap (${await pressed(page)})`);
+  // The visitor's pick stops the turning (WAI-ARIA carousel): it waits for «play», which turns it again; pause stops it.
+  const label = () => page.locator('[data-pause]').getAttribute('aria-label');
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(3000);
+  if ((await pressed(page)) !== 7 || (await label()) !== 'Reanudar el carrusel') fail(`season ${w}: a pick does not stop the carousel (${await pressed(page)})`);
+  await page.locator('[data-pause]').click();
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(3000);
+  if ((await pressed(page)) !== 0 || (await label()) !== 'Pausar el carrusel') fail(`season ${w}: «play» does not turn it again (${await pressed(page)})`);
+  await page.locator('[data-pause]').click();
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(3000);
+  if ((await pressed(page)) !== 0 || (await label()) !== 'Reanudar el carrusel') fail(`season ${w}: pause does not stop it`);
+  // From the keyboard, the focus on the panel holds it.
+  await page.locator('[data-pause]').click();
+  await page.mouse.move(2, 2);
+  await page.keyboard.press('Shift+Tab');
+  await page.waitForTimeout(3000);
+  if ((await pressed(page)) !== 0) fail(`season ${w}: the keyboard focus does not hold the carousel`);
+  // The countdown ticks, and opens the season at zero without a reload.
+  await page.clock.runFor(3000);
+  if ((await cd()) !== '16:10:59:56') fail(`season ${w}: the countdown does not tick (${await cd()})`);
+  await page.clock.fastForward(Date.parse(S3.startsAt) - SEASON_AT.llega.getTime());
+  await page.waitForTimeout(100);
+  if ((await page.locator('.ss-soon').isVisible()) || !(await page.locator('.ss-hero .ss-live').isVisible())) fail(`season ${w}: the countdown did not open the season`);
+  if (errors.length) fail(`season ${w}: ${errors.join(' | ')}`);
+  console.log(`season ${w}×${h}: ok`);
+  await ctx.close();
+}
+// The season's hero is taller than the evergreen one: on short laptop screens its buttons still clear the launchpad.
+for (const [w, h] of [[1280, 720], [1366, 768], [1536, 864], [1600, 900], [1920, 1080]]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+  const page = await ctx.newPage();
+  await page.goto(base + '/?temporada=llega', { waitUntil: 'load' });
+  await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
+  const gap = await page.evaluate(() => {
+    const ctas = Math.max(...[...document.querySelectorAll('.hero .ctas .btn')].map((e) => e.getBoundingClientRect().bottom));
+    return Math.round(document.querySelector('.hero .pad').getBoundingClientRect().top - ctas);
+  });
+  if (gap < 32) fail(`season hero ${w}x${h}: the buttons are ${gap} px from the launchpad`);
+  await ctx.close();
+}
+
+// The trailer card: its play button sits on the poster's middle and never on the card's title, phone to desktop.
+for (const opts of [devices['iPhone SE'], devices['iPhone 13'], { viewport: { width: 700, height: 900 } }, { viewport: { width: 900, height: 900 } }, { viewport: { width: 1600, height: 900 } }]) {
+  const ctx = await browser.newContext(opts);
+  const page = await ctx.newPage();
+  await page.goto(base + '/?temporada=llega', { waitUntil: 'load' });
+  await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
+  await page.locator('.ss-trailer').scrollIntoViewIfNeeded();
+  const m = await page.evaluate(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect();
+    const play = r('.ss-bigplay'), title = r('.ss-tr-t b'), img = r('.ss-trailer img');
+    return { clear: Math.round(title.top - play.bottom), off: Math.round(Math.abs(play.top + play.height / 2 - (img.top + img.height / 2))) };
+  });
+  const w = opts.viewport.width;
+  if (m.clear < 8) fail(`trailer card ${w}: the play button is ${m.clear} px from the title`);
+  if (m.off > 4) fail(`trailer card ${w}: the play button is ${m.off} px off the poster's middle`);
+  await ctx.close();
+}
+
+// The header keeps one line with the season's link in the menu, down to where the menu hides.
+for (const w of [1081, 1100, 1180]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: 800 } });
+  const page = await ctx.newPage();
+  await page.goto(base + '/?temporada=llega', { waitUntil: 'load' });
+  // Every web font loaded before measuring (a fallback font is narrower and hides the wrap).
+  await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
+  const bad = await page.evaluate(() => {
+    const tops = [...document.querySelectorAll('.top nav a, .top .acts > *')].map((a) => [a.textContent, a.getBoundingClientRect()]);
+    return tops.filter(([, r]) => r.height > 48 || r.top < 0 || r.bottom > 76).map(([t]) => t);
+  });
+  if (bad.length) fail(`season header ${w}: wraps or overflows (${bad.join(', ')})`);
+  await page.screenshot({ path: `${shots}season-header-${w}.png`, clip: { x: 0, y: 0, width: w, height: 90 } });
+  await ctx.close();
+}
+
+// Open: «Ya disponible» and no countdown; on a phone, upright, whole; without JavaScript, whole; with reduced motion,
+// the carousel waits for a press.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+  const page = await ctx.newPage();
+  await page.clock.install({ time: SEASON_AT.disponible });
+  const errors = await open(page, '/?temporada=disponible');
+  if (!(await page.locator('.ss-live').isVisible()) || (await page.locator('.ss-soon').count())) fail('season open: not «Ya disponible»');
+  await page.waitForTimeout(1600);
+  await page.screenshot({ path: `${shots}season-open-hero.png` });
+  if (errors.length) fail(`season open: ${errors.join(' | ')}`);
+  await ctx.close();
+}
+for (const [label, opts] of [['phone', { ...devices['iPhone 13'] }], ['no JS', { javaScriptEnabled: false, viewport: { width: 1600, height: 900 } }], ['reduced motion', { reducedMotion: 'reduce', viewport: { width: 1600, height: 900 } }]]) {
+  const ctx = await browser.newContext(opts);
+  const page = await ctx.newPage();
+  if (opts.javaScriptEnabled !== false) await page.clock.install({ time: SEASON_AT.llega });
+  await page.goto(base + '/?temporada=llega', { waitUntil: 'load' });
+  if ((await overflow(page)) > 0) fail(`season ${label}: overflow`);
+  if (!(await page.locator('.ss-cd').isVisible())) fail(`season ${label}: no countdown`);
+  const slug = label.replace(/ /g, '-');
+  await page.waitForTimeout(1600);
+  await page.screenshot({ path: `${shots}season-${slug}-hero.png` });
+  await page.locator('#temporada').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${shots}season-${slug}-section.png`, fullPage: false });
+  if (label === 'no JS' && (await page.locator('.ss-ctl').isVisible())) fail('season no JS: carousel controls shown');
+  if (label === 'reduced motion') {
+    await page.locator('[data-skins]').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(3000);
+    if ((await pressed(page)) !== 0 || !(await page.locator('[data-skins].paused').count())) fail('season reduced motion: the carousel turns by itself');
+  }
   await ctx.close();
 }
 

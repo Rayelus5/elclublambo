@@ -63,6 +63,7 @@ export * from './api/news';
 export * from './notes/schema';
 export * from './notes/entries';
 export * from './notes/landing';
+export * from './progress/landing-season';
 export * from './api/admin-progress';
 export * from './economy/boosts';
 export * from './economy/simulate';

@@ -4,9 +4,11 @@
 // replaces «Jugar gratis» on phones (the game needs a computer, like the game's own DesktopGate).
 // Everything is set through classes, attributes and CSSOM, which the server's CSP allows.
 // Portada v2 (2026-12-12): the live deep-space sky behind it all (client/sky.ts) and, from 1 December to 31 January,
-// the winter: snow, frost on the hero and icicles under the header (client/winter-window.ts).
+// the winter: snow, frost on the hero and icicles under the header (client/winter-window.ts). Portada v2, PR 2: the
+// season the server writes, with its countdown and its skins (client/season.ts).
 
 import { isMobileDevice } from '@galaxy/shared/device';
+import { startSeason } from './season';
 import { startSky } from './sky';
 import { isWinter } from './winter-window';
 
@@ -17,6 +19,7 @@ const wide = matchMedia('(min-width: 901px)');
 const winter = isWinter(new Date());
 root.classList.toggle('winter', winter);
 const sky = startSky({ reduce, winter });
+startSeason({ reduce });
 
 // Header: solid once the page scrolls.
 const header = document.getElementById('top');

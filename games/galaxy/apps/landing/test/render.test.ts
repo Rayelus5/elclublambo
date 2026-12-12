@@ -1,7 +1,8 @@
-import { fillLandingNotes, LANDING_NOTES_CLOSE, LANDING_NOTES_OPEN, landingNotesBlock, notesOut, RELEASE_NOTES } from '@galaxy/shared';
-import { readFileSync } from 'node:fs';
+import { fillLandingNotes, fillLandingSeason, LANDING_NOTES_CLOSE, LANDING_NOTES_OPEN, LANDING_SEASON_MARKS, LANDING_SEASON_MEDIA, landingNotesBlock, landingSeasonView, notesOut, RELEASE_NOTES } from '@galaxy/shared';
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { LEGAL_TOKENS, PAGES, renderSite } from '../src/render/entry';
+import { skinStrips } from '../src/render/skins';
 
 // The landing of galaxysurvivor.es (plan «galaxysurvivor.es», PR 4; spec docs/superpowers/specs/2026-11-17-galaxy-
 // portada-design.md): every page carries its full SEO head, nothing the server's CSP would block, and the copy the
@@ -162,7 +163,7 @@ test('las novedades van entre sus marcas, una vez y solo en la portada, como las
   expect(fillLandingNotes(h, OUT)).toBe(h);
   for (const p of pages.filter((x) => x.file !== 'index.html')) expect(p.body, p.file).not.toContain(LANDING_NOTES_OPEN);
   // scripts/finish.mjs fails the build if Vite dropped them.
-  expect(byFile('index.html').keep).toEqual([LANDING_NOTES_OPEN, LANDING_NOTES_CLOSE]);
+  expect(byFile('index.html').keep).toEqual([LANDING_NOTES_OPEN, LANDING_NOTES_CLOSE, ...Object.values(LANDING_SEASON_MARKS).flat()]);
   expect(files.filter((f) => f.keep).map((f) => f.file)).toEqual(['index.html']);
 });
 
@@ -306,4 +307,74 @@ test('el inicio solo dice qué es el juego: una frase y sin etiquetas', () => {
   const hero = h.slice(h.indexOf('<section class="hero"'), h.indexOf('</section>', h.indexOf('<section class="hero"')));
   expect(textOf(hero.match(/<p class="lead">([\s\S]*?)<\/p>/)![1]!)).toBe('Un roguelite de hordas gratis en tu navegador');
   expect(hero).not.toContain('class="facts"');
+});
+
+// Portada v2, PR 2: the season. The build writes the evergreen hero and no season between three pairs of markers; the
+// server fills them on each request (packages/shared landing-season, apps/server/src/landing.ts).
+const SEASON = {
+  id: 'season-3',
+  name: 'El Gran Frío',
+  state: 'scheduled' as const,
+  startsAt: '2026-12-31T23:00:00.000Z',
+  endsAt: '2027-02-28T23:00:00.000Z',
+  rules: { anomaly: 'frost-trail' },
+  route: {
+    currency: { name: 'Esquirlas' },
+    steps: [{ reward: { title: 'Caminante del hielo' }, gifts: [{ kind: 'galaxy', tier: 'legendary' }] }],
+    shop: ['lumen', 'bastion', 'spark', 'sentinel', 'anchor', 'prism', 'comet', 'echo'].map((p) => ({ name: `${p} escarcha`, reward: { skin: `skin-${p}-escarcha` } })),
+  },
+};
+const seasonHome = (now: Date) => {
+  const view = landingSeasonView({
+    now,
+    seasons: [SEASON],
+    anomalies: [{ id: 'frost-trail', name: 'Escarcha', description: 'Algunos enemigos dejan un rastro de hielo que te frena hasta que se derrite' }],
+    skins: SEASON.route.shop.map((i) => ({ id: i.reward.skin, rarity: 'epic' as const, animated: true, enabled: true })),
+    events: [{ name: 'Fuegos de Año Nuevo', description: 'Doce campanadas para estrenar el año', startsAt: SEASON.startsAt, endsAt: '2027-01-31T23:00:00.000Z' }],
+  })!;
+  return { view, html: fillLandingSeason(byFile('index.html').body, view, now)! };
+};
+
+test('las marcas de la temporada van una vez y solo en la portada; sin temporada queda el inicio de siempre', () => {
+  const h = byFile('index.html').body;
+  for (const [open, close] of Object.values(LANDING_SEASON_MARKS)) {
+    expect(h.split(open), open).toHaveLength(2);
+    expect(h.split(close), close).toHaveLength(2);
+  }
+  expect(fillLandingSeason(h, null, NOW)).toBe(h);
+  const [heroOpen, heroClose] = LANDING_SEASON_MARKS.hero;
+  expect(textOf(h.slice(h.indexOf(heroOpen), h.indexOf(heroClose)))).toContain('Sobrevive a la Estática');
+  // The menu's link goes inside the nav, the section right after the hero.
+  const nav = h.slice(h.indexOf('<nav'), h.indexOf('</nav>'));
+  expect(nav).toContain(LANDING_SEASON_MARKS.nav[0]);
+  expect(h.indexOf(LANDING_SEASON_MARKS.section[0])).toBeGreaterThan(h.indexOf('<section class="hero"'));
+  expect(h.indexOf(LANDING_SEASON_MARKS.section[0])).toBeLessThan(h.indexOf('id="hangar"'));
+  for (const p of pages.filter((x) => x.file !== 'index.html')) expect(p.body, p.file).not.toContain(heroOpen);
+});
+
+test('con una temporada, la portada que sirve el servidor cumple lo mismo que la compilada', () => {
+  for (const now of [NOW, new Date('2027-01-10T12:00:00Z')]) {
+    const { html } = seasonHome(now);
+    expect(all(html, /<h1[\s>]/g)).toHaveLength(1);
+    expect(textOf(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)![1]!)).toBe('El Gran Frío');
+    expect(html).not.toMatch(/\sstyle=|\son[a-z]+=/);
+    const ids = new Set(all(html, /\sid="([^"]+)"/g).map((m) => m[1]));
+    for (const [, href] of all(html, /<a\b[^>]*\shref="(#[^"]+)"/g)) expect(ids.has(href!.slice(1)), href).toBe(true);
+    for (const [, inner] of all(html, /<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/g)) expect(textOf(inner!)).not.toMatch(/[·—→]|\.$/);
+    for (const [v] of all(html, /<video\b[^>]*>/g)) {
+      expect(v).toMatch(/\spreload="none"/);
+      expect(v).toMatch(/\smuted\b/);
+      expect(v).toMatch(/\saria-label="[^"]+"/);
+    }
+  }
+});
+
+test('los medios de cada temporada y las tiras de sus skins existen en la portada', () => {
+  const pub = (path: string) => new URL(`../public${path}`, import.meta.url);
+  for (const c of Object.values(LANDING_SEASON_MEDIA.anomalies)) for (const f of [c.clip, c.poster]) expect(existsSync(pub(f)), f).toBe(true);
+  for (const s of Object.values(LANDING_SEASON_MEDIA.seasons)) if (s.trailer) expect(existsSync(pub(s.trailer.poster)), s.trailer.poster).toBe(true);
+  // The skins come from the game's art (the build draws them at /skins).
+  const { view } = seasonHome(NOW);
+  const strips = new Set(skinStrips().map((s) => s.file));
+  for (const s of view.skins) expect(strips.has(`${s.art}.png`), s.art).toBe(true);
 });

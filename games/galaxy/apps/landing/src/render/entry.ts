@@ -1,4 +1,4 @@
-import { LANDING_NOTES_CLOSE, LANDING_NOTES_OPEN, notesOut, RELEASE_NOTES, type ReleaseNote } from '@galaxy/shared';
+import { LANDING_NOTES_CLOSE, LANDING_NOTES_OPEN, LANDING_SEASON_MARKS, notesOut, RELEASE_NOTES, type ReleaseNote } from '@galaxy/shared';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import type { LegalKey } from '../i18n/types';
 import { SITE } from '../site';
@@ -10,6 +10,9 @@ import { movedPage } from './moved';
 import { MOVED_CSS } from './moved-css';
 
 export { LEGAL_TOKENS } from './legal';
+export { skinStrips } from './skins';
+// Only for scripts/check.mjs, which serves the home as the server fills it with a season (dist-ssr never ships).
+export { fillLandingSeason, landingSeasonView } from '@galaxy/shared';
 
 // The whole landing of galaxysurvivor.es as files (plan «galaxysurvivor.es», PR 4): built once by scripts/prerender.mjs
 // (through `vite build --ssr`), then Vite processes the pages' assets and the server serves dist/routes.json.
@@ -77,7 +80,7 @@ export function renderSite({ now }: { now: Date }): SiteFile[] {
   // cannot read them. The sitemap keeps the build's date.
   const notes = notesOut(RELEASE_NOTES, now);
   return [
-    { route: '/', file: 'index.html', type: HTML, body: homePage(l, notes), indexable: true, keep: [LANDING_NOTES_OPEN, LANDING_NOTES_CLOSE] },
+    { route: '/', file: 'index.html', type: HTML, body: homePage(l, notes), indexable: true, keep: [LANDING_NOTES_OPEN, LANDING_NOTES_CLOSE, ...Object.values(LANDING_SEASON_MARKS).flat()] },
     ...LEGAL.map((p) => ({ route: p.route, file: p.file, type: HTML, body: legalPage(l, p.key, p.route), indexable: true })),
     { route: null, file: '404.html', type: HTML, body: notFound(l), indexable: false },
     { route: '/robots.txt', file: 'robots.txt', type: 'text/plain; charset=utf-8', body: robots(), indexable: false },

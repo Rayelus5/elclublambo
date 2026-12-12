@@ -1,3 +1,4 @@
+import { LANDING_SEASON_MARKS } from '@galaxy/shared';
 import { SITE } from '../site';
 import type { Locale } from '../i18n/locales';
 import { esc } from './escape';
@@ -24,7 +25,9 @@ export function playLink(locale: Locale, cls = 'lip btn btn-solar') {
 
 function header(locale: Locale, onHome: boolean) {
   const d = locale.dict;
-  const nav = d.nav.items.map((i) => `<a href="${sectionHref(onHome, i.href)}">${esc(i.label)}</a>`).join('');
+  // On the home, the season's link goes first when there is one (the server fills it: portada v2, PR 2).
+  const season = onHome ? LANDING_SEASON_MARKS.nav.join('') : '';
+  const nav = season + d.nav.items.map((i) => `<a href="${sectionHref(onHome, i.href)}">${esc(i.label)}</a>`).join('');
   return `<header class="top" id="top"><div class="wrap top-in">${brand}<nav aria-label="${esc(d.nav.label)}">${nav}</nav><div class="acts"><a class="lip btn btn-ghost" href="${SITE.login}">${esc(d.cta.login)}</a>${playLink(locale)}</div></div></header>`;
 }
 
