@@ -1,6 +1,7 @@
 import type { FriendsView, LiveEvent, MeResponse } from '@galaxy/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { copy } from '../src/copy/es';
 import { LiveConnection, useLive } from '../src/live/LiveConnection';
@@ -28,6 +29,7 @@ const view = (over: Partial<FriendsView> = {}): FriendsView => ({
 
 class FakeSocket {
   static last: FakeSocket | null = null;
+  static all: FakeSocket[] = [];
   static OPEN = 1;
   readyState = 0;
   sent: string[] = [];
@@ -36,6 +38,7 @@ class FakeSocket {
   onclose: ((e: { code: number }) => void) | null = null;
   constructor(readonly url: string) {
     FakeSocket.last = this;
+    FakeSocket.all.push(this);
   }
   send(data: string) {
     this.sent.push(data);
@@ -56,12 +59,14 @@ class FakeSocket {
 
 beforeEach(() => {
   FakeSocket.last = null;
+  FakeSocket.all = [];
   vi.stubGlobal('WebSocket', FakeSocket);
   useLive.setState({ toasts: [], run: null, connected: false });
 });
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   act(() => useUi.getState().closeFriends());
 });
 
@@ -317,4 +322,155 @@ test('si la lista ya se estaba pidiendo cuando llega un cambio, manda la respues
   act(() => useUi.getState().openFriends());
   const sheet = await screen.findByRole('dialog', { name: t.title });
   expect(await within(sheet).findByText('orion')).toBeInTheDocument();
+});
+
+// Plan «pulir los detalles» (2026-12-12): the small things the live socket still missed.
+
+const orionFriend = { username: 'orion', level: 5, clan: null, presence: { status: 'online' as const, activity: 'hub' as const }, since: '2026-11-12T08:00:00Z' };
+
+test('el rechazo de una solicitud sale con el tono de alerta, como los demás rechazos', async () => {
+  mockApi({ 'GET /galaxy/api/auth/me': () => jsonResponse(200, me), 'GET /galaxy/api/friends': () => jsonResponse(200, view({ incoming: [] })) });
+  renderAt('/', shell);
+  await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const ws = FakeSocket.last!;
+  act(() => ws.open());
+  act(() => ws.push({ type: 'friends', reason: 'declined', username: 'orion' }));
+  const toast = await screen.findByText(t.toastDeclined('orion'));
+  expect(toast.closest('li')!.className).toContain('tone-alert');
+});
+
+test('una pestaña oculta lo dice al preguntar si sigue conectada', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  mockApi({ 'GET /galaxy/api/auth/me': () => jsonResponse(200, me), 'GET /galaxy/api/friends': () => jsonResponse(200, view()) });
+  let state: DocumentVisibilityState = 'visible';
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => state);
+  renderAt('/', shell);
+  await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const ws = FakeSocket.last!;
+  act(() => ws.open());
+  act(() => vi.advanceTimersByTime(20_000));
+  expect(ws.sent.at(-1)).toBe(JSON.stringify({ type: 'ping' }));
+  act(() => ws.push({ type: 'pong' }));
+  state = 'hidden';
+  act(() => vi.advanceTimersByTime(20_000));
+  expect(ws.sent.at(-1)).toBe(JSON.stringify({ type: 'ping', hidden: true }));
+});
+
+test('una pestaña sustituida que está a la vista vuelve al enfocarla o al pulsar una tecla, nunca estando oculta', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  mockApi({ 'GET /galaxy/api/auth/me': () => jsonResponse(200, me), 'GET /galaxy/api/friends': () => jsonResponse(200, view()) });
+  let state: DocumentVisibilityState = 'hidden';
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => state);
+  renderAt('/', shell);
+  await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const ws = FakeSocket.last!;
+  act(() => ws.open());
+  act(() => ws.onclose?.({ code: 4008 }));
+  // Hidden: focus does nothing.
+  act(() => window.dispatchEvent(new Event('focus')));
+  expect(FakeSocket.last).toBe(ws);
+  // Visible in another window all along (no visibility change): focusing it brings it back.
+  state = 'visible';
+  act(() => window.dispatchEvent(new Event('focus')));
+  const back = FakeSocket.last!;
+  expect(back).not.toBe(ws);
+  act(() => back.open());
+  // Replaced again: a key pressed in it brings it back too.
+  act(() => back.onclose?.({ code: 4008 }));
+  act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' })));
+  expect(FakeSocket.last).not.toBe(back);
+});
+
+test('si la red vuelve mientras espera para reconectar, reconecta al momento', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: false });
+  mockApi({ 'GET /galaxy/api/auth/me': () => jsonResponse(200, me), 'GET /galaxy/api/friends': () => jsonResponse(200, view()) });
+  renderAt('/', shell);
+  await vi.waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const ws = FakeSocket.last!;
+  act(() => ws.open());
+  // Dropped twice in a row: the next try waits a while.
+  act(() => ws.onclose?.({ code: 1006 }));
+  act(() => vi.advanceTimersByTime(1_000));
+  const second = FakeSocket.last!;
+  expect(second).not.toBe(ws);
+  act(() => second.onclose?.({ code: 1006 }));
+  expect(FakeSocket.last).toBe(second);
+  act(() => window.dispatchEvent(new Event('online')));
+  expect(FakeSocket.last).not.toBe(second);
+});
+
+test('al volver tras una caída avisa de lo que pasó mientras: una solicitud aceptada y una nueva; al entrar, no', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const before = view({ incoming: [], outgoing: [{ username: 'orion', level: 5, at: '2026-12-12T09:00:00Z' }] });
+  mockApi({ 'GET /galaxy/api/auth/me': () => jsonResponse(200, me), 'GET /galaxy/api/friends': () => jsonResponse(200, before) });
+  renderAt('/', shell);
+  await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const first = FakeSocket.last!;
+  act(() => first.open());
+  // The first hello only says how things are: already a friend of orion and a request from rigel, no toasts.
+  act(() => first.push({ type: 'hello', friends: before }));
+  expect(useLive.getState().toasts).toEqual([]);
+  act(() => first.onclose?.({ code: 1006 }));
+  act(() => vi.advanceTimersByTime(1_000));
+  const second = FakeSocket.last!;
+  act(() => second.open());
+  const after = view({ incoming: [{ username: 'rigel', level: 3, at: '2026-12-12T09:05:00Z' }], outgoing: [], friends: [...view().friends, orionFriend] });
+  act(() => second.push({ type: 'hello', friends: after }));
+  expect(await screen.findByText(t.toastAccepted('orion'))).toBeInTheDocument();
+  expect(await screen.findByText(t.toastRequest('rigel'))).toBeInTheDocument();
+});
+
+test('con el doble montaje de StrictMode, el cierre tardío del primer socket no deja sin conexión al segundo', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  mockApi({ 'GET /galaxy/api/auth/me': () => jsonResponse(200, me), 'GET /galaxy/api/friends': () => jsonResponse(200, view()) });
+  renderAt('/', {
+    '/': (
+      <StrictMode>
+        <LiveConnection />
+      </StrictMode>
+    ),
+  });
+  await waitFor(() => expect(FakeSocket.all.length).toBeGreaterThanOrEqual(2));
+  const [first, ...rest] = FakeSocket.all;
+  const live = rest.at(-1)!;
+  act(() => live.open());
+  // The browser closes the first socket a moment later.
+  act(() => first!.onclose?.({ code: 1000 }));
+  expect(useLive.getState().connected).toBe(true);
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  expect(live.sent.at(-1)).toBe(JSON.stringify({ type: 'ping' }));
+});
+
+test('si una lectura vieja de la lista llega después de aceptar, se queda lo que devolvió la acción', async () => {
+  let answerOld: (r: Response) => void = () => undefined;
+  let calls = 0;
+  const accepted = view({ incoming: [], friends: [...view().friends, { ...orionFriend, username: 'deneb' }] });
+  mockApi({
+    'GET /galaxy/api/auth/me': () => jsonResponse(200, me),
+    'GET /galaxy/api/friends': (() =>
+      ++calls === 1
+        ? new Promise<Response>((resolve) => {
+            answerOld = resolve;
+          })
+        : jsonResponse(200, accepted)) as unknown as () => Response,
+    'POST /galaxy/api/friends/deneb/accept': () => jsonResponse(200, accepted),
+  });
+  const user = userEvent.setup();
+  renderAt('/', shell);
+  await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const ws = FakeSocket.last!;
+  act(() => ws.open());
+  act(() => ws.push({ type: 'hello', friends: view() }));
+  // A change elsewhere starts a read that hangs (its answer is from before the acceptance).
+  act(() => ws.push({ type: 'friends', reason: 'removed', username: 'nadie' }));
+  await waitFor(() => expect(calls).toBe(1));
+  act(() => useUi.getState().openFriends());
+  const sheet = await screen.findByRole('dialog', { name: t.title });
+  await user.click(within(sheet).getByRole('tab', { name: new RegExp(t.tabs.requests) }));
+  await user.click(await within(sheet).findByRole('button', { name: t.accept }));
+  await waitFor(() => expect(within(sheet).queryByRole('button', { name: t.accept })).not.toBeInTheDocument());
+  await act(async () => answerOld(jsonResponse(200, view())));
+  // Long enough for the late answer to land if it were kept.
+  await act(() => new Promise((r) => setTimeout(r, 100)));
+  expect(within(sheet).queryByRole('button', { name: t.accept })).not.toBeInTheDocument();
 });

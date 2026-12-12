@@ -20,21 +20,30 @@ import { applyNotice } from './notices';
 // The live socket (multiplayer plan, phase 3): open while signed in, anywhere in the game. It says hello with the
 // friends list, pushes their presence and every change to it, and carries what I am doing now (the screen I am on, or
 // the run and its layer, which the arena reports). A dropped socket comes back after 1, 2, 4… seconds; without a
-// session or from another origin it stops. Plan «amigos en vivo» (2026-12-12): a socket that went quiet without closing
-// (a laptop that slept, a network that changed) swallowed its player's news until a reload, so every 20 s, and as soon
-// as the tab is shown again or the network is back, it asks «are you there?» and one that does not answer in 10 s is
-// replaced; a tab replaced by a newer one (4008) waits quietly and comes back when the player uses it again. What arrives that a player should notice (a
-// request, an acceptance, an invite to a room, being taken out of mine, and (real-time notices plan) a trade, a sale, a
-// mail, my clan, an achievement) goes to the toasts, unless the player chose «Silencio»; what it touches is read again
-// either way. During a run the toasts wait for it to end, and an invite that arrives then is dropped (joining would end
-// the run).
+// session or from another origin it stops.
+//
+// Plan «amigos en vivo» (2026-12-12): a socket that went quiet without closing (a laptop that slept, a network that
+// changed) swallowed its player's news until a reload, so every 20 s, and as soon as the tab is shown again or the
+// network is back, it asks «are you there?» and one that does not answer in 10 s is replaced. A tab replaced by a newer
+// one (4008) waits quietly and comes back when the player uses it again. Plan «pulir los detalles» (same day): its
+// question says whether the tab is hidden (a fourth tab closes a hidden one first); a replaced tab on screen in another
+// window comes back when it is focused or a key or a click lands in it; the network coming back cuts a reconnect's wait
+// short; and back after a drop, what the friends list says happened meanwhile (a request accepted, a new one) is told.
+//
+// What arrives that a player should notice (a request, an acceptance, an invite to a room, being taken out of mine,
+// and (real-time notices plan) a trade, a sale, a mail, my clan, an achievement) goes to the toasts, unless the player
+// chose «Silencio»; what it touches is read again either way. During a run the toasts wait for it to end, and an invite
+// that arrives then is dropped (joining would end the run).
 
 const FINAL = new Set([4401, 4403, 4008]);
 /** Replaced by a newer tab of the same account. */
 const REPLACED = 4008;
 const PING = JSON.stringify({ type: 'ping' });
-/** How often the socket asks «are you there?», and how long it waits for any answer. */
+/** The same from a hidden tab: the server closes it first when a fourth tab of the account opens. */
+const PING_HIDDEN = JSON.stringify({ type: 'ping', hidden: true });
+/** How often the socket asks «are you there?». */
 export const LIVE_BEAT_MS = 20_000;
+/** How long it waits for any answer to that before it replaces the socket. */
 export const LIVE_ANSWER_MS = 10_000;
 
 export type LiveToast =
@@ -106,6 +115,18 @@ export function dropRequestToasts(username: string): void {
   useLive.setState((s) => ({ toasts: s.toasts.filter((x) => !(x.kind === 'request' && x.username.toLowerCase() === name)) }));
 }
 
+/**
+ * What happened to my friends while my socket was gone, from the list before and the hello's list after: a request I
+ * had sent that is now a friendship, and a request to me that is new. A request of mine that is simply gone is not
+ * told: I may have cancelled it myself in another tab.
+ */
+export function missedWhileAway(before: FriendsView, after: FriendsView): NewToast[] {
+  const has = (list: readonly { username: string }[], name: string) => list.some((x) => x.username.toLowerCase() === name.toLowerCase());
+  const accepted = before.outgoing.filter((o) => has(after.friends, o.username)).map((o): NewToast => ({ kind: 'accepted', username: o.username }));
+  const asked = after.incoming.filter((i) => !has(before.incoming, i.username)).map((i): NewToast => ({ kind: 'request', username: i.username }));
+  return [...accepted, ...asked];
+}
+
 /** What the screen says I am doing (the arena's report wins). */
 function activityOf(path: string): Activity {
   return path.startsWith('/incursion') ? 'hangar' : 'hub';
@@ -153,6 +174,15 @@ function LiveSocket() {
     let attempt = 0;
     let stopped = false;
     let replaced = false;
+    /** A hello already came on some socket: the next ones are comebacks, and say what happened meanwhile. */
+    let greeted = false;
+    /** The next try after a drop, a while from now. */
+    const retry = () => {
+      timer = setTimeout(() => {
+        timer = undefined;
+        connect();
+      }, retryDelay(attempt++));
+    };
     const heard = () => {
       clearTimeout(silence);
       silence = undefined;
@@ -168,12 +198,12 @@ function LiveSocket() {
       socket.current = null;
       clearInterval(beat);
       useLive.setState({ connected: false, dropped: true });
-      timer = setTimeout(connect, retryDelay(attempt++));
+      retry();
     };
     const check = () => {
       const s = socket.current;
       if (!s || s.readyState !== WebSocket.OPEN || silence) return;
-      s.send(PING);
+      s.send(document.visibilityState === 'hidden' ? PING_HIDDEN : PING);
       silence = setTimeout(stale, LIVE_ANSWER_MS);
     };
     // The tab is shown again, or the network is back: a replaced tab comes back; any other checks its socket now.
@@ -187,6 +217,21 @@ function LiveSocket() {
         return;
       }
       check();
+    };
+    // The network is back: a reconnect waiting its turn goes now.
+    const online = () => {
+      if (!stopped && !replaced && !socket.current && timer !== undefined) {
+        clearTimeout(timer);
+        timer = undefined;
+        attempt = 0;
+        connect();
+        return;
+      }
+      wake();
+    };
+    // A key or a click in a replaced tab that is on screen (in another window it never changes visibility).
+    const used = () => {
+      if (replaced) wake();
     };
     const connect = () => {
       const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/galaxy/api/live/ws`);
@@ -212,7 +257,10 @@ function LiveSocket() {
           return;
         }
         if (event.type === 'hello') {
+          const before = qc.getQueryData<FriendsView>(FRIENDS_KEY);
           qc.setQueryData(FRIENDS_KEY, event.friends);
+          if (greeted && before) for (const missed of missedWhileAway(before, event.friends)) toast(missed);
+          greeted = true;
           // Back after a drop: what may have changed meanwhile is read again where it shows.
           for (const key of [TRADES_KEY, MAILBOX_KEY, [...CLANS_KEY, 'mine'], CHAT_KEY]) void qc.invalidateQueries({ queryKey: key });
         }
@@ -242,26 +290,40 @@ function LiveSocket() {
         }
       };
       s.onclose = (e: CloseEvent) => {
+        if (socket.current !== s) return;
         socket.current = null;
         clearInterval(beat);
         heard();
         useLive.setState({ connected: false, dropped: !stopped && !FINAL.has(e.code) });
         replaced = e.code === REPLACED;
         if (stopped || FINAL.has(e.code)) return;
-        timer = setTimeout(connect, retryDelay(attempt++));
+        retry();
       };
     };
     connect();
     document.addEventListener('visibilitychange', wake);
-    window.addEventListener('online', wake);
+    window.addEventListener('online', online);
+    window.addEventListener('focus', wake);
+    window.addEventListener('keydown', used);
+    window.addEventListener('pointerdown', used);
     return () => {
       stopped = true;
       clearTimeout(timer);
       clearInterval(beat);
       heard();
       document.removeEventListener('visibilitychange', wake);
-      window.removeEventListener('online', wake);
-      socket.current?.close();
+      window.removeEventListener('online', online);
+      window.removeEventListener('focus', wake);
+      window.removeEventListener('keydown', used);
+      window.removeEventListener('pointerdown', used);
+      // Its close arrives later, maybe after a new socket opened (React's double mount): it must not touch that one.
+      const s = socket.current;
+      if (s) {
+        s.onclose = null;
+        s.onmessage = null;
+        s.close();
+      }
+      socket.current = null;
       useLive.setState({ connected: false, dropped: false });
     };
   }, [qc]);

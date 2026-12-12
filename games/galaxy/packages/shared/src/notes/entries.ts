@@ -39,6 +39,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'arreglo', text: 'Si aceptan o rechazan tu solicitud de amistad, te enteras al momento y tu lista de amigos se pone al día sin recargar' },
       { kind: 'arreglo', text: 'La conexión con tus amigos vuelve sola si se corta, por ejemplo al despertar el ordenador o al cambiar de red' },
       { kind: 'mejora', text: 'Una solicitud que ya no existe deja de ofrecerse en su aviso' },
+      { kind: 'mejora', text: 'Si tu conexión se cae y alguien acepta tu solicitud o te envía una, te enteras al volver' },
     ],
   },
   // The owner, 2026-12-10: one note per day. 1.4 and 1.5 (the Guide, the same day) joined this 1.3, and the next one is
