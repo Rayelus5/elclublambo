@@ -5,6 +5,7 @@ import fastifyStatic from '@fastify/static';
 import { fillLandingNotes, fillLandingSeason, type LandingSeasonView, type ReleaseNote } from '@galaxy/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { LegalIdentity } from './env';
+import { LANDING_CSP } from './security/headers';
 
 // The landing of galaxysurvivor.es at the site root (plan «galaxysurvivor.es», PR 4): the pages, text and public files
 // the landing build lists in routes.json (apps/landing/scripts/finish.mjs), read once at start-up, and its hashed
@@ -203,16 +204,18 @@ export async function registerLanding(app: FastifyInstance, dist: string, legal:
       continue;
     }
     if (isHtml) pages.add(f.route);
+    // The home asks for the CSP with the trailer's frame (security/headers.ts keeps it); every other page, the game's.
+    const csp = f.route === '/' ? (reply: FastifyReply) => reply.header('content-security-policy', LANDING_CSP) : (reply: FastifyReply) => reply;
     // The home, with its «Novedades» and season blocks: filled on each request when there is a source for them.
     const body = isHtml ? s.body.toString('utf8') : '';
     const hasNotes = !!notes && fillLandingNotes(body, []) !== null;
     const hasSeason = !!season && fillLandingSeason(body, null, new Date()) !== null;
     if (hasNotes || hasSeason) {
       const live = liveHomePage(s, { notes: hasNotes ? notes : undefined, season: hasSeason ? season : undefined, timing: notes });
-      app.get(f.route, async (req, reply) => send(req, reply, await live()));
+      app.get(f.route, async (req, reply) => send(req, csp(reply), await live()));
       continue;
     }
-    app.get(f.route, (req, reply) => send(req, reply, s));
+    app.get(f.route, (req, reply) => send(req, csp(reply), s));
   }
 
   if (existsSync(join(dist, 'static'))) {
