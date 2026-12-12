@@ -301,6 +301,20 @@ for (const [w, h] of [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]) {
   console.log(`season ${w}×${h}: ok`);
   await ctx.close();
 }
+// The season's hero is taller than the evergreen one: on short laptop screens its buttons still clear the launchpad.
+for (const [w, h] of [[1280, 720], [1366, 768], [1536, 864], [1600, 900], [1920, 1080]]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+  const page = await ctx.newPage();
+  await page.goto(base + '/?temporada=llega', { waitUntil: 'load' });
+  await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
+  const gap = await page.evaluate(() => {
+    const ctas = Math.max(...[...document.querySelectorAll('.hero .ctas .btn')].map((e) => e.getBoundingClientRect().bottom));
+    return Math.round(document.querySelector('.hero .pad').getBoundingClientRect().top - ctas);
+  });
+  if (gap < 32) fail(`season hero ${w}x${h}: the buttons are ${gap} px from the launchpad`);
+  await ctx.close();
+}
+
 // The header keeps one line with the season's link in the menu, down to where the menu hides.
 for (const w of [1081, 1100, 1180]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: 800 } });

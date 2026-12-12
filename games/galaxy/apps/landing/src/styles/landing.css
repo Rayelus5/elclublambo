@@ -394,7 +394,7 @@ html.js .radio.in .line { opacity: 1; } html.js .radio.in .line:nth-of-type(2) {
 .ss-hero::before { content: ''; position: absolute; inset: -40px -10% -30px; z-index: -1; background: radial-gradient(closest-side, rgb(7 10 28 / .78), rgb(7 10 28 / 0)); pointer-events: none; }
 .ss-chip { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 18px; padding: 8px 16px 8px 12px; border-radius: 999px; background: rgb(143 211 255 / .12); box-shadow: inset 0 0 0 2px rgb(143 211 255 / .35); color: var(--ice); font-weight: 700; font-size: 1rem; letter-spacing: .02em; }
 .ss-flake { width: 18px; height: 18px; fill: #f2f9ff; shape-rendering: crispEdges; }
-.hero h1.ss-title { position: relative; margin: 0; font-size: clamp(60px, 10.5vw, 176px); line-height: .95; letter-spacing: .01em; text-shadow: none; }
+.hero h1.ss-title { position: relative; margin: 0; font-size: clamp(60px, min(10.5vw, 16svh), 176px); line-height: .95; letter-spacing: .01em; text-shadow: none; }
 .hero h1.ss-title .ss-title-t { display: inline-block; color: transparent; padding: 0 .06em .02em;
   background: linear-gradient(180deg, #fff 0 34%, #d9efff 34% 58%, #9fd2ff 58% 82%, #6fb7ff 82% 100%) 0 0 / 100% 100% no-repeat, linear-gradient(#24458e, #24458e);
   -webkit-background-clip: text; background-clip: text;
@@ -416,6 +416,15 @@ html.js .radio.in .line { opacity: 1; } html.js .radio.in .line:nth-of-type(2) {
 .ss-badge::before { content: ''; width: 12px; height: 12px; background: var(--terminal); box-shadow: 0 0 0 3px rgb(69 227 166 / .3); }
 .ss-live small { color: var(--ink-soft); font-weight: 600; font-size: 1rem; }
 .ss-hero .ctas { margin-top: 34px; }
+/* The season's hero is taller than the evergreen one: it sits a little higher, and on short screens (laptops at
+   720–900 px) it closes up, so its buttons clear the launchpad. */
+.hero:has(.ss-hero) { padding: 96px 0 190px; }
+@media (max-height: 900px) {
+  .ss-chip { margin-bottom: 12px; }
+  .hero .ss-hero .lead { margin-top: 28px; }
+  .ss-soon { margin-top: 22px; }
+  .ss-hero .ctas { margin-top: 26px; }
+}
 
 /* The season's section. */
 .ss-head { margin-bottom: 56px; }
