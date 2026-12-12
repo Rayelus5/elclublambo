@@ -24,6 +24,8 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
 serde = { version = "1", features = ["derive"] }
+# tauri::generate_context! writes the plugins' config as JSON values.
+serde_json = "1"
 
 [profile.release]
 codegen-units = 1
