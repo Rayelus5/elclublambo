@@ -53,7 +53,10 @@ mod tests {
 
     #[test]
     fn payments_leave_and_come_back_in_the_window() {
-        assert_eq!(route(&url("https://hooks.stripe.com/3d_secure_2/hosted?x=1")), Nav::Stay);
+        assert_eq!(
+            route(&url("https://hooks.stripe.com/3d_secure_2/hosted?x=1")),
+            Nav::Stay
+        );
         assert_eq!(route(&url("https://acs.unbanco.es/challenge")), Nav::Stay);
     }
 

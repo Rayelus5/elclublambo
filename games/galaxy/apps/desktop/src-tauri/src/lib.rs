@@ -136,7 +136,10 @@ fn ask_before_closing(window: &WebviewWindow) {
         .message("Estás en una incursión")
         .title("¿Salir del juego?")
         .kind(MessageDialogKind::Warning)
-        .buttons(MessageDialogButtons::OkCancelCustom("Salir".into(), "Seguir jugando".into()))
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Salir".into(),
+            "Seguir jugando".into(),
+        ))
         .parent(window)
         .show(move |leave| {
             if leave {
@@ -159,7 +162,11 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
-        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .manage(Guard::default())
