@@ -26,16 +26,21 @@ function buildDialog(): HTMLDialogElement {
   d.className = 'lip panel tr-dlg';
   d.setAttribute('aria-labelledby', 'tr-title');
   d.innerHTML = `<div class="tr-head"><h2 id="tr-title"></h2><form method="dialog"><button class="tr-x" value="close" aria-label="Cerrar">${CLOSE_ICON}</button></form></div><div class="tr-frame"></div><p class="tr-alt"><a target="_blank" rel="noopener">Abrir en YouTube</a></p>`;
-  // Closed by the button, Escape or a click outside it: the player goes with it.
+  // Closed by the button, Escape, a click on the backdrop or «Abrir en YouTube» (the video goes on in its tab, not
+  // behind it): the player goes with it. Only the backdrop's clicks land on the dialog itself and outside its box
+  // (a click from the keyboard has no coordinates).
   d.addEventListener('close', () => d.querySelector('.tr-frame')?.replaceChildren());
   d.addEventListener('click', (ev) => {
+    if (ev.target !== d) return;
     const r = d.getBoundingClientRect();
     if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) d.close();
   });
+  d.querySelector('.tr-alt a')!.addEventListener('click', () => d.close());
   document.body.append(d);
   return d;
 }
 
+/** Opens the trailer links (`a[data-trailer]`) in a dialog with YouTube's player, which loads only on that click. */
 export function startTrailer(): void {
   const upright = matchMedia('(orientation: portrait) and (max-width: 700px)');
   let dialog: HTMLDialogElement | null = null;
@@ -49,6 +54,8 @@ export function startTrailer(): void {
     d.querySelector('#tr-title')!.textContent = title;
     // «Abrir en YouTube»: the video being shown (a Short opens as one).
     d.querySelector<HTMLAnchorElement>('.tr-alt a')!.href = v.tall ? `https://www.youtube.com/shorts/${v.id}` : link.href;
+    // The dialog first: where it cannot open, the link opens YouTube and no hidden player stays behind.
+    d.showModal();
     const frame = d.querySelector('.tr-frame')!;
     frame.classList.toggle('tall', v.tall);
     const player = document.createElement('iframe');
@@ -58,7 +65,6 @@ export function startTrailer(): void {
     player.referrerPolicy = 'strict-origin-when-cross-origin';
     player.src = src;
     frame.replaceChildren(player);
-    d.showModal();
   };
 
   document.addEventListener('click', (ev) => {

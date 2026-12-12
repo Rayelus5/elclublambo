@@ -390,7 +390,8 @@ async function trailerPage(opts) {
   const ctx = await browser.newContext(opts);
   const page = await ctx.newPage();
   const outside = [];
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => {
+  // On the context, so the tabs «Abrir en YouTube» opens stay here too.
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => {
     outside.push(r.request().url());
     return r.request().url().startsWith('https://www.youtube-nocookie.com/embed/') ? r.fulfill({ contentType: 'text/html', body: '<p>player</p>' }) : r.abort();
   });
@@ -421,7 +422,28 @@ const playerSrc = (page) => page.locator('.tr-dlg iframe').getAttribute('src');
   await page.waitForTimeout(200);
   if (await page.locator('.tr-dlg').isVisible()) fail('trailer: a click outside does not close it');
   if (outside.some((u) => !u.startsWith('https://www.youtube-nocookie.com/embed/'))) fail(`trailer: other requests: ${outside.join(', ')}`);
+  // «Abrir en YouTube» takes the video to a new tab: the player here closes, so it does not play behind it.
+  await page.locator('.ss-trailer').click();
+  await Promise.all([ctx.waitForEvent('page'), page.locator('.tr-alt a').click()]);
+  await page.waitForTimeout(200);
+  if ((await page.locator('.tr-dlg').isVisible()) || (await page.locator('iframe').count())) fail('trailer: the player keeps playing behind «Abrir en YouTube»');
   if (errors.length) fail(`trailer: ${errors.join(' | ')}`);
+  await ctx.close();
+}
+{
+  // A browser without <dialog>: the link opens YouTube as it is and no hidden player stays in the page.
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await ctx.addInitScript(() => {
+    HTMLDialogElement.prototype.showModal = () => {
+      throw new Error('no dialog');
+    };
+  });
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+  const page = await ctx.newPage();
+  await open(page, '/?temporada=llega');
+  await Promise.all([ctx.waitForEvent('page'), page.locator('.ss-hero [data-trailer]').click()]);
+  await page.waitForTimeout(200);
+  if (await page.locator('iframe').count()) fail('trailer without dialog: a hidden player stays in the page');
   await ctx.close();
 }
 {
