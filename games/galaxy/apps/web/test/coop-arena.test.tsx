@@ -14,7 +14,9 @@ import { richPlain } from '../src/perkins/RichText';
 // key without pausing, and a run that is gone says so. The PixiJS stage is replaced (jsdom has no WebGL).
 
 const stageFollow = vi.hoisted(() => vi.fn());
-const sfx = vi.hoisted(() => ({ playEvents: vi.fn(), fallSound: vi.fn(), createBeaconClock: () => ({ update: vi.fn() }) }));
+const sfx = vi.hoisted(() => ({ playEvents: vi.fn(), fallSound: vi.fn(), deathSound: vi.fn(), createBeaconClock: () => ({ update: vi.fn() }) }));
+/** My probe's death as the fake stage plays it: each variant asked for, and how long it lasts (s; short for the tests). */
+const deaths = vi.hoisted(() => ({ asked: [] as string[], length: 0.3 }));
 vi.mock('../src/arena/arena-sfx', () => sfx);
 vi.mock('../src/arena/stage/stage', () => ({
   TEAM_TINT: [0xffc94a, 0x45e3a6, 0xbfe3ff, 0xff6b7a],
@@ -29,6 +31,11 @@ vi.mock('../src/arena/stage/stage', () => ({
     destroy: vi.fn(),
     follow: stageFollow,
     setInsets: vi.fn(),
+    die: (variant: string) => {
+      deaths.asked.push(variant);
+      return deaths.length;
+    },
+    skipDeath: () => null,
   })),
 }));
 
@@ -93,6 +100,8 @@ function manualClock() {
 beforeEach(() => {
   FakeSocket.last = null;
   vi.stubGlobal('WebSocket', FakeSocket);
+  deaths.asked = [];
+  deaths.length = 0.3;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -425,5 +434,92 @@ describe('la pantalla de carga tapa la salida', () => {
     clock.frames(30);
     expect(sim().status).toBe('dead');
     await waitFor(() => expect(loading()).toBeNull(), { timeout: 3000 });
+  });
+});
+
+// The probe's death in a group (the owner's storyboard and choices, 2026-12-12): each player sees only their own. My fall
+// is a short version and my probe stays down; the burst comes when the whole group is down, my own probe bursting
+// where it lies; a player already watching a teammate only sees the mosaic. Never while catching up.
+describe('la muerte de mi sonda en grupo', () => {
+  /** At the live edge, `n` ticks on. */
+  const onTo = (ws: FakeSocket, clock: { frames: (n: number) => void }, to: number) => {
+    ws.push({ t: 'f', to, ev: [] });
+    clock.frames(6);
+  };
+  const fall = (p: Sim['probes'][number]) => {
+    p.hp = 0;
+    p.alive = false;
+    p.life = 'down';
+    p.downT = 10_000;
+  };
+
+  test('al caer yo veo la caída corta; la de un compañero no sale en mi pantalla', async () => {
+    const { clock, ws, sim } = await mount();
+    onTo(ws, clock, 20);
+    act(() => fall(sim().probes[1]!));
+    onTo(ws, clock, 21);
+    expect(deaths.asked).toEqual([]);
+    act(() => fall(sim().probes[0]!));
+    onTo(ws, clock, 22);
+    expect(deaths.asked).toEqual(['fall']);
+    expect(sfx.deathSound).toHaveBeenLastCalledWith('fall', expect.any(Boolean));
+    // The run goes on: no ending.
+    expect(document.querySelector('.arena-ending')).toBeNull();
+  });
+
+  test('si cae todo el grupo estando yo en el suelo, mi sonda estalla donde está y el resultado espera a que acabe', async () => {
+    const { clock, ws, sim } = await mount();
+    onTo(ws, clock, 20);
+    act(() => fall(sim().probes[0]!));
+    onTo(ws, clock, 21);
+    act(() => {
+      fall(sim().probes[1]!);
+      sim().status = 'dead';
+    });
+    onTo(ws, clock, 22);
+    expect(deaths.asked).toEqual(['fall', 'wipe']);
+    // No «Sonda perdida» over it while it plays; then the wait for the server's result as before.
+    expect(screen.queryByText(copy.arena.ending.died)).toBeNull();
+    expect(document.querySelector('.coop-arena')!.classList.contains('dying')).toBe(true);
+    expect(await screen.findByText(t.waitResult, {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  test('si caigo el último, veo la muerte entera', async () => {
+    const { clock, ws, sim } = await mount();
+    onTo(ws, clock, 20);
+    act(() => fall(sim().probes[1]!));
+    onTo(ws, clock, 21);
+    act(() => {
+      fall(sim().probes[0]!);
+      sim().status = 'dead';
+    });
+    onTo(ws, clock, 22);
+    expect(deaths.asked).toEqual(['solo']);
+  });
+
+  test('si ya miraba a un compañero cuando cae el grupo, solo veo el mosaico', async () => {
+    const { clock, ws, sim } = await mount();
+    onTo(ws, clock, 20);
+    act(() => {
+      sim().probes[0]!.life = 'out';
+      sim().probes[0]!.alive = false;
+    });
+    onTo(ws, clock, 21);
+    act(() => {
+      fall(sim().probes[1]!);
+      sim().status = 'dead';
+    });
+    onTo(ws, clock, 22);
+    expect(deaths.asked).toEqual(['watch']);
+  });
+
+  test('mientras se pone al día no se ve ninguna caída', async () => {
+    const { clock, ws, sim } = await mount();
+    ws.push({ t: 'f', to: 900, ev: [] });
+    clock.frames(1);
+    expect(900 - sim().tick).toBeGreaterThan(20);
+    act(() => fall(sim().probes[0]!));
+    clock.frames(1);
+    expect(deaths.asked).toEqual([]);
   });
 });

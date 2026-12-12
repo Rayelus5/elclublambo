@@ -1,6 +1,7 @@
 import { type BeaconState, isLoot, type SimEvent } from '@galaxy/sim';
 import { isPersonal } from './personal';
 import { sfxOut } from '../audio/mixer';
+import { deathTimes, type DeathVariant } from './stage/probe-death';
 
 // Combat sounds (GDD §17.4), synthesised like the scanner's: short, quiet, rate-limited so a swarm never turns into
 // noise, and silenced with the same mute switch; through the mixer's effects bus (M8a).
@@ -60,6 +61,60 @@ function hiss(a: AudioContext, t: number, from: number, to: number, dur: number,
   src.connect(f).connect(g).connect(out ?? a.destination);
   src.start(t);
   src.stop(t + dur + 0.02);
+}
+
+/** A tone that rises and swells through an opening low-pass (the probe filling with light before it bursts). */
+function swell(a: AudioContext, t: number, from: number, to: number, dur: number, vol: number): void {
+  const o = a.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(300, t);
+  f.frequency.exponentialRampToValueAtTime(4000, t + dur);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.95);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
+  o.connect(f).connect(g).connect(out ?? a.destination);
+  o.start(t);
+  o.stop(t + dur + 0.1);
+}
+
+/**
+ * My probe's death (probe-death.ts), scheduled whole on the audio clock to its own moments: the killing hit's crack and
+ * thump, a tone that rises with the charge into the flash, and the burst (a deep boom, its rumble, a dark chord and the
+ * loot's tinkle), then a breath falling into silence with the mosaic. The group's fall is softer and ends on a small
+ * chime; a bleed-out fizzes; a player already watching only hears the fall into silence.
+ */
+export function deathSound(variant: DeathVariant, reduced: boolean): void {
+  const s = deathTimes(variant, reduced);
+  tone(`death-${variant}`, 0.5, (a, t) => {
+    if (variant === 'out') {
+      hiss(a, t, 5200, 9000, s.end, 0.03, 3);
+      return;
+    }
+    if (variant === 'solo' || variant === 'fall') {
+      const soft = variant === 'fall';
+      hiss(a, t, 5200, 500, 0.35, soft ? 0.06 : 0.1, 0.8);
+      blip(a, t, 160, 40, 0.5, soft ? 0.08 : 0.13, 'sine');
+    }
+    if (Number.isFinite(s.flash)) swell(a, t + s.impact, 90, variant === 'fall' ? 330 : 660, Math.max(0.2, s.flash - s.impact), variant === 'fall' ? 0.025 : 0.045);
+    if (Number.isFinite(s.flash) && !s.burst) {
+      blip(a, t + s.flash, 880, 660, 0.4, 0.03, 'triangle');
+      return;
+    }
+    if (s.burst) {
+      const b = t + s.flash;
+      blip(a, b, 120, 26, 1.1, 0.2, 'sine');
+      blip(a, b, 80, 22, 0.8, 0.06, 'sawtooth');
+      hiss(a, b, 2400, 70, 1.2, 0.15, 0.6);
+      [440, 523, 659, 880].forEach((hz, k) => blip(a, b + 0.05 + k * 0.03, hz, hz * 0.98, 0.9, 0.025, 'triangle'));
+      for (let k = 0; k < 7; k++) blip(a, b + 0.25 + k * 0.07, 1800 + (k % 3) * 400, 2400 + (k % 3) * 400, 0.08, 0.02, 'triangle');
+    }
+    if (s.end > s.mosaic) hiss(a, t + s.mosaic, 1600, 90, s.end - s.mosaic, 0.05, 0.7, 0.2);
+  });
 }
 
 /** The Núcleo's fall drone (lote 1.1): a low saw and its sub through a low-pass, trembling, under one level. */

@@ -19,6 +19,8 @@ import { useUi } from '../src/state/ui';
 
 // The stage's zoom, as the fake stage keeps it: whole steps closer, from 0 to 2 (a 1280×720 screen).
 const zoomed = { level: 0 };
+/** The probe's death as the fake stage plays it: how long it lasts (0: not drawn), what a skip leaves, what it was asked. */
+const dying = { length: 4.8, skip: null as number | null, variant: null as string | null };
 vi.mock('../src/arena/stage/stage', () => ({
   createStage: vi.fn(async (_canvas: unknown, _content: unknown, opts: { zoom?: number }) => {
     zoomed.level = opts.zoom ?? 0;
@@ -34,6 +36,11 @@ vi.mock('../src/arena/stage/stage', () => ({
       },
       zoomLevel: () => zoomed.level,
       aimShift: () => ({ x: 0, y: 0 }),
+      die: (variant: string) => {
+        dying.variant = variant;
+        return dying.length;
+      },
+      skipDeath: () => dying.skip,
       destroy: vi.fn(),
     };
   }),
@@ -97,6 +104,7 @@ const heard = (line: string) => richPlain(parseRich(radioLine(line).text));
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
+  Object.assign(dying, { length: 4.8, skip: null, variant: null });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -357,16 +365,59 @@ test('el HUD muestra la vida y el nivel, y anuncia las subidas sin inundar la re
   expect(live.textContent).toBe(copy.arena.announce.level(2));
 });
 
-test('al caer la sonda, la partida termina como muerta tras un momento', async () => {
-  await mount();
-  clock.frames(3);
+/** My probe falls as the sim does it in solo: the run ends there. */
+function lose() {
   const p = sim.probes[0]!;
   p.hp = 0;
   p.alive = false;
   sim.status = 'dead';
   clock.frames(1);
+}
+
+// The probe's death (the owner's storyboard, 2026-12-12): it plays whole on the stage, without the «Sonda perdida»
+// sign over it (the results say it), and the results come when it ends.
+test('al perder la sonda se ve su muerte entera y después el resultado, sin el letrero encima', async () => {
+  await mount();
+  clock.frames(3);
+  lose();
+  expect(dying.variant).toBe('solo');
+  expect(screen.queryByText(copy.arena.ending.died)).toBeNull();
+  expect(document.querySelector('.arena')!.classList.contains('dying')).toBe(true);
+  tick(4700);
   expect(ended).toBeNull();
+  tick(200);
+  expect(ended).toMatchObject({ outcome: 'died' });
+});
+
+test('una tecla o un clic tras el destello salta al resultado; antes no hace nada', async () => {
+  await mount();
+  clock.frames(3);
+  lose();
+  tick(1000);
+  // Before the flash the stage says no: nothing changes.
+  fireEvent.keyDown(window, { key: ' ', code: 'Space' });
   tick(2000);
+  expect(ended).toBeNull();
+  // After it, what is left of the mosaic and then the results.
+  dying.skip = 0.6;
+  fireEvent.pointerDown(document.querySelector('canvas.arena-canvas')!, { button: 0 });
+  tick(599);
+  expect(ended).toBeNull();
+  tick(2);
+  expect(ended).toMatchObject({ outcome: 'died' });
+  // The first timer is gone: the results are never handed over twice.
+  ended = null;
+  tick(3000);
+  expect(ended).toBeNull();
+});
+
+test('si la escena no dibuja la muerte, «Sonda perdida» sale como antes', async () => {
+  dying.length = 0;
+  await mount();
+  clock.frames(3);
+  lose();
+  expect(screen.getByText(copy.arena.ending.died)).toBeInTheDocument();
+  tick(1600);
   expect(ended).toMatchObject({ outcome: 'died' });
 });
 
@@ -380,7 +431,7 @@ test('al terminar, el resultado sale al momento para guardarlo, antes de cambiar
   clock.frames(1);
   expect(saved).toMatchObject({ outcome: 'died' });
   expect(ended).toBeNull();
-  tick(2000);
+  tick(5000);
   expect(ended).toEqual(saved);
 });
 

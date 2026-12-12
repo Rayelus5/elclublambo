@@ -25,6 +25,7 @@ import { coneEdge, createRayTextures, rayEnvelope, rayReach } from './beams';
 import { createBeacon } from './beacon';
 import { createZaps, crowdDim, drawElectrified, drawTether, drawZap, drawZapRing, mixColor, sparkFrame, zapColor, zapTint } from './zaps';
 import { createCoreFall } from './core-fall';
+import { createProbeDeath, type DeathFrame, deathTimes, type DeathVariant } from './probe-death';
 import { createTexelLayer } from './texel-layer';
 import { createFoeFx } from './foe-fx';
 import { createWeaponFx } from './weapon-fx';
@@ -62,6 +63,11 @@ export interface StageOptions {
   skins?: readonly (string | null | undefined)[];
   /** Accesibilidad › «Brillo detrás de tu sonda» (the owner): a soft white glow behind my own probe. */
   probeGlow?: boolean;
+  /**
+   * The probe's death on screen (probe-death.ts): only the player's own runs ask for it (the solo arena and the group's),
+   * never a replay or a watch; off, `die` does nothing.
+   */
+  deathFx?: boolean;
 }
 
 export interface Stage {
@@ -92,6 +98,13 @@ export interface Stage {
   setProbeGlow(on: boolean): void;
   /** The admin debug mode (2026-11-15): outlines every body with the radius the sim tests it with. */
   setDebug(flags: { hitboxes: boolean }): void;
+  /**
+   * My probe's death plays from now (probe-death.ts), where it was last drawn, with the loot of the layer it carried;
+   * answers how long it lasts (s), 0 when the stage draws no deaths.
+   */
+  die(variant: DeathVariant): number;
+  /** A click or a key during a death: from its flash on it jumps to the mosaic; answers the seconds left, or null. */
+  skipDeath(): number | null;
   /**
    * How far (screen pixels) the followed probe is from the field's centre this frame: the camera leans towards a
    * falling Núcleo (lote 1.1), and the mouse aims from the probe, not the centre.
@@ -475,7 +488,17 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   numbers.addChild(mateArrows);
   const bars = new Graphics();
   const hurtFlash = new Graphics();
-  app.stage.addChild(backdrop, veil, sky, world, fall.flash, numbers, bars, hurtFlash);
+  // My probe's death (probe-death.ts): the probe and its light over the world, unfiltered while the world drains to
+  // black (the same transform as the world), and the vignette, the flash and the black over everything.
+  const death = createProbeDeath({ atlas, reduced: opts.reduced, webgl: app.renderer.name === 'webgl', shake: (amount) => fx.shake(amount) });
+  app.stage.addChild(backdrop, veil, sky, world, death.layer, fall.flash, numbers, bars, hurtFlash, death.screen);
+  const backdropFilters = backdrop.filters ? [...backdrop.filters] : [];
+  /** The layers the death drains (with the backdrop): on while it plays, off after (never a pass for nothing). */
+  const drained = [veil, sky, world, numbers, hurtFlash];
+  let draining = false;
+  let mosaicOn = false;
+  /** How each probe was drawn last (its drawing, frame, mirror and place): a death starts from there. */
+  const looks: ({ id: string; frame: number; flip: number; x: number; y: number } | undefined)[] = [];
 
   const enemyPool = new SpritePool(enemies);
   const glitchA = new SpritePool(enemies);
@@ -564,6 +587,62 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   function enemySprite(sim: Sim, i: number): string {
     const t = sim.enemies.type[i]!;
     return sim.enemies.boss[i] ? drawableId(content.bosses[t]?.sprite ?? 'hive', 'hive', inAtlas) : drawableId(content.enemies[t]?.sprite ?? 'mite', 'mite', inAtlas);
+  }
+
+  /**
+   * A death's camera (probe-death.ts): it leans in on the dying probe and tilts, around where the probe is on screen
+   * now, gliding it towards the field's centre; the world, the death's own layer and the labels move together. The
+   * world cards (`view()`) follow the zoom; the small tilt they do not.
+   */
+  function lens(f: DeathFrame | null, zoom: number, originX: number, originY: number, shake: { x: number; y: number }): void {
+    const at = death.at();
+    if (!f || !at || (f.zoom === 1 && f.tilt === 0)) {
+      world.pivot.set(0, 0);
+      world.rotation = 0;
+      numbers.pivot.set(0, 0);
+      numbers.position.set(0, 0);
+      numbers.scale.set(1);
+      numbers.rotation = 0;
+    } else {
+      // Where the probe sits on screen without the shake; the shake goes back on after the lean (fully leaned in,
+      // the centre would swallow it).
+      const px = world.position.x - shake.x + at.x * zoom;
+      const py = world.position.y - shake.y + at.y * zoom;
+      const lean = Math.min(1, (f.zoom - 1) * 2.5);
+      const qx = Math.round(px + (originX - px) * lean) + shake.x;
+      const qy = Math.round(py + (originY - py) * lean) + shake.y;
+      const z = zoom * f.zoom;
+      world.pivot.set(at.x, at.y);
+      world.position.set(qx, qy);
+      world.scale.set(z);
+      world.rotation = f.tilt;
+      numbers.pivot.set(px + shake.x, py + shake.y);
+      numbers.position.set(qx, qy);
+      numbers.scale.set(f.zoom);
+      numbers.rotation = f.tilt;
+      shown.zoom = z;
+      shown.posX = qx - z * at.x;
+      shown.posY = qy - z * at.y;
+    }
+    death.layer.pivot.copyFrom(world.pivot);
+    death.layer.position.copyFrom(world.position);
+    death.layer.scale.copyFrom(world.scale);
+    death.layer.rotation = world.rotation;
+  }
+
+  /** The death's filters: the world drained while it plays, the whole screen in mosaic at its end; none after. */
+  function drainFor(f: DeathFrame | null): void {
+    const drain = !!f && (f.grey > 0.001 || f.light < 0.999);
+    if (drain !== draining) {
+      draining = drain;
+      backdrop.filters = drain ? [...backdropFilters, death.filter] : backdropFilters;
+      for (const layer of drained) layer.filters = drain ? [death.filter] : [];
+    }
+    const mosaic = !!f && f.mosaic > 0 && !!death.mosaic;
+    if (mosaic !== mosaicOn) {
+      mosaicOn = mosaic;
+      app.stage.filters = mosaic ? [death.mosaic!.filter] : [];
+    }
   }
 
   function frameOf(id: string, offset = 0): number {
@@ -1503,12 +1582,14 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
 
   function drawProbes(sim: Sim, alpha: number): void {
     const flags = new Uint8Array(sim.probes.length);
+    // My dying probe is the death's to draw (or gone).
+    const hidden = death.hides();
     const coop = sim.coop;
     tagAt.length = 0;
     glow.visible = false;
     sim.probes.forEach((p, i) => {
       // Co-op: a fallen probe stays on the ground (to be revived) and an away one shows as a ghost.
-      const shown = p.alive || (coop !== null && (p.life === 'down' || p.life === 'away'));
+      const shown = (p.alive || (coop !== null && (p.life === 'down' || p.life === 'away'))) && i !== hidden;
       flags[i] = shown ? 1 : 0;
       if (!shown) return;
       const s = probePool.at(i);
@@ -1523,6 +1604,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       // Lifting off up the beacon's column with the extraction (beacon.ts): drawn higher and higher, only the drawing.
       const y = Math.round(at.y) + beacon.rise(i);
       s.position.set(x, y);
+      looks[i] = { id: view.id, frame: frameOf(view.id), flip: view.flip, x, y };
       // Thrown by an anomaly: it tunes in, in steps, with its red and cyan copies coming together under it.
       const thrown = anomalyMarks.findLast((m) => m.e.probe === i && m.e.what === 'blink');
       const thrownAge = thrown ? clock - thrown.at : Infinity;
@@ -2039,8 +2121,11 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     },
     render(sim, alpha) {
       const now = performance.now();
-      const dt = Math.min(0.1, (now - last) / 1000);
+      const real = Math.min(0.1, (now - last) / 1000);
       last = now;
+      // A death's slow motion slows the effects' time (the sim has stopped, or runs on its own in a group).
+      const dying = death.advance(real);
+      const dt = real * (dying?.timeScale ?? 1);
       clock += dt;
       frameDt = dt;
       if (sim.tick !== seenTick) {
@@ -2069,6 +2154,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       shown.camX = c.x;
       shown.camY = c.y;
       shown.bars = c.bars;
+      lens(dying, c.zoom, originX, originY, shake);
       drawn = true;
       for (const [layer, speed] of [
         [ground, 0.5],
@@ -2124,6 +2210,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       drawNumbers(c, originX + shake.x, originY + shake.y);
       drawMates(sim, c);
       drawBars(c);
+      drainFor(dying);
+      death.draw({ w, h }, c.zoom);
       app.render();
     },
     resize(nw, nh) {
@@ -2152,6 +2240,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       beacon.setReduced(on);
       weaponFx.setReduced(on);
       foeFx.setReduced(on);
+      death.setReduced(on);
     },
     setColorVision(mode) {
       opts.colorVision = mode;
@@ -2165,6 +2254,35 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       showHitboxes = flags.hitboxes;
       if (!showHitboxes) hitboxes.clear();
     },
+    die(variant) {
+      if (!opts.deathFx) return 0;
+      const me = opts.me ?? opts.probe;
+      const look = looks[me];
+      if (!look && variant !== 'watch') return 0;
+      // What spills out is what the death costs: half the run's loot (GDD §5, «morir = 50 %»).
+      let coins = 0;
+      let dust = 0;
+      for (const l of lastSim?.loot ?? []) {
+        coins += l.coins;
+        dust += l.dust;
+      }
+      const p = lastSim?.probes[me];
+      const id = look?.id ?? '';
+      death.start({
+        variant,
+        probe: me,
+        x: look?.x ?? 0,
+        y: look?.y ?? 0,
+        texture: atlas.frames[id]?.[look?.frame ?? 0] ?? atlas.pixel,
+        white: atlas.white[id]?.[look?.frame ?? 0] ?? atlas.pixel,
+        flip: look?.flip ?? 1,
+        def: atlas.defs[id] ?? (p ? atlas.defs[drawingOf(me, p.def)] : undefined),
+        coins: coins / 2,
+        dust: dust / 2,
+      });
+      return deathTimes(variant, opts.reduced).end;
+    },
+    skipDeath: () => death.skip(),
     aimShift: () => aimShift,
     playerFx: () => ({ particles: weaponFx.particles, budget: weaponFx.budget, ms: fxMs, sheets: weaponFx.sheets, stars: weaponFx.stars, foeRings: foeFx.rings, foeBits: foeFx.bits }),
     destroy() {
@@ -2173,6 +2291,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       atlas.destroy();
       rayTex.destroy();
       fall.destroy();
+      death.destroy();
       beacon.destroy();
       weaponFx.clear();
       foeFx.clear();

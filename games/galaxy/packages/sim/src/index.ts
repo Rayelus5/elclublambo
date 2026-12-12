@@ -89,6 +89,7 @@ export {
   debugHeal,
   debugInfo,
   debugLevelUp,
+  debugLose,
   debugSkipLayer,
   debugSummonCore,
   type DebugGrant,

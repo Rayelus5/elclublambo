@@ -7,6 +7,7 @@ import {
   debugHeal,
   debugInfo,
   debugLevelUp,
+  debugLose,
   debugSkipLayer,
   debugSummonCore,
   DEFAULT_COOP_RULES,
@@ -58,6 +59,7 @@ describe('subir de nivel', () => {
     expect(debugSummonCore(sim)).toBe('not_running');
     expect(debugSkipLayer(sim)).toBe('not_running');
     expect(debugGrant(sim, 0, { kind: 'weapon', id: 'nova', level: 1 })).toBe('not_running');
+    expect(debugLose(sim, 0)).toBe('not_running');
   });
 });
 
@@ -287,5 +289,21 @@ describe('en grupo no existe', () => {
     expect(() => debugSummonCore(sim)).toThrow('debug_coop');
     expect(() => debugSkipLayer(sim)).toThrow('debug_coop');
     expect(() => debugGrant(sim, 0, { kind: 'weapon', id: 'nova', level: 1 })).toThrow('debug_coop');
+    expect(() => debugLose(sim, 0)).toThrow('debug_coop');
+  });
+});
+
+// The probe's death (2026-12-12): an admin tries it from the panel of a solo test run, invulnerable or not.
+describe('perder la sonda', () => {
+  test('la sonda cae como en una partida y la partida acaba muerta, con su evento', () => {
+    const sim = quietSim();
+    run(sim, 1);
+    setGod(sim, true);
+    expect(debugLose(sim, 0)).toBe('ok');
+    expect(probe(sim).alive).toBe(false);
+    expect(probe(sim).hp).toBe(0);
+    expect(sim.status).toBe('dead');
+    expect(sim.events).toContainEqual({ t: 'probeDown', probe: 0 });
+    expect(debugLose(sim, 0)).toBe('not_running');
   });
 });

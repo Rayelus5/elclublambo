@@ -29,6 +29,8 @@ vi.mock('../src/arena/stage/stage', () => ({
     setProbeGlow: vi.fn(),
     aimShift: () => ({ x: 0, y: 0 }),
     setDebug,
+    die: () => 4.8,
+    skipDeath: () => null,
     destroy: vi.fn(),
   })),
 }));
@@ -206,6 +208,16 @@ test('una incursión que ya es de prueba aplica al momento: curar llena la vida'
   expect(sim.probes[0]!.hp).toBe(sim.probes[0]!.stats.maxHp);
 });
 
+test('perder la sonda acaba la partida con su muerte en pantalla, también siendo invulnerable', async () => {
+  await mount(admin({ test: true }));
+  f2();
+  fireEvent.click(screen.getByRole('button', { name: t.god }));
+  fireEvent.click(screen.getByRole('button', { name: t.lose }));
+  expect(sim.status).toBe('dead');
+  clock.frames(2);
+  expect(document.querySelector('.arena')!.classList.contains('dying')).toBe(true);
+});
+
 test('acciones desactivadas eligiendo', async () => {
   await mount(admin({ test: true }));
   f2();
@@ -213,7 +225,7 @@ test('acciones desactivadas eligiendo', async () => {
   clock.frames(2);
   act(() => vi.advanceTimersByTime(150));
   expect(sim.status).toBe('choosing');
-  for (const name of [t.levelUp(1), t.heal, t.clear, t.core, t.layer]) {
+  for (const name of [t.levelUp(1), t.heal, t.lose, t.clear, t.core, t.layer]) {
     expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
   }
 });

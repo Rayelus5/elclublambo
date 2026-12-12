@@ -6,7 +6,8 @@ import { measureHud } from './hud-insets';
 import { announceFor } from '../arena/announce';
 import { createComms, noticesFor, radioFor, radioLine } from '../arena/notices';
 import { Comms } from '../arena/hud/Comms';
-import { createBeaconClock, fallSound, playEvents } from '../arena/arena-sfx';
+import { createBeaconClock, deathSound, fallSound, playEvents } from '../arena/arena-sfx';
+import type { DeathVariant } from '../arena/stage/probe-death';
 import { claimMusicScene, musicStinger, startMusic } from '../audio/music';
 import { deepLayer, runScene } from '../audio/music/state';
 import { BossBar, FallBar } from '../arena/hud/Overlays';
@@ -379,6 +380,16 @@ function CoopWorld({
   const [announce, setAnnounce] = useState('');
   const [ending, setEnding] = useState<'extracted' | 'died' | null>(null);
   const [showResult, setShowResult] = useState(false);
+  /** The results wait this long after the end (a death plays whole first; a skip makes it shorter). */
+  const [endAfter, setEndAfter] = useState({ ms: END_DELAY_MS });
+  /** My probe's death at the end playing on the stage (probe-death.ts), and my short fall playing (its notice waits). */
+  const [dying, setDying] = useState(false);
+  const dyingRef = useRef(false);
+  const [falling, setFalling] = useState(false);
+  const reducedNow = useRef(reduced);
+  useEffect(() => {
+    reducedNow.current = reduced;
+  }, [reduced]);
   const [manualAim, setAim] = useState(storedAim);
   const aimRef = useRef(manualAim);
   /** The offer I already answered (its sequence): its strip hides until the next one opens. */
@@ -429,6 +440,15 @@ function CoopWorld({
   // The world: stage and the lockstep loop.
   useEffect(() => {
     let disposed = false;
+    /** My probe's life after the last step (its changes start my deaths), and the short fall's timer. */
+    let lastLife: Sim['probes'][number]['life'] | undefined;
+    let fallTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Plays my probe's death on the stage with its sound; answers how long it lasts (s), 0 without one. */
+    const die = (variant: DeathVariant): number => {
+      const s = stageRef.current?.die(variant) ?? 0;
+      if (s > 0) deathSound(variant, reducedNow.current);
+      return s;
+    };
     const onEvents = (events: readonly SimEvent[], live: boolean) => {
       stageRef.current?.feed(events, sim.tick);
       playEvents(events, slot);
@@ -476,15 +496,42 @@ function CoopWorld({
         }
         // My world's hash for the referee (phase 6c), only near the live edge (not while catching up).
         if (sim.tick % COOP_SUM_EVERY === 0 && closed.current - sim.tick < COOP_SUM_EVERY) send({ t: 'sum', tick: sim.tick, h: stateHash(sim) });
-        if (sim.events.length) onEvents(sim.events, closed.current - sim.tick <= LIVE_EDGE + 8);
+        const live = closed.current - sim.tick <= LIVE_EDGE + 8;
+        if (sim.events.length) onEvents(sim.events, live);
+        // My probe's death (the owner's storyboard, 2026-12-12), only mine and only at the live edge: my fall is a
+        // short version and my probe stays down; a bleed-out ends in a quiet break-up.
+        const before = lastLife;
+        const life = sim.probes[slot]?.life;
+        lastLife = life;
+        if (!viewer && live && sim.status === 'running' && life !== before) {
+          if (before === 'up' && life === 'down') {
+            const s = die('fall');
+            if (s > 0) {
+              setFalling(true);
+              if (fallTimer) clearTimeout(fallTimer);
+              fallTimer = setTimeout(() => setFalling(false), Math.round(s * 1000));
+            }
+          } else if (before === 'down' && life === 'out') die('out');
+        }
         if (sim.status === 'dead' || sim.status === 'extracted') {
           loop.stop();
           // The team down for good has its stinger too, as in solo.
           if (sim.status === 'dead' && !viewer) musicStinger('death');
+          // The group down for good: mine bursts whole if I fell last, where it lies if I was down, and a player who was
+          // already watching a teammate only sees the mosaic.
+          const variant: DeathVariant = before === 'up' ? 'solo' : before === 'down' ? 'wipe' : 'watch';
+          const show = sim.status === 'dead' && !viewer ? die(variant) : 0;
+          if (show > 0) {
+            dyingRef.current = true;
+            setDying(true);
+            setFalling(false);
+          }
+          const lasts = show > 0 ? Math.round(show * 1000) : END_DELAY_MS;
+          setEndAfter({ ms: lasts });
           setEnding(sim.status === 'extracted' ? 'extracted' : 'died');
           // The world stops, but the stage keeps drawing while the ending fades in: the beacon's lift-off (plan del
-          // lote 1.1, stage/beacon.ts) and the last sparks play out, as in a solo run.
-          const until = clock.now() + END_DELAY_MS;
+          // lote 1.1, stage/beacon.ts), the last sparks and my probe's death play out, as in a solo run.
+          const until = clock.now() + lasts + 200;
           const tail = (now: number) => {
             if (disposed || now > until) return;
             stageRef.current?.render(sim, 1);
@@ -527,6 +574,7 @@ function CoopWorld({
       names: start.players.map((p) => p.username),
       skins: start.players.map((p) => p.skin ?? null),
       zoom: arenaZoom(),
+      deathFx: !viewer,
     }).then((stage) => {
       if (disposed) {
         stage.destroy();
@@ -543,6 +591,7 @@ function CoopWorld({
       disposed = true;
       loop.stop();
       fallSound(null);
+      if (fallTimer) clearTimeout(fallTimer);
       ro?.disconnect();
       stageRef.current?.destroy();
       stageRef.current = null;
@@ -626,9 +675,14 @@ function CoopWorld({
   // The end: the world's last moment, then what I was paid.
   useEffect(() => {
     if (!ending) return;
-    const id = setTimeout(() => setShowResult(true), END_DELAY_MS);
+    const id = setTimeout(() => setShowResult(true), endAfter.ms);
     return () => clearTimeout(id);
-  }, [ending]);
+  }, [ending, endAfter]);
+  /** A key or a click while my probe dies at the end: past its flash the stage jumps to the mosaic, the results sooner. */
+  const skipDeath = useCallback(() => {
+    const left = stageRef.current?.skipDeath();
+    if (left !== null && left !== undefined) setEndAfter({ ms: Math.round(left * 1000) });
+  }, []);
 
   /** A quick mark at a screen point: to the world through the camera (my probe's place without one). */
   const sendMark = useCallback(
@@ -676,6 +730,11 @@ function CoopWorld({
     const pointer = () => input.current.mouse ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     const down = (e: KeyboardEvent) => {
       if (typing(e)) return;
+      if (dyingRef.current) {
+        e.preventDefault();
+        if (!e.repeat) skipDeath();
+        return;
+      }
       if (isAction('mark', e.code)) {
         if (!e.repeat && !wheelRef.current && sim.probes[slot]?.life !== 'left') {
           const at = pointer();
@@ -699,6 +758,10 @@ function CoopWorld({
     // Mouse buttons on the field (never on the HUD): the dash's, or a move.
     const canvas = canvasRef.current;
     const press = (e: PointerEvent) => {
+      if (dyingRef.current) {
+        skipDeath();
+        return;
+      }
       const code = mouseCode(e.button);
       if (isAction('dash', code)) {
         if (!menuRef.current) sendDash();
@@ -757,7 +820,7 @@ function CoopWorld({
       canvas?.removeEventListener('contextmenu', noMenu);
       window.removeEventListener('pointerup', release);
     };
-  }, [dropDash, sendDash, sendInput, sendMark, sim, slot, viewer]);
+  }, [dropDash, sendDash, sendInput, sendMark, sim, skipDeath, slot, viewer]);
 
   // Gamepad: the left stick moves, the right one aims, A or RB dash (not while my cards are up: A picks there).
   useEffect(() => {
@@ -825,7 +888,7 @@ function CoopWorld({
   }
   const offer = hud.offer && hud.coop?.pickLeft != null && picked !== hud.coop.offerSeq;
   return (
-    <div className={`arena coop-arena${reduced ? ' reduced' : ''}`}>
+    <div className={`arena coop-arena${reduced ? ' reduced' : ''}${dying && !showResult ? ' dying' : ''}`}>
       <canvas ref={canvasRef} className="arena-canvas" aria-label={copy.arena.loading} />
       <WorldPins pins={pins} cards={cards} />
       <Hud hud={hud} content={start.content} onPause={viewer ? undefined : () => setMenu(true)} announce={announce} />
@@ -859,7 +922,7 @@ function CoopWorld({
       {hud.fall ? <FallBar fall={hud.fall} /> : purged !== null ? <FallBar fall={{ name: purged, title: '', progress: 1 }} gone /> : null}
       <Comms comms={comms} hidden={!!ending} alertsOff={!runNotices} />
       {wheel ? <MarkWheel at={wheel} choice={wheel.choice} /> : null}
-      <LifeNotice hud={hud} downSeconds={start.rules.downSeconds} />
+      {falling ? null : <LifeNotice hud={hud} downSeconds={start.rules.downSeconds} />}
       {watching !== null && !ending ? <SpectateBar hud={hud} players={start.players} me={slot} watching={watching} onWatch={watch} /> : null}
       {!ending && !viewer ? <CoopCards hud={hud} content={start.content} pickSeconds={start.rules.pickSeconds} onPick={pick} open={!!offer} reduced={reduced} /> : null}
       {link === 'lost' ? (
@@ -871,7 +934,7 @@ function CoopWorld({
           {t.catchingUp}
         </p>
       ) : null}
-      {ending && (
+      {ending && (!dying || showResult) && (
         <div className={`arena-ending ${ending}`} role="status">
           <b>{copy.arena.ending[ending]}</b>
           {showResult && !result ? <small>{t.waitResult}</small> : null}
