@@ -6,7 +6,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const { renderSite } = await import(pathToFileURL(here('../dist-ssr/entry.js')).href);
+const { renderSite, skinStrips } = await import(pathToFileURL(here('../dist-ssr/entry.js')).href);
 const gen = here('../gen/');
 rmSync(gen, { recursive: true, force: true });
 mkdirSync(gen, { recursive: true });
@@ -17,4 +17,10 @@ writeFileSync(
   gen + 'site.json',
   JSON.stringify(files.map((f) => ({ route: f.route, file: f.file, type: f.type, role: f.role, page: isPage(f), body: isPage(f) ? undefined : f.body, keep: f.keep }))),
 );
-console.log(`prerender: ${files.length} files`);
+// The skins' strips (portada v2, PR 2), drawn from the game's art; scripts/finish.mjs puts them at /skins.
+const skins = here('../gen-skins/');
+rmSync(skins, { recursive: true, force: true });
+mkdirSync(skins, { recursive: true });
+const strips = skinStrips();
+for (const s of strips) writeFileSync(skins + s.file, s.png);
+console.log(`prerender: ${files.length} files, ${strips.length} skins`);

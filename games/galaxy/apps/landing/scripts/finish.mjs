@@ -2,7 +2,7 @@
 // to dist/, the text files are written beside them, and dist/routes.json lists every file the server serves at a
 // fixed path: the pages (at their clean routes; the 404 with no route), the text files and the public files (icons,
 // the social card, the screenshots). Everything hashed lives in dist/static/, which the server serves on its own.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +22,12 @@ for (const f of site) {
   const body = f.keep?.length ? readFileSync(dist + f.file, 'utf8') : '';
   for (const k of f.keep ?? []) if (body.split(k).length !== 2) throw new Error(`finish: ${f.file} must hold ${k} once`);
 }
+
+// The probes' skins (portada v2, PR 2), drawn by prerender from the game's art: the season the server writes shows the
+// skins of its shop at /skins/<name>.png, whichever season it is.
+const skins = here('../gen-skins/');
+mkdirSync(dist + 'skins', { recursive: true });
+for (const name of readdirSync(skins)) copyFileSync(skins + name, dist + 'skins/' + name);
 
 const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const known = new Set(site.map((f) => f.file));

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
-import { fillLandingNotes, type ReleaseNote } from '@galaxy/shared';
+import { fillLandingNotes, fillLandingSeason, type LandingSeasonView, type ReleaseNote } from '@galaxy/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { LegalIdentity } from './env';
 
@@ -16,6 +16,9 @@ import type { LegalIdentity } from './env';
 // markers; the server swaps them for the notes the players read at that moment (the panel's hides and corrections
 // included), drawn by the same shared function, kept for a minute with an ETag of what the page says. If the notes
 // cannot be read, the build's own block is served.
+// Its season too (portada v2, PR 2): the build writes the evergreen hero and no season; the server dresses the hero as
+// the season open now, or the next within 45 days, and adds its section and its link in the menu
+// (apps/server/src/landing-season.ts), on the same minute and with the same fallback, each source on its own.
 
 const LONG_CACHE = 'public, max-age=31536000, immutable';
 const TOKENS = ['holder', 'nif', 'address'] as const;
@@ -85,6 +88,14 @@ export interface LandingNotes {
   onError?: (err: unknown) => void;
 }
 
+/** Where the landing's season comes from on each request (portada v2, PR 2); its clock and waits are the notes'. */
+export interface LandingSeason {
+  /** The season to show at `now`, or null (the build's evergreen hero stays). */
+  read: (now: Date) => Promise<LandingSeasonView | null>;
+  /** Told when the season could not be read (the page then keeps the build's). */
+  onError?: (err: unknown) => void;
+}
+
 function served(body: Buffer, type: string): Served {
   return { body, type, etag: `"${createHash('sha1').update(body).digest('base64url').slice(0, 27)}"` };
 }
@@ -113,31 +124,42 @@ function within<T>(p: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+/** What a source gives within `ms`, or undefined (told to `onError`) when it fails or is late. */
+function attempt<T>(read: () => Promise<T>, ms: number, onError?: (err: unknown) => void): Promise<{ value: T } | undefined> {
+  return within(Promise.resolve().then(read), ms).then(
+    (value) => ({ value }),
+    (err: unknown) => {
+      onError?.(err);
+      return undefined;
+    },
+  );
+}
+
 /**
- * A page whose notes are filled on request (beta 1.2, L1): the notes out now, reused for `ttlMs` (requests meanwhile
- * share one read), with an ETag of what it says; the build's own page when the notes cannot be read in `timeoutMs`.
+ * The home filled on request (beta 1.2, L1; portada v2, PR 2): the notes out now and the season to show, reused for
+ * `ttlMs` (requests meanwhile share one read), with an ETag of what it says. Each source that cannot be read in
+ * `timeoutMs` leaves the build's own block.
  */
-export function liveNotesPage(built: Served, notes: LandingNotes): () => Promise<Served> {
+export function liveHomePage(built: Served, o: { notes?: LandingNotes | undefined; season?: LandingSeason | undefined; timing?: Pick<LandingNotes, 'now' | 'ttlMs' | 'timeoutMs'> | undefined }): () => Promise<Served> {
+  const { notes, season, timing } = o;
   const template = built.body.toString('utf8');
-  const ttl = notes.ttlMs ?? NOTES_TTL_MS;
-  const wait = notes.timeoutMs ?? NOTES_TIMEOUT_MS;
-  const clock = notes.now ?? (() => new Date());
+  const ttl = timing?.ttlMs ?? NOTES_TTL_MS;
+  const wait = timing?.timeoutMs ?? NOTES_TIMEOUT_MS;
+  const clock = timing?.now ?? (() => new Date());
   let cached: { at: number; page: Promise<Served> } | null = null;
   return () => {
     const now = clock();
     const t = now.getTime();
     if (cached && t >= cached.at && t - cached.at < ttl) return cached.page;
-    const read = Promise.resolve().then(() => notes.read(now));
-    const page = within(read, wait).then(
-      (list) => {
-        const html = fillLandingNotes(template, list);
-        return html === null ? built : served(Buffer.from(html), built.type);
-      },
-      (err: unknown) => {
-        notes.onError?.(err);
-        return built;
-      },
-    );
+    const page = Promise.all([
+      notes ? attempt(() => notes.read(now), wait, notes.onError) : undefined,
+      season ? attempt(() => season.read(now), wait, season.onError) : undefined,
+    ]).then(([list, shown]) => {
+      let html = template;
+      if (list) html = fillLandingNotes(html, list.value) ?? html;
+      if (shown) html = fillLandingSeason(html, shown.value, now) ?? html;
+      return html === template ? built : served(Buffer.from(html), built.type);
+    });
     cached = { at: t, page };
     return page;
   };
@@ -145,9 +167,10 @@ export function liveNotesPage(built: Served, notes: LandingNotes): () => Promise
 
 /**
  * The landing's routes, from the build in `dist` (null when there is none). With `notes`, the page that holds the
- * «Novedades» block (the home) fills it on each request (beta 1.2, L1).
+ * «Novedades» block (the home) fills it on each request (beta 1.2, L1); with `season`, its season blocks too (portada
+ * v2, PR 2).
  */
-export async function registerLanding(app: FastifyInstance, dist: string, legal: LegalIdentity, notes?: LandingNotes): Promise<Landing | null> {
+export async function registerLanding(app: FastifyInstance, dist: string, legal: LegalIdentity, notes?: LandingNotes, season?: LandingSeason): Promise<Landing | null> {
   const manifest = join(dist, 'routes.json');
   if (!existsSync(manifest)) return null;
   const { files } = JSON.parse(readFileSync(manifest, 'utf8')) as { files: Entry[] };
@@ -171,9 +194,12 @@ export async function registerLanding(app: FastifyInstance, dist: string, legal:
       continue;
     }
     if (isHtml) pages.add(f.route);
-    // The home, with its «Novedades» block: filled on each request when there is a source of notes.
-    if (isHtml && notes && fillLandingNotes(s.body.toString('utf8'), []) !== null) {
-      const live = liveNotesPage(s, notes);
+    // The home, with its «Novedades» and season blocks: filled on each request when there is a source for them.
+    const body = isHtml ? s.body.toString('utf8') : '';
+    const hasNotes = !!notes && fillLandingNotes(body, []) !== null;
+    const hasSeason = !!season && fillLandingSeason(body, null, new Date()) !== null;
+    if (hasNotes || hasSeason) {
+      const live = liveHomePage(s, { notes: hasNotes ? notes : undefined, season: hasSeason ? season : undefined, timing: notes });
       app.get(f.route, async (req, reply) => send(req, reply, await live()));
       continue;
     }
