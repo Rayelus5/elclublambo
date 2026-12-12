@@ -52,7 +52,7 @@ afterEach(() => vi.useRealTimers());
 const join = (s: FakeSocket, id: string, onMessage: (raw: string) => void = () => undefined) =>
   hub.add(asWs(s), { accountId: id, username: id.toUpperCase(), sessionId: `s-${id}` }, onMessage);
 
-test('un socket que deja de contestar a los pings se cierra y su jugador sale de conectados tras la gracia', async () => {
+test('un socket que deja de contestar tres rondas seguidas se cierra y su jugador sale de conectados tras la gracia', async () => {
   const a = sock();
   const b = sock();
   join(a, 'a');
@@ -62,11 +62,18 @@ test('un socket que deja de contestar a los pings se cierra y su jugador sale de
   expect(a.pings).toBe(1);
   expect(b.pings).toBe(1);
   b.emit('pong');
-  // Second round: a never answered, so it is dropped; b is pinged again.
+  // Two silent rounds are forgiven (pongs lost on the way, a hidden tab asking once a minute): a is pinged again.
+  for (const round of [2, 3]) {
+    vi.advanceTimersByTime(25_000);
+    expect(a.terminated).toBe(false);
+    expect(a.pings).toBe(round);
+    b.emit('pong');
+  }
+  // Fourth round: a never answered three times in a row, so it is dropped; b is pinged again.
   vi.advanceTimersByTime(25_000);
   expect(a.terminated).toBe(true);
   expect(b.terminated).toBe(false);
-  expect(b.pings).toBe(2);
+  expect(b.pings).toBe(4);
   expect(hub.size()).toBe(1);
   // a is still online during the grace (a reload does not flicker), then its friend hears it went offline.
   expect(hub.isOnline('a')).toBe(true);
@@ -74,6 +81,19 @@ test('un socket que deja de contestar a los pings se cierra y su jugador sale de
   await vi.advanceTimersByTimeAsync(8_000);
   expect(hub.isOnline('a')).toBe(false);
   expect(b.events()).toContainEqual({ type: 'presence', username: 'A', presence: { status: 'offline' } });
+});
+
+test('una pestaña oculta que solo pregunta una vez por minuto nunca se cae aunque se pierdan los pongs del protocolo', () => {
+  const a = sock();
+  join(a, 'a');
+  // Its own «are you there?» once a minute (a hidden tab's throttled timer), never a protocol pong: ten minutes. Just
+  // before a round, the worst moment: the next two rounds hear nothing.
+  for (let s = 0; s < 600; s += 5) {
+    if (s % 60 === 20) a.emit('message', JSON.stringify({ type: 'ping' }));
+    vi.advanceTimersByTime(5_000);
+  }
+  expect(a.terminated).toBe(false);
+  expect(hub.size()).toBe(1);
 });
 
 test('un mensaje del cliente también cuenta como señal de vida', () => {

@@ -7,12 +7,16 @@ import type { WebSocket } from 'ws';
 // goes offline a few seconds after its last one closes (a reload does not flicker). Its friends learn each change;
 // whom to tell and whether the account hides its status are asked of the database through `deps`.
 //
-// A socket must stay honest (plan «amigos en vivo», 2026-12-12): one that stops answering the pings (a laptop that
-// slept, a network that changed) is dropped at the next round instead of swallowing its player's events and keeping
-// them «online»; and the client may ask «are you there?» (`ping`) at any moment and hears `pong` at once.
+// A socket must stay honest (plan «amigos en vivo», 2026-12-12): one silent for three ping rounds in a row (a laptop
+// that slept, a network that changed) is dropped instead of swallowing its player's events and keeping them «online»;
+// and the client may ask «are you there?» (`ping`) at any moment and hears `pong` at once. Two silent rounds are
+// forgiven: a protocol pong lost on the way (a proxy) or a hidden tab whose own ping comes once a minute (a throttled
+// timer can leave two rounds in a row without it).
 
 const MAX_BUFFERED = 1_000_000;
 const PING_MS = 25_000;
+/** Silent rounds in a row that drop a socket. */
+const SILENT_ROUNDS = 3;
 /** A reload or a dropped connection inside this window does not tell the friends "offline". */
 const OFFLINE_GRACE_MS = 8_000;
 export const LIVE_SOCKETS_PER_ACCOUNT = 3;
@@ -31,8 +35,9 @@ interface Client {
   /** A token bucket for incoming messages. */
   tokens: number;
   at: number;
-  /** Heard from since the last ping round (a pong or any message). */
+  /** Heard from since the last ping round (a pong or any message), and the silent rounds in a row before it. */
   alive: boolean;
+  silent: number;
 }
 
 export interface LiveHubDeps {
@@ -63,7 +68,8 @@ export class LiveHub {
     this.now = deps.now ?? Date.now;
     this.ping = setInterval(() => {
       for (const c of [...this.clients]) {
-        if (!c.alive) {
+        c.silent = c.alive ? 0 : c.silent + 1;
+        if (c.silent >= SILENT_ROUNDS) {
           this.remove(c);
           c.socket.terminate();
           continue;
@@ -87,7 +93,7 @@ export class LiveHub {
       mine[0]!.socket.close(4008, 'too many');
     }
     const wasOnline = this.isOnline(who.accountId);
-    const client: Client = { socket, ...who, tokens: MESSAGES_PER_SECOND, at: this.now(), alive: true };
+    const client: Client = { socket, ...who, tokens: MESSAGES_PER_SECOND, at: this.now(), alive: true, silent: 0 };
     this.clients.add(client);
     this.names.set(who.accountId, who.username);
     const pendingOffline = this.leaving.get(who.accountId);
