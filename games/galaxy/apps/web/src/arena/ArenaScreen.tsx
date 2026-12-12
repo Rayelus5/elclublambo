@@ -55,6 +55,7 @@ import { useUi } from '../state/ui';
 import { typing } from '../ui/keys';
 import { useLive } from '../live/LiveConnection';
 import { createRunStream, type RunStream } from './run-stream';
+import { guardClose } from '../pwa/desktop';
 import { usePrefs } from '../settings/prefs';
 import { Dialog } from '../ui/Dialog';
 import { DebugInfo } from './debug/DebugInfo';
@@ -490,6 +491,7 @@ export function ArenaScreen({
     settle.current = () => {
       if ((sim.status === 'dead' || sim.status === 'extracted') && !ended.current) {
         ended.current = true;
+        guardClose(false);
         if (sim.status === 'dead') musicStinger('death');
         const outcome = sim.status === 'extracted' ? 'extracted' : 'died';
         // A death plays whole on the stage (probe-death.ts) and the results come when it ends; without it (no stage
@@ -679,6 +681,9 @@ export function ArenaScreen({
     window.addEventListener('mousemove', move);
     window.addEventListener('blur', blur);
     window.addEventListener('beforeunload', leave);
+    // The Windows app asks before closing while the run is on, as the browser does with the tab (plan «Galaxy Survivor
+    // para Windows»); the ends below take it back.
+    if (!ended.current) guardClose(true);
     document.addEventListener('visibilitychange', hidden);
     document.addEventListener('fullscreenchange', fullscreen);
     return () => {
@@ -687,6 +692,7 @@ export function ArenaScreen({
       window.removeEventListener('mousemove', move);
       window.removeEventListener('blur', blur);
       window.removeEventListener('beforeunload', leave);
+      guardClose(false);
       document.removeEventListener('visibilitychange', hidden);
       document.removeEventListener('fullscreenchange', fullscreen);
       canvas?.removeEventListener('pointerdown', press);
@@ -844,6 +850,7 @@ export function ArenaScreen({
           }
           onAbandon={() => {
             ended.current = true;
+            guardClose(false);
             setOver(true);
             loopRef.current?.stop();
             finish('abandoned');
