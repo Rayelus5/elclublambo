@@ -55,3 +55,16 @@ test('la escarcha y la nieve solo aparecen con la clase de invierno, y nunca con
   // The canvases never catch the pointer.
   expect(css).toMatch(/\.sky-canvas, \.wi-snow \{[^}]*pointer-events: none/);
 });
+
+test('una capa negra translúcida oscurece el cielo, con y sin JavaScript, y deja la nieve y el contenido por encima', () => {
+  const css = readFileSync(new URL('../src/styles/landing.css', import.meta.url), 'utf8');
+  const z = (sel: string) => Number(new RegExp(`(?:^|\\n)${sel.replace(/[.:]/g, (c) => `\\${c}`)} \\{[^}]*z-index: (-?\\d+)`).exec(css)?.[1]);
+  const dim = z('body::before');
+  // Over the live sky and over its CSS fallback; under the snow (and so under all the content).
+  expect(z('.sky-canvas')).toBeLessThan(dim);
+  expect(z('.sky')).toBeLessThan(dim);
+  expect(dim).toBeLessThan(z('.wi-snow'));
+  const alpha = Number(/(?:^|\n)body::before \{[^}]*background: rgb\(0 0 0 \/ (\.\d+)\)/.exec(css)?.[1]);
+  expect(alpha).toBeGreaterThan(0.2);
+  expect(alpha).toBeLessThan(0.6);
+});
