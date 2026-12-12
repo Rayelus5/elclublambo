@@ -7,6 +7,7 @@ import {
   type DebugGrant,
   debugGrant,
   debugHeal,
+  debugLose,
   debugLevelUp,
   type DebugResult,
   type EventKind,
@@ -33,7 +34,7 @@ import { Briefing } from './hud/Briefing';
 import { copy } from '../copy/es';
 import { useReducedMotion } from '../ui/motion';
 import { announceFor } from './announce';
-import { createBeaconClock, fallSound, playEvents } from './arena-sfx';
+import { createBeaconClock, deathSound, fallSound, playEvents } from './arena-sfx';
 import { sectorRadio } from '../codex/texts';
 import { BossBar, FallBar } from './hud/Overlays';
 import { Comms } from './hud/Comms';
@@ -133,6 +134,17 @@ export function ArenaScreen({
   const seenReactions = useRef(new Set<string>());
   const ended = useRef(false);
   const reduced = useReducedMotion();
+  const reducedRef = useRef(reduced);
+  useEffect(() => {
+    reducedRef.current = reduced;
+  }, [reduced]);
+  /** My probe's death playing on the stage (probe-death.ts): the screen waits for it, a key or a click may skip it. */
+  const [dying, setDying] = useState(false);
+  const dyingRef = useRef(false);
+  /** The results' hand-over, pending while the end plays (a skip moves it sooner). */
+  const endTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Moves the pending results to `ms` from now (a skipped death). */
+  const skipTo = useRef<(ms: number) => void>(() => undefined);
   const colorVision = usePrefs((p) => p.colorVision);
   const probeGlow = usePrefs((p) => p.probeGlow);
   // PERKINS's channel (lote 1.1, arena/notices.ts): the run's moments and his radio, one card at a time; the run's
@@ -252,11 +264,22 @@ export function ArenaScreen({
       streamRef.current?.end();
       const end: RunEnd = { outcome, summary: runSummary(sim), inputs: toBase64(encodeLog(sim.log ?? { probes: 1, events: [] })), ...(isTestRef.current ? { test: true } : {}) };
       handlers.current.onSave?.(end);
-      if (delay > 0) setTimeout(() => handlers.current.onEnd(end), delay);
-      else handlers.current.onEnd(end);
+      if (delay > 0) {
+        const hand = () => handlers.current.onEnd(end);
+        endTimer.current = setTimeout(hand, delay);
+        skipTo.current = (ms) => {
+          if (endTimer.current !== null) clearTimeout(endTimer.current);
+          endTimer.current = setTimeout(hand, ms);
+        };
+      } else handlers.current.onEnd(end);
     },
     [sim],
   );
+  /** A key or a click while my probe dies: past its flash the stage jumps to the mosaic and the results come sooner. */
+  const skipDeath = useCallback(() => {
+    const left = stageRef.current?.skipDeath();
+    if (left !== null && left !== undefined) skipTo.current(Math.round(left * 1000));
+  }, []);
   const choose = useCallback((i: number) => {
     pick.current = { index: i, offer: shownOffer.current };
   }, []);
@@ -371,6 +394,7 @@ export function ArenaScreen({
       }),
     level: (n: number) => gated(() => report(apply(() => debugLevelUp(sim, 0, n)))),
     heal: () => gated(() => report(apply(() => debugHeal(sim, 0)))),
+    lose: () => gated(() => report(apply(() => debugLose(sim, 0)))),
     clear: () => gated(() => report(apply(() => debugClear(sim)))),
     core: () => gated(() => report(apply(() => debugSummonCore(sim)))),
     layer: () => gated(() => report(apply(() => debugSkipLayer(sim)))),
@@ -445,8 +469,16 @@ export function ArenaScreen({
           ended.current = true;
           if (sim.status === 'dead') musicStinger('death');
           const outcome = sim.status === 'extracted' ? 'extracted' : 'died';
+          // A death plays whole on the stage (probe-death.ts) and the results come when it ends; without it (no stage
+          // yet), «Sonda perdida» as before.
+          const show = outcome === 'died' ? (stageRef.current?.die('solo', sim) ?? 0) : 0;
+          if (show > 0) {
+            dyingRef.current = true;
+            setDying(true);
+            deathSound('solo', reducedRef.current);
+          }
           setEnding(outcome);
-          finish(outcome, END_DELAY_MS);
+          finish(outcome, show > 0 ? Math.round(show * 1000) : END_DELAY_MS);
         }
       },
       render: (alpha) => {
@@ -470,7 +502,7 @@ export function ArenaScreen({
       stageRef.current?.resize(w, h);
     };
     const biome = run.content.sectors.find((s) => s.id === run.sector)?.biome ?? 'nebula';
-    void createStage(canvas, run.content, { reduced, colorVision, probeGlow, vision: relicVision(sim, sim.probes[0]!), probe: 0, seed: run.seed, biome, zoom: arenaZoom(), skins: [run.skin] }).then((stage) => {
+    void createStage(canvas, run.content, { reduced, colorVision, probeGlow, vision: relicVision(sim, sim.probes[0]!), probe: 0, seed: run.seed, biome, zoom: arenaZoom(), skins: [run.skin], deathFx: true }).then((stage) => {
       if (disposed) {
         stage.destroy();
         return;
@@ -564,6 +596,11 @@ export function ArenaScreen({
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (typing(e)) return;
+      if (dyingRef.current) {
+        e.preventDefault();
+        if (!e.repeat) skipDeath();
+        return;
+      }
       // The admin debug mode's panel (2026-11-15): F2 opens and closes it.
       if (e.code === 'F2' && debugRef.current) {
         e.preventDefault();
@@ -590,6 +627,10 @@ export function ArenaScreen({
     // Mouse buttons on the field (never on the HUD's buttons): the dash's (the left click by default), or a move.
     const canvas = canvasRef.current;
     const press = (e: PointerEvent) => {
+      if (dyingRef.current) {
+        skipDeath();
+        return;
+      }
       const code = mouseCode(e.button);
       if (isAction('dash', code)) {
         askDash();
@@ -637,7 +678,7 @@ export function ArenaScreen({
       canvas?.removeEventListener('contextmenu', noMenu);
       window.removeEventListener('pointerup', release);
     };
-  }, [askDash, pause, resume, sim]);
+  }, [askDash, pause, resume, sim, skipDeath]);
 
   // Gamepad: left stick moves, right stick aims (manual aim), Start pauses, A or RB dash (A picks the highlighted
   // upgrade while the cards are up: no dash then).
@@ -668,7 +709,7 @@ export function ArenaScreen({
 
   const choosing = hud.status === 'choosing' && hud.offer && !paused;
   return (
-    <div className={`arena${reduced ? ' reduced' : ''}`}>
+    <div className={`arena${reduced ? ' reduced' : ''}${dying ? ' dying' : ''}`}>
       <canvas ref={canvasRef} className="arena-canvas" aria-label={copy.arena.loading} />
       <WorldPins pins={pins} cards={cards} />
       <Hud hud={hud} content={run.content} onPause={pause} announce={announce} />
@@ -693,6 +734,7 @@ export function ArenaScreen({
           owned={{ weapons: hud.weapons, passives: hud.passives }}
           onLevel={debugActions.level}
           onHeal={debugActions.heal}
+          onLose={debugActions.lose}
           onClear={debugActions.clear}
           onCore={debugActions.core}
           onEvent={debugActions.event}
@@ -740,7 +782,7 @@ export function ArenaScreen({
           }}
         />
       ) : null}
-      {ending && (
+      {ending && !dying && (
         <div className={`arena-ending ${ending}`} role="status">
           <b>{copy.arena.ending[ending]}</b>
         </div>

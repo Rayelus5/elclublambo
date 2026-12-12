@@ -6698,6 +6698,7 @@ export const copy = {
       levelUp: (n: number) => `+${n} ${n === 1 ? 'nivel' : 'niveles'}`,
       god: 'Invulnerable',
       heal: 'Curar',
+      lose: 'Perder la sonda',
       clear: 'Matar enemigos',
       core: 'Núcleo ya',
       layer: 'Capa siguiente',

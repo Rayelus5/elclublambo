@@ -1934,6 +1934,8 @@
   .arena-ending b { font: 400 clamp(32px, 5vw, 64px) var(--font-display); text-shadow: 0 5px 0 rgb(0 0 0 / .6); }
   .arena-ending.extracted b { color: var(--color-terminal); }
   .arena-ending.died b { color: var(--color-static); }
+  /* The probe's death (probe-death.ts): the field alone while it plays, the HUD and the world's cards fade away. */
+  .arena.dying > :not(canvas) { opacity: 0; pointer-events: none; transition: opacity .35s ease; }
   @keyframes ending-in { from { opacity: 0; } }
   .modal.levelup { max-width: min(100%, 860px); }
   .levelup-hint { margin: -4px 0 16px; color: var(--color-ink-mute); font-size: 14px; }

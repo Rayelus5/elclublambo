@@ -41,6 +41,7 @@ export function DebugPanel({
   owned,
   onLevel,
   onHeal,
+  onLose,
   onClear,
   onCore,
   onLayer,
@@ -70,6 +71,8 @@ export function DebugPanel({
   owned: Owned;
   onLevel: (n: number) => void;
   onHeal: () => void;
+  /** The probe is lost now (its death on screen, 2026-12-12). */
+  onLose: () => void;
   onClear: () => void;
   onCore: () => void;
   onLayer: () => void;
@@ -145,6 +148,9 @@ export function DebugPanel({
           </button>
           <button type="button" className="debug-btn" disabled={choosing} onClick={press(onHeal)}>
             {t.heal}
+          </button>
+          <button type="button" className="debug-btn" disabled={choosing} onClick={press(onLose)}>
+            {t.lose}
           </button>
           <button type="button" className="debug-btn" disabled={choosing} onClick={press(onClear)}>
             {t.clear}

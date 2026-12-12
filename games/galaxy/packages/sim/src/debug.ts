@@ -100,6 +100,21 @@ export function debugHeal(sim: Sim, probe: number): DebugResult {
   return 'ok';
 }
 
+/**
+ * The probe is lost now (2026-12-12), as a fatal hit would do it in solo (systems/probes.ts loseLife), invulnerable or
+ * not: to see its death on screen. No cause is kept: nothing took it.
+ */
+export function debugLose(sim: Sim, probe: number): DebugResult {
+  if (!running(sim)) return 'not_running';
+  const p = sim.probes[probe];
+  if (!p?.alive) return 'unknown';
+  p.hp = 0;
+  p.alive = false;
+  sim.events.push({ t: 'probeDown', probe: p.index });
+  if (sim.probes.every((q) => !q.alive)) sim.status = 'dead';
+  return 'ok';
+}
+
 function clearFauna(sim: Sim): void {
   // The events going on end first: a bounty removed silently is not a kill.
   endRunEvents(sim);
