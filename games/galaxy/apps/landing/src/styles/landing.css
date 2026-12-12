@@ -509,6 +509,14 @@ html:not(.js) .ss-ctl { display: none; }
   .ss-tr-t { flex-direction: column; gap: 2px; padding: 40px 20px 18px; }
   .ss-bigplay { width: 84px; height: 84px; }
 }
+/* On a phone the trailer card's poster is too short for the play button and the title: the title goes under it, and
+   the button stays on the poster's middle (the card is the container: its width gives the poster's height). */
+@media (max-width: 700px) {
+  .ss-trailer { container-type: inline-size; }
+  .ss-tr-t { position: static; background: none; padding: 14px 18px 18px; }
+  .ss-bigplay { top: calc(100cqw * 9 / 32); width: 72px; height: 72px; }
+  .ss-bigplay svg { width: 26px; height: 30px; margin-left: 6px; }
+}
 /* On a phone the title wraps: room for the accent of «Frío» over the line above. */
 @media (max-width: 700px) { .ss-big { --s: 7; } .hero h1.ss-title { line-height: 1.12; } }
 @media (max-width: 420px) { .ss-cd { gap: 8px; } .ss-cd-t { min-width: 0; flex: 1; } .ss-route { flex-direction: column; align-items: flex-start; } }

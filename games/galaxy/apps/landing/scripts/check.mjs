@@ -315,6 +315,24 @@ for (const [w, h] of [[1280, 720], [1366, 768], [1536, 864], [1600, 900], [1920,
   await ctx.close();
 }
 
+// The trailer card: its play button sits on the poster's middle and never on the card's title, phone to desktop.
+for (const opts of [devices['iPhone SE'], devices['iPhone 13'], { viewport: { width: 700, height: 900 } }, { viewport: { width: 900, height: 900 } }, { viewport: { width: 1600, height: 900 } }]) {
+  const ctx = await browser.newContext(opts);
+  const page = await ctx.newPage();
+  await page.goto(base + '/?temporada=llega', { waitUntil: 'load' });
+  await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
+  await page.locator('.ss-trailer').scrollIntoViewIfNeeded();
+  const m = await page.evaluate(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect();
+    const play = r('.ss-bigplay'), title = r('.ss-tr-t b'), img = r('.ss-trailer img');
+    return { clear: Math.round(title.top - play.bottom), off: Math.round(Math.abs(play.top + play.height / 2 - (img.top + img.height / 2))) };
+  });
+  const w = opts.viewport.width;
+  if (m.clear < 8) fail(`trailer card ${w}: the play button is ${m.clear} px from the title`);
+  if (m.off > 4) fail(`trailer card ${w}: the play button is ${m.off} px off the poster's middle`);
+  await ctx.close();
+}
+
 // The header keeps one line with the season's link in the menu, down to where the menu hides.
 for (const w of [1081, 1100, 1180]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: 800 } });
