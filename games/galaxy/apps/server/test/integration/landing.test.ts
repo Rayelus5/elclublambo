@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { CSP } from '../../src/security/headers';
+import { CSP, LANDING_CSP } from '../../src/security/headers';
 import { testApp } from '../helpers';
 
 // The landing of galaxysurvivor.es (plan «galaxysurvivor.es», PR 4): its pages at clean paths with the legal data
@@ -55,19 +55,21 @@ afterAll(async () => {
 
 const get = (url: string, headers: Record<string, string> = {}) => ctx.app.inject({ method: 'GET', url, headers });
 
-test('la portada en /: HTML sin caché larga, con la CSP y su ETag', async () => {
+test('la portada en /: HTML sin caché larga, con la CSP de la portada (la del juego y el tráiler) y su ETag', async () => {
   const res = await get('/');
   expect(res.statusCode).toBe(200);
   expect(res.body).toBe(INDEX);
   expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
   expect(res.headers['cache-control']).toBe('no-cache');
-  expect(res.headers['content-security-policy']).toBe(CSP);
+  expect(res.headers['content-security-policy']).toBe(LANDING_CSP);
   const again = await get('/', { 'if-none-match': String(res.headers.etag) });
   expect(again.statusCode).toBe(304);
 });
 
 test('las páginas legales, con los datos del titular rellenados y escapados, y sin la línea que falta', async () => {
   const res = await get('/aviso-legal');
+  // Only the home frames the trailer: the other pages keep the game's CSP.
+  expect(res.headers['content-security-policy']).toBe(CSP);
   expect(res.statusCode).toBe(200);
   expect(res.body).toContain('Titular: Ana &amp; Co</li>');
   expect(res.body).not.toContain('NIF:');

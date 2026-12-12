@@ -20,6 +20,12 @@ export const CSP = [
   "object-src 'none'",
 ].join('; ');
 
+/** The trailer's player: YouTube's privacy-enhanced domain (portada v2, PR 3; apps/landing/src/client/trailer.ts). */
+export const TRAILER_FRAME = 'https://www.youtube-nocookie.com';
+
+/** The landing's home: the game's CSP and the trailer's frame, which loads only once the visitor presses play. */
+export const LANDING_CSP = CSP.replace(/frame-src [^;]+/, (d) => `${d} ${TRAILER_FRAME}`);
+
 export const SECURITY_HEADERS: Record<string, string> = {
   'content-security-policy': CSP,
   'strict-transport-security': 'max-age=63072000; includeSubDomains',
@@ -29,10 +35,15 @@ export const SECURITY_HEADERS: Record<string, string> = {
   'cross-origin-opener-policy': 'same-origin-allow-popups',
 };
 
-/** Every response (API, static files, 404, errors) carries the security headers. */
+/**
+ * Every response (API, static files, 404, errors) carries the security headers, with the game's CSP. The landing's
+ * home asks for its own (LANDING_CSP) and keeps it: no other CSP a route sets survives.
+ */
 export function registerSecurityHeaders(app: FastifyInstance): void {
   app.addHook('onSend', async (_req, reply, payload) => {
+    const landing = reply.getHeader('content-security-policy') === LANDING_CSP;
     reply.headers(SECURITY_HEADERS);
+    if (landing) reply.header('content-security-policy', LANDING_CSP);
     return payload;
   });
 }

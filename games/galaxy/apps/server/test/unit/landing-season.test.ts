@@ -6,6 +6,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ConfigReader } from '../../src/config/reader';
 import { type LandingNotes, type LandingSeason, NOTES_TTL_MS, registerLanding } from '../../src/landing';
+import { LANDING_CSP } from '../../src/security/headers';
 import { landingSeasonReader } from '../../src/landing-season';
 import type { SeasonRow, SeasonStore } from '../../src/season/records';
 
@@ -75,6 +76,14 @@ test('con una temporada que llega, el inicio se viste de ella, con su sección y
   expect(res.body).toContain(`${NAV}<a href="#temporada">Temporada</a>${NAV_END}`);
   expect(res.body).not.toContain('Sobrevive a la Estática');
   expect(read).toHaveBeenLastCalledWith(clock);
+});
+
+test('la portada pide la CSP con el reproductor del tráiler; sus otras páginas no', async () => {
+  writeFileSync(join(dist, 'aviso-legal.html'), '<!doctype html><title>Aviso legal</title>');
+  writeFileSync(join(dist, 'routes.json'), JSON.stringify({ files: [{ route: '/', file: 'index.html', type: 'text/html; charset=utf-8' }, { route: '/aviso-legal', file: 'aviso-legal.html', type: 'text/html; charset=utf-8' }] }));
+  await start({ read: async (now: Date) => view(now) });
+  expect((await get('/')).headers['content-security-policy']).toBe(LANDING_CSP);
+  expect((await get('/aviso-legal')).headers['content-security-policy']).toBeUndefined();
 });
 
 test('sin temporada que enseñar sale la portada de la compilación', async () => {

@@ -4,7 +4,8 @@
 // Portada v2: the live sky (it fades in, covers the screen, moves, stays still with reduced motion, costs under 2 ms a
 // frame) and the winter (snow and frost on 15 December, none on 15 March). Portada v2, PR 2: the home as the server
 // fills it with Season 3 (its real records in ops/launch), coming and open: the countdown ticks and opens the season by
-// itself, the skins' carousel turns, holds and pauses, nothing overflows.
+// itself, the skins' carousel turns, holds and pauses, nothing overflows. PR 3: nothing of YouTube before a click; the
+// click opens the privacy-enhanced player with the right video (the Short on a phone held upright), closing removes it.
 // Screenshots go to __shots__/ (ignored). Run after `pnpm build`:  node scripts/check.mjs
 import { createReadStream, existsSync, readFileSync, statSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -20,6 +21,10 @@ mkdirSync(shots, { recursive: true });
 const headers = readFileSync(here('../../server/src/security/headers.ts'), 'utf8');
 const CSP = [...headers.matchAll(/^\s+"([a-z-]+ [^"]+)",?$/gm)].map((m) => m[1]).join('; ');
 if (!CSP.includes("style-src 'self'")) throw new Error('could not read the CSP');
+// The home's own: the game's and the trailer's frame (LANDING_CSP); the other pages keep the game's.
+const TRAILER_FRAME = headers.match(/TRAILER_FRAME = '([^']+)'/)?.[1];
+if (!TRAILER_FRAME) throw new Error('could not read the trailer frame');
+const HOME_CSP = CSP.replace(/frame-src [^;]+/, (d) => `${d} ${TRAILER_FRAME}`);
 const routes = Object.fromEntries(JSON.parse(readFileSync(dist + 'routes.json', 'utf8')).files.filter((f) => f.route).map((f) => [f.route, f.file]));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.txt': 'text/plain', '.xml': 'application/xml' };
 
@@ -43,14 +48,14 @@ const server = createServer((req, res) => {
   const path = decodeURIComponent(url.pathname);
   const season = SEASON_AT[url.searchParams.get('temporada')];
   if (path === '/' && season) {
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP });
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': HOME_CSP });
     res.end(seasonHome(season));
     return;
   }
   let file = routes[path] ?? path.slice(1);
   let status = 200;
   if (!file || !existsSync(dist + file) || statSync(dist + file).isDirectory()) [file, status] = ['404.html', 404];
-  res.writeHead(status, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-security-policy': CSP });
+  res.writeHead(status, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-security-policy': path === '/' ? HOME_CSP : CSP });
   createReadStream(join(dist, file)).pipe(res);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -381,6 +386,79 @@ for (const [label, opts] of [['phone', { ...devices['iPhone 13'] }], ['no JS', {
     await page.waitForTimeout(3000);
     if ((await pressed(page)) !== 0 || !(await page.locator('[data-skins].paused').count())) fail('season reduced motion: the carousel turns by itself');
   }
+  await ctx.close();
+}
+
+// 9. The trailer: YouTube answers here with a stand-in page (nothing leaves this machine).
+async function trailerPage(opts) {
+  const ctx = await browser.newContext(opts);
+  const page = await ctx.newPage();
+  const outside = [];
+  // On the context, so the tabs «Abrir en YouTube» opens stay here too.
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => {
+    outside.push(r.request().url());
+    return r.request().url().startsWith('https://www.youtube-nocookie.com/embed/') ? r.fulfill({ contentType: 'text/html', body: '<p>player</p>' }) : r.abort();
+  });
+  const errors = await open(page, '/?temporada=llega');
+  await page.waitForTimeout(800);
+  return { ctx, page, outside, errors };
+}
+const playerSrc = (page) => page.locator('.tr-dlg iframe').getAttribute('src');
+{
+  const { ctx, page, outside, errors } = await trailerPage({ viewport: { width: 1600, height: 900 } });
+  if (outside.length) fail(`trailer: requests before a click: ${outside.join(', ')}`);
+  if ((await page.locator('iframe').count())) fail('trailer: an iframe before a click');
+  await page.locator('.ss-hero [data-trailer]').click();
+  if (!(await page.locator('.tr-dlg').isVisible())) fail('trailer: the hero button opens no dialog');
+  if ((await playerSrc(page)) !== 'https://www.youtube-nocookie.com/embed/BplLUfiuIM8?autoplay=1&rel=0&playsinline=1') fail(`trailer: player ${await playerSrc(page)}`);
+  if ((await page.locator('.tr-dlg iframe').getAttribute('referrerpolicy')) !== 'strict-origin-when-cross-origin') fail('trailer: the player sends no referrer');
+  if (!page.url().includes('127.0.0.1')) fail(`trailer: navigated to ${page.url()}`);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${shots}trailer-1600.png` });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  if ((await page.locator('.tr-dlg').isVisible()) || (await page.locator('iframe').count())) fail('trailer: closing leaves the player');
+  // The section's card opens it too; a click outside closes it.
+  await page.locator('.ss-trailer').scrollIntoViewIfNeeded();
+  await page.locator('.ss-trailer').click();
+  if (!(await page.locator('.tr-dlg iframe').count())) fail('trailer: the card opens no player');
+  await page.mouse.click(5, 5);
+  await page.waitForTimeout(200);
+  if (await page.locator('.tr-dlg').isVisible()) fail('trailer: a click outside does not close it');
+  if (outside.some((u) => !u.startsWith('https://www.youtube-nocookie.com/embed/'))) fail(`trailer: other requests: ${outside.join(', ')}`);
+  // «Abrir en YouTube» takes the video to a new tab: the player here closes, so it does not play behind it.
+  await page.locator('.ss-trailer').click();
+  await Promise.all([ctx.waitForEvent('page'), page.locator('.tr-alt a').click()]);
+  await page.waitForTimeout(200);
+  if ((await page.locator('.tr-dlg').isVisible()) || (await page.locator('iframe').count())) fail('trailer: the player keeps playing behind «Abrir en YouTube»');
+  if (errors.length) fail(`trailer: ${errors.join(' | ')}`);
+  await ctx.close();
+}
+{
+  // A browser without <dialog>: the link opens YouTube as it is and no hidden player stays in the page.
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await ctx.addInitScript(() => {
+    HTMLDialogElement.prototype.showModal = () => {
+      throw new Error('no dialog');
+    };
+  });
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+  const page = await ctx.newPage();
+  await open(page, '/?temporada=llega');
+  await Promise.all([ctx.waitForEvent('page'), page.locator('.ss-hero [data-trailer]').click()]);
+  await page.waitForTimeout(200);
+  if (await page.locator('iframe').count()) fail('trailer without dialog: a hidden player stays in the page');
+  await ctx.close();
+}
+{
+  const { ctx, page, errors } = await trailerPage({ ...devices['iPhone 13'] });
+  await page.locator('.ss-hero [data-trailer]').click();
+  if (!(await playerSrc(page))?.includes('/embed/1YjlwP1uPtY?')) fail(`trailer phone: player ${await playerSrc(page)}`);
+  if ((await page.locator('.tr-alt a').getAttribute('href')) !== 'https://www.youtube.com/shorts/1YjlwP1uPtY') fail('trailer phone: «Abrir en YouTube» is not the Short');
+  if ((await overflow(page)) > 0) fail('trailer phone: overflow');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${shots}trailer-phone.png` });
+  if (errors.length) fail(`trailer phone: ${errors.join(' | ')}`);
   await ctx.close();
 }
 

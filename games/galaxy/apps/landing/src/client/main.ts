@@ -5,11 +5,13 @@
 // Everything is set through classes, attributes and CSSOM, which the server's CSP allows.
 // Portada v2 (2026-12-12): the live deep-space sky behind it all (client/sky.ts) and, from 1 December to 31 January,
 // the winter: snow, frost on the hero and icicles under the header (client/winter-window.ts). Portada v2, PR 2: the
-// season the server writes, with its countdown and its skins (client/season.ts).
+// season the server writes, with its countdown and its skins (client/season.ts). PR 3: the trailer, from YouTube only
+// on a click (client/trailer.ts).
 
 import { isMobileDevice } from '@galaxy/shared/device';
 import { startSeason } from './season';
 import { startSky } from './sky';
+import { startTrailer } from './trailer';
 import { isWinter } from './winter-window';
 
 const root = document.documentElement;
@@ -20,6 +22,7 @@ const winter = isWinter(new Date());
 root.classList.toggle('winter', winter);
 const sky = startSky({ reduce, winter });
 startSeason({ reduce });
+startTrailer();
 
 // Header: solid once the page scrolls.
 const header = document.getElementById('top');
