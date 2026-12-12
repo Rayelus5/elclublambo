@@ -35,6 +35,8 @@ export interface StageView {
   camY: number;
   /** The ultrawide's side bars (px each). */
   bars: number;
+  /** My probe's death leans the camera in and tilts it (probe-death.ts): the world cards step aside meanwhile. */
+  lens?: boolean;
 }
 
 /** How much closer the wheel may bring the view: twice the base zoom at most. */

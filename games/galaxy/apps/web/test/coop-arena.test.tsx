@@ -16,7 +16,7 @@ import { richPlain } from '../src/perkins/RichText';
 const stageFollow = vi.hoisted(() => vi.fn());
 const sfx = vi.hoisted(() => ({ playEvents: vi.fn(), fallSound: vi.fn(), deathSound: vi.fn(), createBeaconClock: () => ({ update: vi.fn() }) }));
 /** My probe's death as the fake stage plays it: each variant asked for, and how long it lasts (s; short for the tests). */
-const deaths = vi.hoisted(() => ({ asked: [] as string[], length: 0.3 }));
+const deaths = vi.hoisted(() => ({ asked: [] as string[], length: 0.3, skip: null as number | null }));
 vi.mock('../src/arena/arena-sfx', () => sfx);
 vi.mock('../src/arena/stage/stage', () => ({
   TEAM_TINT: [0xffc94a, 0x45e3a6, 0xbfe3ff, 0xff6b7a],
@@ -35,7 +35,7 @@ vi.mock('../src/arena/stage/stage', () => ({
       deaths.asked.push(variant);
       return deaths.length;
     },
-    skipDeath: () => null,
+    skipDeath: () => deaths.skip,
   })),
 }));
 
@@ -102,6 +102,7 @@ beforeEach(() => {
   vi.stubGlobal('WebSocket', FakeSocket);
   deaths.asked = [];
   deaths.length = 0.3;
+  deaths.skip = null;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -478,8 +479,8 @@ describe('la muerte de mi sonda en grupo', () => {
     });
     onTo(ws, clock, 22);
     expect(deaths.asked).toEqual(['fall', 'wipe']);
-    // No «Sonda perdida» over it while it plays; then the wait for the server's result as before.
-    expect(screen.queryByText(copy.arena.ending.died)).toBeNull();
+    // No «Sonda perdida» sign over it while it plays; then the wait for the server's result as before.
+    expect(document.querySelector('.arena-ending')).toBeNull();
     expect(document.querySelector('.coop-arena')!.classList.contains('dying')).toBe(true);
     expect(await screen.findByText(t.waitResult, {}, { timeout: 3000 })).toBeInTheDocument();
   });
@@ -546,6 +547,59 @@ describe('la muerte de mi sonda en grupo', () => {
     await new Promise((r) => setTimeout(r, 350));
     expect(stageFollow).not.toHaveBeenCalled();
     await waitFor(() => expect(stageFollow).toHaveBeenLastCalledWith(1), { timeout: 2000 });
+  });
+
+  /** I fall, then the last teammate: my probe bursts where it lies (the wipe). */
+  const wipe = (ws: FakeSocket, clock: { frames: (n: number) => void }, sim: () => Sim) => {
+    onTo(ws, clock, 20);
+    act(() => fall(sim().probes[0]!));
+    onTo(ws, clock, 21);
+    act(() => {
+      fall(sim().probes[1]!);
+      sim().status = 'dead';
+    });
+    onTo(ws, clock, 22);
+  };
+
+  test('el resultado espera lo que dura la muerte, no el plazo de siempre', async () => {
+    deaths.length = 2;
+    const { clock, ws, sim } = await mount();
+    wipe(ws, clock, sim);
+    await act(() => new Promise((r) => setTimeout(r, 1700)));
+    expect(screen.queryByText(t.waitResult)).toBeNull();
+    expect(await screen.findByText(t.waitResult, {}, { timeout: 2000 })).toBeInTheDocument();
+  });
+
+  test('mientras dura, un lector de pantalla oye «Sonda perdida», y F5 o Ctrl siguen funcionando sin saltarla', async () => {
+    deaths.length = 3;
+    deaths.skip = 0.05;
+    const { clock, ws, sim } = await mount();
+    wipe(ws, clock, sim);
+    expect(screen.getAllByRole('status').some((el) => el.textContent === copy.arena.ending.died && el.classList.contains('sr-only'))).toBe(true);
+    for (const init of [{ code: 'F5', key: 'F5' }, { code: 'KeyR', key: 'r', ctrlKey: true }]) {
+      const key = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      window.dispatchEvent(key);
+      expect(key.defaultPrevented).toBe(false);
+    }
+    await act(() => new Promise((r) => setTimeout(r, 300)));
+    expect(screen.queryByText(t.waitResult)).toBeNull();
+  });
+
+  test('con mando, A o B saltan mi muerte tras el destello', async () => {
+    const pad = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad], configurable: true });
+    try {
+      deaths.length = 3;
+      deaths.skip = 0.05;
+      const { clock, ws, sim } = await mount();
+      wipe(ws, clock, sim);
+      pad.buttons[0]!.pressed = true;
+      await act(() => new Promise((r) => setTimeout(r, 100)));
+      pad.buttons[0]!.pressed = false;
+      expect(await screen.findByText(t.waitResult, {}, { timeout: 1000 })).toBeInTheDocument();
+    } finally {
+      delete (navigator as { getGamepads?: unknown }).getGamepads;
+    }
   });
 
   test('mientras se pone al día no se ve ninguna caída', async () => {

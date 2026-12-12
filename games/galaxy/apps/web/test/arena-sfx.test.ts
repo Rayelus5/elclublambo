@@ -6,7 +6,7 @@ import { fakeContext } from './fake-audio';
 // looked like a bug), only on its owner's screen.
 const ctx = fakeContext();
 vi.mock('../src/audio/mixer', () => ({ sfxOut: () => ({ ctx, out: ctx.createGain() }) }));
-const { createBeaconClock, playEvents } = await import('../src/arena/arena-sfx');
+const { createBeaconClock, deathSound, playEvents } = await import('../src/arena/arena-sfx');
 
 const anomaly = (probe: number, what: 'blink' | 'freeze' | 'strike'): SimEvent => ({ t: 'anomaly', probe, what, fx: 0, fy: 0, tx: 0, ty: 0, radius: 0, targets: [] });
 
@@ -180,4 +180,14 @@ test('con una baliza que acaba de aparecer, o mientras se pone al día, no suena
   ctx.started.length = 0;
   clock.update(null);
   expect(ctx.started).toHaveLength(0);
+});
+
+// Plan «pulir los detalles» (2026-12-12): the death's long noises (the burst's rumble, the breath under the mosaic)
+// outlast the 0.6 s noise buffer; it loops so they are heard their whole length instead of stopping short.
+test('los ruidos largos de la muerte suenan enteros: su ruido se repite en vez de cortarse', () => {
+  ctx.sources.length = 0;
+  deathSound('solo', false);
+  const long = ctx.sources.filter((src) => src.started !== null && src.buffer && (src.stops[0] ?? 0) - src.started > src.buffer.length / src.buffer.sampleRate);
+  expect(long.length).toBeGreaterThanOrEqual(2);
+  expect(long.every((src) => src.loop)).toBe(true);
 });

@@ -1,4 +1,4 @@
-import { type Content, createSim, DEFAULT_CONTENT, DEFAULT_COOP_RULES, IDLE, type Sim, spawnEnemy, step, ticks } from '@galaxy/sim';
+import { type Content, createSim, DEFAULT_CONTENT, DEFAULT_COOP_RULES, IDLE, type Sim, spawnBoss, spawnEnemy, step, ticks } from '@galaxy/sim';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { createStage, type Stage } from '../../src/arena/stage/stage';
@@ -266,6 +266,99 @@ test('en grupo, caer es corto y la sonda se queda en el suelo esperando a que la
   expect((mine as { tint: number }).tint).toBe(0x8890c4);
   expect(stage!.app.stage.getChildByLabel('probeDeath')!.visible).toBe(false);
   expect(light(canvas).mean).toBeGreaterThan(6);
+}, 60_000);
+
+// Plan «pulir los detalles» (2026-12-12): what the death still did wrong around it.
+
+test('cuando el color empieza a apagarse, la luz de la tormenta de un Núcleo no da un salto', async () => {
+  const { sim, canvas, frame } = await scene();
+  const world = stage!.app.stage.getChildByLabel('world')!;
+  // A Core near: its storm lights the screen's edges with light that adds up (the sky layer).
+  spawnBoss(sim);
+  for (let k = 0; k < 40; k++) {
+    step(sim, [...sim.probes.map(() => IDLE)]);
+    stage!.feed(sim.events, sim.tick);
+    frame(3);
+  }
+  dieSolo(sim);
+  stage!.die('solo');
+  let before = light(canvas).mean;
+  const jumps: number[] = [];
+  const steps: number[] = [];
+  for (let k = 0; k < 90 && jumps.length === 0; k++) {
+    const was = (world.filters ?? []).length > 0;
+    frame(1);
+    await breathe();
+    const mean = light(canvas).mean;
+    if (!was && (world.filters ?? []).length > 0) jumps.push(Math.abs(mean - before));
+    else steps.push(Math.abs(mean - before));
+    before = mean;
+  }
+  expect(jumps).toHaveLength(1);
+  // No bigger than the frames before it change by themselves.
+  expect(jumps[0]!).toBeLessThan(Math.max(1.5, 2 * Math.max(...steps)));
+}, 60_000);
+
+test('cambiar a movimiento reducido a media muerte no la acorta: aún se puede saltar', async () => {
+  const { sim, frame } = await scene();
+  dieSolo(sim);
+  const end = stage!.die('solo');
+  await play(frame, 0, 3.0);
+  stage!.setReduced(true);
+  frame();
+  const left = stage!.skipDeath();
+  expect(left).not.toBeNull();
+  expect(left!).toBeCloseTo(end - 3.4, 1);
+}, 60_000);
+
+test('con fotogramas lentos la muerte acaba a su hora, como el reloj de la pantalla', async () => {
+  const { sim, canvas, frame } = await scene();
+  dieSolo(sim);
+  const end = stage!.die('solo');
+  // A quarter of a second a drawing (a slow machine): the screen's timer brings the results at `end` all the same.
+  for (let t = 0; t < end + 0.05; t += 0.25) {
+    frame(15);
+    await breathe();
+  }
+  expect(light(canvas).mean).toBeLessThan(6);
+}, 60_000);
+
+test('en grupo, al caer, las flechas de los compañeros fuera de pantalla se quedan en su sitio', async () => {
+  const { sim, frame } = await scene({ coop: true });
+  const mate = sim.probes[1]!;
+  mate.x = mate.px = sim.probes[0]!.x + 2000;
+  frame();
+  frame();
+  const arrows = stage!.app.stage.getChildByLabel('mateArrows', true)!;
+  const was = arrows.getBounds();
+  expect(was.width).toBeGreaterThan(0);
+  downProbe(sim, sim.probes[0]!);
+  stage!.feed(sim.events, sim.tick);
+  stage!.die('fall');
+  await play(frame, 0, 0.6);
+  const now = arrows.getBounds();
+  expect(Math.abs(now.x - was.x)).toBeLessThan(2);
+  expect(Math.abs(now.y - was.y)).toBeLessThan(2);
+  expect(Math.abs(now.width - was.width)).toBeLessThan(2);
+}, 60_000);
+
+test('si me reviven a media caída, la caída se acaba y mi sonda vuelve a verse en pie', async () => {
+  const { sim, frame } = await scene({ coop: true });
+  const me = sim.probes[0]!;
+  downProbe(sim, me);
+  stage!.feed(sim.events, sim.tick);
+  stage!.die('fall');
+  await play(frame, 0, 1.0);
+  me.alive = true;
+  me.life = 'up';
+  me.hp = 1e9;
+  frame();
+  expect(stage!.app.stage.getChildByLabel('probeDeath')!.visible).toBe(false);
+  const probes = stage!.app.stage.getChildByLabel('world')!.getChildByLabel('probes')!;
+  const mine = probes.children.find((c) => c.visible && Math.abs(c.x - Math.round(me.x)) < 1 && Math.abs(c.y - Math.round(me.y)) < 1);
+  expect(mine).toBeDefined();
+  expect((mine as { tint: number }).tint).not.toBe(0x8890c4);
+  expect(stage!.skipDeath()).toBeNull();
 }, 60_000);
 
 test('a los cuatro anchos: la carga y el estallido (capturas)', async () => {

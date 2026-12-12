@@ -1935,7 +1935,9 @@
   .arena-ending.extracted b { color: var(--color-terminal); }
   .arena-ending.died b { color: var(--color-static); }
   /* The probe's death (probe-death.ts): the field alone while it plays, the HUD and the world's cards fade away. */
-  .arena.dying > :not(canvas) { opacity: 0; pointer-events: none; transition: opacity .35s ease; }
+  .arena.dying > :not(canvas) { opacity: 0; transition: opacity .35s ease; }
+  /* Nothing in it takes a click (its buttons ask for their own): every click lands on the field and skips the end. */
+  .arena.dying > :not(canvas), .arena.dying > :not(canvas) * { pointer-events: none; }
   @keyframes ending-in { from { opacity: 0; } }
   .modal.levelup { max-width: min(100%, 860px); }
   .levelup-hint { margin: -4px 0 16px; color: var(--color-ink-mute); font-size: 14px; }

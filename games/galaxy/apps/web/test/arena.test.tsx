@@ -381,7 +381,7 @@ test('al perder la sonda se ve su muerte entera y después el resultado, sin el 
   clock.frames(3);
   lose();
   expect(dying.variant).toBe('solo');
-  expect(screen.queryByText(copy.arena.ending.died)).toBeNull();
+  expect(document.querySelector('.arena-ending')).toBeNull();
   expect(document.querySelector('.arena')!.classList.contains('dying')).toBe(true);
   tick(4700);
   expect(ended).toBeNull();
@@ -409,6 +409,64 @@ test('una tecla o un clic tras el destello salta al resultado; antes no hace nad
   ended = null;
   tick(3000);
   expect(ended).toBeNull();
+});
+
+// Plan «pulir los detalles» (2026-12-12): what the death still did wrong around it.
+
+test('mientras dura la muerte, un lector de pantalla oye «Sonda perdida» aunque no se vea el letrero', async () => {
+  await mount();
+  clock.frames(3);
+  lose();
+  expect(document.querySelector('.arena-ending')).toBeNull();
+  expect(screen.getAllByRole('status').some((el) => el.textContent === copy.arena.ending.died && el.classList.contains('sr-only'))).toBe(true);
+});
+
+test('saltar nunca hace que el resultado llegue más tarde que sin saltar', async () => {
+  await mount();
+  clock.frames(3);
+  lose();
+  tick(4000);
+  // The stage says more is left than the screen's own timer has (its clock fell behind): the timer wins.
+  dying.skip = 1.5;
+  fireEvent.pointerDown(document.querySelector('canvas.arena-canvas')!, { button: 0 });
+  tick(801);
+  expect(ended).toMatchObject({ outcome: 'died' });
+});
+
+test('mientras dura la muerte, F5, F11 y los atajos con Ctrl siguen funcionando y no la saltan', async () => {
+  await mount();
+  clock.frames(3);
+  lose();
+  tick(3000);
+  dying.skip = 0.2;
+  expect(fireEvent.keyDown(window, { key: 'F5', code: 'F5' })).toBe(true);
+  expect(fireEvent.keyDown(window, { key: 'F11', code: 'F11' })).toBe(true);
+  expect(fireEvent.keyDown(window, { key: 'r', code: 'KeyR', ctrlKey: true })).toBe(true);
+  tick(300);
+  expect(ended).toBeNull();
+  // Any other key skips, and keeps the page still.
+  expect(fireEvent.keyDown(window, { key: ' ', code: 'Space' })).toBe(false);
+  tick(250);
+  expect(ended).toMatchObject({ outcome: 'died' });
+});
+
+test('con mando, A o B saltan la muerte tras el destello', async () => {
+  const pad = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+  Object.defineProperty(navigator, 'getGamepads', { value: () => [pad], configurable: true });
+  try {
+    await mount();
+    clock.frames(3);
+    lose();
+    tick(3000);
+    dying.skip = 0.3;
+    pad.buttons[1]!.pressed = true;
+    tick(50);
+    pad.buttons[1]!.pressed = false;
+    tick(320);
+    expect(ended).toMatchObject({ outcome: 'died' });
+  } finally {
+    delete (navigator as { getGamepads?: unknown }).getGamepads;
+  }
 });
 
 test('si la escena no dibuja la muerte, «Sonda perdida» sale como antes', async () => {

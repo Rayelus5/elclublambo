@@ -1,6 +1,6 @@
 import 'pixi.js/unsafe-eval';
 import { AREA, type BiomeId, type Content, ELEMENT_IDS, pickupLeft, SHOT, type Sim, type SimEvent, ticks } from '@galaxy/sim';
-import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, Sprite, Texture, TilingSprite } from 'pixi.js';
+import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, RenderTexture, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { singularityOf } from '../../api/content-read';
 import { copy } from '../../copy/es';
 import { drawableId, probeFlame, probeNozzle, skinSprites } from '../sprites';
@@ -488,18 +488,30 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   let fxMs = 0;
   world.addChild(decor, fall.ice, eventFloor, beacon.floor, propLayer, propMarks, pickups, areas, fxUnder.view, warnings, marks, stillRing, enemies, eventMarks, ghostLayer, beams, rays, fxOver.view, zapLayer, shots, sparkLayer, particles, glitchFx, fall.layer, beacon.light, glowLayer, probes, foeShots, hitboxes);
   const numbers = new Container();
-  // Co-op: arrows at the field's edge towards teammates off screen (Nov plan A2), under the labels.
-  const mateArrows = new Graphics();
-  numbers.addChild(mateArrows);
+  // Co-op: arrows at the field's edge towards teammates off screen (Nov plan A2), with their names, under the labels.
+  // Out of `numbers`: they point from the screen's edge, so a death's lean never moves them.
+  const mates = new Container({ label: 'mates' });
+  const mateArrows = new Graphics({ label: 'mateArrows' });
+  mates.addChild(mateArrows);
   const bars = new Graphics();
   const hurtFlash = new Graphics();
   // My probe's death (probe-death.ts): the probe and its light over the world, unfiltered while the world drains to
   // black (the same transform as the world), and the vignette, the flash and the black over everything.
   const death = createProbeDeath({ atlas, reduced: opts.reduced, webgl: app.renderer.name === 'webgl', shake: (amount) => fx.shake(amount) });
-  app.stage.addChild(backdrop, veil, sky, world, death.layer, fall.flash, numbers, bars, hurtFlash, death.screen);
+  app.stage.addChild(backdrop, veil, sky, world, death.layer, fall.flash, mates, numbers, bars, hurtFlash, death.screen);
+  // The death's filters compiled now, under the loading screen, not on the frame its drain starts (a hitch there).
+  if (death.mosaic) {
+    const warm = new Sprite(Texture.WHITE);
+    warm.filters = [death.filter, death.mosaic.filter];
+    const into = RenderTexture.create({ width: 4, height: 4 });
+    app.renderer.render({ container: warm, target: into });
+    warm.filters = [];
+    warm.destroy();
+    into.destroy(true);
+  }
   const backdropFilters = backdrop.filters ? [...backdrop.filters] : [];
   /** The layers the death drains (with the backdrop): on while it plays, off after (never a pass for nothing). */
-  const drained = [veil, sky, world, numbers, hurtFlash];
+  const drained = [veil, sky, world, mates, numbers, hurtFlash];
   let draining = false;
   let mosaicOn = false;
   /** How each probe was drawn last (its drawing, frame, mirror and place): a death starts from there. */
@@ -603,6 +615,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
    */
   function lens(f: DeathFrame | null, zoom: number, originX: number, originY: number, shake: { x: number; y: number }): void {
     const at = death.at();
+    shown.lens = !!f && !!at && (f.zoom !== 1 || f.tilt !== 0);
     if (!f || !at || (f.zoom === 1 && f.tilt === 0)) {
       world.pivot.set(0, 0);
       world.rotation = 0;
@@ -1840,7 +1853,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
         if (!t) {
           t = new BitmapText({ text: ' ', style: { fontFamily: LABEL_FONT, fontSize: 15 } });
           mateTexts.push(t);
-          numbers.addChild(t);
+          mates.addChild(t);
         }
         t.visible = true;
         t.text = opts.names?.[m.index] ?? '';
@@ -2128,10 +2141,16 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
     },
     render(sim, alpha) {
       const now = performance.now();
-      const real = Math.min(0.1, (now - last) / 1000);
+      const elapsed = (now - last) / 1000;
+      const real = Math.min(0.1, elapsed);
       last = now;
-      // A death's slow motion slows the effects' time (the sim has stopped, or runs on its own in a group).
-      const dying = death.advance(real);
+      // A death keeps time with the screens' timers that wait for it (a slow frame never makes it fall behind; a
+      // second at most, after a hidden tab). My probe standing up mid-fall, or back at a new layer, ends it.
+      const playing = death.playing();
+      const mine = sim.probes[opts.me ?? opts.probe];
+      if ((playing === 'fall' && mine?.life !== 'down') || (playing === 'out' && mine?.life !== 'out')) death.stop();
+      // Its slow motion slows the effects' time (the sim has stopped, or runs on its own in a group).
+      const dying = death.advance(Math.min(1, elapsed));
       const dt = real * (dying?.timeScale ?? 1);
       clock += dt;
       frameDt = dt;

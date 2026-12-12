@@ -8,6 +8,16 @@ import { type Action, getKeybinds, isAction, type Keybinds } from '../settings/k
 
 /** The pad's dash buttons (standard mapping: A, RB); the pad is not rebindable. */
 export const DASH_BUTTONS: readonly number[] = [0, 5];
+/** The gamepad's A and B (standard mapping): either skips my probe's death past its flash. */
+export const SKIP_BUTTONS: readonly number[] = [0, 1];
+
+/**
+ * A key the browser keeps while my probe dies (the owner's storyboard, plan «pulir los detalles»): F1–F12 (reload,
+ * full screen…) and any shortcut with Ctrl, Alt or Meta. Every other key skips the death past its flash.
+ */
+export function browserKey(e: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'metaKey'>): boolean {
+  return /^F([1-9]|1[0-2])$/.test(e.code) || e.ctrlKey || e.altKey || e.metaKey;
+}
 
 /** A mouse button as a binding's code (`Mouse0` left, `Mouse1` middle, `Mouse2` right). */
 export const mouseCode = (button: number): string => `Mouse${button}`;

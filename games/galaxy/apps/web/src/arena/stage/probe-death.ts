@@ -297,6 +297,11 @@ export interface ProbeDeath {
   skip(): number | null;
   /** How long is left of the death playing (s), 0 when none. */
   left(): number;
+  /** The variant playing, or null. */
+  playing(): DeathVariant | null;
+  /** Ends the death playing now (my probe stood up mid-fall, or came back at a new layer): nothing of it stays. */
+  stop(): void;
+  /** Reduced motion from the next death on: the one playing keeps its own timeline (the screens wait for it). */
   setReduced(on: boolean): void;
   destroy(): void;
 }
@@ -344,7 +349,9 @@ export function probePixels(def: SpriteDef | undefined, flip = 1): [number, numb
 
 /** The death of my own probe on the stage (see the top of this file). */
 export function createProbeDeath(opts: { atlas: Atlas; reduced: boolean; webgl: boolean; shake?: (amount: number) => void }): ProbeDeath {
+  /** The reduced motion of the death playing (fixed when it starts) and the one the next death takes. */
   let reduced = opts.reduced;
+  let reducedNext = opts.reduced;
   const { atlas } = opts;
   let seed = 11;
   const rnd = () => {
@@ -547,6 +554,7 @@ export function createProbeDeath(opts: { atlas: Atlas; reduced: boolean; webgl: 
     mosaic,
     start(s) {
       reset();
+      reduced = reducedNext;
       now = s;
       t = 0;
       frame = deathFrame(0, s.variant, reduced);
@@ -725,8 +733,15 @@ export function createProbeDeath(opts: { atlas: Atlas; reduced: boolean; webgl: 
       if (!now) return 0;
       return Math.max(0, deathTimes(now.variant, reduced).end - t);
     },
+    playing: () => now?.variant ?? null,
+    stop() {
+      now = null;
+      frame = null;
+      reset();
+    },
     setReduced(on) {
-      reduced = on;
+      reducedNext = on;
+      if (!now) reduced = on;
     },
     destroy() {
       glowBig.destroy(true);

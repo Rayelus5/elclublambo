@@ -45,7 +45,7 @@ import { Hud } from './hud/Hud';
 import { LevelUp } from './hud/LevelUp';
 import { PauseMenu } from './hud/PauseMenu';
 import { pauseFocus } from '../guide/pause';
-import { DASH_BUTTONS, dashWaits, emptyInput, mouseCode, pointerAngle, readInput } from './input';
+import { browserKey, DASH_BUTTONS, dashWaits, emptyInput, mouseCode, pointerAngle, readInput, SKIP_BUTTONS } from './input';
 import { actionOf, isAction, keyLabels } from '../settings/keybinds';
 import { createLoop, type Loop } from './loop';
 import { arenaZoom, manualAim as storedAim, markRadioSeen, radioSeen, setManualAim } from './settings';
@@ -143,8 +143,10 @@ export function ArenaScreen({
   const dyingRef = useRef(false);
   /** The results' hand-over, pending while the end plays (a skip moves it sooner). */
   const endTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Moves the pending results to `ms` from now (a skipped death). */
+  /** Moves the pending results to `ms` from now (a skipped death), never later than they were due. */
   const skipTo = useRef<(ms: number) => void>(() => undefined);
+  /** Ends the run on the screen if the world just ended (the loop's step, and a debug action while paused). */
+  const settle = useRef<() => void>(() => undefined);
   const colorVision = usePrefs((p) => p.colorVision);
   const probeGlow = usePrefs((p) => p.probeGlow);
   // PERKINS's channel (lote 1.1, arena/notices.ts): the run's moments and his radio, one card at a time; the run's
@@ -266,10 +268,12 @@ export function ArenaScreen({
       handlers.current.onSave?.(end);
       if (delay > 0) {
         const hand = () => handlers.current.onEnd(end);
+        const due = Date.now() + delay;
         endTimer.current = setTimeout(hand, delay);
+        // The stage's clock may fall behind the screen's (a slow frame): a skip only ever brings the results sooner.
         skipTo.current = (ms) => {
           if (endTimer.current !== null) clearTimeout(endTimer.current);
-          endTimer.current = setTimeout(hand, ms);
+          endTimer.current = setTimeout(hand, Math.min(ms, Math.max(0, due - Date.now())));
         };
       } else handlers.current.onEnd(end);
     },
@@ -394,7 +398,12 @@ export function ArenaScreen({
       }),
     level: (n: number) => gated(() => report(apply(() => debugLevelUp(sim, 0, n)))),
     heal: () => gated(() => report(apply(() => debugHeal(sim, 0)))),
-    lose: () => gated(() => report(apply(() => debugLose(sim, 0)))),
+    lose: () =>
+      gated(() => {
+        report(apply(() => debugLose(sim, 0)));
+        // Paused, no step comes to notice the end: it is settled now.
+        settle.current();
+      }),
     clear: () => gated(() => report(apply(() => debugClear(sim)))),
     core: () => gated(() => report(apply(() => debugSummonCore(sim)))),
     layer: () => gated(() => report(apply(() => debugSkipLayer(sim)))),
@@ -465,21 +474,7 @@ export function ArenaScreen({
         step(sim, [i]);
         beaconClock.update(sim.beacon, speedRef.current <= 2);
         if (sim.events.length) onEvents(sim.events);
-        if ((sim.status === 'dead' || sim.status === 'extracted') && !ended.current) {
-          ended.current = true;
-          if (sim.status === 'dead') musicStinger('death');
-          const outcome = sim.status === 'extracted' ? 'extracted' : 'died';
-          // A death plays whole on the stage (probe-death.ts) and the results come when it ends; without it (no stage
-          // yet), «Sonda perdida» as before.
-          const show = outcome === 'died' ? (stageRef.current?.die('solo', sim) ?? 0) : 0;
-          if (show > 0) {
-            dyingRef.current = true;
-            setDying(true);
-            deathSound('solo', reducedRef.current);
-          }
-          setEnding(outcome);
-          finish(outcome, show > 0 ? Math.round(show * 1000) : END_DELAY_MS);
-        }
+        settle.current();
       },
       render: (alpha) => {
         if (debugRef.current) rates.onFrame(clock.now());
@@ -491,6 +486,24 @@ export function ArenaScreen({
         fallSound(sim.fall && sim.status === 'running' && !loopRef.current?.paused && speedRef.current <= 2 ? fallProgress(sim) : null);
       },
     });
+    // The world ended (a step, or «Perder la sonda» with the run paused): the stinger, my probe's death, the results.
+    settle.current = () => {
+      if ((sim.status === 'dead' || sim.status === 'extracted') && !ended.current) {
+        ended.current = true;
+        if (sim.status === 'dead') musicStinger('death');
+        const outcome = sim.status === 'extracted' ? 'extracted' : 'died';
+        // A death plays whole on the stage (probe-death.ts) and the results come when it ends; without it (no stage
+        // yet), «Sonda perdida» as before.
+        const show = outcome === 'died' ? (stageRef.current?.die('solo', sim) ?? 0) : 0;
+        if (show > 0) {
+          dyingRef.current = true;
+          setDying(true);
+          deathSound('solo', reducedRef.current);
+        }
+        setEnding(outcome);
+        finish(outcome, show > 0 ? Math.round(show * 1000) : END_DELAY_MS);
+      }
+    };
     loopRef.current = loop;
     const canvas = canvasRef.current!;
     const fit = () => {
@@ -597,6 +610,8 @@ export function ArenaScreen({
     const down = (e: KeyboardEvent) => {
       if (typing(e)) return;
       if (dyingRef.current) {
+        // The browser's own keys (reload, full screen, its shortcuts) still work, and do not skip.
+        if (browserKey(e)) return;
         e.preventDefault();
         if (!e.repeat) skipDeath();
         return;
@@ -686,9 +701,19 @@ export function ArenaScreen({
     let raf = 0;
     let startWas = false;
     let dashWas = false;
+    let skipWas = false;
     const poll = () => {
       const pad = typeof navigator.getGamepads === 'function' ? navigator.getGamepads()[0] : null;
       if (pad) {
+        // While my probe dies, A or B skip its end (past the flash), and nothing else answers.
+        const skip = SKIP_BUTTONS.some((b) => pad.buttons[b]?.pressed);
+        if (dyingRef.current) {
+          if (skip && !skipWas) skipDeath();
+          skipWas = skip;
+          raf = requestAnimationFrame(poll);
+          return;
+        }
+        skipWas = skip;
         input.current.pad = { x: pad.axes[0] ?? 0, y: pad.axes[1] ?? 0, rx: pad.axes[2] ?? 0, ry: pad.axes[3] ?? 0 };
         const start = pad.buttons[9]?.pressed ?? false;
         // Start never resumes the run under the debug mode's question.
@@ -705,7 +730,7 @@ export function ArenaScreen({
     };
     if (typeof requestAnimationFrame === 'function' && typeof navigator.getGamepads === 'function') raf = requestAnimationFrame(poll);
     return () => cancelAnimationFrame(raf);
-  }, [askDash, pause, resume]);
+  }, [askDash, pause, resume, skipDeath]);
 
   const choosing = hud.status === 'choosing' && hud.offer && !paused;
   return (
@@ -786,6 +811,12 @@ export function ArenaScreen({
         <div className={`arena-ending ${ending}`} role="status">
           <b>{copy.arena.ending[ending]}</b>
         </div>
+      )}
+      {/* The death says it without the sign: only a screen reader hears it while it plays. */}
+      {dying && (
+        <p className="sr-only" role="status">
+          {copy.arena.ending.died}
+        </p>
       )}
       {choosing && (
         <LevelUp offer={hud.offer!} content={run.content} onPick={choose} />

@@ -36,6 +36,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'nuevo', text: 'Perder la sonda ahora se ve: se llena de luz, estalla, suelta el botín que pierdes y todo se deshace en un mosaico' },
       { kind: 'nuevo', text: 'En grupo, al caer ves un golpe corto y tu sonda queda en el suelo esperando a que te revivan. Si cae todo el grupo, estalla donde está' },
       { kind: 'mejora', text: 'Tras el destello puedes saltar el final con una tecla o un clic' },
+      { kind: 'mejora', text: 'Con mando, A o B también saltan el final tras el destello' },
       { kind: 'arreglo', text: 'Si aceptan o rechazan tu solicitud de amistad, te enteras al momento y tu lista de amigos se pone al día sin recargar' },
       { kind: 'arreglo', text: 'La conexión con tus amigos vuelve sola si se corta, por ejemplo al despertar el ordenador o al cambiar de red' },
       { kind: 'mejora', text: 'Una solicitud que ya no existe deja de ofrecerse en su aviso' },
