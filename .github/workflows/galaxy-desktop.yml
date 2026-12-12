@@ -1,0 +1,142 @@
+name: galaxy-desktop
+
+# The Windows app of Galaxy Survivor (games/galaxy/apps/desktop; plan «Galaxy Survivor para Windows», 2026-12-13): a
+# Tauri shell that opens galaxysurvivor.es/galaxy. GitHub-hosted Windows runners only, never the self-hosted PRE runner.
+# - Pull requests that touch it: format, lint, Rust tests and an unsigned installer kept for a week as an artifact, to
+#   install by hand. Its bridge and start page are tested in galaxy-ci (the web project).
+# - A tag desktop-vX.Y.Z: the release, as a draft, with the installer, a copy with a fixed name for the landing's button
+#   (/descargar/windows) and the updater's signed manifest (/descargar/windows/latest.json). Someone checks the draft
+#   and publishes it as the latest (docs/DEPLOY_PRE.md, «App de Windows»).
+on:
+  pull_request:
+    paths:
+      - games/galaxy/apps/desktop/**
+      - .github/workflows/galaxy-desktop.yml
+  push:
+    tags: ['desktop-v*']
+  workflow_dispatch:
+
+concurrency:
+  group: galaxy-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # The Tauri CLI, pinned (the app is not a pnpm package, so it has no lockfile entry).
+  TAURI_CLI: npx --yes @tauri-apps/cli@2.13.1
+
+jobs:
+  check:
+    name: Escritorio (Windows)
+    if: github.ref_type != 'tag'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: games/galaxy/apps/desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: games/galaxy/apps/desktop/src-tauri -> target
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test
+
+      # The lockfile this build resolved (commit it the first time; later builds are --locked).
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cargo-lock
+          path: games/galaxy/apps/desktop/src-tauri/Cargo.lock
+          retention-days: 7
+
+      - name: Installer (unsigned, without the updater's files)
+        working-directory: games/galaxy/apps/desktop
+        run: $TAURI_CLI build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: galaxy-survivor-windows
+          path: games/galaxy/apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    name: Versión de la app (borrador)
+    if: github.ref_type == 'tag'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: games/galaxy/apps/desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tag is the app's version
+        run: |
+          tag="${GITHUB_REF_NAME#desktop-v}"
+          conf=$(node -p "require('./tauri.conf.json').version")
+          crate=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if [ "$tag" != "$conf" ] || [ "$tag" != "$crate" ]; then
+            echo "::error::La etiqueta ($tag) no coincide con tauri.conf.json ($conf) y Cargo.toml ($crate)"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: games/galaxy/apps/desktop/src-tauri -> target
+
+      # Builds the installer, signs the updater's files with the key in the repository's secrets, and uploads both with
+      # latest.json to a draft release of this tag.
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: games/galaxy/apps/desktop
+          tauriScript: ${{ env.TAURI_CLI }}
+          args: --bundles nsis
+          tagName: ${{ github.ref_name }}
+          releaseName: Galaxy Survivor para Windows __VERSION__
+          releaseBody: La app de Galaxy Survivor para Windows. Se descarga desde galaxysurvivor.es.
+          releaseDraft: true
+          prerelease: false
+
+      # The landing's button always asks for the same name (/descargar/windows).
+      - name: The installer with a fixed name
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          exe=$(ls target/release/bundle/nsis/*-setup.exe | head -n 1)
+          cp "$exe" GalaxySurvivor-Windows.exe
+          gh release upload "$GITHUB_REF_NAME" GalaxySurvivor-Windows.exe --clobber

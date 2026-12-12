@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>Galaxy Survivor</title>
+    <link rel="stylesheet" href="start.css">
+    <script src="start.js" defer></script>
+  </head>
+  <!-- The Windows app's start page (plan «Galaxy Survivor para Windows»): one view at a time, by body[data-view]. -->
+  <body>
+    <main class="start">
+      <p class="brand">Galaxy Survivor</p>
+      <section data-view-of="loading" aria-live="polite">
+        <p class="static" aria-hidden="true">⠁⠂⠄⡀⢀⠠⠐⠈</p>
+        <h1>Conectando con la estación</h1>
+      </section>
+      <section data-view-of="offline" aria-live="polite">
+        <h1>Sin conexión</h1>
+        <p class="lead">Tu sonda ha perdido la señal con la estación. Comprueba tu conexión a internet</p>
+        <button id="retry" class="solar" type="button">Reintentar</button>
+        <p class="note">Lo volvemos a intentar cada pocos segundos</p>
+      </section>
+      <section data-view-of="updating" aria-live="polite">
+        <h1>Actualizando la app</h1>
+        <p class="lead">Se abrirá sola al terminar</p>
+        <progress id="progress" max="1" aria-label="Progreso de la actualización"></progress>
+      </section>
+    </main>
+  </body>
+</html>
