@@ -8,6 +8,8 @@ import type { LegalKey, LegalPage } from '../types';
 // The purchase terms mirror the shop's «Condiciones de compra» (apps/web/src/copy/es.ts, shop.legal): change both.
 
 const UPDATED = '2026-11-17';
+/** Privacy and cookies: the landing's trailer from YouTube (portada v2, PR 3). */
+const UPDATED_TRAILER = '2026-12-12';
 const CONTACT = 'contacto@rayelus.com';
 const TRADE = 'GALAXY SURVIVOR';
 
@@ -65,7 +67,7 @@ export const LEGAL_ES: Record<LegalKey, LegalPage> = {
     title: 'Política de privacidad | Galaxy Survivor',
     description: 'Qué datos trata Galaxy Survivor, para qué, durante cuánto tiempo, con quién se comparten y cómo ejercer tus derechos de protección de datos',
     h1: 'Política de privacidad',
-    updated: UPDATED,
+    updated: UPDATED_TRAILER,
     intro: 'Esta política explica qué datos personales tratamos cuando usas galaxysurvivor.es y juegas a Galaxy Survivor, y qué derechos tienes. Cumple con el Reglamento General de Protección de Datos (RGPD) y con la Ley Orgánica 3/2018 (LOPDGDD). Tratamos los mínimos datos posibles: tu cuenta no tiene correo electrónico.',
     sections: [
       { title: 'Responsable del tratamiento', blocks: [identity] },
@@ -120,6 +122,7 @@ export const LEGAL_ES: Record<LegalKey, LegalPage> = {
             ul: [
               'Stripe, para procesar los pagos ([política de privacidad de Stripe](https://stripe.com/es/privacy))',
               'Cloudflare, que conecta el sitio con internet y lo protege de ataques. Por eso ve las peticiones y las direcciones IP ([política de privacidad de Cloudflare](https://www.cloudflare.com/es-es/privacypolicy/))',
+              'YouTube (Google), solo si pulsas para ver el tráiler en la portada. Hasta entonces la portada no carga nada de YouTube. Al pulsar, el vídeo se carga desde youtube-nocookie.com, el modo de privacidad mejorada de YouTube, y Google recibe tu dirección IP y los datos de tu navegador ([política de privacidad de Google](https://policies.google.com/privacy?hl=es))',
             ],
           },
           { p: 'Algunos de ellos pueden tratar datos fuera del Espacio Económico Europeo. Lo hacen con las garantías del RGPD: el Marco de Privacidad de Datos UE-EE. UU. o las cláusulas contractuales tipo de la Comisión Europea. Fuera de estos casos, solo daríamos datos a una autoridad que los pidiera según la ley.' },
@@ -148,7 +151,7 @@ export const LEGAL_ES: Record<LegalKey, LegalPage> = {
     title: 'Política de cookies | Galaxy Survivor',
     description: 'Galaxy Survivor solo usa cookies y almacenamiento técnicos, necesarios para entrar y jugar. Sin publicidad ni analítica de terceros',
     h1: 'Política de cookies',
-    updated: UPDATED,
+    updated: UPDATED_TRAILER,
     intro: 'Una cookie es un pequeño archivo que un sitio guarda en tu navegador. Galaxy Survivor solo usa cookies y almacenamiento técnicos, imprescindibles para que puedas entrar y jugar. No usamos cookies de publicidad ni de analítica, así que no necesitamos pedirte permiso para ellas (artículo 22.2 de la LSSI-CE).',
     sections: [
       {
@@ -170,6 +173,7 @@ export const LEGAL_ES: Record<LegalKey, LegalPage> = {
             ul: [
               'Stripe, solo en la ventana de pago de la tienda, para prevenir el fraude en los pagos',
               'Cloudflare puede guardar una cookie técnica (como __cf_bm) para distinguir personas de programas automáticos y proteger el sitio',
+              'YouTube, solo si pulsas para ver el tráiler en la portada. Hasta entonces la portada no carga nada de YouTube. El vídeo se carga desde youtube-nocookie.com, el modo de privacidad mejorada de YouTube, y al reproducirlo Google puede guardar sus propias cookies y almacenamiento ([política de privacidad de Google](https://policies.google.com/privacy?hl=es))',
             ],
           },
         ],

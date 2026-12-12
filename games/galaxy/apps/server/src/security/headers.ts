@@ -3,7 +3,9 @@ import type { FastifyInstance } from 'fastify';
 /**
  * Strict CSP of the game (GDD §18.1): everything same-origin, workers from blob:, never framed. Stripe.js is the one
  * exception (the resource shop's payment, shop and lab plan F5): its script, its frames (card fields, Apple Pay and
- * Google Pay, 3-D Secure on hooks.stripe.com), its API and its images, as Stripe's own CSP guide lists them.
+ * Google Pay, 3-D Secure on hooks.stripe.com), its API and its images, as Stripe's own CSP guide lists them. The
+ * landing's trailer is the other frame: YouTube's privacy-enhanced player, only once the visitor presses play (portada
+ * v2, PR 3; apps/landing/src/client/trailer.ts).
  */
 export const CSP = [
   "default-src 'self'",
@@ -12,7 +14,7 @@ export const CSP = [
   "img-src 'self' data: blob: https://*.stripe.com",
   "font-src 'self'",
   "connect-src 'self' https://api.stripe.com",
-  "frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com",
+  "frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://www.youtube-nocookie.com",
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'none'",

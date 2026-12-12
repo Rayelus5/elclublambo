@@ -2,10 +2,11 @@ import { expect, test } from 'vitest';
 import { CSP, SECURITY_HEADERS } from '../../src/security/headers';
 
 // The CSP is a security contract copied verbatim from the plan's Global Constraints (GDD §18.1): same-origin, but for
-// Stripe.js (the shop's payment, as Stripe's CSP guide lists it).
+// Stripe.js (the shop's payment, as Stripe's CSP guide lists it), and the landing's trailer from YouTube's
+// privacy-enhanced domain, loaded only when the visitor presses play (portada v2, PR 3).
 test('CSP exacta', () => {
   expect(CSP).toBe(
-    "default-src 'self'; script-src 'self' https://js.stripe.com https://*.js.stripe.com; style-src 'self'; img-src 'self' data: blob: https://*.stripe.com; font-src 'self'; connect-src 'self' https://api.stripe.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
+    "default-src 'self'; script-src 'self' https://js.stripe.com https://*.js.stripe.com; style-src 'self'; img-src 'self' data: blob: https://*.stripe.com; font-src 'self'; connect-src 'self' https://api.stripe.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://www.youtube-nocookie.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
   );
 });
 

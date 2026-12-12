@@ -4,7 +4,8 @@
 // Portada v2: the live sky (it fades in, covers the screen, moves, stays still with reduced motion, costs under 2 ms a
 // frame) and the winter (snow and frost on 15 December, none on 15 March). Portada v2, PR 2: the home as the server
 // fills it with Season 3 (its real records in ops/launch), coming and open: the countdown ticks and opens the season by
-// itself, the skins' carousel turns, holds and pauses, nothing overflows.
+// itself, the skins' carousel turns, holds and pauses, nothing overflows. PR 3: nothing of YouTube before a click; the
+// click opens the privacy-enhanced player with the right video (the Short on a phone held upright), closing removes it.
 // Screenshots go to __shots__/ (ignored). Run after `pnpm build`:  node scripts/check.mjs
 import { createReadStream, existsSync, readFileSync, statSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -381,6 +382,57 @@ for (const [label, opts] of [['phone', { ...devices['iPhone 13'] }], ['no JS', {
     await page.waitForTimeout(3000);
     if ((await pressed(page)) !== 0 || !(await page.locator('[data-skins].paused').count())) fail('season reduced motion: the carousel turns by itself');
   }
+  await ctx.close();
+}
+
+// 9. The trailer: YouTube answers here with a stand-in page (nothing leaves this machine).
+async function trailerPage(opts) {
+  const ctx = await browser.newContext(opts);
+  const page = await ctx.newPage();
+  const outside = [];
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => {
+    outside.push(r.request().url());
+    return r.request().url().startsWith('https://www.youtube-nocookie.com/embed/') ? r.fulfill({ contentType: 'text/html', body: '<p>player</p>' }) : r.abort();
+  });
+  const errors = await open(page, '/?temporada=llega');
+  await page.waitForTimeout(800);
+  return { ctx, page, outside, errors };
+}
+const playerSrc = (page) => page.locator('.tr-dlg iframe').getAttribute('src');
+{
+  const { ctx, page, outside, errors } = await trailerPage({ viewport: { width: 1600, height: 900 } });
+  if (outside.length) fail(`trailer: requests before a click: ${outside.join(', ')}`);
+  if ((await page.locator('iframe').count())) fail('trailer: an iframe before a click');
+  await page.locator('.ss-hero [data-trailer]').click();
+  if (!(await page.locator('.tr-dlg').isVisible())) fail('trailer: the hero button opens no dialog');
+  if ((await playerSrc(page)) !== 'https://www.youtube-nocookie.com/embed/BplLUfiuIM8?autoplay=1&rel=0&playsinline=1') fail(`trailer: player ${await playerSrc(page)}`);
+  if ((await page.locator('.tr-dlg iframe').getAttribute('referrerpolicy')) !== 'strict-origin-when-cross-origin') fail('trailer: the player sends no referrer');
+  if (!page.url().includes('127.0.0.1')) fail(`trailer: navigated to ${page.url()}`);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${shots}trailer-1600.png` });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  if ((await page.locator('.tr-dlg').isVisible()) || (await page.locator('iframe').count())) fail('trailer: closing leaves the player');
+  // The section's card opens it too; a click outside closes it.
+  await page.locator('.ss-trailer').scrollIntoViewIfNeeded();
+  await page.locator('.ss-trailer').click();
+  if (!(await page.locator('.tr-dlg iframe').count())) fail('trailer: the card opens no player');
+  await page.mouse.click(5, 5);
+  await page.waitForTimeout(200);
+  if (await page.locator('.tr-dlg').isVisible()) fail('trailer: a click outside does not close it');
+  if (outside.some((u) => !u.startsWith('https://www.youtube-nocookie.com/embed/'))) fail(`trailer: other requests: ${outside.join(', ')}`);
+  if (errors.length) fail(`trailer: ${errors.join(' | ')}`);
+  await ctx.close();
+}
+{
+  const { ctx, page, errors } = await trailerPage({ ...devices['iPhone 13'] });
+  await page.locator('.ss-hero [data-trailer]').click();
+  if (!(await playerSrc(page))?.includes('/embed/1YjlwP1uPtY?')) fail(`trailer phone: player ${await playerSrc(page)}`);
+  if ((await page.locator('.tr-alt a').getAttribute('href')) !== 'https://www.youtube.com/shorts/1YjlwP1uPtY') fail('trailer phone: «Abrir en YouTube» is not the Short');
+  if ((await overflow(page)) > 0) fail('trailer phone: overflow');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${shots}trailer-phone.png` });
+  if (errors.length) fail(`trailer phone: ${errors.join(' | ')}`);
   await ctx.close();
 }
 

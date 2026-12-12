@@ -520,3 +520,19 @@ html:not(.js) .ss-ctl { display: none; }
 /* On a phone the title wraps: room for the accent of «Frío» over the line above. */
 @media (max-width: 700px) { .ss-big { --s: 7; } .hero h1.ss-title { line-height: 1.12; } }
 @media (max-width: 420px) { .ss-cd { gap: 8px; } .ss-cd-t { min-width: 0; flex: 1; } .ss-route { flex-direction: column; align-items: flex-start; } }
+
+/* Portada v2, PR 3: the trailer's dialog (client/trailer.ts), with YouTube's player only once it opens. */
+.tr-dlg { --r: 26px; display: none; width: min(1100px, 100% - 32px); max-width: none; max-height: calc(100svh - 32px); padding: 16px 22px 18px; border: 0; color: var(--ink); overflow: auto; }
+.tr-dlg[open] { display: block; }
+.tr-dlg::backdrop { background: rgb(3 4 13 / .86); backdrop-filter: blur(4px); }
+.tr-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.tr-head h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(1.1rem, 2vw, 1.45rem); }
+.tr-head form { margin: 0; }
+.tr-x { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 12px; background: rgb(255 255 255 / .08); cursor: pointer; }
+.tr-x:hover { background: rgb(255 255 255 / .16); }
+.tr-x svg { width: 14px; height: 14px; fill: var(--ink); shape-rendering: crispEdges; }
+.tr-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #000; }
+.tr-frame.tall { width: auto; max-width: 100%; height: min(100svh - 170px, (100vw - 76px) * 16 / 9); aspect-ratio: 9 / 16; margin-inline: auto; }
+.tr-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.tr-alt { margin: 12px 0 0; color: var(--ink-soft); font-size: .95rem; }
+.tr-alt a { color: var(--frost); font-weight: 600; }
