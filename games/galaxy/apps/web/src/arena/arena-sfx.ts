@@ -48,6 +48,8 @@ function hiss(a: AudioContext, t: number, from: number, to: number, dur: number,
   })();
   const src = a.createBufferSource();
   src.buffer = noiseBuf;
+  // A long hiss (the death's rumble and breath) outlasts the buffer: it loops instead of stopping short.
+  src.loop = true;
   const f = a.createBiquadFilter();
   f.type = 'bandpass';
   f.Q.value = q;

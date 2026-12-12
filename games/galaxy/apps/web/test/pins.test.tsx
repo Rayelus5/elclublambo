@@ -204,6 +204,20 @@ describe('cada fotograma, solo el CSSOM', () => {
     expect(root('beacon').dataset.edge).toBe('1');
   });
 
+  // Plan «pulir los detalles» (2026-12-12): while my probe's death leans the camera in and tilts it, a card would sit
+  // off its target (the tilt is not the cards'), so they step aside until the camera is back.
+  test('mientras la cámara de la muerte se acerca, las tarjetas se apartan y vuelven después', () => {
+    const sim = quietSim();
+    openBeacon(sim, 100, 0);
+    const { pins, root } = mount(sim);
+    act(() => pins.frame(sim, 0, view(0)));
+    expect(root('beacon').dataset.edge).toBe('0');
+    act(() => pins.frame(sim, 0, view(0, { lens: true })));
+    expect(root('beacon').dataset.edge).toBe('off');
+    act(() => pins.frame(sim, 0, view(0)));
+    expect(root('beacon').dataset.edge).toBe('0');
+  });
+
   test('un objetivo en el borde no parpadea al temblar la cámara', () => {
     const sim = quietSim();
     // Right on the line (16 px inside the right side at zoom 2), shaking 4 px either way: in the hysteresis band.

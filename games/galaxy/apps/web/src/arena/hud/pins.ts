@@ -330,7 +330,8 @@ export function createWorldPins(): WorldPins {
     },
     frame(sim, alpha, view) {
       if (!host || entries.size === 0) return;
-      if (!view) {
+      // No view yet, or my probe's death leaning the camera in (a card would sit off its target): none shown.
+      if (!view || view.lens) {
         for (const e of entries.values()) show(e, 'off');
         return;
       }

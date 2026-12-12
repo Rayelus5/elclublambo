@@ -38,15 +38,17 @@ out vec4 finalColor;
 uniform sampler2D uTexture;
 uniform vec4 uInputSize;
 uniform vec4 uOutputFrame;
+uniform vec4 uInputClamp;
 uniform float uBlock;
 
 void main(void)
 {
     // Every pixel takes the colour of the middle of its square, squares laid on the screen's own grid (the filter's
-    // texture may start anywhere on it).
+    // texture may start anywhere on it). A square that crosses the edge of what is filtered takes it from inside: past
+    // it, a pooled texture bigger than the screen holds only blank pixels.
     vec2 px = vTextureCoord * uInputSize.xy + uOutputFrame.xy;
     vec2 snapped = (floor(px / uBlock) + 0.5) * uBlock - uOutputFrame.xy;
-    finalColor = texture(uTexture, snapped * uInputSize.zw);
+    finalColor = texture(uTexture, clamp(snapped * uInputSize.zw, uInputClamp.xy, uInputClamp.zw));
 }
 `;
 

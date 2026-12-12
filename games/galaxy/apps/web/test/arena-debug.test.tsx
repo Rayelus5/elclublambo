@@ -218,6 +218,17 @@ test('perder la sonda acaba la partida con su muerte en pantalla, también siend
   expect(document.querySelector('.arena')!.classList.contains('dying')).toBe(true);
 });
 
+test('perder la sonda con la partida en pausa también acaba la partida con su muerte', async () => {
+  await mount(admin({ test: true }));
+  f2();
+  fireEvent.click(screen.getByRole('button', { name: t.pause }));
+  clock.frames(2);
+  fireEvent.click(screen.getByRole('button', { name: t.lose }));
+  expect(sim.status).toBe('dead');
+  clock.frames(2);
+  expect(document.querySelector('.arena')!.classList.contains('dying')).toBe(true);
+});
+
 test('acciones desactivadas eligiendo', async () => {
   await mount(admin({ test: true }));
   f2();

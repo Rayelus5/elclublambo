@@ -15,7 +15,7 @@ import { createWorldPins, type PinCard, pinCards } from '../arena/hud/pins';
 import { WorldPins } from '../arena/hud/WorldPins';
 import { Hud } from '../arena/hud/Hud';
 import { PauseMenu } from '../arena/hud/PauseMenu';
-import { DASH_BUTTONS, dashWaits, emptyInput, mouseCode, pointerAngle, readInput } from '../arena/input';
+import { browserKey, DASH_BUTTONS, dashWaits, emptyInput, mouseCode, pointerAngle, readInput, SKIP_BUTTONS } from '../arena/input';
 import { actionOf, isAction } from '../settings/keybinds';
 import { createLockstep, type Lockstep } from '../arena/lockstep';
 import { arenaZoom, manualAim as storedAim, markRadioSeen, radioSeen, setManualAim } from '../arena/settings';
@@ -382,6 +382,8 @@ function CoopWorld({
   const [showResult, setShowResult] = useState(false);
   /** The results wait this long after the end (a death plays whole first; a skip makes it shorter). */
   const [endAfter, setEndAfter] = useState({ ms: END_DELAY_MS });
+  /** When (Date.now) the results were due when the end began: a skip only ever brings them sooner. */
+  const resultsDue = useRef(0);
   /** My probe's death at the end playing on the stage (probe-death.ts), and my short fall playing (its notice waits). */
   const [dying, setDying] = useState(false);
   const dyingRef = useRef(false);
@@ -539,6 +541,7 @@ function CoopWorld({
             setFalling(false);
           }
           const lasts = show > 0 ? Math.round(show * 1000) : END_DELAY_MS;
+          resultsDue.current = Date.now() + lasts;
           setEndAfter({ ms: lasts });
           setEnding(sim.status === 'extracted' ? 'extracted' : 'died');
           // The world stops, but the stage keeps drawing while the ending fades in: the beacon's lift-off (plan del
@@ -687,13 +690,18 @@ function CoopWorld({
   // The end: the world's last moment, then what I was paid.
   useEffect(() => {
     if (!ending) return;
-    const id = setTimeout(() => setShowResult(true), endAfter.ms);
+    // The keys are the page's from this moment, not from when React gets to its effects (a key pressed in between).
+    const id = setTimeout(() => {
+      resultsRef.current = true;
+      dyingRef.current = false;
+      setShowResult(true);
+    }, endAfter.ms);
     return () => clearTimeout(id);
   }, [ending, endAfter]);
   /** A key or a click while my probe dies at the end: past its flash the stage jumps to the mosaic, the results sooner. */
   const skipDeath = useCallback(() => {
     const left = stageRef.current?.skipDeath();
-    if (left !== null && left !== undefined) setEndAfter({ ms: Math.round(left * 1000) });
+    if (left !== null && left !== undefined) setEndAfter({ ms: Math.min(Math.round(left * 1000), Math.max(0, resultsDue.current - Date.now())) });
   }, []);
 
   /** A quick mark at a screen point: to the world through the camera (my probe's place without one). */
@@ -743,6 +751,8 @@ function CoopWorld({
     const down = (e: KeyboardEvent) => {
       if (typing(e) || resultsRef.current) return;
       if (dyingRef.current) {
+        // The browser's own keys (reload, full screen, its shortcuts) still work, and do not skip.
+        if (browserKey(e)) return;
         e.preventDefault();
         if (!e.repeat) skipDeath();
         return;
@@ -839,9 +849,19 @@ function CoopWorld({
     if (viewer) return;
     let raf = 0;
     let dashWas = false;
+    let skipWas = false;
     const poll = () => {
       const pad = typeof navigator.getGamepads === 'function' ? navigator.getGamepads()[0] : null;
       if (pad) {
+        // While my probe dies at the end, A or B skip it (past the flash), and nothing else answers.
+        const skip = SKIP_BUTTONS.some((b) => pad.buttons[b]?.pressed);
+        if (dyingRef.current) {
+          if (skip && !skipWas) skipDeath();
+          skipWas = skip;
+          raf = requestAnimationFrame(poll);
+          return;
+        }
+        skipWas = skip;
         input.current.pad = { x: pad.axes[0] ?? 0, y: pad.axes[1] ?? 0, rx: pad.axes[2] ?? 0, ry: pad.axes[3] ?? 0 };
         const dash = DASH_BUTTONS.some((b) => pad.buttons[b]?.pressed);
         if (dash && !dashWas && !menuRef.current && !sim.probes[slot]?.offer) sendDash();
@@ -851,7 +871,7 @@ function CoopWorld({
     };
     if (typeof requestAnimationFrame === 'function' && typeof navigator.getGamepads === 'function') raf = requestAnimationFrame(poll);
     return () => cancelAnimationFrame(raf);
-  }, [sendDash, sim, slot, viewer]);
+  }, [sendDash, sim, skipDeath, slot, viewer]);
 
   const pick = useCallback(
     (i: number, seq: number) => {
@@ -951,6 +971,12 @@ function CoopWorld({
           <b>{copy.arena.ending[ending]}</b>
           {showResult && !result ? <small>{t.waitResult}</small> : null}
         </div>
+      )}
+      {/* The death says it without the sign: only a screen reader hears it while it plays. */}
+      {dying && !showResult && (
+        <p className="sr-only" role="status">
+          {copy.arena.ending.died}
+        </p>
       )}
       {menu && !ending && !viewer && (
         <PauseMenu
