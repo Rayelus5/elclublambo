@@ -26,6 +26,14 @@ test('lo nuevo desde noviembre está contado: el Taller, el Códice, los premios
   expect(season?.a).toMatch(/tienda/);
 });
 
+test('los clips se describen como se ven en las grabaciones de diciembre', () => {
+  // The Núcleo's clip runs on into its fall; the extraction's starts with its loot; the hangar shows each sector.
+  expect(ES.clips.boss).toMatch(/cae/);
+  expect(ES.clips.extract).toMatch(/botín/);
+  expect(ES.clips.extract).toMatch(/extracción/);
+  expect(ES.clips.lobby).toMatch(/sector/);
+});
+
 test('ningún texto nuevo lleva números que el admin pueda cambiar', () => {
   const texts = [ES.boss.text, ES.lore.lines.join(' '), ...ES.community.tiles.map((t) => t.text), ...ES.faq.items.map((i) => i.a), ...ES.hangar.points];
   // «cuatro» (the room's size) is a code constant; nothing else is counted.

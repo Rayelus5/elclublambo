@@ -9,6 +9,7 @@ Needs Pillow and ffmpeg on PATH. Writes src/assets/{banners,clips,posters,sprite
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from PIL import Image
@@ -17,8 +18,11 @@ HERE = Path(__file__).resolve().parents[1]
 WEB = HERE.parent / 'web'
 OUT = HERE / 'src' / 'assets'
 BANNERS = ['clanes', 'mercado', 'temporada', 'torneo', 'evento']
-# clip: (start s, length s). Short loops, 960 wide, 30 fps, no audio (the trailer's music is not ours to publish).
-CLIPS = {'lobby': (0, 7), 'horde': (1, 8), 'boss': (0, 8), 'extract': (2, 8), 'collection': (0, 6), 'coop': (0, 8)}
+# clip: (start s, length s[, captures joined in order]). Short loops, 960 wide, 30 fps, CRF 31 (2 MB or less each), no
+# audio (the trailer's music is not ours to publish). Recaptured 2026-12-12 (portada v2): the Núcleo runs from the end
+# of its fight («boss») into its fall («extract» goes on from the same run without a cut).
+CLIPS = {'lobby': (0, 7), 'horde': (1, 7), 'boss': (7.5, 9, ('boss', 'extract')), 'extract': (6.1, 4.9), 'collection': (0.5, 5.5),
+         'coop': (1, 8)}
 
 
 def banners() -> None:
@@ -29,22 +33,34 @@ def banners() -> None:
         img.save(OUT / 'banners' / f'{name}.webp', 'WEBP', quality=82, method=6)
 
 
+def joined_footage(ffmpeg: str, footage: Path, names: tuple, tmp: Path) -> Path:
+    """Captures that run on one into the next, as one file (same encoder, so no re-encode)."""
+    listing = tmp / 'join.txt'
+    listing.write_text(''.join(f"file '{(footage / f'{n}.mp4').as_posix()}'\n" for n in names), encoding='utf-8')
+    out = tmp / f'{"+".join(names)}.mp4'
+    subprocess.run([ffmpeg, '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', str(listing), '-c', 'copy', str(out)],
+                   check=True)
+    return out
+
+
 def clips(footage: Path) -> None:
     ffmpeg = shutil.which('ffmpeg')
     if not ffmpeg:
         sys.exit('ffmpeg not found')
     (OUT / 'clips').mkdir(parents=True, exist_ok=True)
     (OUT / 'posters').mkdir(parents=True, exist_ok=True)
-    for name, (start, length) in CLIPS.items():
-        src = footage / f'{name}.mp4'
+    tmp = Path(tempfile.mkdtemp())
+    for name, (start, length, *joined) in CLIPS.items():
+        src = joined_footage(ffmpeg, footage, joined[0], tmp) if joined else footage / f'{name}.mp4'
         subprocess.run([ffmpeg, '-v', 'error', '-y', '-ss', str(start), '-t', str(length), '-i', str(src), '-an',
-                        '-vf', 'scale=960:-2,fps=30', '-c:v', 'libx264', '-preset', 'slow', '-crf', '30',
+                        '-vf', 'scale=960:-2,fps=30', '-c:v', 'libx264', '-preset', 'slow', '-crf', '31',
                         '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(OUT / 'clips' / f'{name}.mp4')], check=True)
         png = OUT / 'posters' / f'{name}.png'
         subprocess.run([ffmpeg, '-v', 'error', '-y', '-ss', str(start), '-i', str(src), '-frames:v', '1',
                         '-vf', 'scale=960:-2', str(png)], check=True)
         Image.open(png).convert('RGB').save(OUT / 'posters' / f'{name}.webp', 'WEBP', quality=78, method=6)
         png.unlink()
+    shutil.rmtree(tmp)
     # The probes' sprite strips (art/ stays out of the Docker build context: games/galaxy/.dockerignore).
     (OUT / 'sprites').mkdir(parents=True, exist_ok=True)
     for probe in ('spark', 'prism', 'comet', 'lumen'):

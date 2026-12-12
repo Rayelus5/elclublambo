@@ -31,10 +31,10 @@ export const ES: Dict = {
     lead: 'Un roguelite de hordas gratis en tu navegador',
   },
   clips: {
-    lobby: 'El hangar del juego, con la sonda elegida y el mapa de sectores',
+    lobby: 'El hangar del juego, con la sonda elegida y el escenario de cada sector',
     horde: 'Una sonda resiste a cientos de enemigos en una incursión',
-    boss: 'Combate contra el Núcleo de la Estática La Anémona Rey',
-    extract: 'La sonda llega a la zona de extracción con el botín',
+    boss: 'Combate contra La Anémona Rey, el Núcleo de la Estática, hasta que cae',
+    extract: 'El Núcleo suelta su botín y se abre la zona de extracción',
     collection: 'La colección de galaxias de un jugador',
     coop: 'Cuatro sondas juegan juntas una incursión en grupo',
   },
