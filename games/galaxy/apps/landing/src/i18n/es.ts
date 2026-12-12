@@ -42,7 +42,7 @@ export const ES: Dict = {
     kicker: 'Hangar',
     title: 'Elige tu sonda',
     text: 'Cada sonda tiene su arma de salida y su estilo. Elige una, elige sector y despega',
-    points: ['Sondas que se desbloquean jugando', 'Skins para darle tu toque', 'Sectores cada vez más duros'],
+    points: ['Sondas que se desbloquean jugando', 'Skins en el Taller para darle tu estilo', 'Sectores cada vez más duros'],
   },
   run: {
     kicker: 'Incursión',
@@ -62,7 +62,7 @@ export const ES: Dict = {
   boss: {
     kicker: 'Núcleo de la Estática',
     title: 'Derrota al Núcleo',
-    text: 'Cada sector esconde un jefe con fases y ataques propios. Tumbarlo abre el camino al siguiente',
+    text: 'Cada sector tiene su Núcleo, con fases que cambian sus ataques. Cuando cae, se desploma y abre el camino al siguiente',
     name: 'La Anémona Rey',
     health: 'Vida del Núcleo',
   },
@@ -106,8 +106,8 @@ export const ES: Dict = {
     tiles: [
       { title: 'Clanes', text: 'Únete a uno, súbelo de nivel y luce su emblema', alt: 'Banderas y emblemas de clanes con sus sondas' },
       { title: 'Mercado', text: 'Compra y vende galaxias con otros jugadores', alt: 'Galaxias a la venta en el mercado' },
-      { title: 'Temporadas', text: 'Una ruta de premios nueva cada temporada', alt: 'El podio de una temporada' },
-      { title: 'Torneos', text: 'Compite por la mejor marca de la semana', alt: 'El trofeo del torneo entre dos sondas' },
+      { title: 'Temporadas', text: 'Cada temporada trae su anomalía, su ruta de premios y su tienda', alt: 'El podio de una temporada' },
+      { title: 'Torneos', text: 'Compite en torneos con premios y reglas propias', alt: 'El trofeo del torneo entre dos sondas' },
       { title: 'Eventos', text: 'Escáneres especiales y galaxias destacadas por tiempo limitado', alt: 'Un escáner de evento con su galaxia destacada' },
     ],
   },
@@ -119,6 +119,7 @@ export const ES: Dict = {
       'Una señal está sobrescribiendo la Nebulosa. No destruye las galaxias: las convierte en ruido que muerde y se copia a sí mismo',
       'El ECN descubrió que lo que está transcrito a braille no se puede corromper. Por eso existimos',
       'Tú eres el operador de esta estación. La sonda está lista. Rescata lo que puedas',
+      'Yo te guío desde el primer despegue, y todo lo que descubras queda en el Códice',
     ],
   },
   news: {
@@ -134,6 +135,7 @@ export const ES: Dict = {
       { q: '¿Tengo que descargar algo?', a: 'No. Se juega en el navegador del ordenador. Si quieres, puedes instalarlo como app en Windows desde Chrome, Edge, Brave o Firefox' },
       { q: '¿Se puede jugar en el móvil?', a: 'Todavía no. Necesitas un ordenador con teclado y ratón' },
       { q: '¿Puedo jugar con mis amigos?', a: 'Sí. Crea una sala, pasa el código y jugad juntos hasta cuatro' },
+      { q: '¿Qué trae cada temporada?', a: 'Una anomalía que cambia las incursiones, una ruta de premios, una tienda con su propia moneda y skins nuevas' },
       { q: '¿Necesito un correo para registrarme?', a: 'No. Solo eliges un nombre y una contraseña' },
     ],
   },

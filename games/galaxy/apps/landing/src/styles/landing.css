@@ -289,7 +289,7 @@ html.js .comm.in .tile:nth-child(2) { transition-delay: .08s; } html.js .comm.in
 .radio p { margin: 0 0 12px; font-size: clamp(18px, 1.35vw, 21px); color: var(--ink-soft); }
 .radio p:last-child { margin: 0; }
 html.js .radio .line { opacity: 0; transition: opacity .8s; }
-html.js .radio.in .line { opacity: 1; } html.js .radio.in .line:nth-of-type(2) { transition-delay: .7s; } html.js .radio.in .line:nth-of-type(3) { transition-delay: 1.4s; }
+html.js .radio.in .line { opacity: 1; } html.js .radio.in .line:nth-of-type(2) { transition-delay: .7s; } html.js .radio.in .line:nth-of-type(3) { transition-delay: 1.4s; } html.js .radio.in .line:nth-of-type(4) { transition-delay: 2.1s; }
 
 /* News and FAQ. */
 .notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 36px; text-align: left; }
