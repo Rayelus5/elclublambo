@@ -421,6 +421,19 @@ test('si la escena no dibuja la muerte, «Sonda perdida» sale como antes', asyn
   expect(ended).toMatchObject({ outcome: 'died' });
 });
 
+test('al extraer no hay muerte: «Extracción completada» y el resultado a los 1,5 s, como antes', async () => {
+  await mount();
+  clock.frames(3);
+  sim.status = 'extracted';
+  clock.frames(1);
+  expect(dying.variant).toBeNull();
+  expect(screen.getByText(copy.arena.ending.extracted)).toBeInTheDocument();
+  tick(1400);
+  expect(ended).toBeNull();
+  tick(200);
+  expect(ended).toMatchObject({ outcome: 'extracted' });
+});
+
 test('al terminar, el resultado sale al momento para guardarlo, antes de cambiar de pantalla', async () => {
   await mount();
   clock.frames(3);

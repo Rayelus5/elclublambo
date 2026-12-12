@@ -386,6 +386,14 @@ function CoopWorld({
   const [dying, setDying] = useState(false);
   const dyingRef = useRef(false);
   const [falling, setFalling] = useState(false);
+  /** Until when (performance.now) the camera stays on my probe while it breaks up, before it follows a teammate. */
+  const holdWatchUntil = useRef(0);
+  /** The results on screen: the keys belong to the page again (Tab, Enter on its buttons). */
+  const resultsRef = useRef(false);
+  useEffect(() => {
+    resultsRef.current = showResult;
+    if (showResult) dyingRef.current = false;
+  }, [showResult]);
   const reducedNow = useRef(reduced);
   useEffect(() => {
     reducedNow.current = reduced;
@@ -445,7 +453,7 @@ function CoopWorld({
     let fallTimer: ReturnType<typeof setTimeout> | null = null;
     /** Plays my probe's death on the stage with its sound; answers how long it lasts (s), 0 without one. */
     const die = (variant: DeathVariant): number => {
-      const s = stageRef.current?.die(variant) ?? 0;
+      const s = stageRef.current?.die(variant, sim) ?? 0;
       if (s > 0) deathSound(variant, reducedNow.current);
       return s;
     };
@@ -511,7 +519,11 @@ function CoopWorld({
               if (fallTimer) clearTimeout(fallTimer);
               fallTimer = setTimeout(() => setFalling(false), Math.round(s * 1000));
             }
-          } else if (before === 'down' && life === 'out') die('out');
+          } else if (before === 'down' && life === 'out') {
+            // The camera stays on it while it breaks up; then it follows a teammate.
+            const s = die('out');
+            if (s > 0) holdWatchUntil.current = performance.now() + s * 1000;
+          }
         }
         if (sim.status === 'dead' || sim.status === 'extracted') {
           loop.stop();
@@ -649,7 +661,7 @@ function CoopWorld({
       if (h.offer) say('levelup', copy.arena.radio.levelup);
       // My first cards at the level cap with resources (SIM 1.28.0): what they bring, once.
       if (h.offer?.some((o) => o.kind === 'loot')) say('capRewards', copy.arena.radio.capRewards);
-      watch(spectateTarget(h, slot, watchingRef.current));
+      if (performance.now() >= holdWatchUntil.current) watch(spectateTarget(h, slot, watchingRef.current));
       showCards();
       setBehind(loopRef.current?.behind() ?? 0);
       // Where the HUD covers the arena: the teammates' arrows and the world cards keep out of it (Nov plan A2 review).
@@ -729,7 +741,7 @@ function CoopWorld({
     if (viewer) return;
     const pointer = () => input.current.mouse ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     const down = (e: KeyboardEvent) => {
-      if (typing(e)) return;
+      if (typing(e) || resultsRef.current) return;
       if (dyingRef.current) {
         e.preventDefault();
         if (!e.repeat) skipDeath();

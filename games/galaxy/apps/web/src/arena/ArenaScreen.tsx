@@ -471,7 +471,7 @@ export function ArenaScreen({
           const outcome = sim.status === 'extracted' ? 'extracted' : 'died';
           // A death plays whole on the stage (probe-death.ts) and the results come when it ends; without it (no stage
           // yet), «Sonda perdida» as before.
-          const show = outcome === 'died' ? (stageRef.current?.die('solo') ?? 0) : 0;
+          const show = outcome === 'died' ? (stageRef.current?.die('solo', sim) ?? 0) : 0;
           if (show > 0) {
             dyingRef.current = true;
             setDying(true);

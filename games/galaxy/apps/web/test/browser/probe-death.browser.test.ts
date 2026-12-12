@@ -205,6 +205,21 @@ test('el estallido sacude la cámara aunque esté encima de la sonda, y con movi
   expect((await steadyAt(calm.frame, 0.2, 1.2, true)).size).toBeLessThanOrEqual(1);
 }, 60_000);
 
+test('si el mundo acaba mientras se pone al día, la muerte sale donde está la sonda, no donde se dibujó la última vez', async () => {
+  const { sim, frame } = await scene();
+  const p = sim.probes[0]!;
+  // A catch-up: many steps with no drawing in between, and the probe far from where it was last drawn.
+  p.x += 150;
+  p.px = p.x;
+  sim.tick += 60;
+  dieSolo(sim);
+  stage!.die('solo', sim);
+  await play(frame, 0, 1.6);
+  const v = stage!.view()!;
+  // Fully leaned in, the dying probe sits at the middle of the screen.
+  expect(Math.abs((v.w / 2 - v.posX) / v.zoom - p.x)).toBeLessThan(8);
+}, 60_000);
+
 test('saltar solo vale desde el destello, y entonces va directo al mosaico', async () => {
   const { sim, frame } = await scene();
   dieSolo(sim);

@@ -513,6 +513,41 @@ describe('la muerte de mi sonda en grupo', () => {
     expect(deaths.asked).toEqual(['watch']);
   });
 
+  test('con el resultado en pantalla, Tab y Enter vuelven a ser de la página', async () => {
+    const { clock, ws, sim } = await mount();
+    onTo(ws, clock, 20);
+    act(() => fall(sim().probes[0]!));
+    onTo(ws, clock, 21);
+    act(() => {
+      fall(sim().probes[1]!);
+      sim().status = 'dead';
+    });
+    onTo(ws, clock, 22);
+    expect(await screen.findByText(t.waitResult, {}, { timeout: 3000 })).toBeInTheDocument();
+    for (const code of ['Tab', 'Enter']) {
+      const key = new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true });
+      window.dispatchEvent(key);
+      expect(key.defaultPrevented).toBe(false);
+    }
+  });
+
+  test('al agotarse mi cuenta atrás, la cámara se queda en mi sonda mientras se deshace y después sigue a un compañero', async () => {
+    const { clock, ws, sim } = await mount();
+    onTo(ws, clock, 20);
+    act(() => fall(sim().probes[0]!));
+    onTo(ws, clock, 21);
+    stageFollow.mockClear();
+    deaths.length = 0.6;
+    act(() => {
+      sim().probes[0]!.life = 'out';
+    });
+    onTo(ws, clock, 22);
+    expect(deaths.asked).toEqual(['fall', 'out']);
+    await new Promise((r) => setTimeout(r, 350));
+    expect(stageFollow).not.toHaveBeenCalled();
+    await waitFor(() => expect(stageFollow).toHaveBeenLastCalledWith(1), { timeout: 2000 });
+  });
+
   test('mientras se pone al día no se ve ninguna caída', async () => {
     const { clock, ws, sim } = await mount();
     ws.push({ t: 'f', to: 900, ev: [] });

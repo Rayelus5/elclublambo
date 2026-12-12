@@ -100,9 +100,11 @@ export interface Stage {
   setDebug(flags: { hitboxes: boolean }): void;
   /**
    * My probe's death plays from now (probe-death.ts), where it was last drawn, with the loot of the layer it carried;
-   * answers how long it lasts (s), 0 when the stage draws no deaths.
+   * answers how long it lasts (s), 0 when the stage draws no deaths. `now`: the world as it is (default: the last
+   * drawn). If it is well past the last drawing (the world ended while catching up), the death starts where the probe
+   * is in it.
    */
-  die(variant: DeathVariant): number;
+  die(variant: DeathVariant, now?: Sim): number;
   /** A click or a key during a death: from its flash on it jumps to the mosaic; answers the seconds left, or null. */
   skipDeath(): number | null;
   /**
@@ -176,6 +178,9 @@ const KILL_COLOR: Record<string, number> = { mite: 0xff4d6d, cell: 0xb39dff, cel
 const STEP_RAD = (Math.PI * 2) / 4096;
 /** Sprite per pickup kind after the data fragments (world/pools.ts PICKUP). */
 const PICKUP_SPRITE: Record<number, string> = { 1: 'coin', 2: 'dust', 3: 'repair', 4: 'magnet', 5: 'component', 6: 'signal-ticket' };
+/** How many ticks past its last drawing the world may be before my probe's death starts from the world instead. */
+const STALE_DRAWING_TICKS = 12;
+
 /** World units round the view where loose items still get a sprite (their size, the bob and the shake). */
 const PICKUP_MARGIN = 24;
 /** A quirk's jump glides over this long; afterimages fade over GHOST_LIFE. */
@@ -544,6 +549,8 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
   const starB = new SpritePool(enemies);
   let lastProbe = { x: 0, y: 0 };
   let lastSim: Sim | null = null;
+  /** The tick the last frame drew (the world may have stepped on since: a catch-up draws once after many steps). */
+  let drawnTick = 0;
 
   const dustDots = [0, 1, 2, 3, 4, 5].map((v) =>
     ditherTexture(3, 4, (x, y) => (((v + 1) >> (x + y * 2)) & 1 && (x === 0 || x === 2) ? look.dust : null)),
@@ -2170,6 +2177,7 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       drawEnvironment(sim, alpha, c, originX, originY, dt);
       syncChunks(c);
       lastSim = sim;
+      drawnTick = sim.tick;
       drawProps(sim, alpha);
       const fxStart = performance.now();
       fxUnder.begin();
@@ -2254,25 +2262,28 @@ export async function createStage(canvas: HTMLCanvasElement, content: Content, g
       showHitboxes = flags.hitboxes;
       if (!showHitboxes) hitboxes.clear();
     },
-    die(variant) {
+    die(variant, now) {
       if (!opts.deathFx) return 0;
       const me = opts.me ?? opts.probe;
       const look = looks[me];
       if (!look && variant !== 'watch') return 0;
+      const world = now ?? lastSim;
       // What spills out is what the death costs: half the run's loot (GDD §5, «morir = 50 %»).
       let coins = 0;
       let dust = 0;
-      for (const l of lastSim?.loot ?? []) {
+      for (const l of world?.loot ?? []) {
         coins += l.coins;
         dust += l.dust;
       }
-      const p = lastSim?.probes[me];
+      const p = world?.probes[me];
       const id = look?.id ?? '';
+      // A drawing more than a moment old (the world ended while catching up) is not where the probe is any more.
+      const at = now && p && now.tick - drawnTick > STALE_DRAWING_TICKS ? { x: Math.round(p.x), y: Math.round(p.y) } : { x: look?.x ?? 0, y: look?.y ?? 0 };
       death.start({
         variant,
         probe: me,
-        x: look?.x ?? 0,
-        y: look?.y ?? 0,
+        x: at.x,
+        y: at.y,
         texture: atlas.frames[id]?.[look?.frame ?? 0] ?? atlas.pixel,
         white: atlas.white[id]?.[look?.frame ?? 0] ?? atlas.pixel,
         flip: look?.flip ?? 1,
