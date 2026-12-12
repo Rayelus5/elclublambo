@@ -26,6 +26,18 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'nuevo', text: 'La Crónica del Códice estrena capítulo, El Gran Frío' },
     ],
   },
+  {
+    id: 'v1-6-amigos',
+    version: '1.6',
+    date: '2026-12-12',
+    title: 'Tus amigos, al momento',
+    summary: 'Si aceptan o rechazan tu solicitud de amistad te enteras al momento, sin recargar',
+    items: [
+      { kind: 'arreglo', text: 'Si aceptan o rechazan tu solicitud de amistad, te enteras al momento y tu lista de amigos se pone al día sin recargar' },
+      { kind: 'arreglo', text: 'La conexión con tus amigos vuelve sola si se corta, por ejemplo al despertar el ordenador o al cambiar de red' },
+      { kind: 'mejora', text: 'Una solicitud que ya no existe deja de ofrecerse en su aviso' },
+    ],
+  },
   // The owner, 2026-12-10: one note per day. 1.4 and 1.5 (the Guide, the same day) joined this 1.3, and the next one is
   // the 1.6 (`RETIRED_NOTE_VERSIONS`).
   {

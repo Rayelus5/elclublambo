@@ -8,6 +8,8 @@ import { api } from './client';
 
 export const FRIENDS_KEY = ['friends'] as const;
 const RELATION_KEY = 'friend-relation';
+/** Every friend action's mutation (the live toasts stop offering a request answered anywhere). */
+export const FRIEND_ACTION_KEY = ['friend-action'] as const;
 
 export const friendsQuery = queryOptions({ queryKey: FRIENDS_KEY, queryFn: () => api<FriendsView>('/friends'), staleTime: 60_000 });
 
@@ -17,11 +19,14 @@ export function useFriends(enabled = true) {
 
 /**
  * My friends changed elsewhere (live socket: a request, an acceptance, a removal): the list is read again now, whether
- * or not a screen shows it, so it is right when one opens (the one who sent a request sees the new friend at once).
+ * or not a screen shows it, so it is right when one opens (the one who sent a request sees the new friend at once). A
+ * read already on its way started before the change: it is dropped for a new one (plan «amigos en vivo»).
  */
 export function refreshFriends(qc: QueryClient): void {
-  void qc.invalidateQueries({ queryKey: FRIENDS_KEY, exact: true, refetchType: 'none' });
-  void qc.prefetchQuery(friendsQuery);
+  void qc.cancelQueries({ queryKey: FRIENDS_KEY, exact: true }).then(() => {
+    void qc.invalidateQueries({ queryKey: FRIENDS_KEY, exact: true, refetchType: 'none' });
+    void qc.prefetchQuery(friendsQuery);
+  });
   void qc.invalidateQueries({ queryKey: [RELATION_KEY] });
 }
 
@@ -54,6 +59,7 @@ type Action = { kind: 'request' } | { kind: 'accept' | 'remove' | 'block' | 'unb
 export function useFriendAction() {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: FRIEND_ACTION_KEY,
     mutationFn: ({ username, action }: { username: string; action: Action['kind'] }) =>
       action === 'request'
         ? api<FriendsView>('/friends/requests', { method: 'POST', body: { username } })

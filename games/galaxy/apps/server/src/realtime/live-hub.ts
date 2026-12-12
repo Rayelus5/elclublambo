@@ -6,15 +6,26 @@ import type { WebSocket } from 'ws';
 // memory (a deploy drops every socket and the clients reconnect). An account is online while it has a socket; it
 // goes offline a few seconds after its last one closes (a reload does not flicker). Its friends learn each change;
 // whom to tell and whether the account hides its status are asked of the database through `deps`.
+//
+// A socket must stay honest (plan «amigos en vivo», 2026-12-12): one silent for three ping rounds in a row (a laptop
+// that slept, a network that changed) is dropped instead of swallowing its player's events and keeping them «online»;
+// and the client may ask «are you there?» (`ping`) at any moment and hears `pong` at once. Two silent rounds are
+// forgiven: a protocol pong lost on the way (a proxy) or a hidden tab whose own ping comes once a minute (a throttled
+// timer can leave two rounds in a row without it).
 
 const MAX_BUFFERED = 1_000_000;
 const PING_MS = 25_000;
+/** Silent rounds in a row that drop a socket. */
+const SILENT_ROUNDS = 3;
 /** A reload or a dropped connection inside this window does not tell the friends "offline". */
 const OFFLINE_GRACE_MS = 8_000;
 export const LIVE_SOCKETS_PER_ACCOUNT = 3;
 const SOCKETS_TOTAL = 5000;
 /** Messages a socket may send per second (activity changes): more closes it with 4429. */
 const MESSAGES_PER_SECOND = 10;
+/** The client's «are you there?», answered here, before any route sees it. */
+const PING = JSON.stringify({ type: 'ping' });
+const PONG = JSON.stringify({ type: 'pong' } satisfies LiveEvent);
 
 interface Client {
   socket: WebSocket;
@@ -24,6 +35,9 @@ interface Client {
   /** A token bucket for incoming messages. */
   tokens: number;
   at: number;
+  /** Heard from since the last ping round (a pong or any message), and the silent rounds in a row before it. */
+  alive: boolean;
+  silent: number;
 }
 
 export interface LiveHubDeps {
@@ -53,7 +67,16 @@ export class LiveHub {
   constructor(private readonly deps: LiveHubDeps) {
     this.now = deps.now ?? Date.now;
     this.ping = setInterval(() => {
-      for (const c of this.clients) if (c.socket.readyState === c.socket.OPEN) c.socket.ping();
+      for (const c of [...this.clients]) {
+        c.silent = c.alive ? 0 : c.silent + 1;
+        if (c.silent >= SILENT_ROUNDS) {
+          this.remove(c);
+          c.socket.terminate();
+          continue;
+        }
+        c.alive = false;
+        if (c.socket.readyState === c.socket.OPEN) c.socket.ping();
+      }
     }, PING_MS);
     this.ping.unref();
   }
@@ -70,7 +93,7 @@ export class LiveHub {
       mine[0]!.socket.close(4008, 'too many');
     }
     const wasOnline = this.isOnline(who.accountId);
-    const client: Client = { socket, ...who, tokens: MESSAGES_PER_SECOND, at: this.now() };
+    const client: Client = { socket, ...who, tokens: MESSAGES_PER_SECOND, at: this.now(), alive: true, silent: 0 };
     this.clients.add(client);
     this.names.set(who.accountId, who.username);
     const pendingOffline = this.leaving.get(who.accountId);
@@ -78,7 +101,11 @@ export class LiveHub {
       clearTimeout(pendingOffline);
       this.leaving.delete(who.accountId);
     } else if (!wasOnline) void this.announce(who.accountId);
+    socket.on('pong', () => {
+      client.alive = true;
+    });
     socket.on('message', (data: Buffer | string) => {
+      client.alive = true;
       const t = this.now();
       client.tokens = Math.min(MESSAGES_PER_SECOND, client.tokens + ((t - client.at) / 1000) * MESSAGES_PER_SECOND);
       client.at = t;
@@ -88,7 +115,12 @@ export class LiveHub {
         return;
       }
       client.tokens -= 1;
-      onMessage(typeof data === 'string' ? data : data.toString('utf8'));
+      const raw = typeof data === 'string' ? data : data.toString('utf8');
+      if (raw === PING) {
+        if (socket.readyState === socket.OPEN) socket.send(PONG);
+        return;
+      }
+      onMessage(raw);
     });
     socket.on('close', () => this.remove(client));
     socket.on('error', () => this.remove(client));
