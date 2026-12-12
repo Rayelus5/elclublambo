@@ -1,6 +1,8 @@
 // Local check of the built landing (plan «galaxysurvivor.es», PR 4), in a real Chromium, with the game server's CSP:
 // every size without sideways overflow nor console or CSP errors, the page whole without JavaScript, nothing moving or
 // playing with reduced motion, no clip downloaded before it is reached, and the phone notice for «Jugar gratis».
+// Portada v2: the live sky (it fades in, covers the screen, moves, stays still with reduced motion, costs under 2 ms a
+// frame) and the winter (snow and frost on 15 December, none on 15 March).
 // Screenshots go to __shots__/ (ignored). Run after `pnpm build`:  node scripts/check.mjs
 import { createReadStream, existsSync, readFileSync, statSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -55,6 +57,7 @@ for (const [w, h] of [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]) {
   const errors = await open(page, '/');
   await page.waitForTimeout(600);
   if (mp4.length) fail(`${w}: clips requested at the top (${mp4.length})`);
+  if (!(await page.evaluate(() => document.documentElement.classList.contains('sky-on')))) fail(`${w}: the live sky did not start`);
   if (!(await page.locator('h1').isVisible())) fail(`${w}: H1 not visible`);
   const n = await page.evaluate(() => document.querySelectorAll('main > section').length);
   for (let i = 0; i < n; i++) {
@@ -74,6 +77,11 @@ for (const [w, h] of [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]) {
     }).length,
   );
   if (bare) fail(`${w}: ${bare} star layers no longer cover the screen at the bottom`);
+  const canvas = await page.evaluate(() => {
+    const r = document.querySelector('.sky-canvas')?.getBoundingClientRect();
+    return r && r.top <= 0 && r.left <= 0 && r.bottom >= innerHeight - 1 && r.right >= innerWidth - 1;
+  });
+  if (!canvas) fail(`${w}: the sky canvas does not cover the screen at the bottom`);
   if (errors.length) fail(`${w}: ${errors.join(' | ')}`);
   console.log(`${w}×${h}: ${n} sections`);
   await page.close();
@@ -128,6 +136,71 @@ for (const [w, h] of [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]) {
     return out;
   });
   if (moved.length) fail(`reduced motion: moving with the scroll: ${moved.join(', ')}`);
+  await ctx.close();
+}
+
+// 6. The sky: it moves, stays still with reduced motion, and costs under 2 ms a frame with the snow on (1920, winter).
+const skyPixels = (page) => page.evaluate(() => document.querySelector('.sky-canvas').toDataURL());
+const inkOf = (page, sel) =>
+  page.evaluate((sel) => {
+    const c = document.querySelector(sel);
+    if (!c) return -1;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n;
+  }, sel);
+{
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00'));
+  await open(page, '/');
+  await page.waitForTimeout(1000);
+  const a = await skyPixels(page);
+  await page.waitForTimeout(700);
+  if (a === (await skyPixels(page))) fail('sky: not moving');
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const script = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'ScriptDuration').value;
+  const s0 = await script();
+  await page.waitForTimeout(3000);
+  const perFrame = ((await script()) - s0) * 1000 / (3 * 30);
+  console.log(`sky + snow: ${perFrame.toFixed(2)} ms of script per frame (headless, no GPU)`);
+  if (perFrame > 2) fail(`sky: ${perFrame.toFixed(2)} ms per frame, over 2`);
+  await ctx.close();
+}
+{
+  const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1600, height: 900 } });
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00'));
+  await open(page, '/');
+  await page.waitForTimeout(1000);
+  const a = await skyPixels(page);
+  await page.evaluate(() => scrollTo(0, 300));
+  await page.waitForTimeout(800);
+  if (a !== (await skyPixels(page))) fail('reduced motion: the sky moves');
+  if ((await inkOf(page, '.wi-snow')) > 0) fail('reduced motion: it snows');
+  await ctx.close();
+}
+
+// 7. Winter: snow and frost on 15 December, none on 15 March (the visitor's own date).
+for (const [day, want] of [['2026-12-15T12:00:00', true], ['2027-01-31T20:00:00', true], ['2027-03-15T12:00:00', false]]) {
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(new Date(day));
+  const errors = await open(page, '/');
+  await page.waitForTimeout(1500);
+  const winter = await page.evaluate(() => document.documentElement.classList.contains('winter'));
+  const frost = await page.locator('.wi-tl').isVisible();
+  const snow = await inkOf(page, '.wi-snow');
+  if (winter !== want || frost !== want || (want ? snow <= 0 : snow !== -1)) fail(`winter on ${day}: class ${winter}, frost ${frost}, snow ${snow}`);
+  if (want && day.startsWith('2026')) {
+    await page.screenshot({ path: `${shots}winter-top.png` });
+    await page.evaluate(() => scrollTo(0, innerHeight * 1.2));
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `${shots}winter-scrolled.png` });
+  }
+  if (errors.length) fail(`winter ${day}: ${errors.join(' | ')}`);
   await ctx.close();
 }
 

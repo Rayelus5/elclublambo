@@ -3,13 +3,20 @@
 // motion allowed), the reveals, the clips that play only while seen, the header that turns solid, and the notice that
 // replaces «Jugar gratis» on phones (the game needs a computer, like the game's own DesktopGate).
 // Everything is set through classes, attributes and CSSOM, which the server's CSP allows.
+// Portada v2 (2026-12-12): the live deep-space sky behind it all (client/sky.ts) and, from 1 December to 31 January,
+// the winter: snow, frost on the hero and icicles under the header (client/winter-window.ts).
 
 import { isMobileDevice } from '@galaxy/shared/device';
+import { startSky } from './sky';
+import { isWinter } from './winter-window';
 
 const root = document.documentElement;
 root.classList.add('js');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const wide = matchMedia('(min-width: 901px)');
+const winter = isWinter(new Date());
+root.classList.toggle('winter', winter);
+const sky = startSky({ reduce, winter });
 
 // Header: solid once the page scrolls.
 const header = document.getElementById('top');
@@ -146,7 +153,10 @@ function update() {
   const z = zoom();
   const mid = (sy + innerHeight / 2) / z;
   const cur = sections.find((s) => s.offsetTop <= mid && s.offsetTop + s.offsetHeight > mid) ?? sections[0];
-  if (cur) root.style.setProperty('--biome', cur.dataset.biome ?? '#3346b8');
+  if (cur) {
+    root.style.setProperty('--biome', cur.dataset.biome ?? '#3346b8');
+    sky.biome(cur.dataset.biome ?? '#3346b8');
+  }
   if (hp && hpN) {
     const p = Math.min(0.9, Math.max(0, (innerHeight * 0.85 - hp.getBoundingClientRect().top) / (innerHeight * 0.6)));
     hp.style.setProperty('--p', String(p));
