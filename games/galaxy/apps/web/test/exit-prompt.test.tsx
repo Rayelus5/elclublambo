@@ -55,13 +55,18 @@ test('«Seguir jugando» y Esc cierran la pregunta sin salir', async () => {
   expect(app.quit).not.toHaveBeenCalled();
 });
 
-test('mantener Esc pulsado abre una sola pregunta', () => {
+test('mantener Esc pulsado abre una sola pregunta y no la cierra', () => {
   fakeApp();
   render(<ExitPrompt />);
   fireEvent.keyDown(document.body, { key: 'Escape', code: 'Escape' });
-  fireEvent.keyDown(document.body, { key: 'Escape', code: 'Escape', repeat: true });
-  fireEvent.keyDown(document.body, { key: 'Escape', code: 'Escape', repeat: true });
+  // The repeats reach whatever has the focus: «Seguir jugando», inside the question.
+  expect(screen.getByRole('button', { name: 'Seguir jugando' })).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape', code: 'Escape', repeat: true });
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape', code: 'Escape', repeat: true });
   expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+  // Let go and press again: that one closes it.
+  escape();
+  expect(prompt()).toBeNull();
 });
 
 test.each([
@@ -69,6 +74,7 @@ test.each([
   ['un menú', <div role="menu" aria-label="Cuenta" />],
   ['una lista desplegada', <div role="listbox" aria-label="Sector" />],
   ['un consejo del tutorial', <div className="tour-card" role="dialog" aria-label="Consejo" />],
+  ['un paso del tutorial que pide pulsar algo', <div className="tour-card" role="region" aria-label="Pulsa el Escáner" />],
   ['la pantalla de carga de la app', <div data-galaxy-scene="" />],
 ])('con %s encima, Esc no pregunta', (_name, above) => {
   fakeApp();
