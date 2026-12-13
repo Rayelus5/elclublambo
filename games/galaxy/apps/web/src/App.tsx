@@ -80,6 +80,7 @@ import { SettingsScreen } from './hub/SettingsScreen';
 import { ShopScreen } from './shop/ShopScreen';
 import { ShopAdminScreen } from './admin/shop/ShopAdminScreen';
 import { ReferralsScreen } from './admin/referrals/ReferralsScreen';
+import { ReadySignal } from './pwa/ReadySignal';
 
 function Splash() {
   return (
@@ -136,6 +137,7 @@ export function App() {
   return (
     <>
       <MusicStarter />
+      <ReadySignal />
       <DocumentTitle />
       <UiSounds />
       <TourProvider />
