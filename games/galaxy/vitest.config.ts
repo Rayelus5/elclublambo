@@ -37,7 +37,8 @@ export default defineConfig({
         test: {
           name: 'web',
           environment: 'jsdom',
-          include: ['apps/web/test/**/*.test.{ts,tsx}'],
+          // The Windows app's bridge and start page (apps/desktop) are plain browser scripts: tested in jsdom too.
+          include: ['apps/web/test/**/*.test.{ts,tsx}', 'apps/desktop/test/**/*.test.ts'],
           exclude: [...configDefaults.exclude, 'apps/web/test/browser/**'],
           setupFiles: ['apps/web/test/setup.ts'],
         },

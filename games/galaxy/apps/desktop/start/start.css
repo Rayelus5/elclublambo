@@ -1,0 +1,79 @@
+/* The Windows app's start page (plan «Galaxy Survivor para Windows»): the game's colours and fonts (Bungee, Fredoka;
+   OFL, in fonts/) on the void, like its offline page (apps/web/public/offline.css). One view shows at a time, by
+   body[data-view]; before the script says, «Conectando». */
+@font-face { font-family: 'Bungee'; font-style: normal; font-weight: 400; font-display: block; src: url('fonts/bungee-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka'; font-style: normal; font-weight: 300 700; font-display: block; src: url('fonts/fredoka-latin.woff2') format('woff2'); }
+
+:root {
+  color-scheme: dark;
+  --void: #070a1c;
+  --panel: #181a3d;
+  --panel-lip: #0b0c24;
+  --ink: #f3f5ff;
+  --ink-soft: #b9bfe6;
+  --ice: #bfe3ff;
+  --solar: #ffc94a;
+  --solar-2: #ff9a3c;
+  --solar-lip: #c25f1c;
+  --on-solar: #3a1700;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 40%, #12163a, var(--void) 70%);
+  color: var(--ink);
+  font: 500 18px/1.5 'Fredoka', system-ui, sans-serif;
+  user-select: none;
+  cursor: default;
+}
+.start { width: min(560px, 100%); text-align: center; }
+.brand { margin: 0 0 28px; font: 400 44px/1 'Bungee', sans-serif; letter-spacing: .02em; color: var(--ink); }
+section {
+  display: none;
+  padding: 36px 32px 32px;
+  border-radius: 28px;
+  background: var(--panel);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .12), 0 6px 0 var(--panel-lip), 0 24px 48px rgb(0 0 0 / .45);
+}
+body:not([data-view]) [data-view-of='loading'],
+body[data-view='loading'] [data-view-of='loading'],
+body[data-view='offline'] [data-view-of='offline'],
+body[data-view='updating'] [data-view-of='updating'] { display: block; }
+h1 { margin: 0 0 10px; font-size: 28px; font-weight: 700; }
+[data-view-of='loading'] h1 { margin: 0; }
+.lead { margin: 0 auto 24px; max-width: 38ch; color: var(--ink-soft); }
+.note { margin: 18px 0 0; font-size: 15px; color: var(--ink-soft); opacity: .8; }
+.static { margin: 0 0 14px; color: var(--ice); font: 22px/1 'Segoe UI Symbol', monospace; letter-spacing: .1em; animation: hum 1.6s ease-in-out infinite; }
+@keyframes hum { 50% { opacity: .35; } }
+.solar {
+  min-width: 200px;
+  height: 52px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--solar), var(--solar-2));
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .35), 0 5px 0 var(--solar-lip);
+  color: var(--on-solar);
+  font: 700 18px/1 'Fredoka', system-ui, sans-serif;
+  cursor: pointer;
+}
+.solar:hover { filter: brightness(1.06); }
+.solar:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgb(255 255 255 / .35), 0 2px 0 var(--solar-lip); }
+.solar:focus-visible { outline: 3px solid var(--ice); outline-offset: 4px; }
+progress {
+  width: 100%;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--panel-lip);
+  appearance: none;
+}
+progress::-webkit-progress-bar { background: var(--panel-lip); }
+progress::-webkit-progress-value { background: linear-gradient(90deg, var(--solar), var(--solar-2)); border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) {
+  .static { animation: none; }
+}

@@ -5,7 +5,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 
 export default defineConfig([
-  globalIgnores(['**/dist/**', '**/dist-ssr/**', 'apps/landing/gen/**', '**/node_modules/**', '**/test-results/**', '**/playwright-report/**']),
+  globalIgnores(['**/dist/**', '**/dist-ssr/**', 'apps/landing/gen/**', 'apps/desktop/src-tauri/target/**', 'apps/desktop/src-tauri/gen/**', '**/node_modules/**', '**/test-results/**', '**/playwright-report/**']),
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -21,6 +21,11 @@ export default defineConfig([
     // The landing's asset and build scripts run in Node and drive a browser page (Playwright's page.evaluate).
     files: ['apps/*/scripts/**/*.mjs'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
+    // The Windows app's bridge and start page run in its WebView2 window, as plain scripts.
+    files: ['apps/desktop/**/*.js'],
+    languageOptions: { sourceType: 'script', globals: globals.browser },
   },
   {
     files: ['apps/web/**/*.{ts,tsx}'],

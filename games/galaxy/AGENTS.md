@@ -23,6 +23,7 @@ Desde el 2026-11-10 es una **beta abierta en PRE**, con jugadores reales. Desde 
 | `apps/server` | Fastify 5 + Kysely (Postgres de Supabase, esquema `galaxy`). Una carpeta por dominio en `src/`. Sirve la API en `/galaxy/api/*` y la web compilada. CLI en `src/cli.ts` |
 | `apps/web` | React 19, React Router 7, TanStack Query, Zustand y Tailwind v4. La arena se pinta con PixiJS 8 (`src/arena`) y el inspector 3D con three.js. Textos en `src/copy/es.ts` |
 | `apps/landing` | La portada de galaxysurvivor.es y sus páginas legales: HTML generado al compilar desde un diccionario (`src/i18n/es.ts`), con Vite. El servidor la sirve en la raíz (`apps/server/src/landing.ts`). Comprobación en Chromium: `node scripts/check.mjs` (DEPLOY_PRE, «La portada») |
+| `apps/desktop` | La app de Windows: un programa de Tauri (Rust) que abre el juego en WebView2, con su página de inicio local (`start/`) y su puente con el juego (`src-tauri/bridge.js`). Sin `package.json`: Rust se compila y se prueba en CI (`galaxy-desktop.yml`), y el puente y la página, con Vitest. Ver DEPLOY_PRE, «App de Windows» |
 | `art/` | Fuentes de Aseprite, scripts `paint-*.lua` y los iconos de la marca (`brand/brand.py`) |
 | `ops/` | Configuración publicada o por publicar (`launch/`), plantillas (`plantillas/`) y el borrado de la beta (`reset-beta.sql`, que solo usa el propietario) |
 | `tools/` | Goldens del motor y prueba de carga |
@@ -30,7 +31,7 @@ Desde el 2026-11-10 es una **beta abierta en PRE**, con jugadores reales. Desde 
 
 **Fuera de esta carpeta:**
 - Migraciones SQL en `../../supabase/migrations/*_galaxy_*.sql`, que se comparten con la web de la raíz.
-- CI en `../../.github/workflows/galaxy-ci.yml`.
+- CI en `../../.github/workflows/galaxy-ci.yml`, y la app de Windows en `galaxy-desktop.yml`.
 - Despliegue de PRE en `../../.github/workflows/preproduction.yml` y `../../deploy/preprod/`.
 
 ## Comandos
