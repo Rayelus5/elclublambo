@@ -3,8 +3,14 @@
 
 /// The size a window of `size` takes to fit a work area of `area`, both in physical pixels: none if it fits, else each
 /// side that does not fit shrinks to 90 % of the area's.
-pub fn fit(_size: (u32, u32), _area: (u32, u32)) -> Option<(u32, u32)> {
-    unimplemented!()
+pub fn fit(size: (u32, u32), area: (u32, u32)) -> Option<(u32, u32)> {
+    let (width, height) = size;
+    let (room_w, room_h) = area;
+    if width <= room_w && height <= room_h {
+        return None;
+    }
+    let share = |room: u32| (f64::from(room) * 0.9).floor() as u32;
+    Some((width.min(share(room_w)), height.min(share(room_h))))
 }
 
 #[cfg(test)]

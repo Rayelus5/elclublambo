@@ -1173,14 +1173,18 @@ Plan «Galaxy Survivor para Windows», 2026-12-13. Es un programa de Tauri en `a
 
 **Qué hace:**
 - **Instalador NSIS** por usuario, sin permisos de administrador, con accesos en el escritorio y en Inicio. Si a Windows le falta WebView2, lo descarga al instalar.
-- **Página de inicio local** (`start/`):
-  - Comprueba que el servidor responde. Si no, enseña «Sin conexión» y lo reintenta solo.
-  - Pregunta si hay una versión nueva del programa y, si la hay, la instala antes de abrir el juego. Así nunca corta una incursión.
-- **Ventana:** se abre a pantalla completa la primera vez, y después como la dejó el jugador. F11 la cambia. Una segunda apertura trae al frente la que ya está.
+- **Pantalla de carga «Salto»** (desde la 1.0.2, plan «Pantalla de carga de la app de Windows»). Un solo script, `start/scene.js`, la pinta en dos sitios:
+  - **La página de inicio local** (`start/`):
+    - pregunta por la salud del servidor (`/galaxy/api/health`, que deja leer a `http://tauri.localhost`);
+    - si no contesta, prueba el favicon sin CORS para distinguir «La estación no responde» (hay red) de «Sin conexión» (no la hay), y lo reintenta sola cada 8 s;
+    - después pregunta si hay una versión nueva del programa y, si la hay, la instala antes de abrir el juego. Así nunca corta una incursión;
+    - pasa al juego con `?arranque=<ms>`, la hora a la que empezó la pantalla.
+  - **El juego:** el puente quita `arranque` de la dirección y pinta la misma pantalla encima del juego, con la barra donde iba. Se funde cuando el juego avisa con `galaxy-ready` (su primera pantalla ya pintada) y han pasado 5 s desde el arranque. Si lo cargado no es el juego (la página de error de Cloudflare), sale «La estación no responde» y vuelve a la página de inicio. Si el juego no avisa en 20 s pero está pintado, se funde igual.
+- **Ventana:** se abre a pantalla completa la primera vez, y después como la dejó el jugador. F11 la cambia. Fuera de pantalla completa nunca es más grande que su pantalla: si no cabe (un portátil al 125 o 150 %), se encoge al 90 % y se centra (`src/fit.rs`). Una segunda apertura trae al frente la que ya está.
 - **Enlaces:** los de otra pestaña (Discord, noticias, legales) se abren en el navegador del jugador. Los pagos de Stripe y el 3-D Secure del banco se quedan en la ventana, con la sesión (`src/nav.rs`).
 - **El puente** (`src-tauri/bridge.js`) solo actúa en `galaxysurvivor.es` y en el marco principal. Deja `window.galaxyDesktop` para el juego (`apps/web/src/pwa/desktop.ts`):
   - la pantalla completa de la ventana;
-  - el aviso de incursión en marcha: cerrar la app durante una pregunta «¿Salir del juego?».
+  - el aviso de incursión en marcha: cerrar la app durante una pregunta «¿Salir del juego?», una sola vez aunque se pulse de nuevo, y con la ventana al frente (`src/close.rs`). El aviso se apaga en cada carga de página.
 - **Permisos** (`src-tauri/capabilities`):
   - el juego solo puede pedir la pantalla completa y ese aviso;
   - la página de inicio, solo la actualización;
@@ -1189,6 +1193,8 @@ Plan «Galaxy Survivor para Windows», 2026-12-13. Es un programa de Tauri en `a
 **Descargas.** Las dos pasan por nuestro dominio (`apps/server/src/desktop.ts`), y las direcciones viven en `@galaxy/shared`, `links.ts`. Si el alojamiento cambia, solo cambian esas dos respuestas.
 - `/descargar/windows` lleva al instalador de la última versión publicada en GitHub (`GalaxySurvivor-Windows.exe`).
 - `/descargar/windows/latest.json` lleva al manifiesto que lee el actualizador de las apps instaladas.
+
+**El actualizador** espera como mucho 120 s al manifiesto o a la descarga. La página de inicio no espera más de 4 s a saber si hay versión nueva: si tarda, abre el juego.
 
 **Regla del repositorio:** cualquier otra release de este repositorio se publica con `make_latest: false` (`gh release create … --latest=false`). Si no, `/releases/latest` dejaría de ser la app.
 
@@ -1208,7 +1214,7 @@ Plan «Galaxy Survivor para Windows», 2026-12-13. Es un programa de Tauri en `a
 
 **En local:**
 - Este ordenador no tiene Rust, así que Rust se compila y se prueba en CI. Cada PR deja el instalador como artefacto 7 días.
-- El puente y la página de inicio se prueban con Vitest (`apps/desktop/test`, proyecto `web`).
+- La escena, el puente y la página de inicio se prueban con Vitest (`apps/desktop/test`, proyecto `web`).
 - Para inspeccionar la app instalada, ábrela con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` y conéctate con Playwright (`connectOverCDP`) o con `edge://inspect`.
 
 ```bash

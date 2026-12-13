@@ -1,7 +1,7 @@
 //! Closing the app during a run (plans «Galaxy Survivor para Windows» and «Pantalla de carga de la app de Windows»,
 //! 2026-12-13): it asks first, and only once at a time, however many times the player presses the close button.
 
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// What a request to close the window does.
 #[derive(Debug, PartialEq, Eq)]
@@ -15,14 +15,19 @@ pub enum Close {
 }
 
 /// Decides a close request; after `Ask`, `asking` stays set until the question is answered.
-pub fn decide(_guard: bool, _asking: &AtomicBool) -> Close {
-    unimplemented!()
+pub fn decide(guard: bool, asking: &AtomicBool) -> Close {
+    if !guard {
+        return Close::Now;
+    }
+    match asking.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst) {
+        Ok(_) => Close::Ask,
+        Err(_) => Close::Wait,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::Ordering;
 
     #[test]
     fn without_a_run_it_closes_at_once() {

@@ -11,12 +11,15 @@ mod close;
 mod fit;
 mod nav;
 
+use close::{decide, Close};
+use fit::fit;
 use nav::{new_window, route, Nav};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::time::Duration;
 use tauri::ipc::Channel;
-use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Manager, State, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::webview::{NewWindowResponse, PageLoadEvent};
+use tauri::{AppHandle, Manager, PhysicalSize, State, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
@@ -30,13 +33,20 @@ const SCENE: &str = include_str!("../../start/scene.js");
 
 /// The script every page of the window gets: the scene and the bridge in one function, so nothing is left global on
 /// any page, with this app's version written in.
-fn page_script(_version: &str) -> String {
-    unimplemented!()
+fn page_script(version: &str) -> String {
+    format!("(function () {{\n{SCENE}\n{BRIDGE}\n}})();\n").replace("__VERSION__", version)
 }
 
 /// A run is on in the game: closing asks first.
 #[derive(Default)]
 struct Guard(AtomicBool);
+
+/// The question «¿Salir del juego?» is on screen: closing again does not ask twice.
+#[derive(Default)]
+struct Asking(AtomicBool);
+
+/// How long the updater waits for the manifest, or for the whole download, before giving up.
+const UPDATE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// The update the start page found, kept until it asks to install it.
 #[derive(Default)]
@@ -60,7 +70,9 @@ fn set_guard(guard: State<'_, Guard>, on: bool) {
 #[tauri::command]
 async fn check_update(app: AppHandle, pending: State<'_, Pending>) -> Result<Option<String>, String> {
     let update = app
-        .updater()
+        .updater_builder()
+        .timeout(UPDATE_TIMEOUT)
+        .build()
         .map_err(|e| e.to_string())?
         .check()
         .await
@@ -107,11 +119,17 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
         .find(|w| w.label == "main")
         .cloned()
         .expect("tauri.conf.json has the main window");
-    let bridge = BRIDGE.replace("__VERSION__", env!("CARGO_PKG_VERSION"));
+    let script = page_script(env!("CARGO_PKG_VERSION"));
     let on_nav = app.clone();
     let on_new = app.clone();
     let window = WebviewWindowBuilder::from_config(app, &config)?
-        .initialization_script(&bridge)
+        .initialization_script(&script)
+        // A page that loads (a reload, the start page again) has no run on until the game says so.
+        .on_page_load(|window, payload| {
+            if matches!(payload.event(), PageLoadEvent::Started) {
+                window.state::<Guard>().0.store(false, Ordering::SeqCst);
+            }
+        })
         .on_navigation(move |url| match route(url) {
             Nav::Stay => true,
             Nav::Outside => {
@@ -127,20 +145,54 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
             NewWindowResponse::Deny
         })
         .build()?;
-    let guarded = window.clone();
-    window.on_window_event(move |event| {
-        if let WindowEvent::CloseRequested { api, .. } = event {
-            if guarded.state::<Guard>().0.load(Ordering::SeqCst) {
-                api.prevent_close();
-                ask_before_closing(&guarded);
+    let handle = window.clone();
+    window.on_window_event(move |event| match event {
+        WindowEvent::CloseRequested { api, .. } => {
+            let guard = handle.state::<Guard>().0.load(Ordering::SeqCst);
+            match decide(guard, &handle.state::<Asking>().0) {
+                Close::Now => {}
+                Close::Ask => {
+                    api.prevent_close();
+                    ask_before_closing(&handle);
+                }
+                Close::Wait => api.prevent_close(),
             }
         }
+        WindowEvent::Resized(_) => keep_on_screen(&handle),
+        _ => {}
     });
+    keep_on_screen(&window);
     Ok(())
 }
 
+/// Out of full screen and not maximized, a window bigger than its screen's work area shrinks to fit and centres (a
+/// laptop at 125 or 150 % scale leaving full screen, or a size saved on a bigger screen).
+fn keep_on_screen(window: &WebviewWindow) {
+    let busy = |state: tauri::Result<bool>| state.unwrap_or(true);
+    if busy(window.is_fullscreen()) || busy(window.is_maximized()) || busy(window.is_minimized()) {
+        return;
+    }
+    let (Ok(outer), Ok(inner)) = (window.outer_size(), window.inner_size()) else {
+        return;
+    };
+    let Ok(Some(monitor)) = window.current_monitor() else {
+        return;
+    };
+    let room = monitor.work_area().size;
+    if let Some((width, height)) = fit((outer.width, outer.height), (room.width, room.height)) {
+        // The size set is the page's; the frame (title bar, borders) goes around it.
+        let frame_w = outer.width.saturating_sub(inner.width);
+        let frame_h = outer.height.saturating_sub(inner.height);
+        let _ = window.set_size(PhysicalSize::new(width.saturating_sub(frame_w), height.saturating_sub(frame_h)));
+        let _ = window.center();
+    }
+}
+
 /// During a run: «¿Salir del juego?» (the owner, 2026-12-13). «Salir» closes; «Seguir jugando» leaves it as it was.
+/// The window comes to the front first, so the question never hides behind another program.
 fn ask_before_closing(window: &WebviewWindow) {
+    let _ = window.unminimize();
+    let _ = window.set_focus();
     let leaving = window.clone();
     window
         .dialog()
@@ -153,6 +205,7 @@ fn ask_before_closing(window: &WebviewWindow) {
         ))
         .parent(window)
         .show(move |leave| {
+            leaving.state::<Asking>().0.store(false, Ordering::SeqCst);
             if leave {
                 let _ = leaving.app_handle().save_window_state(StateFlags::all());
                 leaving.state::<Guard>().0.store(false, Ordering::SeqCst);
@@ -181,6 +234,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .manage(Guard::default())
+        .manage(Asking::default())
         .manage(Pending::default())
         .invoke_handler(tauri::generate_handler![set_guard, check_update, install_update])
         .setup(|app| {
