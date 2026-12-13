@@ -183,7 +183,10 @@ fn keep_on_screen(window: &WebviewWindow) {
         // The size set is the page's; the frame (title bar, borders) goes around it.
         let frame_w = outer.width.saturating_sub(inner.width);
         let frame_h = outer.height.saturating_sub(inner.height);
-        let _ = window.set_size(PhysicalSize::new(width.saturating_sub(frame_w), height.saturating_sub(frame_h)));
+        let _ = window.set_size(PhysicalSize::new(
+            width.saturating_sub(frame_w),
+            height.saturating_sub(frame_h),
+        ));
         let _ = window.center();
     }
 }
