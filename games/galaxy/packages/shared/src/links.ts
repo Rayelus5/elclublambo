@@ -22,3 +22,9 @@ export const DESKTOP_INSTALLER_URL = `${DESKTOP_RELEASE_FILES}/GalaxySurvivor-Wi
 
 /** The updater's manifest of the latest version (tauri-action uploads it with each release). */
 export const DESKTOP_UPDATES_URL = `${DESKTOP_RELEASE_FILES}/latest.json`;
+
+/**
+ * The Windows app's own local pages (its start page and loading screen) run on this origin; the server lets it read
+ * the game's health (apps/server/src/health.ts) so the app can tell a down server from no connection at all.
+ */
+export const DESKTOP_APP_ORIGIN = 'http://tauri.localhost';
