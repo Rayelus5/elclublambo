@@ -159,8 +159,8 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
                 Close::Wait => api.prevent_close(),
             }
         }
-        // Only a size the window takes by itself: leaving full screen, or a screen with another scale. A size the player
-        // gives it (Snap, an edge dragged) stays as it is.
+        // Only a size the window takes by itself: leaving full screen, or a screen with another scale. A size the
+        // player gives it (Snap, an edge dragged) stays as it is.
         WindowEvent::Resized(_) => {
             let full = handle.is_fullscreen().unwrap_or(false);
             if was_full.swap(full, Ordering::SeqCst) && !full {
@@ -174,8 +174,8 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Out of full screen and not maximized, a window that shows more than its screen's work area shrinks to fit and centres
-/// (a laptop at 125 or 150 % scale leaving full screen, or a size saved on a bigger screen).
+/// Out of full screen and not maximized, a window that shows more than its screen's work area shrinks to fit and
+/// centres (a laptop at 125 or 150 % scale leaving full screen, or a size saved on a bigger screen).
 fn keep_on_screen(window: &WebviewWindow) {
     let busy = |state: tauri::Result<bool>| state.unwrap_or(true);
     if busy(window.is_fullscreen()) || busy(window.is_maximized()) || busy(window.is_minimized()) {

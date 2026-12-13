@@ -4,8 +4,9 @@
 /// The part of a window the player sees, from its outer and inner sizes (physical pixels). Windows 10 and 11 keep an
 /// invisible resize border on the left, the right and the bottom, as wide on each side, and the outer size counts it:
 /// a window snapped to half the screen is a few pixels «bigger» than the screen.
-pub fn visible(_outer: (u32, u32), _inner: (u32, u32)) -> (u32, u32) {
-    unimplemented!()
+pub fn visible(outer: (u32, u32), inner: (u32, u32)) -> (u32, u32) {
+    let border = outer.0.saturating_sub(inner.0) / 2;
+    (inner.0, outer.1.saturating_sub(border))
 }
 
 /// The size a window of `size` takes to fit a work area of `area`, both in physical pixels: none if it fits; else each
