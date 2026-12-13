@@ -20,6 +20,8 @@ const SIZES = [
   [1366, 768],
   [1536, 864],
   [1920, 1080],
+  // A panoramic screen in full screen (the owner, 2026-12-13): as wide as a large screen, as tall as a 1920×1080 one.
+  [2560, 1080],
   [2560, 1440],
 ] as const;
 const DAY = 86_400_000;
@@ -164,6 +166,10 @@ for (const [w, h] of SIZES) {
     expect(box.height).toBeGreaterThanOrEqual(68);
     // The home never scrolls for it (1280×720 scrolled its 17 px before the panel).
     expect(hub.scrollHeight - hub.clientHeight).toBeLessThanOrEqual(h <= 720 ? 18 : 0);
+    // A quarter bigger only on screens both wide and tall: a panoramic 2560×1080 keeps the 1920×1080 size, so the foot
+    // (Ajustes, Guía, Notas de versión, Tienda) stays on screen.
+    expect(getComputedStyle(hub).zoom).toBe(w >= 2560 && h >= 1200 ? '1.25' : '1');
+    if (h > 720) expect(document.querySelector('.hub-foot')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(h);
     // Its title and «Ver todos» are whole and inside it.
     const name = panel.querySelector<HTMLElement>('.htn-name')!.getBoundingClientRect();
     const all = panel.querySelector<HTMLElement>('.htn-all')!.getBoundingClientRect();
@@ -177,7 +183,7 @@ for (const [w, h] of SIZES) {
     expect(panel.querySelector('.htn-go')!.getAttribute('href')).toBe('/torneos/copa-de-hielo');
     // Jugar has nothing on its corner any more.
     expect(document.querySelector('.hub-tournaments, .play-slot')).toBeNull();
-    if (shots) await page.screenshot({ path: `__shots__/hub-${w}.png` });
+    if (shots) await page.screenshot({ path: `__shots__/hub-${w}x${h}.png` });
   }, 30_000);
 }
 
