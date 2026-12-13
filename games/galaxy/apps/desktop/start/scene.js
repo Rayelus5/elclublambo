@@ -351,7 +351,9 @@ var galaxyScene = (function () {
     lower.append(row, status, sub, panel);
     stage.append(logo, lower);
     var version = el('p', { position: 'absolute', margin: '0', color: DIM, fontSize: '18px' }, 'Versión ' + opts.version);
-    root.append(sky, vignette, stage, version);
+    root.append(sky, vignette, stage);
+    // The start page asks the app for it; without an answer the corner stays empty.
+    if (opts.version) root.append(version);
 
     var stars = [];
     for (var i = 0; i < 460; i++) stars.push(newStar(true));
@@ -493,6 +495,8 @@ var galaxyScene = (function () {
     function view(v) {
       mode = v;
       var off = lost();
+      // A stalled bar shows a stub of its red stripes even right at the start.
+      if (off && shownP < 0.12) shownP = target = 0.12;
       status.style.display = off ? 'none' : '';
       sub.style.display = v === 'updating' ? '' : 'none';
       panel.style.display = off ? 'flex' : 'none';

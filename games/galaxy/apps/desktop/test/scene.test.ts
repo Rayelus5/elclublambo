@@ -90,6 +90,11 @@ describe('la escena de carga de la app de Windows', () => {
     expect(s.root.textContent).toContain('Versión 1.0.2');
   });
 
+  test('sin versión conocida no pinta la línea de la versión', () => {
+    scene = load().mount(document.body, { version: '', fonts: { bungee: 'b.woff2', fredoka: 'f.woff2' }, still: true, onRetry });
+    expect(scene.root.textContent).not.toContain('Versión');
+  });
+
   test('la línea de estado sigue a la barra', () => {
     const s = mount();
     const status = s.root.querySelector('[role="status"]')!;
@@ -122,6 +127,16 @@ describe('la escena de carga de la app de Windows', () => {
     s.view('loading');
     expect(shown(alert)).toBe(false);
     expect(shown(s.root.querySelector('[role="status"]'))).toBe(true);
+  });
+
+  test('sin conexión nada más empezar, la barra parada enseña su tramo rojo', () => {
+    const s = mount();
+    s.view('offline');
+    expect(s.root.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('12');
+    s.view('loading');
+    s.progress(0.5);
+    s.view('down');
+    expect(s.root.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('50');
   });
 
   test('actualizando lo dice', () => {
