@@ -11,7 +11,7 @@
   .cx-loading { margin: 0; padding: 40px; color: var(--color-ink-mute); }
   .cx-page { box-sizing: border-box; block-size: 100%; padding: var(--bar-top) 28px 22px; display: flex; flex-direction: column; gap: 14px; }
   @media (min-width: 1600px) { .cx-page { padding-inline: 34px; gap: 16px; } }
-  @media (min-width: 2560px) { .cx-page { zoom: 1.25; } }
+  @media (min-width: 2560px) and (min-height: 1200px) { .cx-page { zoom: 1.25; } }
 
   /* The bar: the way back, the title, the total, the search. */
   .cx-bar { flex: none; display: flex; align-items: center; gap: 18px; min-inline-size: 0; }
