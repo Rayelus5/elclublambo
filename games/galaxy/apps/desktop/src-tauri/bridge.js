@@ -60,7 +60,31 @@
     }
   }
 
-  win.galaxyDesktop = Object.freeze({ version: '__VERSION__', fullscreen: fullscreen, setFullscreen: setFullscreen, guard: guard });
+  /**
+   * Closes the app as its window's X does, so the usual close runs (it would ask during a run). The game asks first
+   * (Esc on the title or sign-in screen, plan «Salir del juego con Esc en la app de Windows»). Never rejects.
+   */
+  function quit() {
+    try {
+      return current()
+        .close()
+        .then(
+          function () {},
+          function () {},
+        );
+    } catch {
+      // Without Tauri there is no app to close.
+      return Promise.resolve();
+    }
+  }
+
+  win.galaxyDesktop = Object.freeze({
+    version: '__VERSION__',
+    fullscreen: fullscreen,
+    setFullscreen: setFullscreen,
+    guard: guard,
+    quit: quit,
+  });
 
   win.addEventListener(
     'keydown',

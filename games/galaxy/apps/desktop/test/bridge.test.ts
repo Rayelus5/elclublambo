@@ -30,6 +30,7 @@ type FakeWindow = {
     fullscreen(): Promise<boolean>;
     setFullscreen(on: boolean): Promise<boolean>;
     guard(on: boolean): void;
+    quit(): Promise<void>;
   };
   __TAURI__?: ReturnType<typeof fakeTauri>;
 };
@@ -42,6 +43,7 @@ function fakeTauri(start = true) {
     setFullscreen: vi.fn(async (next: boolean) => {
       on = next;
     }),
+    close: vi.fn(async () => undefined),
   };
   return { core: { invoke: vi.fn(async () => undefined) }, window: { getCurrentWindow: () => current }, current };
 }
@@ -162,6 +164,22 @@ describe('el puente de la app de Windows', () => {
     delete win.__TAURI__;
     expect(() => win.galaxyDesktop!.guard(true)).not.toThrow();
     await flush();
+  });
+
+  test('quit cierra la ventana de la app', async () => {
+    const win = fakeWindow();
+    inject(win);
+    await win.galaxyDesktop!.quit();
+    expect(win.__TAURI__!.current.close).toHaveBeenCalledTimes(1);
+  });
+
+  test('quit sin Tauri o con un fallo responde sin romper', async () => {
+    const win = fakeWindow();
+    inject(win);
+    win.__TAURI__!.current.close.mockRejectedValueOnce(new Error('not allowed'));
+    await expect(win.galaxyDesktop!.quit()).resolves.toBeUndefined();
+    delete win.__TAURI__;
+    await expect(win.galaxyDesktop!.quit()).resolves.toBeUndefined();
   });
 
   test('el menú del clic derecho de WebView2 no sale, salvo en los campos de texto', () => {
