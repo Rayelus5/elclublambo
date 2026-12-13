@@ -1185,9 +1185,10 @@ Plan «Galaxy Survivor para Windows», 2026-12-13. Es un programa de Tauri en `a
 - **Enlaces:** los de otra pestaña (Discord, noticias, legales) se abren en el navegador del jugador. Los pagos de Stripe y el 3-D Secure del banco se quedan en la ventana, con la sesión (`src/nav.rs`).
 - **El puente** (`src-tauri/bridge.js`) solo actúa en `galaxysurvivor.es` y en el marco principal. Deja `window.galaxyDesktop` para el juego (`apps/web/src/pwa/desktop.ts`):
   - la pantalla completa de la ventana;
-  - el aviso de incursión en marcha: cerrar la app durante una pregunta «¿Salir del juego?», una sola vez aunque se pulse de nuevo, y con la ventana al frente (`src/close.rs`). El aviso se apaga en cada carga de página.
+  - el aviso de incursión en marcha: cerrar la app durante una pregunta «¿Salir del juego?», una sola vez aunque se pulse de nuevo, y con la ventana al frente (`src/close.rs`). El aviso se apaga en cada carga de página;
+  - cerrar la app (desde la 1.0.3): Esc en la pantalla principal o en la de entrar pregunta «¿Salir del juego?» en el propio juego (`apps/web/src/pwa/ExitPrompt.tsx`), y «Salir» cierra la ventana como su X.
 - **Permisos** (`src-tauri/capabilities`):
-  - el juego solo puede pedir la pantalla completa y ese aviso;
+  - el juego solo puede pedir la pantalla completa, ese aviso y cerrar la ventana;
   - la página de inicio, solo la actualización;
   - cualquier otra web, nada.
 

@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/remote-schema.json",
   "identifier": "game",
-  "description": "The game on galaxysurvivor.es: the window's full screen and the run guard, nothing else. Other sites get nothing.",
+  "description": "The game on galaxysurvivor.es: the window's full screen, closing it when the player asks, and the run guard, nothing else. Other sites get nothing.",
   "windows": ["main"],
   "remote": { "urls": ["https://galaxysurvivor.es/*"] },
-  "permissions": ["core:window:allow-is-fullscreen", "core:window:allow-set-fullscreen", "allow-set-guard"]
+  "permissions": ["core:window:allow-is-fullscreen", "core:window:allow-set-fullscreen", "core:window:allow-close", "allow-set-guard"]
 }
