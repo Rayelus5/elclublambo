@@ -138,8 +138,10 @@ ${LANDING_DESKTOP_LINK}
  */
 function desktopNotice(l: Locale) {
   const t = l.dict.desktop;
-  const [before, more, between, run] = t.warn;
-  const steps = [esc(t.open), `${esc(before)} <b>${esc(more)}</b> ${esc(between)} <b>${esc(run)}</b>`, esc(t.login)]
+  // Two buttons to press, in bold, inside one sentence: Edge holds the download first, then Windows warns on opening it.
+  const press = ([before, first, between, second]: [string, string, string, string]) =>
+    `${esc(before)} <b>${esc(first)}</b> ${esc(between)} <b>${esc(second)}</b>`;
+  const steps = [press(t.keep), esc(t.open), press(t.warn), esc(t.login)]
     // One span per step: the item is a grid (its number, then the text), and a bare <b> would take a cell of its own.
     .map((s) => `<li><span>${s}</span></li>`)
     .join('');

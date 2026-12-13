@@ -32,7 +32,7 @@ export interface Dict {
    * The notice the Windows app's link opens as the download starts (plan «Galaxy Survivor para Windows»): its middle
    * step is [before, button, between, button], with Windows' two buttons in bold.
    */
-  desktop: { title: string; open: string; warn: [string, string, string, string]; login: string; note: string; browser: string; close: string };
+  desktop: { title: string; keep: [string, string, string, string]; open: string; warn: [string, string, string, string]; login: string; note: string; browser: string; close: string };
   mobile: { badge: string; title: string; text: string; share: string; copy: string; copied: string; close: string; shareText: string };
   footer: { tagline: string; game: string; community: string; legal: string; news: string; faq: string; discord: string };
   notFound: { title: string; description: string; h1: string; text: string; back: string };
