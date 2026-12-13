@@ -99,6 +99,29 @@ test('los ajustes de la pausa caben sin barra en 1280×720', async () => {
   }
 }, 60_000);
 
+// A scale bigger than the screen fits: Gráficos says how far it goes, in the pause too, and the pause still fits.
+test('con la escala por encima de lo que cabe, la pausa dice hasta dónde llega y sigue cabiendo en 1280×720', async () => {
+  await page.viewport(1280, 720);
+  vi.stubGlobal('fetch', () => new Promise(() => {}));
+  setPrefs({ hudScale: 130 });
+  try {
+    mount('/', createElement(PauseMenu, { manualAim: false, onManualAim: () => {}, onResume: () => {}, onAbandon: () => {} }));
+    await wait(200);
+    (document.querySelector<HTMLButtonElement>('.pause-actions .lip.pill:nth-child(2)')!).click();
+    await wait(400);
+    [...document.querySelectorAll<HTMLButtonElement>('.settings-tab')][SETTINGS_TABS.indexOf('graficos')]!.click();
+    await wait(350);
+    const modal = document.querySelector<HTMLElement>('.modal.pause-settings')!;
+    expect(modal.textContent).toContain('En esta pantalla llega hasta el 100 %');
+    const r = modal.getBoundingClientRect();
+    expect(r.bottom).toBeLessThanOrEqual(720);
+    expect(modal.scrollHeight).toBeLessThanOrEqual(modal.clientHeight + 1);
+    if (import.meta.env['VITE_SETTINGS_SHOTS']) await page.screenshot({ path: '__shots__/settings-pause-graficos-limite.png', element: modal });
+  } finally {
+    resetPrefs();
+  }
+}, 60_000);
+
 // Plan «ajustes en la cuenta»: the line saying the settings are kept on the account sits at the header's end, on one
 // line, without pushing anything sideways. VITE_SETTINGS_SHOTS=1 saves it.
 for (const [w, h] of [
@@ -149,7 +172,16 @@ for (const [w, h, k] of [
     }
     const hub = document.createElement('div');
     hub.className = 'hub';
-    document.body.append(arena, hub);
+    // An admin's replay or live watch draws the same HUD in a narrower stage: it keeps the HUD's own size, not the
+    // admin's scale (the final review, 2026-12-13).
+    const stage = document.createElement('div');
+    stage.className = 'replay-stage';
+    for (const name of ['arena-hud', 'pin-layer']) {
+      const el = document.createElement('div');
+      el.className = name;
+      stage.append(el);
+    }
+    document.body.append(arena, hub, stage);
     try {
       for (const name of ['arena-hud', 'hud-boss', 'rn-wrap', 'coop-team']) {
         expect(Number(getComputedStyle(arena.querySelector(`.${name}`)!).zoom), name).toBeCloseTo(k, 5);
@@ -157,6 +189,9 @@ for (const [w, h, k] of [
       // pins.ts reads the cards' scale as a number.
       expect(Number.parseFloat(getComputedStyle(arena.querySelector('.pin-layer')!).getPropertyValue('--pin-k'))).toBeCloseTo(k, 5);
       expect(getComputedStyle(hub).zoom).toBe(w >= 2560 && h >= 1200 ? '1.25' : '1');
+      const own = w >= 2560 && h >= 1200 ? 1.25 : 1;
+      expect(Number(getComputedStyle(stage.querySelector('.arena-hud')!).zoom), 'repetición').toBeCloseTo(own, 5);
+      expect(Number.parseFloat(getComputedStyle(stage.querySelector('.pin-layer')!).getPropertyValue('--pin-k')), 'tarjetas de la repetición').toBeCloseTo(own, 5);
     } finally {
       stop();
       document.documentElement.style.removeProperty('--hud-k');

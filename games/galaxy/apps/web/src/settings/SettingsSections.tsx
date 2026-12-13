@@ -20,7 +20,7 @@ import { type ColorVisionMode, PALETTES } from '../a11y/color-vision';
 import { desktopApp } from '../pwa/desktop';
 import { enterFullscreen, exitFullscreen, fullscreenAvailable, useFullscreen } from '../pwa/fullscreen';
 import { ELEMENT_GLYPH } from '../arena/stage/palette';
-import { CHAT_NOTIFY_KEYS, COLOR_VISIONS, HUD_SCALE_MAX, HUD_SCALE_MIN, HUD_SCALE_STEP, type Motion, MOTIONS, setPrefs, systemReduced, usePrefs } from './prefs';
+import { CHAT_NOTIFY_KEYS, COLOR_VISIONS, HUD_SCALE_MAX, HUD_SCALE_MIN, HUD_SCALE_STEP, hudLimit, largeScreenBase, type Motion, MOTIONS, setPrefs, systemReduced, usePrefs } from './prefs';
 import { SettingRow } from './SettingRow';
 import { type Action, ACTIONS, keyLabel, resetKeybinds, setBinding, useKeybinds } from './keybinds';
 import { KeyCapLabel } from '../ui/KeyCap';
@@ -170,10 +170,36 @@ function FullscreenRow() {
  * The run's HUD, from 75 % to 150 % (the owner, 2026-12-13): only the run's, the menus keep their size. It works at once,
  * so in the pause the HUD behind changes as the slider moves (prefs.ts puts it on <html> as --hud-k).
  */
+/** The biggest HUD scale this window fits (prefs.ts, hudLimit). */
+const windowHudLimit = () => hudLimit(window.innerWidth, window.innerHeight, largeScreenBase());
+
+/** The biggest HUD scale this window fits, following its size. */
+function useHudLimit(): number {
+  const [limit, setLimit] = useState(windowHudLimit);
+  useEffect(() => {
+    const update = () => setLimit(windowHudLimit());
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+  return limit;
+}
+
+/**
+ * The run's HUD scale. The slider keeps what the player chose; when that is more than this screen fits, the HUD stops at
+ * what fits and a line under the label says how far it goes, in the pause too (the final review, 2026-12-13).
+ */
 function HudScaleRow({ inRun }: { inRun: boolean }) {
   const scale = usePrefs((p) => p.hudScale);
+  const limit = useHudLimit();
+  const note = scale > limit ? <span className="setting-hint-now">{t.hudScaleLimit(t.percent(limit))}</span> : null;
+  const hint = inRun ? note : (
+    <>
+      {t.hudScaleHint}
+      {note}
+    </>
+  );
   return (
-    <SettingRow label={t.hudScale} hint={inRun ? undefined : t.hudScaleHint} layout="wide">
+    <SettingRow label={t.hudScale} hint={hint} layout="wide">
       {(ids) => (
         <Slider
           aria-labelledby={ids.label}

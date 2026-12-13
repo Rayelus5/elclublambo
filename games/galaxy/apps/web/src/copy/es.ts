@@ -5673,6 +5673,8 @@ export const copy = {
     // The run's HUD, bigger or smaller (the owner, 2026-12-13): only the run's, the menus keep their size.
     hudScale: 'Escala de HUD (interfaz)',
     hudScaleHint: 'La vida, las armas y los avisos de la incursión, hasta donde quepan en tu pantalla',
+    /** Under the HUD scale when the one chosen is more than this screen fits (prefs.ts, hudLimit). */
+    hudScaleLimit: (percent: string) => `En esta pantalla llega hasta el ${percent}`,
     scannerPro: 'Presentación pro',
     scannerProHint: 'Escanear y fusionar a mano son una cinemática: bandas de cine, un salto por el espacio o un remolino de galaxias, y cada carta revelada con su música. «Saltar» siempre a mano',
     motion: 'Movimiento',

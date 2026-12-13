@@ -285,3 +285,35 @@ test('en la pausa, Gráficos también tiene la escala de HUD', async () => {
   fireEvent.change(within(dialog).getByRole('slider', { name: 'Escala de HUD (interfaz)' }), { target: { value: '90' } });
   expect(getPrefs().hudScale).toBe(90);
 });
+
+// Above what the screen fits, the HUD stops at the biggest scale that fits (prefs.ts, hudFactor): Gráficos says so,
+// in the menu and in the pause, so a bigger number with no change behind the dialog is not a mystery.
+test('si la escala no cabe en la pantalla, Gráficos dice hasta dónde llega y sigue a la ventana', async () => {
+  vi.stubGlobal('innerWidth', 1366);
+  vi.stubGlobal('innerHeight', 768);
+  openSettings('/ajustes?seccion=graficos');
+  const scale = screen.getByRole('slider', { name: 'Escala de HUD (interfaz)' });
+  expect(screen.queryByText('En esta pantalla llega hasta el 100 %')).toBeNull();
+  fireEvent.change(scale, { target: { value: '130' } });
+  // The slider keeps what you chose; the note says what this screen gives.
+  expect(scale).toHaveAttribute('aria-valuetext', '130 %');
+  expect(screen.getByText('En esta pantalla llega hasta el 100 %')).toBeInTheDocument();
+  // A bigger window gives more room: the note follows it.
+  vi.stubGlobal('innerWidth', 1920);
+  vi.stubGlobal('innerHeight', 1080);
+  fireEvent(window, new Event('resize'));
+  expect(screen.queryByText(/En esta pantalla llega hasta/)).toBeNull();
+  fireEvent.change(scale, { target: { value: '150' } });
+  expect(screen.getByText('En esta pantalla llega hasta el 135 %')).toBeInTheDocument();
+});
+
+test('en la pausa, Gráficos dice hasta dónde llega la escala en esta pantalla', async () => {
+  vi.stubGlobal('innerWidth', 1366);
+  vi.stubGlobal('innerHeight', 768);
+  renderAt('/', { '/': <PauseMenu manualAim={false} onManualAim={() => {}} onResume={() => {}} onAbandon={() => {}} /> });
+  await userEvent.click(screen.getByRole('button', { name: t.title }));
+  const dialog = screen.getByRole('dialog');
+  await userEvent.click(within(dialog).getByRole('tab', { name: 'Gráficos' }));
+  fireEvent.change(within(dialog).getByRole('slider', { name: 'Escala de HUD (interfaz)' }), { target: { value: '120' } });
+  expect(within(dialog).getByText('En esta pantalla llega hasta el 100 %')).toBeInTheDocument();
+});

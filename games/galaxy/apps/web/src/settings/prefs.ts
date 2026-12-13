@@ -46,19 +46,36 @@ export const HUD_SCALE_STEP = SETTINGS_HUD_SCALE.step;
  * Chromium; test/browser/hud-coin-fade.browser.test.ts guards it at 1280, 1600, 1920 and 2560.
  */
 const HUD_ROW_PX = 1380;
+/** The game's smallest screen is 720 px tall: a bigger HUD leaves the run at least that much room, scaled. */
+const HUD_HEIGHT_PX = 720;
 /** Large screens (2560×1440 and up) draw the HUD a quarter bigger already (app.css). */
-const LARGE_SCREEN = '(min-width: 2560px) and (min-height: 1200px)';
+export const LARGE_SCREEN = '(min-width: 2560px) and (min-height: 1200px)';
 
 /**
- * The factor the HUD is drawn at (--hud-k): the player's scale, unless a bigger one would not fit the top row on a screen
- * this wide, then the biggest that fits (never under the HUD's own size). `base` is what the screen adds (1.25 on large
- * ones).
+ * The biggest HUD scale a screen this size fits, as a percent on the slider's steps: the top row whole across its width
+ * and at least the smallest screen's height left for the run, in its scaled pixels. Never under 100 (the HUD's own size)
+ * nor past the slider's end. `base` is what the screen adds already (1.25 on large ones).
  */
-export function hudFactor(scale: number, width: number, base = 1): number {
-  const want = scale / 100;
-  if (want <= 1) return want;
-  const fit = Math.floor((width / (base * HUD_ROW_PX)) * 100) / 100;
-  return Math.max(1, Math.min(want, fit));
+export function hudLimit(width: number, height: number, base = 1): number {
+  const step = SETTINGS_HUD_SCALE.step;
+  const fit = Math.min(width / (base * HUD_ROW_PX), height / (base * HUD_HEIGHT_PX)) * 100;
+  // The epsilon keeps an exact fit (1080 / 720 = 150 %) on its step despite floating point.
+  const floored = Math.floor(fit / step + 1e-9) * step;
+  return Math.min(SETTINGS_HUD_SCALE.max, Math.max(SETTINGS_HUD_SCALE.base, floored));
+}
+
+/**
+ * The factor the HUD is drawn at (--hud-k): the player's scale, unless a bigger one would not fit this screen, then the
+ * biggest that fits (hudLimit). A smaller one is always the player's.
+ */
+export function hudFactor(scale: number, width: number, height: number, base = 1): number {
+  if (scale <= SETTINGS_HUD_SCALE.base) return scale / 100;
+  return Math.min(scale, hudLimit(width, height, base)) / 100;
+}
+
+/** Whether this screen is a large one, which draws the HUD a quarter bigger already. */
+export function largeScreenBase(): number {
+  return typeof matchMedia === 'function' && matchMedia(LARGE_SCREEN).matches ? 1.25 : 1;
 }
 
 /** A stored HUD scale made valid: inside the slider's range, on its steps; anything else is the HUD's own size. */
@@ -181,7 +198,7 @@ export function applyPrefs(root: HTMLElement = document.documentElement): () => 
     const mode = getPrefs().colorVision;
     root.dataset['cvd'] = mode;
     // The run's HUD scale as a factor (1.2 for 120 %), as far as the screen allows, for its zoom and the map's cards.
-    root.style.setProperty('--hud-k', String(hudFactor(getPrefs().hudScale, window.innerWidth, large?.matches ? 1.25 : 1)));
+    root.style.setProperty('--hud-k', String(hudFactor(getPrefs().hudScale, window.innerWidth, window.innerHeight, large?.matches ? 1.25 : 1)));
     // The colour-blind palette replaces the meaningful tokens on <html> (CSSOM, allowed by the CSP); «Normal» clears
     // them, so the design's own come back.
     if (painted === mode) return;

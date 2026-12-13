@@ -130,8 +130,13 @@ The cause: every «large screen» rule zooms by 1.25 as soon as the viewport is 
   - `TopBar` gains `FullscreenButton`, using `pwa/fullscreen.ts`. It has `aria-pressed` and the label «Pantalla completa».
   - Two new icons: `fullscreen` and `fullscreenExit`.
   - It also shows in the lobby's bar, which is the same `TopBar`.
-- **The HUD scale stops at what fits.** At its fullest, the run's top row needs about 1380 px at 100 % to stay unbroken.
-  - `hudFactor(scale, width, base)` in `settings/prefs.ts` takes the player's scale, capped at `width / (base × 1380)` and never below 1.
-  - That gives 1.0 at 1280, 1.15 at 1600, 1.39 at 1920 and 1.48 at 2560×1440 (on top of the 1.25).
+- **The HUD scale stops at what fits.** At its fullest, the run's top row needs about 1380 px at 100 % to stay unbroken (measured with the game's fonts). The game's smallest screen is 720 px tall.
+  - `hudLimit(width, height, base)` in `settings/prefs.ts` is the biggest scale that keeps the row whole and leaves 720 scaled pixels of height. It is a percent on the slider's steps of 5, never under 100 or over 150.
+  - `hudFactor(scale, width, height, base)` is the player's scale, capped at that limit.
+  - That gives 100 at 1280×720 and 1366×768, 115 at 1600×900, 135 at 1920×1080, 130 in a 1920 browser window (about 970 px tall), and 145 at 2560×1440 (on top of its 1.25).
   - `applyPrefs` recomputes it when the window resizes.
+  - When the chosen scale is more than the screen fits, Gráficos says «En esta pantalla llega hasta el N %», in the menu and in the pause.
   - `hud-coin-fade.browser.test.ts` checks 75 %, 100 % and 150 % at 1280, 1600, 1920 and 2560: the HUD is whole, and no panel wraps more than at 100 %.
+- **The final review (2026-12-13):**
+  - An admin's replay and live watch (`.replay-stage`) keep the HUD at its own size.
+  - The top bar was measured at its fullest from 1700 to 1960 px wide, with the full-screen button. It fits everywhere, with at least 105 px to spare, so its fold widths stay.

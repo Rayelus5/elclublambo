@@ -6,8 +6,12 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
+import bungeeUrl from '../../public/fonts/bungee-latin.woff2?url';
+import fredokaUrl from '../../public/fonts/fredoka-latin.woff2?url';
+import { GACHA_KEY } from '../../src/api/economy';
 import { FRIENDS_KEY } from '../../src/api/friends';
 import { TopBar } from '../../src/hub/TopBar';
+import { BackLink } from '../../src/ui/BackLink';
 import '../../src/styles/app.css';
 
 // The top bar's player pill (Nov plan C2 follow-up): the square avatar's face fills the pill's whole height at its left
@@ -151,3 +155,88 @@ test('la tirada gratis es una bolita roja en la esquina y el botón del escáner
   }
   expect(widths[1]).toBe(widths[0]);
 }, 30_000);
+
+/**
+ * The game's fonts (Fredoka, Bungee) before measuring, as the player sees them: the page's @font-face points at
+ * /galaxy/fonts, which this test server does not serve, so each runner would measure its own fallback (wider on Linux).
+ */
+async function gameFonts() {
+  for (const [family, url, weight] of [
+    ['Fredoka', fredokaUrl, '300 700'],
+    ['Bungee', bungeeUrl, '400'],
+  ] as const) {
+    if ([...document.fonts].some((f) => f.family === family && f.status === 'loaded')) continue;
+    const face = new FontFace(family, `url(${url})`, { weight });
+    document.fonts.add(face);
+    await face.load();
+  }
+  await document.fonts.ready;
+}
+
+// The bar folds its shortcuts to their icon below a width that leaves room for every name (app.css, «.pill.fold»). The
+// full-screen button beside Discord (the owner, 2026-12-13) takes 60 px more, so the home's bar, the home's with the
+// event ticket and an admin's lobby bar must still fit whole at the widths just above each fold, at their fullest: the
+// longest name, big balances, friends online and a request.
+const admin: MeResponse = { id: 'a1', username: 'wwwwwwwwwwwwwwwwwwww', roles: ['superadmin'], mfa: true, level: 99, avatar: 'crew-cat', frame: null };
+const rich = { coins: 9_999_999, dust: 999_999, signal: 999, components: 0, material: 0 };
+const eventBanner = { id: 'cometas', kind: 'event', name: 'Escáner de cometas', pityGroup: 'event-cometas', currency: 'signal:cometas' };
+for (const [where, event] of [
+  ['el inicio', false],
+  ['el inicio con la señal de evento', true],
+  ['la sala de la incursión', false],
+] as const) {
+  test(`la barra de ${where} cabe entera en cada ancho de 1700 a 1960`, async () => {
+    vi.stubGlobal('fetch', () => new Promise(() => {}));
+    document.body.classList.add('ready', 'settled');
+    document.body.style.margin = '0';
+    await gameFonts();
+    const lobby = where.includes('sala');
+    for (let w = 1700; w <= 1960; w += 20) {
+      await page.viewport(w, 900);
+      root?.unmount();
+      document.body.innerHTML = '';
+      const host = document.createElement('div');
+      document.body.append(host);
+      const client = new QueryClient();
+      client.setQueryData(FRIENDS_KEY, {
+        friends: ['lyra', 'orion', 'altair', 'deneb', 'vega', 'rigel', 'spica', 'mira', 'nova', 'sol', 'luna', 'atlas'].map(friend),
+        incoming: [{ username: 'castor', level: 2, at: '2026-11-12T10:00:00Z' }],
+        outgoing: [],
+        blocked: [],
+        prefs: { invites: 'friends', showStatus: true, notices: 'sound' },
+        max: 100,
+      });
+      if (event) client.setQueryData(GACHA_KEY, { banners: [eventBanner], costs: { coins: 100, coinsFive: 475, coinsTen: 900, signals: 1 }, freePullAvailable: false, wallet: { ...rich, 'signal:cometas': 99 } });
+      const bar = createElement(TopBar, { me: admin, wallet: event ? { ...rich, 'signal:cometas': 99 } : rich, freePull: false, scanner: false, onLogout: lobby ? undefined : () => {} });
+      root = createRoot(host);
+      flushSync(() =>
+        root!.render(
+          createElement(
+            QueryClientProvider,
+            { client },
+            createElement(
+              MemoryRouter,
+              null,
+              lobby
+                ? createElement('div', { className: 'screen-root lobby-root' }, createElement('div', { className: 'lobby' }, createElement('div', { className: 'lobby-top' }, createElement(BackLink, { fallback: '/', className: 'lip pill lobby-back', iconOnly: true }), bar)))
+                : createElement('div', { className: 'screen-root hub-root' }, createElement('div', { className: 'hub' }, bar)),
+            ),
+          ),
+        ),
+      );
+      await new Promise((r) => setTimeout(r, 150));
+      if (event) expect(host.querySelector('.res.event-signal'), `${w}: señal de evento`).not.toBeNull();
+      const topbar = host.querySelector<HTMLElement>('.topbar')!;
+      expect.soft(topbar.scrollWidth, `${w}: la barra no se desborda`).toBeLessThanOrEqual(topbar.clientWidth + 1);
+      for (const el of topbar.querySelectorAll<HTMLElement>(':scope > .group > *')) {
+        expect.soft(el.getBoundingClientRect().right, `${w}: ${el.className} dentro de la pantalla`).toBeLessThanOrEqual(w + 0.5);
+      }
+      // The player's pill is what a full bar squeezes first (commit 58237cf9, when Discord came); a folded button's
+      // counts sit on its corner on purpose, outside it.
+      for (const el of topbar.querySelectorAll<HTMLElement>('.hud, .me')) {
+        expect.soft(el.scrollWidth, `${w}: ${el.className} sin apretar`).toBeLessThanOrEqual(el.clientWidth + 1);
+      }
+      if (import.meta.env['VITE_TOPBAR_SHOTS'] && w % 60 === 0) await page.screenshot({ path: `__shots__/topbar-cabe-${lobby ? 'sala' : event ? 'evento' : 'inicio'}-${w}.png` });
+    }
+  }, 120_000);
+}
