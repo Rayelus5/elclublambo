@@ -1,0 +1,35 @@
+# The Windows app of Galaxy Survivor (plan «Galaxy Survivor para Windows», 2026-12-13): a Tauri shell that opens the
+# game at galaxysurvivor.es/galaxy in WebView2. Built and tested on GitHub's Windows runners
+# (.github/workflows/galaxy-desktop.yml); the version goes with tauri.conf.json and the release tag desktop-vX.Y.Z.
+[package]
+name = "galaxy-survivor"
+version = "1.0.0"
+description = "Galaxy Survivor para Windows"
+authors = ["GALAXY SURVIVOR"]
+edition = "2021"
+publish = false
+
+[lib]
+name = "galaxy_survivor_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2.13", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-window-state = "2"
+serde = { version = "1", features = ["derive"] }
+# tauri::generate_context! writes the plugins' config as JSON values.
+serde_json = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "start",
+  "description": "The bundled start page: Tauri's basics and the app's own update, nothing else.",
+  "windows": ["main"],
+  "permissions": ["core:default", "allow-check-update", "allow-install-update"]
+}

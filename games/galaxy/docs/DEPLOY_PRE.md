@@ -1165,6 +1165,57 @@ curl -sI https://galaxysurvivor.es/galaxy/sw.js                 # 200, text/java
 curl -sI https://galaxysurvivor.es/galaxy/manifest.webmanifest  # 200, application/manifest+json
 ```
 
+### App de Windows
+
+Plan «Galaxy Survivor para Windows», 2026-12-13. Es un programa de Tauri en `apps/desktop`: una ventana que abre `https://galaxysurvivor.es/galaxy` en WebView2, el navegador que ya trae Windows. El juego llega siempre de la web, así que se actualiza solo; el programa solo cambia cuando cambia su propio comportamiento.
+
+**Va sin firma digital.** La primera vez que se abre, Windows enseña «Windows protegió su PC»: se pasa con «Más información» y luego «Ejecutar de todas formas». La portada lo explica al descargar. Con Smart App Control activado (Windows 11, poco común), Windows no deja abrirla; ese jugador juega en el navegador.
+
+**Qué hace:**
+- **Instalador NSIS** por usuario, sin permisos de administrador, con accesos en el escritorio y en Inicio. Si a Windows le falta WebView2, lo descarga al instalar.
+- **Página de inicio local** (`start/`):
+  - Comprueba que el servidor responde. Si no, enseña «Sin conexión» y lo reintenta solo.
+  - Pregunta si hay una versión nueva del programa y, si la hay, la instala antes de abrir el juego. Así nunca corta una incursión.
+- **Ventana:** se abre a pantalla completa la primera vez, y después como la dejó el jugador. F11 la cambia. Una segunda apertura trae al frente la que ya está.
+- **Enlaces:** los de otra pestaña (Discord, noticias, legales) se abren en el navegador del jugador. Los pagos de Stripe y el 3-D Secure del banco se quedan en la ventana, con la sesión (`src/nav.rs`).
+- **El puente** (`src-tauri/bridge.js`) solo actúa en `galaxysurvivor.es` y en el marco principal. Deja `window.galaxyDesktop` para el juego (`apps/web/src/pwa/desktop.ts`):
+  - la pantalla completa de la ventana;
+  - el aviso de incursión en marcha: cerrar la app durante una pregunta «¿Salir del juego?».
+- **Permisos** (`src-tauri/capabilities`):
+  - el juego solo puede pedir la pantalla completa y ese aviso;
+  - la página de inicio, solo la actualización;
+  - cualquier otra web, nada.
+
+**Descargas.** Las dos pasan por nuestro dominio (`apps/server/src/desktop.ts`), y las direcciones viven en `@galaxy/shared`, `links.ts`. Si el alojamiento cambia, solo cambian esas dos respuestas.
+- `/descargar/windows` lleva al instalador de la última versión publicada en GitHub (`GalaxySurvivor-Windows.exe`).
+- `/descargar/windows/latest.json` lleva al manifiesto que lee el actualizador de las apps instaladas.
+
+**Regla del repositorio:** cualquier otra release de este repositorio se publica con `make_latest: false` (`gh release create … --latest=false`). Si no, `/releases/latest` dejaría de ser la app.
+
+**La clave del actualizador** firma cada versión. No tiene nada que ver con la firma de Windows.
+- **La privada** está en los secretos del repositorio, `TAURI_SIGNING_PRIVATE_KEY` y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, y en el gestor de contraseñas del propietario.
+- **La pública** está en `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`).
+- **Si se pierde la privada:** se genera otra, y cada jugador instala a mano una vez la versión que la trae.
+
+**Publicar una versión:**
+1. Sube la versión en `src-tauri/tauri.conf.json` y en `src-tauri/Cargo.toml` (y `Cargo.lock`), y fusiona.
+2. Crea la etiqueta: `git tag desktop-vX.Y.Z && git push origin desktop-vX.Y.Z`. El workflow `galaxy-desktop.yml` comprueba que coincide con la versión.
+3. El workflow compila y crea un **borrador** de release. Lleva el instalador, su copia `GalaxySurvivor-Windows.exe`, la firma y `latest.json`.
+4. Instala el borrador en un Windows y pruébalo.
+5. Publícalo como el último: `gh release edit desktop-vX.Y.Z --draft=false --latest`. Desde ese momento lo descarga la portada, y las apps instaladas se actualizan al abrirse.
+
+**Si Defender lo marca como malware** (`Wacatac.B!ml` y similares, falsos positivos que a veces caen en instaladores sin firmar): envía el archivo como desarrollador en https://www.microsoft.com/wdsi/filesubmission, como «Software developer» y «Incorrectly detected as malware». Suele resolverse en unos días.
+
+**En local:**
+- Este ordenador no tiene Rust, así que Rust se compila y se prueba en CI. Cada PR deja el instalador como artefacto 7 días.
+- El puente y la página de inicio se prueban con Vitest (`apps/desktop/test`, proyecto `web`).
+- Para inspeccionar la app instalada, ábrela con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` y conéctate con Playwright (`connectOverCDP`) o con `edge://inspect`.
+
+```bash
+curl -sI https://galaxysurvivor.es/descargar/windows               # 302 al instalador de la última versión
+curl -sI https://galaxysurvivor.es/descargar/windows/latest.json   # 302 a su manifiesto
+```
+
 ## Operación
 
 | Tarea | Cómo |
