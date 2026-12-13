@@ -7,6 +7,8 @@
 //!   run asks first, as the browser does with the tab.
 //! - A second launch brings the open window to the front.
 
+mod close;
+mod fit;
 mod nav;
 
 use nav::{new_window, route, Nav};
@@ -20,8 +22,17 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
-/// The bridge for the game's page, with this app's version written in.
+/// The bridge for the game's page.
 const BRIDGE: &str = include_str!("../bridge.js");
+
+/// The loading screen's scene (plan «Pantalla de carga de la app de Windows»), which the bridge draws over the game.
+const SCENE: &str = include_str!("../../start/scene.js");
+
+/// The script every page of the window gets: the scene and the bridge in one function, so nothing is left global on
+/// any page, with this app's version written in.
+fn page_script(_version: &str) -> String {
+    unimplemented!()
+}
 
 /// A run is on in the game: closing asks first.
 #[derive(Default)]
@@ -178,4 +189,21 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("Galaxy Survivor could not start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_page_script_wraps_the_scene_and_the_bridge_with_the_version() {
+        let script = page_script("1.2.3");
+        assert!(script.starts_with("(function () {"));
+        assert!(script.trim_end().ends_with("})();"));
+        assert!(script.contains("var galaxyScene"));
+        assert!(script.contains("galaxyDesktop"));
+        assert!(script.find("var galaxyScene") < script.find("galaxyDesktop"));
+        assert!(script.contains("'1.2.3'"));
+        assert!(!script.contains("__VERSION__"));
+    }
 }
