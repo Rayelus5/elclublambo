@@ -38,6 +38,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'nuevo', text: 'En la app, F11 cambia entre pantalla completa y ventana, y la próxima vez se abre como la dejaste' },
       { kind: 'mejora', text: 'Si cierras la app en mitad de una incursión, te pregunta antes de salir' },
       { kind: 'mejora', text: 'Sin conexión, la app te avisa y vuelve a intentarlo sola' },
+      { kind: 'nuevo', text: 'La app de Windows estrena pantalla de carga: el logo en grande, la barra con tu sonda y el aviso sin conexión en la misma pantalla' },
     ],
   },
   {
