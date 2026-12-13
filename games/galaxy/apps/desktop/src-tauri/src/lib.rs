@@ -12,7 +12,7 @@ mod fit;
 mod nav;
 
 use close::{decide, Close};
-use fit::fit;
+use fit::{fit, visible};
 use nav::{new_window, route, Nav};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -146,6 +146,7 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
         })
         .build()?;
     let handle = window.clone();
+    let was_full = AtomicBool::new(window.is_fullscreen().unwrap_or(false));
     window.on_window_event(move |event| match event {
         WindowEvent::CloseRequested { api, .. } => {
             let guard = handle.state::<Guard>().0.load(Ordering::SeqCst);
@@ -158,15 +159,23 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
                 Close::Wait => api.prevent_close(),
             }
         }
-        WindowEvent::Resized(_) => keep_on_screen(&handle),
+        // Only a size the window takes by itself: leaving full screen, or a screen with another scale. A size the player
+        // gives it (Snap, an edge dragged) stays as it is.
+        WindowEvent::Resized(_) => {
+            let full = handle.is_fullscreen().unwrap_or(false);
+            if was_full.swap(full, Ordering::SeqCst) && !full {
+                keep_on_screen(&handle);
+            }
+        }
+        WindowEvent::ScaleFactorChanged { .. } => keep_on_screen(&handle),
         _ => {}
     });
     keep_on_screen(&window);
     Ok(())
 }
 
-/// Out of full screen and not maximized, a window bigger than its screen's work area shrinks to fit and centres (a
-/// laptop at 125 or 150 % scale leaving full screen, or a size saved on a bigger screen).
+/// Out of full screen and not maximized, a window that shows more than its screen's work area shrinks to fit and centres
+/// (a laptop at 125 or 150 % scale leaving full screen, or a size saved on a bigger screen).
 fn keep_on_screen(window: &WebviewWindow) {
     let busy = |state: tauri::Result<bool>| state.unwrap_or(true);
     if busy(window.is_fullscreen()) || busy(window.is_maximized()) || busy(window.is_minimized()) {
@@ -179,14 +188,11 @@ fn keep_on_screen(window: &WebviewWindow) {
         return;
     };
     let room = monitor.work_area().size;
-    if let Some((width, height)) = fit((outer.width, outer.height), (room.width, room.height)) {
-        // The size set is the page's; the frame (title bar, borders) goes around it.
-        let frame_w = outer.width.saturating_sub(inner.width);
-        let frame_h = outer.height.saturating_sub(inner.height);
-        let _ = window.set_size(PhysicalSize::new(
-            width.saturating_sub(frame_w),
-            height.saturating_sub(frame_h),
-        ));
+    let seen = visible((outer.width, outer.height), (inner.width, inner.height));
+    if let Some((width, height)) = fit(seen, (room.width, room.height)) {
+        // The size set is the page's; the title bar goes above it.
+        let title = seen.1.saturating_sub(inner.height);
+        let _ = window.set_size(PhysicalSize::new(width, height.saturating_sub(title)));
         let _ = window.center();
     }
 }
