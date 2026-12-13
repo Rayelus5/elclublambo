@@ -39,17 +39,17 @@
 
 ## Puntos de revisión
 
-1. **El juego carga pero nunca avisa de «listo»** (un error de JS, o un shell en caché sin el aviso). La escena se funde a los 20 s y nunca se queda colgada. Lo cubre la Tarea 6.
-2. **Lo que carga no es el juego** (el 502 o 530 de Cloudflare, sin `#root`). Sale «La estación no responde», y «Reintentar» o la cuenta atrás vuelven a la página de inicio. Tarea 6.
-3. **`?arranque` no puede llegar al router ni quedarse en la dirección:** se quita antes de que arranque el juego y se conservan la ruta, el resto de parámetros y el `#`. Tarea 6.
-4. **Movimiento reducido:** estrellas quietas, la barra salta a su valor y `finish()` se resuelve al momento. Tarea 4.
-5. **La cabecera CORS de salud es exactamente `http://tauri.localhost`**, nunca `*`, también en el 503. Tarea 1.
+1. **El juego carga pero nunca avisa de «listo»** (un error de JS, o un shell en caché sin el aviso). La escena se funde a los 20 s y nunca se queda colgada. Lo cubre la Task 6.
+2. **Lo que carga no es el juego** (el 502 o 530 de Cloudflare, sin `#root`). Sale «La estación no responde», y «Reintentar» o la cuenta atrás vuelven a la página de inicio. Task 6.
+3. **`?arranque` no puede llegar al router ni quedarse en la dirección:** se quita antes de que arranque el juego y se conservan la ruta, el resto de parámetros y el `#`. Task 6.
+4. **Movimiento reducido:** estrellas quietas, la barra salta a su valor y `finish()` se resuelve al momento. Task 4.
+5. **La cabecera CORS de salud es exactamente `http://tauri.localhost`**, nunca `*`, también en el 503. Task 1.
 
 ---
 
 ## PR A `feature/galaxy-app-carga-juego`: juego, servidor y portada
 
-### Tarea 1: el servidor deja que la app lea su salud
+### Task 1: el servidor deja que la app lea su salud
 
 **Archivos:**
 - Modificar: `games/galaxy/packages/shared/src/links.ts`, para añadir `DESKTOP_APP_ORIGIN`.
@@ -69,7 +69,7 @@
 - [ ] **Paso 4:** el mismo comando. Esperado: 3 en verde.
 - [ ] **Paso 5:** commit `feat(galaxy): la app de Windows puede preguntar por la salud del servidor`.
 
-### Tarea 2: el juego avisa de que está listo
+### Task 2: el juego avisa de que está listo
 
 **Archivos:**
 - Modificar: `games/galaxy/apps/web/src/pwa/desktop.ts`.
@@ -95,7 +95,7 @@
 - [ ] **Paso 4:** el mismo comando. Esperado: todo en verde, también los casos que ya había.
 - [ ] **Paso 5:** commit `feat(galaxy): el juego avisa a la app de Windows cuando su primera pantalla está pintada`.
 
-### Tarea 3: el paso de Edge en la portada, y el PR A
+### Task 3: el paso de Edge en la portada, y el PR A
 
 **Archivos:**
 - Modificar: `games/galaxy/apps/landing/src/i18n/types.ts`, con `desktop.keep: [string, string, string, string]`.
@@ -115,7 +115,7 @@
 
 ## PR B `feature/galaxy-app-carga`: la app 1.0.2
 
-### Tarea 4: la escena «Salto»
+### Task 4: la escena «Salto»
 
 **Archivos:**
 - Crear: `games/galaxy/apps/desktop/start/scene.js`.
@@ -186,7 +186,7 @@
 - [ ] **Paso 4:** el mismo comando en verde, y `pnpm -C games/galaxy exec eslint apps/desktop`.
 - [ ] **Paso 5:** commit `feat(galaxy): la escena de carga «Salto» de la app de Windows`.
 
-### Tarea 5: la página de inicio con la escena
+### Task 5: la página de inicio con la escena
 
 **Archivos:**
 - Modificar: `games/galaxy/apps/desktop/start/index.html`. Solo deja `<body>` con `scene.js` y `start.js` (los dos `defer`).
@@ -195,7 +195,7 @@
 - Test: `games/galaxy/apps/desktop/test/start.test.ts`, que se reescribe.
 
 **Interfaces:**
-- Consume: `galaxyScene` (Tarea 4).
+- Consume: `galaxyScene` (Task 4).
 - `galaxyStart = { health, run, start }`:
   - `health(fetch): Promise<'ok' | 'down' | 'offline'>`:
     1. `fetch(HEALTH, { mode: 'cors', cache: 'no-store' })`, con un máximo de 8 s. Si `res.ok`, `'ok'`; si no, `'down'`.
@@ -225,14 +225,14 @@
 - [ ] **Paso 4:** en verde, y eslint de `apps/desktop`.
 - [ ] **Paso 5:** commit `feat(galaxy): la página de inicio de la app de Windows estrena la escena «Salto»`.
 
-### Tarea 6: el puente sigue la escena encima del juego
+### Task 6: el puente sigue la escena encima del juego
 
 **Archivos:**
 - Modificar: `games/galaxy/apps/desktop/src-tauri/bridge.js`.
 - Test: `games/galaxy/apps/desktop/test/bridge.test.ts`. Se evalúa `SCENE + BRIDGE` dentro de una función, como hará la app.
 
 **Interfaces:**
-- Consume: `galaxyScene` (Tarea 4), `galaxy-ready` (Tarea 2) y `?arranque` (Tarea 5).
+- Consume: `galaxyScene` (Task 4), `galaxy-ready` (Task 2) y `?arranque` (Task 5).
 - **Constantes:**
   - `START = 'http://tauri.localhost/index.html'`;
   - `MIN_MS = 5000`;
@@ -266,7 +266,7 @@
 - [ ] **Paso 4:** en verde, y eslint.
 - [ ] **Paso 5:** commit `feat(galaxy): la escena de carga sigue encima del juego hasta que está listo`.
 
-### Tarea 7: la app (Rust), la ventana, los avisos y la 1.0.2
+### Task 7: la app (Rust), la ventana, los avisos y la 1.0.2
 
 **Archivos:**
 - Crear: `games/galaxy/apps/desktop/src-tauri/src/close.rs`.
@@ -307,7 +307,7 @@
   - `feat(galaxy): la app de Windows cabe en su pantalla y pregunta una sola vez al cerrar`;
   - `chore(galaxy): la app de Windows pasa a la 1.0.2`.
 
-### Tarea 8: publicar la 1.0.2 y probarla instalada
+### Task 8: publicar la 1.0.2 y probarla instalada
 
 - [ ] **Paso 1:** la nota de versión, según la regla de un día una nota: `{ kind: 'nuevo', text: 'La app de Windows estrena pantalla de carga: el logo en grande, la barra con tu sonda y el aviso sin conexión en la misma pantalla' }`. Ejecutar el test de notas del proyecto `unit` (`packages/shared/test/notes*.test.ts`). Commit.
 - [ ] **Paso 2:** con todo en verde, fusionar el PR B (`--match-head-commit`) y vigilar `preproduction`. Etiquetar `desktop-v1.0.2` y esperar al borrador.

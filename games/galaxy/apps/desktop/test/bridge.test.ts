@@ -1,19 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 // The Windows app's bridge (apps/desktop/src-tauri/bridge.js; plan «Galaxy Survivor para Windows»): the shell injects
 // it into every page it loads, and only on the game's own host, in the top frame, it leaves `window.galaxyDesktop` for
 // the game (apps/web/src/pwa/desktop.ts). It runs here against a fake window and a fake Tauri, as the shell would run
 // it: with its version written in.
 
-const SOURCE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src-tauri/bridge.js'), 'utf8').replaceAll('__VERSION__', '1.2.3');
+// The shell injects the loading screen's scene and the bridge as one script (src/lib.rs), its version written in.
+const read = (path: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), path), 'utf8');
+const SOURCE = `${read('../start/scene.js')}\n${read('../src-tauri/bridge.js')}`.replaceAll('__VERSION__', '1.2.3');
+const START = 'http://tauri.localhost/index.html';
+const NOW = 1_765_000_000_000;
 const EVENT = 'galaxy-desktop-fullscreen';
 
 type FakeWindow = {
   top: unknown;
-  location: { host: string };
+  location: { host: string; pathname: string; search: string; hash: string; replace: ReturnType<typeof vi.fn> };
+  history: { state: unknown; replaceState: ReturnType<typeof vi.fn> };
+  matchMedia: (q: string) => { matches: boolean };
   document: Document;
   CustomEvent: typeof CustomEvent;
   addEventListener: Document['addEventListener'];
@@ -41,11 +47,14 @@ function fakeTauri(start = true) {
 }
 
 /** A window of its own (a fresh document takes its events), on a host, maybe in a frame. */
-function fakeWindow(host = 'galaxysurvivor.es', framed = false): FakeWindow {
+function fakeWindow(host = 'galaxysurvivor.es', framed = false, search = ''): FakeWindow {
   const doc = document.implementation.createHTMLDocument('juego');
   const win: FakeWindow = {
     top: null,
-    location: { host },
+    location: { host, pathname: '/galaxy', search, hash: '', replace: vi.fn() },
+    history: { state: null, replaceState: vi.fn() },
+    // Reduced motion: the screen ends at once, so each check reads the moment it goes.
+    matchMedia: (q: string) => ({ matches: q.includes('reduce') }),
     document: doc,
     CustomEvent,
     addEventListener: doc.addEventListener.bind(doc),
@@ -166,5 +175,184 @@ describe('el puente de la app de Windows', () => {
     const onInput = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
     input.dispatchEvent(onInput);
     expect(onInput.defaultPrevented).toBe(false);
+  });
+});
+
+// The loading screen (plan «Pantalla de carga de la app de Windows», 2026-12-13): the start page sends the window to
+// the game with the time its screen started; the same screen goes on over the game until the game says it is ready
+// and 5 s have passed since the start, then it fades into the game.
+describe('la pantalla de carga encima del juego', () => {
+  const sceneOf = (win: FakeWindow) => win.document.querySelector<HTMLElement>('[data-galaxy-scene]');
+  const ready = (win: FakeWindow) => win.dispatchEvent(new Event('galaxy-ready'));
+  const loaded = (win: FakeWindow, game = true) => {
+    if (game) win.document.body.innerHTML = '<div id="root"></div>';
+    win.document.dispatchEvent(new Event('DOMContentLoaded'));
+  };
+  const shown = (el: HTMLElement | null) => {
+    for (let e = el; e; e = e.parentElement) if (e.style.display === 'none') return false;
+    return el !== null;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  test('sin arranque no pinta nada', () => {
+    const win = fakeWindow();
+    inject(win);
+    expect(sceneOf(win)).toBeNull();
+    expect(win.history.replaceState).not.toHaveBeenCalled();
+  });
+
+  test('fuera del juego no pinta nada aunque traiga arranque', () => {
+    const win = fakeWindow('hooks.stripe.com', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    expect(sceneOf(win)).toBeNull();
+  });
+
+  test('con arranque quita el parámetro y pinta la escena', () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}&x=1`);
+    win.location.hash = '#a';
+    inject(win);
+    expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/galaxy?x=1#a');
+    expect(sceneOf(win)).not.toBeNull();
+    expect(sceneOf(win)!.querySelector('[role="status"]')!.textContent).toBe('Cargando la estación');
+    expect(sceneOf(win)!.textContent).toContain('Versión 1.2.3');
+  });
+
+  test('si el documento aún no tiene elementos, la pinta en cuanto aparece el primero', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    const empty = document.implementation.createHTMLDocument('juego');
+    empty.removeChild(empty.documentElement);
+    win.document = empty;
+    inject(win);
+    expect(empty.querySelector('[data-galaxy-scene]')).toBeNull();
+    empty.appendChild(empty.createElement('html'));
+    await Promise.resolve();
+    expect(empty.querySelector('[data-galaxy-scene]')).not.toBeNull();
+  });
+
+  test('espera al aviso del juego y a los 5 s del arranque', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    loaded(win);
+    ready(win);
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(sceneOf(win)).not.toBeNull();
+    expect(sceneOf(win)!.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).not.toBe('100');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(sceneOf(win)).toBeNull();
+  });
+
+  test('sin el aviso del juego no se va a los 5 s', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    loaded(win);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(sceneOf(win)).not.toBeNull();
+    expect(sceneOf(win)!.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('92');
+  });
+
+  test('si el juego avisa pasados los 5 s, se va enseguida', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 6000}`);
+    inject(win);
+    loaded(win);
+    ready(win);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(sceneOf(win)).toBeNull();
+  });
+
+  test('si lo cargado no es el juego, la estación no responde y Reintentar vuelve al inicio', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    loaded(win, false);
+    const alert = sceneOf(win)!.querySelector<HTMLElement>('[role="alert"]')!;
+    expect(shown(alert)).toBe(true);
+    expect(alert.querySelector('h2')!.textContent).toBe('La estación no responde');
+    alert.querySelector('button')!.click();
+    expect(win.location.replace).toHaveBeenCalledWith(START);
+  });
+
+  test('y si nadie pulsa, vuelve al inicio a los 8 s', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    loaded(win, false);
+    expect(sceneOf(win)!.textContent).toContain('Lo volvemos a intentar en 8 s');
+    await vi.advanceTimersByTimeAsync(7900);
+    expect(win.location.replace).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(win.location.replace).toHaveBeenCalledWith(START);
+  });
+
+  test('si el juego no avisa en 20 s pero está pintado, se funde igual', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    loaded(win);
+    win.document.getElementById('root')!.append(win.document.createElement('main'));
+    await vi.advanceTimersByTimeAsync(19_900);
+    expect(sceneOf(win)).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(sceneOf(win)).toBeNull();
+  });
+
+  test('si a los 20 s no hay nada pintado, la estación no responde', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    loaded(win);
+    await vi.advanceTimersByTimeAsync(20_100);
+    expect(shown(sceneOf(win)!.querySelector<HTMLElement>('[role="alert"]'))).toBe(true);
+  });
+
+  test('con una conexión lenta, espera a que el juego termine de llegar', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    // The game's code is still coming (its page has not finished loading): not a station down.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(shown(sceneOf(win)!.querySelector<HTMLElement>('[role="alert"]'))).toBe(false);
+    loaded(win);
+    ready(win);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(sceneOf(win)).toBeNull();
+    expect(win.location.replace).not.toHaveBeenCalled();
+  });
+
+  test('si la página del juego no termina de llegar en 2 min, la estación no responde', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(shown(sceneOf(win)!.querySelector<HTMLElement>('[role="alert"]'))).toBe(false);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(shown(sceneOf(win)!.querySelector<HTMLElement>('[role="alert"]'))).toBe(true);
+  });
+
+  test('si el juego avisa durante la cuenta atrás, entra igual', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    loaded(win);
+    await vi.advanceTimersByTimeAsync(20_100);
+    const alert = sceneOf(win)!.querySelector<HTMLElement>('[role="alert"]')!;
+    expect(shown(alert)).toBe(true);
+    ready(win);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(sceneOf(win)).toBeNull();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(win.location.replace).not.toHaveBeenCalled();
+  });
+
+  test.each([['abc'], [String(NOW + 60_000)], [String(NOW - 600_000)]])('un arranque sin sentido (%s) cuenta desde ahora', async (raw) => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${raw}`);
+    inject(win);
+    expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/galaxy');
+    loaded(win);
+    ready(win);
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(sceneOf(win)).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(sceneOf(win)).toBeNull();
   });
 });
