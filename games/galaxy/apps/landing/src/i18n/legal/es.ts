@@ -10,6 +10,8 @@ import type { LegalKey, LegalPage } from '../types';
 const UPDATED = '2026-11-17';
 /** Privacy and cookies: the landing's trailer from YouTube (portada v2, PR 3). */
 const UPDATED_TRAILER = '2026-12-12';
+/** Privacy: the Windows app, downloaded and updated from GitHub (plan «Galaxy Survivor para Windows»). */
+const UPDATED_DESKTOP = '2026-12-13';
 const CONTACT = 'contacto@rayelus.com';
 const TRADE = 'GALAXY SURVIVOR';
 
@@ -67,7 +69,7 @@ export const LEGAL_ES: Record<LegalKey, LegalPage> = {
     title: 'Política de privacidad | Galaxy Survivor',
     description: 'Qué datos trata Galaxy Survivor, para qué, durante cuánto tiempo, con quién se comparten y cómo ejercer tus derechos de protección de datos',
     h1: 'Política de privacidad',
-    updated: UPDATED_TRAILER,
+    updated: UPDATED_DESKTOP,
     intro: 'Esta política explica qué datos personales tratamos cuando usas galaxysurvivor.es y juegas a Galaxy Survivor, y qué derechos tienes. Cumple con el Reglamento General de Protección de Datos (RGPD) y con la Ley Orgánica 3/2018 (LOPDGDD). Tratamos los mínimos datos posibles: tu cuenta no tiene correo electrónico.',
     sections: [
       { title: 'Responsable del tratamiento', blocks: [identity] },
@@ -123,6 +125,7 @@ export const LEGAL_ES: Record<LegalKey, LegalPage> = {
               'Stripe, para procesar los pagos ([política de privacidad de Stripe](https://stripe.com/es/privacy))',
               'Cloudflare, que conecta el sitio con internet y lo protege de ataques. Por eso ve las peticiones y las direcciones IP ([política de privacidad de Cloudflare](https://www.cloudflare.com/es-es/privacypolicy/))',
               'YouTube (Google), solo si pulsas para ver el tráiler en la portada. Hasta entonces la portada no carga nada de YouTube. Al pulsar, el vídeo se carga desde youtube-nocookie.com, el modo de privacidad mejorada de YouTube, y Google recibe tu dirección IP y los datos de tu navegador ([política de privacidad de Google](https://policies.google.com/privacy?hl=es))',
+              'GitHub (Microsoft), solo si descargas la app para Windows. El instalador y las actualizaciones de la app se descargan desde GitHub, que recibe tu dirección IP y los datos de tu navegador o de la app ([declaración de privacidad de GitHub](https://docs.github.com/es/site-policy/privacy-policies/github-general-privacy-statement))',
             ],
           },
           { p: 'Algunos de ellos pueden tratar datos fuera del Espacio Económico Europeo. Lo hacen con las garantías del RGPD: el Marco de Privacidad de Datos UE-EE. UU. o las cláusulas contractuales tipo de la Comisión Europea. Fuera de estos casos, solo daríamos datos a una autoridad que los pidiera según la ley.' },

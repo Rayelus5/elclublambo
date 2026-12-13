@@ -6,9 +6,11 @@
 // Portada v2 (2026-12-12): the live deep-space sky behind it all (client/sky.ts) and, from 1 December to 31 January,
 // the winter: snow, frost on the hero and icicles under the header (client/winter-window.ts). Portada v2, PR 2: the
 // season the server writes, with its countdown and its skins (client/season.ts). PR 3: the trailer, from YouTube only
-// on a click (client/trailer.ts).
+// on a click (client/trailer.ts). The Windows app (2026-12-13): its download links, only on Windows
+// (client/desktop-download.ts).
 
 import { isMobileDevice } from '@galaxy/shared/device';
+import { startDesktopDownload } from './desktop-download';
 import { startSeason } from './season';
 import { startSky } from './sky';
 import { startTrailer } from './trailer';
@@ -23,6 +25,7 @@ root.classList.toggle('winter', winter);
 const sky = startSky({ reduce, winter });
 startSeason({ reduce });
 startTrailer();
+startDesktopDownload();
 
 // Header: solid once the page scrolls.
 const header = document.getElementById('top');

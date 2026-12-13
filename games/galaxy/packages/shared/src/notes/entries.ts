@@ -26,6 +26,20 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'nuevo', text: 'La Crónica del Códice estrena capítulo, El Gran Frío' },
     ],
   },
+  // The Windows app (plan «Galaxy Survivor para Windows», 2026-12-13).
+  {
+    id: 'v1-7-windows',
+    version: '1.7',
+    date: '2026-12-13',
+    title: 'Galaxy Survivor para Windows',
+    summary: 'Ya puedes descargar la app para Windows desde la portada',
+    items: [
+      { kind: 'nuevo', text: 'Ya puedes descargar Galaxy Survivor para Windows desde la portada: se abre a pantalla completa y se actualiza sola' },
+      { kind: 'nuevo', text: 'En la app, F11 cambia entre pantalla completa y ventana, y la próxima vez se abre como la dejaste' },
+      { kind: 'mejora', text: 'Si cierras la app en mitad de una incursión, te pregunta antes de salir' },
+      { kind: 'mejora', text: 'Sin conexión, la app te avisa y vuelve a intentarlo sola' },
+    ],
+  },
   {
     id: 'v1-6-amigos',
     version: '1.6',

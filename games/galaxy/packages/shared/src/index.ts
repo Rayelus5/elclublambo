@@ -94,6 +94,7 @@ export * from './api/popups';
 export * from './api/guide';
 export * from './api/guide-facts';
 export * from './links';
+export * from './landing-desktop';
 export * from './web/titles';
 export * from './web/ost-catalog';
 export * from './web/ost';

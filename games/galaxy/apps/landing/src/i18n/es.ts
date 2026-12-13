@@ -132,7 +132,8 @@ export const ES: Dict = {
     title: 'Antes de despegar',
     items: [
       { q: '¿Es gratis?', a: 'Sí. Puedes jugar todo el juego sin pagar. La tienda solo vende extras opcionales' },
-      { q: '¿Tengo que descargar algo?', a: 'No. Se juega en el navegador del ordenador. Si quieres, puedes instalarlo como app en Windows desde Chrome, Edge, Brave o Firefox' },
+      { q: '¿Tengo que descargar algo?', a: 'No. Se juega en el navegador. Si lo prefieres, descarga la app para Windows o instálalo como app desde Chrome, Edge, Brave o Firefox' },
+      { q: '¿Por qué Windows avisa al abrir la app?', a: 'Porque la app todavía no lleva firma digital. Pulsa Más información y luego Ejecutar de todas formas. Solo pasa la primera vez' },
       { q: '¿Se puede jugar en el móvil?', a: 'Todavía no. Necesitas un ordenador con teclado y ratón' },
       { q: '¿Puedo jugar con mis amigos?', a: 'Sí. Crea una sala, pasa el código y jugad juntos hasta cuatro' },
       { q: '¿Qué trae cada temporada?', a: 'Una anomalía que cambia las incursiones, una ruta de premios, una tienda con su propia moneda y skins nuevas' },
@@ -143,6 +144,15 @@ export const ES: Dict = {
     title: 'Tu sonda está lista',
     text: 'Crea tu cuenta en un minuto, solo con un nombre y una contraseña',
     note: 'Se juega en ordenador con teclado y ratón',
+  },
+  desktop: {
+    title: 'Tu descarga ha empezado',
+    open: 'Abre el archivo que acabas de descargar',
+    warn: ['Si Windows te avisa, pulsa', 'Más información', 'y luego', 'Ejecutar de todas formas'],
+    login: 'Inicia sesión con tu cuenta de siempre',
+    note: 'El aviso solo sale la primera vez. Si Windows no te deja abrirla, juega en el navegador',
+    browser: 'Jugar en el navegador',
+    close: 'Cerrar',
   },
   mobile: {
     badge: 'Solo en ordenador',

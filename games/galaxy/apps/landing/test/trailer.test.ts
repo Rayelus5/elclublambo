@@ -46,7 +46,8 @@ test('las páginas de cookies y de privacidad cuentan lo del tráiler, con su fe
     expect(text(k)).toContain('YouTube');
     expect(text(k)).toContain('youtube-nocookie.com');
     expect(text(k)).toContain('solo si pulsas');
-    expect(LEGAL_ES[k].updated).toBe('2026-12-12');
+    // Privacy changed again on 13 December (the Windows app, from GitHub: render.test.ts).
+    expect(LEGAL_ES[k].updated >= '2026-12-12', k).toBe(true);
   }
   // The other two did not change.
   expect(LEGAL_ES.avisoLegal.updated).toBe('2026-11-17');

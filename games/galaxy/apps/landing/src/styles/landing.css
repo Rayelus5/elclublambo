@@ -338,6 +338,24 @@ html.js .radio.in .line { opacity: 1; } html.js .radio.in .line:nth-of-type(2) {
 .dlg-x-form { position: absolute; top: 10px; right: 10px; margin: 0; }
 .dlg-x { width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgb(255 255 255 / .08); color: var(--ink); font-size: 1.1rem; cursor: pointer; }
 
+/* The Windows app (plan «Galaxy Survivor para Windows», 2026-12-13): a quiet link under «Jugar gratis», which the
+   script shows only on Windows computers, and the notice it opens as the download starts. */
+.dl-win { margin: 20px 0 0; }
+.dl-win a { display: inline-flex; align-items: center; gap: .55em; padding: .5em 1em; border-radius: 12px; color: var(--ink-soft); font-weight: 600; text-decoration: none; text-shadow: 0 2px 8px rgb(3 4 13 / .8); transition: color .15s, background-color .15s; }
+.dl-win a:hover { color: var(--ink); background: rgb(255 255 255 / .08); }
+.dl-win a:focus-visible { outline: 3px solid var(--ice); outline-offset: 2px; }
+.dl-win svg { width: 13px; height: 16px; fill: currentColor; shape-rendering: crispEdges; }
+.final .dl-win { margin-top: 16px; }
+.final .dl-win + .note { margin-top: 10px; }
+.dlg-download { max-width: min(480px, 100% - 32px); padding-top: 30px; background: linear-gradient(180deg, rgb(191 227 255 / .1), transparent 40%), var(--panel, #181a3d); }
+.dl-app { display: block; margin: 0 auto 14px; border-radius: 14px; box-shadow: 0 0 32px rgb(255 201 74 / .25); }
+.dl-steps { list-style: none; counter-reset: dl; display: grid; gap: 14px; margin: 18px 0 18px; padding: 0; text-align: left; }
+.dl-steps li { counter-increment: dl; display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: center; color: var(--ink-soft); line-height: 1.45; }
+.dl-steps li::before { content: counter(dl); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: linear-gradient(180deg, var(--solar), var(--solar-2)); color: var(--on-solar); font-weight: 800; box-shadow: 0 3px 0 var(--solar-lip); }
+.dl-steps b { color: var(--ink); font-weight: 700; }
+.dlg .dl-note { margin: 0 0 22px; padding: 12px 14px; border-radius: 14px; background: rgb(255 255 255 / .05); color: var(--ink-mute); font-size: .92rem; text-align: left; }
+.dl-close { display: grid; margin: 0; }
+
 /* Documents: the legal pages and the 404. */
 .doc { background: radial-gradient(1000px 600px at 70% -10%, #1b2160 0%, transparent 60%), var(--void); }
 .legal { max-width: 820px; padding: 130px 0 90px; }

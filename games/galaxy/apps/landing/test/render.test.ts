@@ -1,8 +1,9 @@
-import { fillLandingNotes, fillLandingSeason, LANDING_NOTES_CLOSE, LANDING_NOTES_OPEN, LANDING_SEASON_MARKS, LANDING_SEASON_MEDIA, landingNotesBlock, landingSeasonView, notesOut, RELEASE_NOTES } from '@galaxy/shared';
+import { DESKTOP_DOWNLOAD_PATH, fillLandingNotes, fillLandingSeason, LANDING_DESKTOP_LINK, LANDING_NOTES_CLOSE, LANDING_NOTES_OPEN, LANDING_SEASON_MARKS, LANDING_SEASON_MEDIA, landingNotesBlock, landingSeasonView, notesOut, RELEASE_NOTES } from '@galaxy/shared';
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { LEGAL_TOKENS, PAGES, renderSite } from '../src/render/entry';
 import { skinStrips } from '../src/render/skins';
+import { LEGAL_ES } from '../src/i18n/legal/es';
 
 // The landing of galaxysurvivor.es (plan «galaxysurvivor.es», PR 4; spec docs/superpowers/specs/2026-11-17-galaxy-
 // portada-design.md): every page carries its full SEO head, nothing the server's CSP would block, and the copy the
@@ -102,6 +103,7 @@ test('los enlaces internos van a páginas que existen, al juego o a un ancla de 
       if (/^(https:|mailto:)/.test(href!)) continue;
       if (href!.startsWith('#')) expect(ids.has(href!.slice(1)), `${f.file} ${href}`).toBe(true);
       else if (href!.startsWith('/galaxy/')) expect(href).toMatch(/^\/galaxy\/(crear-cuenta|entrar)$/);
+      else if (href === DESKTOP_DOWNLOAD_PATH) continue;
       else expect(routes.has(href!.split('#')[0]!), `${f.file} ${href}`).toBe(true);
     }
   }
@@ -127,6 +129,49 @@ test('la portada: el título, el H1 y la descripción que eligió el propietario
   expect(h).toMatch(/<section\b[^>]*\sdata-dock[\s>]/);
   // The mobile notice exists for «Jugar gratis» on phones.
   expect(h).toMatch(/<dialog\b[^>]*id="desktop-only"/);
+});
+
+// The Windows app (plan «Galaxy Survivor para Windows», 2026-12-13; the owner chose «Arriba y al final»): a quiet link
+// under «Jugar gratis» and another at the end, written hidden; the script shows them only on a Windows computer
+// (client/desktop-download.ts). Clicking downloads the installer through our own address and opens a notice that tells
+// what to do with Windows' warning, since the app is not signed yet.
+test('la app de Windows: un enlace bajo «Jugar gratis» y otro al final, ocultos hasta que el script ve Windows', () => {
+  const h = byFile('index.html').body;
+  expect(h.split(LANDING_DESKTOP_LINK)).toHaveLength(3);
+  const link = LANDING_DESKTOP_LINK;
+  expect(link).toMatch(/^<p class="dl-win" data-desktop hidden><a href="\/descargar\/windows" data-desktop-download>/);
+  expect(textOf(link)).toBe('Descargar para Windows');
+  expect(link).toMatch(/<svg\b[^>]*aria-hidden="true"/);
+  // In the hero, right under its buttons; in the last section, between its buttons and its note.
+  const hero = h.slice(h.indexOf('<section class="hero"'), h.indexOf('</section>', h.indexOf('<section class="hero"')));
+  expect(hero.indexOf(link)).toBeGreaterThan(hero.indexOf('<div class="ctas">'));
+  const final = h.slice(h.indexOf('<section class="stop center final"'));
+  expect(final.indexOf(link)).toBeGreaterThan(final.indexOf('<div class="ctas">'));
+  expect(final.indexOf(link)).toBeLessThan(final.indexOf('<p class="note">'));
+  for (const p of pages.filter((x) => x.file !== 'index.html')) expect(p.body, p.file).not.toContain('data-desktop');
+});
+
+test('al descargar la app, un aviso cuenta qué hacer con el aviso de Windows', () => {
+  const h = byFile('index.html').body;
+  const d = h.match(/<dialog\b[^>]*id="desktop-download"[\s\S]*?<\/dialog>/)![0];
+  expect(d).toMatch(/aria-labelledby="dl-title"/);
+  expect(textOf(d.match(/<h2 id="dl-title">([\s\S]*?)<\/h2>/)![1]!)).toBe('Tu descarga ha empezado');
+  expect(all(d, /<li>([\s\S]*?)<\/li>/g).map((m) => textOf(m[1]!))).toEqual([
+    'Abre el archivo que acabas de descargar',
+    'Si Windows te avisa, pulsa Más información y luego Ejecutar de todas formas',
+    'Inicia sesión con tu cuenta de siempre',
+  ]);
+  expect(textOf(d)).toContain('El aviso solo sale la primera vez. Si Windows no te deja abrirla, juega en el navegador');
+  expect(d).toMatch(/<a class="[^"]*" href="\/galaxy\/crear-cuenta">Jugar en el navegador<\/a>/);
+  expect(d).toMatch(/<form method="dialog"[^>]*><button class="[^"]*" value="close">Cerrar<\/button><\/form>/);
+  for (const p of pages.filter((x) => x.file !== 'index.html')) expect(p.body, p.file).not.toContain('desktop-download');
+});
+
+test('las preguntas cuentan la app de Windows y por qué Windows avisa al abrirla', () => {
+  const h = byFile('index.html').body;
+  expect(h).toContain('<summary>¿Tengo que descargar algo?</summary><p>No. Se juega en el navegador. Si lo prefieres, descarga la app para Windows o instálalo como app desde Chrome, Edge, Brave o Firefox</p>');
+  expect(h).toContain('<summary>¿Por qué Windows avisa al abrir la app?</summary><p>Porque la app todavía no lleva firma digital. Pulsa Más información y luego Ejecutar de todas formas. Solo pasa la primera vez</p>');
+  expect(h.indexOf('¿Por qué Windows avisa')).toBeGreaterThan(h.indexOf('¿Tengo que descargar algo?'));
 });
 
 test('las novedades son las últimas notas de versión, con su resumen', () => {
@@ -265,6 +310,9 @@ test('la política de privacidad cuenta lo que de verdad se guarda', () => {
   expect(h).toMatch(/mientras tengas la cuenta/);
   expect(h).toMatch(/no lo guardamos/);
   expect(h).not.toContain('el tiempo necesario para resolver el reporte');
+  // The Windows app downloads and updates from GitHub (plan «Galaxy Survivor para Windows»).
+  expect(h).toMatch(/GitHub[^<]*solo si descargas la app para Windows/);
+  expect(LEGAL_ES.privacidad.updated).toBe('2026-12-13');
 });
 
 // The notice on the old address (the owner, 2026-11-17: «que se muestre un popup únicamente diciendo que el dominio se
@@ -361,6 +409,10 @@ test('con una temporada, la portada que sirve el servidor cumple lo mismo que la
     const ids = new Set(all(html, /\sid="([^"]+)"/g).map((m) => m[1]));
     for (const [, href] of all(html, /<a\b[^>]*\shref="(#[^"]+)"/g)) expect(ids.has(href!.slice(1)), href).toBe(true);
     for (const [, inner] of all(html, /<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/g)) expect(textOf(inner!)).not.toMatch(/[·—→]|\.$/);
+    // The season's hero keeps the Windows app's link under its buttons, like the evergreen one.
+    const [heroOpen, heroClose] = LANDING_SEASON_MARKS.hero;
+    expect(html.slice(html.indexOf(heroOpen), html.indexOf(heroClose))).toContain(LANDING_DESKTOP_LINK);
+    expect(html.split(LANDING_DESKTOP_LINK)).toHaveLength(3);
     for (const [v] of all(html, /<video\b[^>]*>/g)) {
       expect(v).toMatch(/\spreload="none"/);
       expect(v).toMatch(/\smuted\b/);
