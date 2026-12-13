@@ -252,7 +252,7 @@ test('las flechas pasan de capítulo y Esc vuelve al inicio de la Guía', async 
 
 test('primeros pasos enseña las teclas de cada uno y lleva a Controles', async () => {
   open('/guia/primeros-pasos');
-  expect(await screen.findByRole('link', { name: t.ch.start.controls.change })).toHaveAttribute('href', '/ajustes?seccion=incursion#controles');
+  expect(await screen.findByRole('link', { name: t.ch.start.controls.change })).toHaveAttribute('href', '/ajustes?seccion=controles#controles');
 });
 
 // Chapters 8 to 14 (G2): each one is written from the facts and the content it is given, so a retuned number in the

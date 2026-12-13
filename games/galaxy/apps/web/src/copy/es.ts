@@ -1,6 +1,5 @@
 import type { Quirk } from '@galaxy/sim';
 import type { KeyLabels } from '../settings/keybinds';
-import type { InstallBrowser } from '../pwa/install';
 import type { ElementId, FamilyId, PhenomenonId, Special, StatKey, WeaponKind, WeaponLevel } from '@galaxy/sim';
 import { type ApiErrorCode, pieceName, type PopupIssueCode, type PopupKind, type PopupState, TOURNAMENT_MAX_DAYS, type TournamentIssueCode, type TournamentMetric } from '@galaxy/shared';
 
@@ -4215,6 +4214,8 @@ export const copy = {
     // The game's Discord community (the owner), next to Noticias.
     discord: 'Discord',
     discordLabel: 'Únete a la comunidad del juego en Discord. Se abre en otra pestaña',
+    // The round button beside Discord (the owner, 2026-12-13): a toggle, its icon says the state.
+    fullscreen: 'Pantalla completa',
     menu: 'Menú principal',
     scanner: 'Escáner profundo',
     freePull: 'Tirada gratis',
@@ -5592,7 +5593,7 @@ export const copy = {
     muteAll: 'Silenciar todo',
     uiSounds: 'Sonidos de la interfaz',
     test: 'Probar un efecto',
-    arena: 'Incursión',
+    arena: 'Controles',
     manualAim: 'Apuntar con el ratón',
     manualAimHint: 'Si está apagado, la sonda apunta sola al enemigo más cercano',
     // The run's controls (SIM 1.12.0 brought the dash): keyboard and mouse, and the pad.
@@ -5649,13 +5650,13 @@ export const copy = {
     helpInRun: 'Disponible en el menú de inicio',
     // The redesign (plan «escáner pro», part A): tabs with what each holds, and a line under each setting.
     sections: 'Secciones de ajustes',
-    display: 'Pantalla',
+    display: 'Gráficos',
     access: 'Accesibilidad',
     intro: {
       sonido: 'La música, los efectos y cómo te llegan los avisos',
-      pantalla: 'Cómo se ve el juego',
+      graficos: 'Cómo se ve el juego',
       accesibilidad: 'Movimiento y colores para jugar a tu gusto',
-      incursion: 'Cómo se maneja tu sonda',
+      controles: 'Cómo se maneja tu sonda',
       ayuda: 'Vuelve a ver las ayudas del principio',
     },
     uiSoundsHint: 'Clics y pasos del ratón por los botones',
@@ -5663,24 +5664,17 @@ export const copy = {
     testTitle: 'Prueba de sonido',
     testHint: 'Suena un efecto con el volumen elegido',
     cursorOnHint: 'Si está apagado, se usa el del sistema',
-    // The installable app (galaxysurvivor.es plan, PR 3): install it and play in full screen, outside a run.
-    install: 'Instalar el juego',
-    installHint: 'Juega en su propia ventana, como una app más de tu ordenador',
-    installButton: 'Instalar',
-    installDone: 'Ya la tienes instalada',
-    // Without the browser's offer, how each browser does it (the owner, 2026-11-18).
-    installHow: {
-      chromium: 'Pulsa el icono de instalar de la barra de direcciones. Si ya la tienes, ábrela desde el menú Inicio',
-      firefox: 'En Firefox, pulsa el icono de la barra de direcciones que añade la pestaña a la barra de tareas. Si no lo ves, actualiza Firefox',
-      'firefox-elsewhere': 'Firefox solo instala webs como app en Windows. En este ordenador puedes instalarlo desde Chrome, Edge o Brave',
-      opera: 'Opera todavía no deja instalar webs como app. Puedes instalarlo desde Chrome, Edge, Brave o Firefox, o jugar aquí a pantalla completa',
-      safari: 'En Safari, abre el menú Archivo y elige Añadir al Dock',
-      other: 'Tu navegador no deja instalar webs como app. Puedes instalarlo desde Chrome, Edge, Brave o Firefox',
-    } satisfies Record<InstallBrowser, string>,
+    // Full screen, outside a run (galaxysurvivor.es plan, PR 3). Installing the game left Ajustes on 2026-12-13 (the
+    // owner): the home's pill offers it.
     fullscreen: 'Pantalla completa',
     fullscreenHint: 'Sin barras ni bordes. Esc sigue pausando la incursión; para salir, mantén pulsado Esc',
     // Inside the Windows app (plan «Galaxy Survivor para Windows»): the app window's own full screen.
     fullscreenHintApp: 'Sin bordes ni barra de título. F11 también lo cambia',
+    // The run's HUD, bigger or smaller (the owner, 2026-12-13): only the run's, the menus keep their size.
+    hudScale: 'Escala de HUD (interfaz)',
+    hudScaleHint: 'La vida, las armas y los avisos de la incursión, hasta donde quepan en tu pantalla',
+    /** Under the HUD scale when the one chosen is more than this screen fits (prefs.ts, hudLimit). */
+    hudScaleLimit: (percent: string) => `En esta pantalla llega hasta el ${percent}`,
     scannerPro: 'Presentación pro',
     scannerProHint: 'Escanear y fusionar a mano son una cinemática: bandas de cine, un salto por el espacio o un remolino de galaxias, y cada carta revelada con su música. «Saltar» siempre a mano',
     motion: 'Movimiento',

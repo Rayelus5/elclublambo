@@ -13,9 +13,10 @@ import { resetInstall, watchInstall } from '../../src/pwa/install';
 import '../../src/styles/app.css';
 import fredokaUrl from '../../public/fonts/fredoka-latin.woff2?url';
 
-// The installable app in a real Chromium (galaxysurvivor.es plan, PR 3): Ajustes › Pantalla with «Instalar el juego»
-// and «Pantalla completa», and the install pill at the end of the title screen's foot, with the shop open too (the
-// widest foot), at the usual desktop sizes and with no sideways scroll. VITE_INSTALL_SHOTS=1 saves screenshots.
+// The installable app in a real Chromium (galaxysurvivor.es plan, PR 3): the install pill at the end of the title
+// screen's foot, with the shop open too (the widest foot), and Ajustes › Gráficos with «Pantalla completa» and the HUD
+// scale and, since 2026-12-13 (the owner), without «Instalar el juego», at the usual desktop sizes with no sideways
+// scroll. VITE_INSTALL_SHOTS=1 saves screenshots.
 
 const SIZES = [
   [1280, 720],
@@ -85,21 +86,22 @@ function mount(path: string, element: ReturnType<typeof createElement>, client =
 }
 
 for (const [w, h] of SIZES) {
-  test(`Ajustes › Pantalla con instalar y pantalla completa cabe a ${w}×${h}`, async () => {
+  test(`Ajustes › Gráficos con pantalla completa y la escala de HUD cabe, sin instalar, a ${w}×${h}`, async () => {
     await page.viewport(w, h);
     offerInstall();
-    mount('/ajustes?seccion=pantalla', createElement(SettingsScreen));
+    mount('/ajustes?seccion=graficos', createElement(SettingsScreen));
     await gameFonts();
     await wait(400);
     const shell = document.querySelector<HTMLElement>('.settings-shell')!;
     const box = shell.getBoundingClientRect();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
+    expect(shell.textContent).not.toContain('Instalar el juego');
     const rows = [...shell.querySelectorAll<HTMLElement>('.setting')];
-    const install = rows.find((r) => r.textContent?.includes('Instalar el juego'))!;
     const full = rows.find((r) => r.textContent?.includes('Pantalla completa'))!;
-    expect(install.querySelector('button')!.textContent).toBe('Instalar');
+    const hud = rows.find((r) => r.textContent?.includes('Escala de HUD (interfaz)'))!;
     expect(full.querySelector('[role="switch"]')).not.toBeNull();
-    for (const row of [install, full]) {
+    expect(hud.querySelector('input[type="range"]')).not.toBeNull();
+    for (const row of [full, hud]) {
       const r = row.getBoundingClientRect();
       expect(r.right).toBeLessThanOrEqual(box.right + 0.5);
       expect(row.querySelector<HTMLElement>('.setting-control')!.getBoundingClientRect().right).toBeLessThanOrEqual(r.right + 0.5);
@@ -139,24 +141,3 @@ for (const [w, h] of SIZES) {
     }, 30_000);
   }
 }
-
-test('las otras dos caras de la fila: ya instalada y cómo instalarla', async () => {
-  await page.viewport(1600, 900);
-  // No offer: where Chrome and Edge keep their icon.
-  mount('/ajustes?seccion=pantalla', createElement(SettingsScreen));
-  await wait(300);
-  expect(document.querySelector('.settings-shell')!.textContent).toContain('barra de direcciones');
-  if (shots) await page.screenshot({ path: '__shots__/install-settings-how.png', element: document.querySelector<HTMLElement>('.settings-shell')! });
-  root!.unmount();
-  root = null;
-  document.body.innerHTML = '';
-  // Installed during this visit.
-  offerInstall();
-  window.dispatchEvent(new Event('appinstalled'));
-  mount('/ajustes?seccion=pantalla', createElement(SettingsScreen));
-  await wait(300);
-  const status = document.querySelector<HTMLElement>('.setting-status')!;
-  expect(status.textContent).toBe('Ya la tienes instalada');
-  expect(status.getBoundingClientRect().height).toBeLessThan(40);
-  if (shots) await page.screenshot({ path: '__shots__/install-settings-done.png', element: document.querySelector<HTMLElement>('.settings-shell')! });
-}, 30_000);

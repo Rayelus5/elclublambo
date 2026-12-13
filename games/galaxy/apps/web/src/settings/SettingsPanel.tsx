@@ -10,16 +10,25 @@ import { AccessSection, ArenaSection, DisplaySection, HelpSection, HelpSectionIn
 
 const t = copy.settings;
 
-export const SETTINGS_TABS = ['sonido', 'pantalla', 'accesibilidad', 'incursion', 'ayuda'] as const;
+// The owner, 2026-12-13: «Pantalla» is «Gráficos» and «Incursión» is «Controles», with a keyboard. Their old addresses
+// (`?seccion=pantalla`, `?seccion=incursion`, in links and bookmarks) still open them.
+export const SETTINGS_TABS = ['sonido', 'graficos', 'accesibilidad', 'controles', 'ayuda'] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
-export const isSettingsTab = (v: string | null): v is SettingsTab => SETTINGS_TABS.includes(v as SettingsTab);
+const OLD_TABS: Record<string, SettingsTab> = { pantalla: 'graficos', incursion: 'controles' };
+
+/** The tab an address asks for (`?seccion=`), old names included, or null. */
+export function settingsTab(v: string | null): SettingsTab | null {
+  if (v === null) return null;
+  if (SETTINGS_TABS.includes(v as SettingsTab)) return v as SettingsTab;
+  return OLD_TABS[v] ?? null;
+}
 
 const TABS: Record<SettingsTab, { name: string; icon: IconName }> = {
   sonido: { name: t.sound, icon: 'sound' },
-  pantalla: { name: t.display, icon: 'display' },
+  graficos: { name: t.display, icon: 'display' },
   accesibilidad: { name: t.access, icon: 'access' },
-  incursion: { name: t.arena, icon: 'target' },
+  controles: { name: t.arena, icon: 'keyboard' },
   ayuda: { name: t.help, icon: 'info' },
 };
 
@@ -60,9 +69,9 @@ export function SettingsPanel({
 
   let body: ReactNode;
   if (tab === 'sonido') body = <SoundSection inRun={inRun} />;
-  else if (tab === 'pantalla') body = <DisplaySection inRun={inRun} />;
+  else if (tab === 'graficos') body = <DisplaySection inRun={inRun} />;
   else if (tab === 'accesibilidad') body = <AccessSection inRun={inRun} />;
-  else if (tab === 'incursion') body = <ArenaSection aim={aim} onAim={onAim} inRun={inRun} />;
+  else if (tab === 'controles') body = <ArenaSection aim={aim} onAim={onAim} inRun={inRun} />;
   else body = inRun ? <HelpSectionInRun /> : <HelpSection />;
 
   return (

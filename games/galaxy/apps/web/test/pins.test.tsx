@@ -6,6 +6,7 @@ import { createWorldPins, pinCards, pinPoints } from '../src/arena/hud/pins';
 import { WorldPins } from '../src/arena/hud/WorldPins';
 import type { StageView } from '../src/arena/stage/camera';
 import { copy } from '../src/copy/es';
+import { resetPrefs, setPrefs } from '../src/settings/prefs';
 
 // The world cards (plan del lote 1.1, PR2): what each one says is redrawn by React ten times a second; where it sits is
 // written every frame, straight to the CSSOM, from the stage's own view of the world. Moving the camera never renders
@@ -279,4 +280,15 @@ describe('cada fotograma, solo el CSSOM', () => {
     act(() => pins.frame(sim, 0, view(0)));
     expect(root('beacon').dataset.edge).toBe('off');
   });
+});
+
+// The HUD scale changes from the run's pause (Ajustes › Gráficos, 2026-12-13): the cards' layer reads its size again.
+test('al cambiar la escala de HUD, la capa de tarjetas vuelve a leer su tamaño', () => {
+  const pins = { attach: vi.fn(), refresh: vi.fn(), place: vi.fn() } as unknown as Parameters<typeof WorldPins>[0]['pins'];
+  const cards: Parameters<typeof WorldPins>[0]['cards'] = [];
+  render(<WorldPins pins={pins} cards={cards} />);
+  const before = vi.mocked(pins.refresh).mock.calls.length;
+  act(() => setPrefs({ hudScale: 130 }));
+  expect(vi.mocked(pins.refresh).mock.calls.length).toBeGreaterThan(before);
+  resetPrefs();
 });

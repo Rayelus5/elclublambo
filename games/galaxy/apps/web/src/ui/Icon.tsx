@@ -234,6 +234,17 @@ const PATHS = {
       <path d="M9 20h6M12 16.5V20" />
     </>
   ),
+  /** Full screen (the home's round button, 2026-12-13): a square's four corners, pointing out. */
+  fullscreen: <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />,
+  /** Leaving full screen: the same corners, pointing in. */
+  fullscreenExit: <path d="M9 4v3.5A1.5 1.5 0 0 1 7.5 9H4M20 9h-3.5A1.5 1.5 0 0 1 15 7.5V4M15 20v-3.5a1.5 1.5 0 0 1 1.5-1.5H20M4 15h3.5A1.5 1.5 0 0 1 9 16.5V20" />,
+  /** Ajustes › Controles (2026-12-13): a keyboard, its keys as dots and the space bar. */
+  keyboard: (
+    <>
+      <rect x="2.5" y="6" width="19" height="12" rx="2.2" />
+      <path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M6.5 14h.01M17.5 14h.01M9.5 14h5" />
+    </>
+  ),
   access: (
     <>
       <circle cx="12" cy="12" r="9.5" />
