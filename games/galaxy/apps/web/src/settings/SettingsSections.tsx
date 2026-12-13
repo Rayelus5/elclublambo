@@ -17,6 +17,7 @@ import { Select } from '../ui/Select';
 import { Slider } from '../ui/Slider';
 import { Switch } from '../ui/Switch';
 import { type ColorVisionMode, PALETTES } from '../a11y/color-vision';
+import { desktopApp } from '../pwa/desktop';
 import { enterFullscreen, exitFullscreen, fullscreenAvailable, useFullscreen } from '../pwa/fullscreen';
 import { installable, installBrowser, promptInstall, useInstall } from '../pwa/install';
 import { ELEMENT_GLYPH } from '../arena/stage/palette';
@@ -159,7 +160,8 @@ export function SoundSection({ inRun = false }: { inRun?: boolean }) {
  */
 function InstallRow() {
   const { canPrompt, standalone, installed } = useInstall();
-  if (!installable()) return null;
+  // The Windows app is an app already (plan «Galaxy Survivor para Windows»).
+  if (!installable() || desktopApp()) return null;
   const done = standalone || installed;
   const how = !done && !canPrompt;
   return (
@@ -181,12 +183,15 @@ function InstallRow() {
   );
 }
 
-/** Full screen (galaxysurvivor.es plan, PR 3): the switch follows the browser, however full screen ends. */
+/**
+ * Full screen (galaxysurvivor.es plan, PR 3): the switch follows the browser, however full screen ends. In the Windows
+ * app it is the app window's, which F11 also changes.
+ */
 function FullscreenRow() {
   const on = useFullscreen();
   if (!fullscreenAvailable()) return null;
   return (
-    <SettingRow label={t.fullscreen} hint={t.fullscreenHint}>
+    <SettingRow label={t.fullscreen} hint={desktopApp() ? t.fullscreenHintApp : t.fullscreenHint}>
       {(ids) => <Switch aria-labelledby={ids.label} aria-describedby={ids.hint} checked={on} onChange={(next) => void (next ? enterFullscreen() : exitFullscreen())} />}
     </SettingRow>
   );

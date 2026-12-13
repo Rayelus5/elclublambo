@@ -11,10 +11,13 @@ import { createAdminViaCli, fixedConfig, get, post, put, sessionCookie, testApp,
 // player, and the season is this file's own.
 
 const SEASON = `t-${randomBytes(4).toString('hex')}`;
+// Open while the tests run, whatever the day: the code's default season ended on 2026-12-13.
+const DAY = 86_400_000;
+const OPEN = { startsAt: new Date(Date.now() - DAY).toISOString(), endsAt: new Date(Date.now() + 60 * DAY).toISOString() };
 type Ctx = Awaited<ReturnType<typeof testApp>>;
 let ctx: Ctx;
 beforeAll(async () => {
-  ctx = await testApp({ config: fixedConfig({ season: { id: SEASON } }) });
+  ctx = await testApp({ config: fixedConfig({ season: { id: SEASON, ...OPEN } }) });
 });
 afterAll(() => ctx.close());
 

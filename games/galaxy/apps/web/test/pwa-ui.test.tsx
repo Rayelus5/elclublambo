@@ -69,6 +69,48 @@ afterEach(() => {
   delete (document.documentElement as unknown as Record<string, unknown>)['requestFullscreen'];
   delete (navigator as unknown as Record<string, unknown>)['keyboard'];
   localStorage.clear();
+  delete (window as unknown as { galaxyDesktop?: unknown }).galaxyDesktop;
+});
+
+/** Inside the Windows app (plan «Galaxy Survivor para Windows»): its shell's bridge, full screen on. */
+function inDesktopApp() {
+  (window as unknown as { galaxyDesktop?: unknown }).galaxyDesktop = {
+    version: '1.0.0',
+    fullscreen: vi.fn(async () => true),
+    setFullscreen: vi.fn(async (on: boolean) => on),
+    guard: vi.fn(),
+  };
+}
+
+describe('Ajustes › Pantalla dentro de la app de Windows', () => {
+  test('no ofrece instalar el juego: ya es una app', () => {
+    inDesktopApp();
+    linkManifest();
+    render(<DisplaySection />);
+    expect(screen.queryByText(t.install)).toBeNull();
+  });
+
+  test('la pantalla completa es la de la ventana, con F11', async () => {
+    inDesktopApp();
+    render(<DisplaySection />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('switch', { name: t.fullscreen })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText(t.fullscreenHintApp)).toBeInTheDocument();
+    expect(screen.queryByText(t.fullscreenHint)).toBeNull();
+  });
+
+  test('la píldora de instalar no sale aunque el navegador lo ofrezca', () => {
+    inDesktopApp();
+    render(
+      <MemoryRouter>
+        <InstallPill />
+      </MemoryRouter>,
+    );
+    offer();
+    expect(screen.queryByRole('button', { name: copy.hub.install })).toBeNull();
+  });
 });
 
 describe('Ajustes › Pantalla: instalar el juego', () => {
