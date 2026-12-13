@@ -3,7 +3,7 @@
 # (.github/workflows/galaxy-desktop.yml); the version goes with tauri.conf.json and the release tag desktop-vX.Y.Z.
 [package]
 name = "galaxy-survivor"
-version = "1.0.0"
+version = "1.0.1"
 description = "Galaxy Survivor para Windows"
 authors = ["GALAXY SURVIVOR"]
 edition = "2021"
