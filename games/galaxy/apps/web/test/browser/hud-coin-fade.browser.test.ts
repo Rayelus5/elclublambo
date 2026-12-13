@@ -7,6 +7,8 @@ import { Hud } from '../../src/arena/hud/Hud';
 import { copy } from '../../src/copy/es';
 import { applyPrefs, resetPrefs, setPrefs } from '../../src/settings/prefs';
 import '../../src/styles/app.css';
+import bungeeUrl from '../../public/fonts/bungee-latin.woff2?url';
+import fredokaUrl from '../../public/fonts/fredoka-latin.woff2?url';
 
 // Beta 1.2 (SIM 1.24.0): the coin pill of a long run, with the HUD's right side at its fullest (big loot, signals),
 // fits on the smallest screen the game plays on, on a 2560 one (where the HUD is drawn a quarter bigger) and on an
@@ -19,7 +21,25 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+/**
+ * The game's fonts (Fredoka, Bungee) before measuring, as the player sees them: the page's @font-face points at
+ * /galaxy/fonts, which this test server does not serve, so each runner would measure its own fallback (wider on Linux).
+ */
+async function gameFonts() {
+  for (const [family, url, weight] of [
+    ['Fredoka', fredokaUrl, '300 700'],
+    ['Bungee', bungeeUrl, '400'],
+  ] as const) {
+    if ([...document.fonts].some((f) => f.family === family && f.status === 'loaded')) continue;
+    const face = new FontFace(family, `url(${url})`, { weight });
+    document.fonts.add(face);
+    await face.load();
+  }
+  await document.fonts.ready;
+}
+
 async function show(width: number, height: number): Promise<void> {
+  await gameFonts();
   await page.viewport(width, height);
   document.body.style.margin = '0';
   const base = hudSnapshot(createSim({ seed: '5', content: DEFAULT_CONTENT, sector: 'outer-nebula', probes: [{ probe: 'lumen', relics: [] }] }), 0);
