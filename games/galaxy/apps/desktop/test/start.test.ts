@@ -12,7 +12,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 const read = (path: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), path), 'utf8');
 const SCRIPTS = read('../start/scene.js') + '\n' + read('../start/start.js');
 const BODY = new DOMParser().parseFromString(read('../start/index.html'), 'text/html').body.innerHTML;
-const GAME = 'https://galaxysurvivor.es/galaxy';
+// With its slash: the server sends /galaxy to /galaxy/ with a 308 that drops the query, and with it `arranque`.
+const GAME = 'https://galaxysurvivor.es/galaxy/';
 const HEALTH = 'https://galaxysurvivor.es/galaxy/api/health';
 const PROBE = 'https://galaxysurvivor.es/galaxy/favicon.svg';
 const T0 = 1_765_000_000_000;
@@ -110,6 +111,7 @@ describe('la página de inicio de la app de Windows', () => {
     await settle();
     await vi.advanceTimersByTimeAsync(10);
     expect(d.go).toHaveBeenCalledWith(`${GAME}?arranque=${T0}`);
+    expect(new URL(d.go.mock.calls[0]![0] as string).pathname).toBe('/galaxy/');
   });
 
   test('tras mucho rato sin conexión, el juego cuenta como mucho un minuto', async () => {

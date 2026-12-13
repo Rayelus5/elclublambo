@@ -9,7 +9,8 @@
 (function (win, doc) {
   'use strict';
 
-  var GAME = 'https://galaxysurvivor.es/galaxy';
+  // With its slash: the server sends /galaxy to /galaxy/ with a redirect that drops the query, and `arranque` with it.
+  var GAME = 'https://galaxysurvivor.es/galaxy/';
   // The game's health, which allows this page's origin (apps/server/src/health.ts): ok, or the station is down.
   var HEALTH = 'https://galaxysurvivor.es/galaxy/api/health';
   // A small file of the game, asked without CORS: any answer, even Cloudflare's error page, means there is a network.

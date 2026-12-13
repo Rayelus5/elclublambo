@@ -85,9 +85,11 @@
   });
 
   // The start page's address for coming back, and the loading screen's times: at least 5 s from the start page's own
-  // start, the game's word within 20 s of this page's, 8 s before trying again, and a start time trusted for 2 min.
+  // start; the game's page loaded within 2 min (its code is big, and a slow connection takes long, which is no station
+  // down) and its word within 20 s of that; 8 s before trying again; and a start time trusted for 2 min.
   var START = 'http://tauri.localhost/index.html';
   var MIN_MS = 5000;
+  var ARRIVE_MS = 120000;
   var READY_MS = 20000;
   var RETRY_MS = 8000;
   var TRUST_MS = 120000;
@@ -117,7 +119,12 @@
     var ready = false;
     var over = false;
     var failed = false;
+    // What loaded is not the game: it will never say it is ready.
+    var stranger = false;
+    var arrived = false;
     var timer = 0;
+    // Each countdown's own number: a newer one, or the game coming after all, stops the older.
+    var round = 0;
     var still = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     function elapsed() {
@@ -140,14 +147,15 @@
       }
     }
 
-    function countDown(left) {
+    function countDown(left, mine) {
+      if (mine !== round || !failed) return;
       if (left <= 0) {
         back();
         return;
       }
       scene.countdown(left);
       setTimeout(function () {
-        countDown(left - 1);
+        countDown(left - 1, mine);
       }, 1000);
     }
 
@@ -157,7 +165,16 @@
       failed = true;
       clearInterval(timer);
       scene.view('down');
-      countDown(RETRY_MS / 1000);
+      countDown(RETRY_MS / 1000, ++round);
+    }
+
+    /** The game said it is ready after the wait ran out: the countdown stops and the screen goes on. */
+    function recover() {
+      if (!failed || stranger || over) return;
+      failed = false;
+      round++;
+      scene.view('loading');
+      timer = setInterval(drive, 50);
     }
 
     function mount(host) {
@@ -186,22 +203,32 @@
 
     win.addEventListener('galaxy-ready', function () {
       ready = true;
+      recover();
       drive();
     });
+    // The page is loaded once its scripts (the game's code) have come and run.
     doc.addEventListener('DOMContentLoaded', function () {
-      if (!doc.getElementById('root')) fail();
+      arrived = true;
+      if (!doc.getElementById('root')) {
+        stranger = true;
+        fail();
+        return;
+      }
+      setTimeout(function () {
+        if (ready || over || failed) return;
+        var root = doc.getElementById('root');
+        if (root && root.childElementCount > 0) {
+          // The game is on screen but never said so (an old copy of it, say): the screen goes anyway.
+          ready = true;
+          drive();
+        } else {
+          fail();
+        }
+      }, READY_MS);
     });
     setTimeout(function () {
-      if (ready || over || failed) return;
-      var root = doc.getElementById('root');
-      if (root && root.childElementCount > 0) {
-        // The game is on screen but never said so (an old copy of it, say): the screen goes anyway.
-        ready = true;
-        drive();
-      } else {
-        fail();
-      }
-    }, READY_MS);
+      if (!arrived) fail();
+    }, ARRIVE_MS);
   }
 
   var started = takeStart();

@@ -308,6 +308,42 @@ describe('la pantalla de carga encima del juego', () => {
     expect(shown(sceneOf(win)!.querySelector<HTMLElement>('[role="alert"]'))).toBe(true);
   });
 
+  test('con una conexión lenta, espera a que el juego termine de llegar', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    // The game's code is still coming (its page has not finished loading): not a station down.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(shown(sceneOf(win)!.querySelector<HTMLElement>('[role="alert"]'))).toBe(false);
+    loaded(win);
+    ready(win);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(sceneOf(win)).toBeNull();
+    expect(win.location.replace).not.toHaveBeenCalled();
+  });
+
+  test('si la página del juego no termina de llegar en 2 min, la estación no responde', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(shown(sceneOf(win)!.querySelector<HTMLElement>('[role="alert"]'))).toBe(false);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(shown(sceneOf(win)!.querySelector<HTMLElement>('[role="alert"]'))).toBe(true);
+  });
+
+  test('si el juego avisa durante la cuenta atrás, entra igual', async () => {
+    const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${NOW - 2000}`);
+    inject(win);
+    loaded(win);
+    await vi.advanceTimersByTimeAsync(20_100);
+    const alert = sceneOf(win)!.querySelector<HTMLElement>('[role="alert"]')!;
+    expect(shown(alert)).toBe(true);
+    ready(win);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(sceneOf(win)).toBeNull();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(win.location.replace).not.toHaveBeenCalled();
+  });
+
   test.each([['abc'], [String(NOW + 60_000)], [String(NOW - 600_000)]])('un arranque sin sentido (%s) cuenta desde ahora', async (raw) => {
     const win = fakeWindow('galaxysurvivor.es', false, `?arranque=${raw}`);
     inject(win);
