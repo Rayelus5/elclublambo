@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { ME_KEY, errorText } from '../auth/useMe';
 import { copy } from '../copy/es';
+import { ExitPrompt } from '../pwa/ExitPrompt';
 import { ErrorSummary } from '../ui/ErrorSummary';
 import { Field } from '../ui/Field';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -81,6 +82,8 @@ export function Entrar() {
           {copy.entrar.submit}
         </PrimaryButton>
       </form>
+      {/* Inside the Windows app, Esc here asks before closing it. */}
+      <ExitPrompt />
     </section>
   );
 }

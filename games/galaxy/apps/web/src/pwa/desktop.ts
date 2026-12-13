@@ -14,6 +14,11 @@ export interface DesktopApp {
   setFullscreen(on: boolean): Promise<boolean>;
   /** A run is on (true) or not: closing the app asks first while it is. */
   guard(on: boolean): void;
+  /**
+   * Closes the app, as its window's X does (so during a run it would still ask). Only from 1.0.3 on (plan «Salir del
+   * juego con Esc en la app de Windows», 2026-12-13): older apps cannot close from the game.
+   */
+  quit?(): Promise<void>;
 }
 
 /** Fired on `window` by the bridge whenever the app window enters or leaves full screen (detail: the new state). */
@@ -26,6 +31,20 @@ export function desktopApp(win: Window = window): DesktopApp | null {
   const a = app as Partial<Record<keyof DesktopApp, unknown>>;
   const whole = typeof a.version === 'string' && typeof a.fullscreen === 'function' && typeof a.setFullscreen === 'function' && typeof a.guard === 'function';
   return whole ? (app as DesktopApp) : null;
+}
+
+/** Whether the game can close the app it runs in (an app from 1.0.3 on; never in a browser). */
+export function canQuit(win: Window = window): boolean {
+  return typeof desktopApp(win)?.quit === 'function';
+}
+
+/** Closes the app (nothing in a browser or an older app, and never rejects: if it cannot close, the game goes on). */
+export async function quitApp(win: Window = window): Promise<void> {
+  try {
+    await desktopApp(win)?.quit?.();
+  } catch {
+    // The app could not close (a permission it lacks, say): the player is still in the game.
+  }
 }
 
 /** Tells the Windows app whether a run is on (nothing in a browser, and never throws: the run goes on either way). */

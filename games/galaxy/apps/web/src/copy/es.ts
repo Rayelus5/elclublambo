@@ -285,6 +285,13 @@ export const copy = {
     submit: 'Cambiar contraseña',
     back: 'Volver a entrar',
   },
+  // Leaving from the Windows app (plan «Salir del juego con Esc en la app de Windows», 2026-12-13): Esc on the title
+  // and sign-in screens asks first.
+  exitApp: {
+    title: '¿Salir del juego?',
+    stay: 'Seguir jugando',
+    leave: 'Salir',
+  },
   // The phone and tablet notice (2026-11-27: the device decides, not the screen's size; a bolder screen).
   desktop: {
     // The landing of galaxysurvivor.es, which tells a phone visitor what the game is (the move, 2026-11-17).
