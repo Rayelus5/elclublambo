@@ -36,3 +36,19 @@ export function guardClose(on: boolean, win: Window = window): void {
     // The bridge's own trouble: at worst closing does not ask.
   }
 }
+
+/**
+ * Fired once on `window`, inside the Windows app only, when the game's first real screen (the title or the sign-in,
+ * never the session's wait) is painted: the app's loading screen (plan «Pantalla de carga de la app de Windows»,
+ * 2026-12-13) stays over the game until then.
+ */
+export const DESKTOP_READY_EVENT = 'galaxy-ready';
+
+const announced = new WeakSet<Window>();
+
+/** Tells the Windows app the game is on screen: once per page, two frames later so it is painted (nothing in a browser). */
+export function announceReady(win: Window = window): void {
+  if (!desktopApp(win) || announced.has(win)) return;
+  announced.add(win);
+  win.requestAnimationFrame(() => win.requestAnimationFrame(() => win.dispatchEvent(new Event(DESKTOP_READY_EVENT))));
+}

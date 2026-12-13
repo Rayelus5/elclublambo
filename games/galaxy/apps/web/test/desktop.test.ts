@@ -1,6 +1,10 @@
-import { act, renderHook } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, renderHook } from '@testing-library/react';
+import { createElement } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { DESKTOP_FULLSCREEN_EVENT, desktopApp, guardClose } from '../src/pwa/desktop';
+import { ME_KEY } from '../src/auth/useMe';
+import { DESKTOP_FULLSCREEN_EVENT, DESKTOP_READY_EVENT, announceReady, desktopApp, guardClose } from '../src/pwa/desktop';
+import { ReadySignal } from '../src/pwa/ReadySignal';
 import { enterFullscreen, exitFullscreen, fullscreenAvailable, useFullscreen } from '../src/pwa/fullscreen';
 
 // The Windows app (plan «Galaxy Survivor para Windows», 2026-12-13): its shell puts `window.galaxyDesktop` on the
@@ -99,5 +103,68 @@ describe('pantalla completa dentro de la app', () => {
     });
     expect(app.setFullscreen).toHaveBeenLastCalledWith(true);
     expect(result.current).toBe(true);
+  });
+});
+
+// The app's loading screen (plan «Pantalla de carga de la app de Windows», 2026-12-13) stays over the game until it
+// hears that the game's first real screen (the title or the sign-in, never the session's wait) is painted.
+
+/** A window of its own with the app's bridge and frames that run only when the test says. */
+function appWindow() {
+  const frames: FrameRequestCallback[] = [];
+  const win = Object.assign(new EventTarget(), {
+    galaxyDesktop: fakeBridgeShape(),
+    requestAnimationFrame: (cb: FrameRequestCallback) => frames.push(cb),
+  }) as unknown as Window;
+  const heard = vi.fn();
+  win.addEventListener(DESKTOP_READY_EVENT, heard);
+  const frame = () => frames.splice(0).forEach((cb) => cb(0));
+  return { win, heard, frame };
+}
+
+function fakeBridgeShape() {
+  return { version: '1.0.2', fullscreen: async () => true, setFullscreen: async (on: boolean) => on, guard: () => undefined };
+}
+
+const twoFrames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+
+describe('el aviso de listo para la app de Windows', () => {
+  test('el aviso se llama galaxy-ready', () => {
+    expect(DESKTOP_READY_EVENT).toBe('galaxy-ready');
+  });
+
+  test('fuera de la app no avisa de nada', async () => {
+    const heard = vi.fn();
+    window.addEventListener(DESKTOP_READY_EVENT, heard);
+    announceReady();
+    await twoFrames();
+    await twoFrames();
+    window.removeEventListener(DESKTOP_READY_EVENT, heard);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  test('en la app avisa una sola vez y ya pintado', () => {
+    const { win, heard, frame } = appWindow();
+    announceReady(win);
+    announceReady(win);
+    expect(heard).not.toHaveBeenCalled();
+    frame();
+    expect(heard).not.toHaveBeenCalled();
+    frame();
+    frame();
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  test('la primera pantalla avisa al dejar la espera de la sesión', async () => {
+    fakeApp();
+    const heard = vi.fn();
+    window.addEventListener(DESKTOP_READY_EVENT, heard);
+    const client = new QueryClient();
+    client.setQueryData(ME_KEY, null);
+    render(createElement(QueryClientProvider, { client }, createElement(ReadySignal)));
+    await twoFrames();
+    await twoFrames();
+    window.removeEventListener(DESKTOP_READY_EVENT, heard);
+    expect(heard).toHaveBeenCalledTimes(1);
   });
 });

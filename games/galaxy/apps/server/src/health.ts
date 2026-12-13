@@ -1,3 +1,4 @@
+import { DESKTOP_APP_ORIGIN } from '@galaxy/shared';
 import type { FastifyInstance } from 'fastify';
 import { type Kysely, sql } from 'kysely';
 import type { DB } from './db/schema';
@@ -11,9 +12,14 @@ export function registerPing(app: FastifyInstance): void {
   app.get('/galaxy/api/ping', { logLevel: 'silent' }, async (_req, reply) => reply.header('cache-control', 'no-store').code(204).send());
 }
 
-/** GET /galaxy/api/health: 200 { ok, db: 'up' } when Postgres answers, 503 { ok: false, db: 'down' } otherwise. */
+/**
+ * GET /galaxy/api/health: 200 { ok, db: 'up' } when Postgres answers, 503 { ok: false, db: 'down' } otherwise. The
+ * Windows app's loading screen reads it from its local page (plan «Pantalla de carga de la app de Windows»,
+ * 2026-12-13), so both answers allow that one origin, never `*`, and are never cached.
+ */
 export function registerHealth(app: FastifyInstance, db: Kysely<DB>): void {
   app.get('/galaxy/api/health', async (_req, reply) => {
+    reply.header('access-control-allow-origin', DESKTOP_APP_ORIGIN).header('cache-control', 'no-store');
     try {
       await sql`select 1`.execute(db);
       return { ok: true, db: 'up' };

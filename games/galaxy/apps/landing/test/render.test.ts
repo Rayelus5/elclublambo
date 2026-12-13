@@ -157,6 +157,7 @@ test('al descargar la app, un aviso cuenta qué hacer con el aviso de Windows', 
   expect(d).toMatch(/aria-labelledby="dl-title"/);
   expect(textOf(d.match(/<h2 id="dl-title">([\s\S]*?)<\/h2>/)![1]!)).toBe('Tu descarga ha empezado');
   expect(all(d, /<li>([\s\S]*?)<\/li>/g).map((m) => textOf(m[1]!))).toEqual([
+    'Si el navegador te avisa, elige Conservar y luego Conservar de todos modos',
     'Abre el archivo que acabas de descargar',
     'Si Windows te avisa, pulsa Más información y luego Ejecutar de todas formas',
     'Inicia sesión con tu cuenta de siempre',

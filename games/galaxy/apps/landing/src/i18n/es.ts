@@ -147,6 +147,7 @@ export const ES: Dict = {
   },
   desktop: {
     title: 'Tu descarga ha empezado',
+    keep: ['Si el navegador te avisa, elige', 'Conservar', 'y luego', 'Conservar de todos modos'],
     open: 'Abre el archivo que acabas de descargar',
     warn: ['Si Windows te avisa, pulsa', 'Más información', 'y luego', 'Ejecutar de todas formas'],
     login: 'Inicia sesión con tu cuenta de siempre',
