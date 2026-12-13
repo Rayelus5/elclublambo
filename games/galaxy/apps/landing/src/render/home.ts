@@ -1,4 +1,4 @@
-import { LANDING_SEASON_MARKS, landingNotesBlock, type ReleaseNote } from '@galaxy/shared';
+import { LANDING_DESKTOP_LINK, LANDING_SEASON_MARKS, landingNotesBlock, type ReleaseNote } from '@galaxy/shared';
 import GALAXIES from '../assets/galaxies/galaxies.json';
 import { SITE } from '../site';
 import type { Locale } from '../i18n/locales';
@@ -52,6 +52,7 @@ ${open}<div class="station" aria-hidden="true"></div><div class="planet" aria-hi
 <h1>${esc(d.hero.h1[0])} <span>${esc(d.hero.h1[1])}</span></h1>
 <p class="lead">${esc(d.hero.lead)}</p>
 <div class="ctas">${playLink(l, 'lip btn btn-xl btn-solar')}<a class="lip btn btn-ghost" href="#hangar">${esc(d.cta.follow)}</a></div>
+${LANDING_DESKTOP_LINK}
 </div>${close}
 <div class="pad" aria-hidden="true"></div>
 </section>`;
@@ -125,8 +126,30 @@ function final(l: Locale) {
 <div class="wrap txt"><div class="dock" aria-hidden="true"></div>
 <h2 class="h2 h2-xl">${esc(d.final.title)}</h2><p class="sub">${esc(d.final.text)}</p>
 <div class="ctas">${playLink(l, 'lip btn btn-xl btn-solar')}<a class="lip btn btn-ghost" href="${SITE.login}">${esc(d.cta.login)}</a></div>
+${LANDING_DESKTOP_LINK}
 <p class="note">${esc(d.final.note)}</p></div>
 </section>`;
+}
+
+/**
+ * What «Descargar para Windows» opens as the download starts (plan «Galaxy Survivor para Windows», 2026-12-13): the
+ * three steps, with Windows' warning explained, since the app is not signed yet. The client opens it
+ * (client/desktop-download.ts); Escape or «Cerrar» close it.
+ */
+function desktopNotice(l: Locale) {
+  const t = l.dict.desktop;
+  const [before, more, between, run] = t.warn;
+  const steps = [esc(t.open), `${esc(before)} <b>${esc(more)}</b> ${esc(between)} <b>${esc(run)}</b>`, esc(t.login)]
+    // One span per step: the item is a grid (its number, then the text), and a bare <b> would take a cell of its own.
+    .map((s) => `<li><span>${s}</span></li>`)
+    .join('');
+  return `<dialog id="desktop-download" class="lip panel dlg dlg-download" aria-labelledby="dl-title">
+<img class="dl-app" src="/favicon.svg" width="56" height="56" alt="">
+<h2 id="dl-title">${esc(t.title)}</h2>
+<ol class="dl-steps">${steps}</ol>
+<p class="dl-note">${esc(t.note)}</p>
+<div class="dlg-acts"><a class="lip btn btn-solar" href="${SITE.play}">${esc(t.browser)}</a><form method="dialog" class="dl-close"><button class="lip btn btn-ghost" value="close">${esc(t.close)}</button></form></div>
+</dialog>`;
 }
 
 /** The probe's route over the whole page and the probe itself; drawn by client/main.ts (desktop, motion allowed). */
@@ -195,6 +218,7 @@ export function homePage(l: Locale, notes: readonly ReleaseNote[]): string {
     stop({ id: 'novedades', biome: '#3346b8', anchor: 5, center: true }, news(d, notes)),
     stop({ id: 'preguntas', biome: '#2a3a9a', anchor: 95, center: true }, faq(d)),
     final(l),
+    desktopNotice(l),
   ].join('\n');
   return page({ locale: l, title: d.meta.title, description: d.meta.description, path: '/', ld: structuredData(l), main, onHome: true, bodyClass: 'home' });
 }

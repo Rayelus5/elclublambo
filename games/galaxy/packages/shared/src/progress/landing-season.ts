@@ -1,5 +1,6 @@
 import { type Rarity, SKIN_PROBES, skinParts } from '../cosmetics/catalog';
 import type { SeasonState } from './season-record';
+import { LANDING_DESKTOP_LINK } from '../landing-desktop';
 
 // The season on the landing (portada v2, PR 2; the owner chose «Portada y sección» and the titles on 2026-12-12, after
 // approving the mock-up). While a season is open, or one starts within 45 days, the hero dresses as it (its name, a
@@ -199,6 +200,7 @@ function hero(v: LandingSeasonView, now: Date, trailer: Trailer | undefined): st
 <p class="lead">Galaxy Survivor, el roguelite de hordas gratis en tu navegador, estrena temporada</p>
 ${soon}${live}
 <div class="ctas"><a class="lip btn btn-xl btn-solar" href="/galaxy/crear-cuenta" data-play>Jugar gratis</a>${watchIt}</div>
+${LANDING_DESKTOP_LINK}
 </div>`;
 }
 

@@ -6,6 +6,7 @@
 // fills it with Season 3 (its real records in ops/launch), coming and open: the countdown ticks and opens the season by
 // itself, the skins' carousel turns, holds and pauses, nothing overflows. PR 3: nothing of YouTube before a click; the
 // click opens the privacy-enhanced player with the right video (the Short on a phone held upright), closing removes it.
+// The Windows app: its links only on Windows, the download and its notice.
 // Screenshots go to __shots__/ (ignored). Run after `pnpm build`:  node scripts/check.mjs
 import { createReadStream, existsSync, readFileSync, statSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -473,6 +474,63 @@ for (const path of ['/aviso-legal', '/privacidad', '/cookies', '/condiciones', '
   await page.screenshot({ path: `${shots}page${path.replace(/\//g, '-')}.png`, fullPage: path === '/privacidad' });
   await page.close();
 }
+
+// 6. The Windows app (plan «Galaxy Survivor para Windows», 2026-12-13): its links show on a Windows computer, under
+// «Jugar gratis» and at the end, also in the season's hero; a click downloads (here a stand-in file for our redirect)
+// and opens the notice, the page stays and «Cerrar» closes it. On a Mac, a phone or without JavaScript they stay hidden.
+const WIN_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const MAC_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const standInInstaller = (route) =>
+  route.fulfill({ status: 200, headers: { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="GalaxySurvivor-Windows.exe"' }, body: 'MZ' });
+for (const [w, h] of [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]) {
+  const ctx = await browser.newContext({ userAgent: WIN_UA, viewport: { width: w, height: h } });
+  const page = await ctx.newPage();
+  await page.route('**/descargar/windows', standInInstaller);
+  const errors = await open(page, '/');
+  const hero = page.locator('.hero [data-desktop-download]');
+  if ((await page.locator('[data-desktop-download]').count()) !== 2) fail(`windows ${w}: not two download links`);
+  if (!(await hero.isVisible())) fail(`windows ${w}: the hero's link is hidden`);
+  await page.screenshot({ path: `${shots}windows-${w}-hero.png` });
+  const download = page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
+  await hero.click();
+  const file = await download;
+  if (file?.suggestedFilename() !== 'GalaxySurvivor-Windows.exe') fail(`windows ${w}: no download`);
+  const notice = page.locator('#desktop-download');
+  if (!(await notice.isVisible())) fail(`windows ${w}: the notice did not open`);
+  if (!page.url().endsWith('/')) fail(`windows ${w}: navigated to ${page.url()}`);
+  if ((await overflow(page)) > 0) fail(`windows ${w}: overflow with the notice`);
+  await page.screenshot({ path: `${shots}windows-${w}-notice.png` });
+  await notice.locator('.dl-close button').click();
+  if (await notice.isVisible()) fail(`windows ${w}: «Cerrar» did not close the notice`);
+  const final = page.locator('.final [data-desktop-download]');
+  await final.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1300);
+  if (!(await final.isVisible())) fail(`windows ${w}: the final link is hidden`);
+  await page.screenshot({ path: `${shots}windows-${w}-final.png` });
+  if (errors.length) fail(`windows ${w}: ${errors.join(' | ')}`);
+  console.log(`windows ${w}×${h}: ok`);
+  await ctx.close();
+}
+{
+  const ctx = await browser.newContext({ userAgent: WIN_UA, viewport: { width: 1600, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = await open(page, '/?temporada=llega');
+  await page.waitForTimeout(600);
+  if (!(await page.locator('.hero [data-desktop-download]').isVisible())) fail("windows: the season's hero has no link");
+  if ((await overflow(page)) > 0) fail('windows: overflow in the season hero');
+  await page.screenshot({ path: `${shots}windows-season-1600.png` });
+  if (errors.length) fail(`windows season: ${errors.join(' | ')}`);
+  await ctx.close();
+}
+for (const [label, opts] of [['mac', { userAgent: MAC_UA, viewport: { width: 1600, height: 900 } }], ['phone', { ...devices['iPhone 13'] }], ['no JS', { javaScriptEnabled: false, userAgent: WIN_UA, viewport: { width: 1600, height: 900 } }]]) {
+  const ctx = await browser.newContext(opts);
+  const page = await ctx.newPage();
+  await open(page, '/');
+  const shown = await page.locator('[data-desktop-download]').evaluateAll((els) => els.filter((e) => e.offsetParent !== null).length);
+  if (shown) fail(`${label}: ${shown} download links shown`);
+  await ctx.close();
+}
+console.log('windows app: ok');
 
 await browser.close();
 server.close();
