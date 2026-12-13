@@ -41,6 +41,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'nuevo', text: 'La app de Windows estrena pantalla de carga: el logo en grande, la barra con tu sonda y el aviso sin conexión en la misma pantalla' },
       { kind: 'nuevo', text: 'En la app de Windows, Esc en la pantalla principal te deja salir del juego' },
       { kind: 'arreglo', text: 'En pantallas panorámicas a pantalla completa, el menú de inicio vuelve a caber entero' },
+      { kind: 'nuevo', text: 'Un botón redondo junto a Discord pone el juego a pantalla completa y lo quita, también en la app' },
+      { kind: 'nuevo', text: 'En Ajustes, Pantalla ahora se llama Gráficos y trae la escala del HUD, para agrandar o encoger la vida, las armas y los avisos de la incursión' },
+      { kind: 'mejora', text: 'En Ajustes, Incursión ahora se llama Controles' },
     ],
   },
   {

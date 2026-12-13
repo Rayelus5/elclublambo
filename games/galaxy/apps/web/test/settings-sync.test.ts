@@ -244,3 +244,19 @@ test('el estilo de música viaja con los demás ajustes', async () => {
   await settle();
   expect(getPrefs().musicStyle).toBe('own');
 });
+
+test('la escala del HUD viaja con los demás ajustes', async () => {
+  setPrefs({ hudScale: 130 });
+  const deps = fake({ settings: null, updatedAt: null });
+  stop = startSync(deps);
+  await settle();
+  await vi.advanceTimersByTimeAsync(800);
+  expect(deps.save.mock.calls[0]![0]).toMatchObject({ hudScale: 130 });
+  stop();
+  stop = null;
+  resetPrefs();
+  const other = fake({ settings: { v: 1, hudScale: 85 }, updatedAt: null });
+  stop = startSync(other);
+  await settle();
+  expect(getPrefs().hudScale).toBe(85);
+});

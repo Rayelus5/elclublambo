@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { getSettings, readSettings, setSettings } from '../src/audio/mixer';
@@ -7,6 +7,7 @@ import { SettingsScreen } from '../src/hub/SettingsScreen';
 import { PauseMenu } from '../src/arena/hud/PauseMenu';
 import { getPrefs, resetPrefs } from '../src/settings/prefs';
 import { SettingsSync } from '../src/settings/SettingsSync';
+import { Icon } from '../src/ui/Icon';
 import { readCursor } from '../src/ui/cursor';
 import { jsonResponse, LocationProbe, locationOf, mockApi, renderAt } from './render';
 
@@ -231,4 +232,56 @@ test('Sonido: los avisos del chat vienen en clan, sala y menciones, y cada uno s
   await userEvent.click(within(group).getByRole('switch', { name: t.chatNotifyOf.clan }));
   await userEvent.click(within(group).getByRole('switch', { name: t.chatNotifyOf.global }));
   expect(getPrefs().chatNotify).toEqual({ global: true, clan: false, room: true, mentions: true });
+});
+
+// Gráficos and Controles (the owner, 2026-12-13): the tabs' new names with a keyboard on Controles, the old addresses
+// still open them, «Instalar el juego» is gone and Gráficos scales the run's HUD.
+test('las pestañas son Sonido, Gráficos, Accesibilidad, Controles y Ayuda, y Controles lleva un teclado', () => {
+  openSettings();
+  expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Sonido', 'Gráficos', 'Accesibilidad', 'Controles', 'Ayuda']);
+  const keyboard = render(<Icon name="keyboard" />).container.querySelector('svg')!.innerHTML;
+  expect(keyboard).not.toBe('');
+  expect(screen.getByRole('tab', { name: 'Controles' }).querySelector('svg')!.innerHTML).toBe(keyboard);
+});
+
+test.each([
+  ['graficos', 'Gráficos'],
+  ['controles', 'Controles'],
+  ['pantalla', 'Gráficos'],
+  ['incursion', 'Controles'],
+])('la dirección ?seccion=%s abre %s', (key, name) => {
+  openSettings(`/ajustes?seccion=${key}`);
+  expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tabpanel', { name })).toBeInTheDocument();
+});
+
+test('al cambiar de pestaña, la dirección dice graficos o controles', async () => {
+  openSettings('/ajustes?seccion=sonido');
+  await userEvent.click(screen.getByRole('tab', { name: 'Gráficos' }));
+  expect(locationOf(screen.getByTestId('location')).search).toBe('?seccion=graficos');
+  await userEvent.click(screen.getByRole('tab', { name: 'Controles' }));
+  expect(locationOf(screen.getByTestId('location')).search).toBe('?seccion=controles');
+});
+
+test('Gráficos: la escala de HUD va del 75 % al 150 % de 5 en 5, empieza en 100 % y se guarda', () => {
+  openSettings('/ajustes?seccion=graficos');
+  const scale = screen.getByRole('slider', { name: 'Escala de HUD (interfaz)' });
+  expect(scale).toHaveAttribute('min', '75');
+  expect(scale).toHaveAttribute('max', '150');
+  expect(scale).toHaveAttribute('step', '5');
+  expect(scale).toHaveValue('100');
+  expect(scale).toHaveAttribute('aria-valuetext', '100 %');
+  fireEvent.change(scale, { target: { value: '120' } });
+  expect(getPrefs().hudScale).toBe(120);
+  expect(JSON.parse(localStorage.getItem('galaxy.prefs')!).state.hudScale).toBe(120);
+  expect(scale).toHaveAttribute('aria-valuetext', '120 %');
+});
+
+test('en la pausa, Gráficos también tiene la escala de HUD', async () => {
+  renderAt('/', { '/': <PauseMenu manualAim={false} onManualAim={() => {}} onResume={() => {}} onAbandon={() => {}} /> });
+  await userEvent.click(screen.getByRole('button', { name: t.title }));
+  const dialog = screen.getByRole('dialog');
+  await userEvent.click(within(dialog).getByRole('tab', { name: 'Gráficos' }));
+  fireEvent.change(within(dialog).getByRole('slider', { name: 'Escala de HUD (interfaz)' }), { target: { value: '90' } });
+  expect(getPrefs().hudScale).toBe(90);
 });

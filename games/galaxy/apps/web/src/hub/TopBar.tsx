@@ -11,6 +11,7 @@ import { NewsButton } from './News';
 
 import { copy } from '../copy/es';
 import { useUi } from '../state/ui';
+import { enterFullscreen, exitFullscreen, fullscreenAvailable, useFullscreen } from '../pwa/fullscreen';
 import { Icon } from '../ui/Icon';
 import { Avatar } from './Avatar';
 import { WalletBar } from './WalletBar';
@@ -123,6 +124,7 @@ export function TopBar({
           <Icon name="discord" />
           <span className="label">{copy.hub.discord}</span>
         </a>
+        <FullscreenButton style={delay('1.17s')} />
       </nav>
       <div className="group">
         <div className="lip panel hud hud-me enter" style={delay('1s')} data-tour="wallet">
@@ -161,5 +163,28 @@ export function TopBar({
       </div>
       <LeftoversNotice />
     </header>
+  );
+}
+
+/**
+ * Full screen in one press, beside Discord (the owner, 2026-12-13): round, only an icon, the square's corners pointing
+ * out while it is off and in while it is on. In the browser it is the page's (Esc keeps pausing, held Esc leaves); in the
+ * Windows app, its window's (pwa/fullscreen.ts). Hidden where there is none.
+ */
+function FullscreenButton({ style }: { style?: CSSProperties }) {
+  const on = useFullscreen();
+  if (!fullscreenAvailable()) return null;
+  return (
+    <button
+      type="button"
+      className="lip iconbtn enter fullscreen-button"
+      style={style}
+      aria-pressed={on}
+      aria-label={copy.hub.fullscreen}
+      title={copy.hub.fullscreen}
+      onClick={() => void (on ? exitFullscreen() : enterFullscreen())}
+    >
+      <Icon name={on ? 'fullscreenExit' : 'fullscreen'} />
+    </button>
   );
 }

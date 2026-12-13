@@ -76,6 +76,8 @@
 @property --tint { syntax: '<color>'; inherits: true; initial-value: rgb(60 80 160); }
 /* The turn of the mythic's iridescent frame (an animatable angle; still with reduced motion). */
 @property --iris { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+/* The map's cards' scale (.pin-layer): a number, so pins.ts reads what the calc() gives. */
+@property --pin-k { syntax: '<number>'; inherits: true; initial-value: 1; }
 @keyframes iris-turn { to { --iris: 360deg; } }
 
 @layer base {
@@ -1445,8 +1447,10 @@
   /* Beta 1.2: at 2560 and up the run's HUD reads as at 1920, a quarter bigger like the other screens: its top row, the
      coins that fade and the kit, the Núcleo's bar, PERKINS's card and the group's panels. The canvas and the world
      cards' layer stay the screen (each card scales itself, .pin-layer). What stacks under PERKINS's card (--rn-bottom,
-     in his card's own pixels) shares the zoom, so the measures agree. */
-  @media (min-width: 2560px) and (min-height: 1200px) { .arena-hud, .arena > :is(.hud-boss, .rn-wrap, .coop-team, .coop-life, .coop-spectate, .coop-cards) { zoom: 1.25; } }
+     in his card's own pixels) shares the zoom, so the measures agree. The player's «Escala de HUD» (Ajustes › Gráficos,
+     2026-12-13) multiplies it: --hud-k on <html>, 0.75 to 1.5 (settings/prefs.ts). */
+  .arena-hud, .arena > :is(.hud-boss, .rn-wrap, .coop-team, .coop-life, .coop-spectate, .coop-cards) { zoom: var(--hud-k, 1); }
+  @media (min-width: 2560px) and (min-height: 1200px) { .arena-hud, .arena > :is(.hud-boss, .rn-wrap, .coop-team, .coop-life, .coop-spectate, .coop-cards) { zoom: calc(var(--hud-k, 1) * 1.25); } }
   .hud-xp { position: absolute; inset: 0 0 auto; height: 10px; background: rgb(11 12 36 / .9); border-bottom: 2px solid var(--color-panel-lip); }
   .hud-xp i { display: block; height: 100%; width: var(--p); background: linear-gradient(90deg, var(--color-terminal-2), var(--color-terminal) 70%, var(--color-ice)); box-shadow: 0 0 10px rgb(69 227 166 / .55); transition: width .25s ease; }
   .hud-top { position: absolute; top: 22px; left: 20px; right: 20px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 12px; }
@@ -1823,8 +1827,10 @@
      tip on the edge and aimed at the target. On screen: a card with a bar over it, or a mark's pin. */
   /* Beta 1.2: at 2560 and up each card is drawn a quarter bigger (`--pin-k`), as the HUD is: the layer stays the screen,
      since pins.ts places every card in screen pixels and reads this to place them by the size they show. */
-  .pin-layer { --pin-k: 1; position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-  @media (min-width: 2560px) and (min-height: 1200px) { .pin-layer { --pin-k: 1.25; } }
+  /* The player's «Escala de HUD» multiplies it too (--hud-k). Registered as a number, so pins.ts reads 1.5 and not the
+     calc() that gives it. */
+  .pin-layer { --pin-k: var(--hud-k, 1); position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  @media (min-width: 2560px) and (min-height: 1200px) { .pin-layer { --pin-k: calc(var(--hud-k, 1) * 1.25); } }
   .pin { --tone: #6fe3ff; position: absolute; left: 0; top: 0; }
   .pin.k-beacon, .pin.k-capsule { --tone: var(--color-terminal); }
   .pin.k-wreck { --tone: var(--color-solar); }

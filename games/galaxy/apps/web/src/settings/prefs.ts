@@ -1,4 +1,4 @@
-import { type MusicStyleChoice, readSinceBeta, SETTINGS_COLOR_VISIONS, SETTINGS_MOTIONS, SETTINGS_MUSIC_STYLES } from '@galaxy/shared';
+import { type MusicStyleChoice, readSinceBeta, SETTINGS_COLOR_VISIONS, SETTINGS_HUD_SCALE, SETTINGS_MOTIONS, SETTINGS_MUSIC_STYLES } from '@galaxy/shared';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import { CSS_TOKENS, cssTokens } from '../a11y/color-vision';
@@ -31,6 +31,41 @@ export interface Prefs {
   chatNotify: ChatNotify;
   /** The run's centre-screen notices: a new layer, a Núcleo, events and their rewards (the owner, 2026-11-16; on by default). */
   runNotices: boolean;
+  /** The run's HUD, a percent from 75 to 150 in steps of 5 (the owner, 2026-12-13; 100 by default). */
+  hudScale: number;
+}
+
+/** The HUD scale's slider: from, to and step, in percent. */
+export const HUD_SCALE_MIN = SETTINGS_HUD_SCALE.min;
+export const HUD_SCALE_MAX = SETTINGS_HUD_SCALE.max;
+export const HUD_SCALE_STEP = SETTINGS_HUD_SCALE.step;
+
+/**
+ * The run's HUD top row at its fullest (twelve thousand kills, a pile of loot, signals) and its natural width, nothing
+ * squeezed onto a second line: CSS pixels at 100 %, its widest life bar and both side margins included. Measured in
+ * Chromium; test/browser/hud-coin-fade.browser.test.ts guards it at 1280, 1600, 1920 and 2560.
+ */
+const HUD_ROW_PX = 1380;
+/** Large screens (2560×1440 and up) draw the HUD a quarter bigger already (app.css). */
+const LARGE_SCREEN = '(min-width: 2560px) and (min-height: 1200px)';
+
+/**
+ * The factor the HUD is drawn at (--hud-k): the player's scale, unless a bigger one would not fit the top row on a screen
+ * this wide, then the biggest that fits (never under the HUD's own size). `base` is what the screen adds (1.25 on large
+ * ones).
+ */
+export function hudFactor(scale: number, width: number, base = 1): number {
+  const want = scale / 100;
+  if (want <= 1) return want;
+  const fit = Math.floor((width / (base * HUD_ROW_PX)) * 100) / 100;
+  return Math.max(1, Math.min(want, fit));
+}
+
+/** A stored HUD scale made valid: inside the slider's range, on its steps; anything else is the HUD's own size. */
+function hudScaleOf(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return SETTINGS_HUD_SCALE.base;
+  const stepped = Math.round(v / HUD_SCALE_STEP) * HUD_SCALE_STEP;
+  return Math.min(HUD_SCALE_MAX, Math.max(HUD_SCALE_MIN, stepped));
 }
 
 export interface ChatNotify {
@@ -42,7 +77,7 @@ export interface ChatNotify {
 export const CHAT_NOTIFY_KEYS = ['clan', 'room', 'mentions', 'global'] as const satisfies readonly (keyof ChatNotify)[];
 const DEFAULT_CHAT_NOTIFY: ChatNotify = Object.freeze({ global: false, clan: true, room: true, mentions: true });
 
-export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({ scannerPro: true, motion: 'system', colorVision: 'none', notesRead: null, musicStyle: 'ambient', probeGlow: false, chatNotify: DEFAULT_CHAT_NOTIFY, runNotices: true });
+export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({ scannerPro: true, motion: 'system', colorVision: 'none', notesRead: null, musicStyle: 'ambient', probeGlow: false, chatNotify: DEFAULT_CHAT_NOTIFY, runNotices: true, hudScale: SETTINGS_HUD_SCALE.base });
 const NOTE_VERSION = /^\d{1,3}\.\d{1,3}$/;
 
 const KEY = 'galaxy.prefs';
@@ -62,6 +97,7 @@ function sanitize(raw: unknown): Prefs {
     probeGlow: typeof r['probeGlow'] === 'boolean' ? r['probeGlow'] : DEFAULT_PREFS.probeGlow,
     chatNotify: chatNotifyOf(r['chatNotify']),
     runNotices: typeof r['runNotices'] === 'boolean' ? r['runNotices'] : DEFAULT_PREFS.runNotices,
+    hudScale: hudScaleOf(r['hudScale']),
   };
 }
 
@@ -127,13 +163,25 @@ export function prefersReduced(): boolean {
   return reducedFor(getPrefs().motion, systemReduced());
 }
 
-/** Keeps <html data-motion data-cvd> in step with the preferences and the system; the CSS reads both. */
+/** Keeps <html data-motion data-cvd> and its --hud-k (the run's HUD scale) in step with the preferences and the system;
+ * the CSS reads them. */
 export function applyPrefs(root: HTMLElement = document.documentElement): () => void {
+  let media: MediaQueryList | null = null;
+  let large: MediaQueryList | null = null;
+  try {
+    media = typeof matchMedia === 'function' ? matchMedia(QUERY) : null;
+    large = typeof matchMedia === 'function' ? matchMedia(LARGE_SCREEN) : null;
+  } catch {
+    media = null;
+    large = null;
+  }
   let painted: string | null = null;
   const paint = () => {
     root.dataset['motion'] = prefersReduced() ? 'reduced' : 'full';
     const mode = getPrefs().colorVision;
     root.dataset['cvd'] = mode;
+    // The run's HUD scale as a factor (1.2 for 120 %), as far as the screen allows, for its zoom and the map's cards.
+    root.style.setProperty('--hud-k', String(hudFactor(getPrefs().hudScale, window.innerWidth, large?.matches ? 1.25 : 1)));
     // The colour-blind palette replaces the meaningful tokens on <html> (CSSOM, allowed by the CSP); «Normal» clears
     // them, so the design's own come back.
     if (painted === mode) return;
@@ -146,15 +194,12 @@ export function applyPrefs(root: HTMLElement = document.documentElement): () => 
   };
   paint();
   const unsubscribe = store.subscribe(paint);
-  let media: MediaQueryList | null = null;
-  try {
-    media = typeof matchMedia === 'function' ? matchMedia(QUERY) : null;
-  } catch {
-    media = null;
-  }
   media?.addEventListener?.('change', paint);
+  // The HUD's room changes with the window.
+  window.addEventListener('resize', paint);
   return () => {
     unsubscribe();
     media?.removeEventListener?.('change', paint);
+    window.removeEventListener('resize', paint);
   };
 }

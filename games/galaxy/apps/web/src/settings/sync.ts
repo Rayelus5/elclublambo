@@ -65,6 +65,7 @@ export function snapshot(): AccountSettings {
     musicStyle: p.musicStyle,
     probeGlow: p.probeGlow,
     runNotices: p.runNotices,
+    hudScale: p.hudScale,
     chatNotify: p.chatNotify,
   };
 }
@@ -78,6 +79,7 @@ export function applyRemote(s: AccountSettings): void {
   if (s.musicStyle !== undefined) prefs.musicStyle = s.musicStyle;
   if (s.probeGlow !== undefined) prefs.probeGlow = s.probeGlow;
   if (s.runNotices !== undefined) prefs.runNotices = s.runNotices;
+  if (s.hudScale !== undefined) prefs.hudScale = s.hudScale;
   if (s.chatNotify !== undefined) prefs.chatNotify = { ...getPrefs().chatNotify, ...s.chatNotify };
   // Seen only moves forward: an older value from the account never brings «Nuevo» back.
   const read = remoteRead(s);

@@ -14,6 +14,8 @@ export const SETTINGS_CURSOR_SIZES = ['small', 'medium', 'large'] as const;
  */
 export const SETTINGS_MUSIC_STYLES = ['ambient', 'lofi', 'synthwave', 'own', 'ost'] as const;
 export type MusicStyleChoice = (typeof SETTINGS_MUSIC_STYLES)[number];
+/** The run's HUD scale, a percent (the owner, 2026-12-13: a slider from 75 % to 150 % in steps of 5; 100 is the HUD's own size). */
+export const SETTINGS_HUD_SCALE = Object.freeze({ min: 75, max: 150, step: 5, base: 100 });
 
 const unit = z.number().min(0).max(1);
 
@@ -43,6 +45,8 @@ export const accountSettingsSchema = z.object({
   probeGlow: z.boolean().optional(),
   /** The run's centre-screen notices (2026-11-16). */
   runNotices: z.boolean().optional(),
+  /** The run's HUD scale, a percent (2026-12-13). */
+  hudScale: z.number().int().min(SETTINGS_HUD_SCALE.min).max(SETTINGS_HUD_SCALE.max).multipleOf(SETTINGS_HUD_SCALE.step).optional(),
   musicStyle: z.enum(SETTINGS_MUSIC_STYLES).optional(),
   /** The run's controls: two slots per action (a key or a mouse button, or none). Each device checks them again. */
   keybinds: z.partialRecord(z.enum(KEYBIND_ACTIONS), z.tuple([slot, slot])).optional(),

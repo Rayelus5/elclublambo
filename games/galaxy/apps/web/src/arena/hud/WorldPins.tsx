@@ -1,4 +1,5 @@
 import { type CSSProperties, memo, useLayoutEffect, useRef } from 'react';
+import { usePrefs } from '../../settings/prefs';
 import { Icon } from '../../ui/Icon';
 import { spriteDataUrl, spriteDef } from '../sprites';
 import type { PinCard, WorldPins as Pins } from './pins';
@@ -71,7 +72,9 @@ export function WorldPins({ pins, cards }: { pins: Pins; cards: readonly PinCard
     pins.attach(ref.current);
     return () => pins.attach(null);
   }, [pins]);
-  useLayoutEffect(() => pins.refresh(), [pins, cards]);
+  // The player's HUD scale (Ajustes › Gráficos, also from the pause) changes the cards' size (--pin-k): read it again.
+  const scale = usePrefs((p) => p.hudScale);
+  useLayoutEffect(() => pins.refresh(), [pins, cards, scale]);
   return (
     <div ref={ref} className="pin-layer">
       {cards.map((c) => (

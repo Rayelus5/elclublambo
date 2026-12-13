@@ -19,15 +19,14 @@ import { Switch } from '../ui/Switch';
 import { type ColorVisionMode, PALETTES } from '../a11y/color-vision';
 import { desktopApp } from '../pwa/desktop';
 import { enterFullscreen, exitFullscreen, fullscreenAvailable, useFullscreen } from '../pwa/fullscreen';
-import { installable, installBrowser, promptInstall, useInstall } from '../pwa/install';
 import { ELEMENT_GLYPH } from '../arena/stage/palette';
-import { CHAT_NOTIFY_KEYS, COLOR_VISIONS, type Motion, MOTIONS, setPrefs, systemReduced, usePrefs } from './prefs';
+import { CHAT_NOTIFY_KEYS, COLOR_VISIONS, HUD_SCALE_MAX, HUD_SCALE_MIN, HUD_SCALE_STEP, type Motion, MOTIONS, setPrefs, systemReduced, usePrefs } from './prefs';
 import { SettingRow } from './SettingRow';
 import { type Action, ACTIONS, keyLabel, resetKeybinds, setBinding, useKeybinds } from './keybinds';
 import { KeyCapLabel } from '../ui/KeyCap';
 
 // What each tab of the settings holds (GDD §17.4; open beta; redesigned in the «escáner pro» plan, part A), shared by
-// the Ajustes screen and the run's pause so both are always the same: sound, display, accessibility, the run, and help
+// the Ajustes screen and the run's pause so both are always the same: sound, graphics, accessibility, the controls, and help
 // (in a run it waits for the home menu, since its actions leave the run). Each one is a list of rows (SettingRow) with
 // the game's own controls.
 
@@ -154,36 +153,6 @@ export function SoundSection({ inRun = false }: { inRun?: boolean }) {
 }
 
 /**
- * Installing the game as an app (galaxysurvivor.es plan, PR 3): the browser's offer behind the game's own button, a
- * word once it is installed, or how this browser installs it (or that it cannot). Only where the page can be installed
- * (the server links the manifest on the game's own host).
- */
-function InstallRow() {
-  const { canPrompt, standalone, installed } = useInstall();
-  // The Windows app is an app already (plan «Galaxy Survivor para Windows»).
-  if (!installable() || desktopApp()) return null;
-  const done = standalone || installed;
-  const how = !done && !canPrompt;
-  return (
-    <SettingRow label={t.install} hint={how ? t.installHow[installBrowser()] : t.installHint}>
-      {(ids) =>
-        done ? (
-          <span className="setting-status">
-            <Icon name="check" />
-            <span>{t.installDone}</span>
-          </span>
-        ) : canPrompt ? (
-          <button type="button" className="lip pill small setting-button" aria-describedby={ids.hint} onClick={() => void promptInstall()}>
-            <Icon name="install" />
-            <span>{t.installButton}</span>
-          </button>
-        ) : null
-      }
-    </SettingRow>
-  );
-}
-
-/**
  * Full screen (galaxysurvivor.es plan, PR 3): the switch follows the browser, however full screen ends. In the Windows
  * app it is the app window's, which F11 also changes.
  */
@@ -198,8 +167,32 @@ function FullscreenRow() {
 }
 
 /**
- * The pro scanner, installing the game and full screen (home menu only), and the game's cursor: on or the system's,
- * its size and its colour, at once.
+ * The run's HUD, from 75 % to 150 % (the owner, 2026-12-13): only the run's, the menus keep their size. It works at once,
+ * so in the pause the HUD behind changes as the slider moves (prefs.ts puts it on <html> as --hud-k).
+ */
+function HudScaleRow({ inRun }: { inRun: boolean }) {
+  const scale = usePrefs((p) => p.hudScale);
+  return (
+    <SettingRow label={t.hudScale} hint={inRun ? undefined : t.hudScaleHint} layout="wide">
+      {(ids) => (
+        <Slider
+          aria-labelledby={ids.label}
+          aria-describedby={ids.hint}
+          value={scale}
+          min={HUD_SCALE_MIN}
+          max={HUD_SCALE_MAX}
+          step={HUD_SCALE_STEP}
+          valueText={t.percent}
+          onChange={(hudScale) => setPrefs({ hudScale })}
+        />
+      )}
+    </SettingRow>
+  );
+}
+
+/**
+ * Gráficos: the pro scanner and full screen (home menu only), the run's HUD scale, and the game's cursor: on or the
+ * system's, its size and its colour, at once. Installing the game left it on 2026-12-13 (the home's pill offers it).
  */
 export function DisplaySection({ inRun = false }: { inRun?: boolean }) {
   // The account's settings can arrive while this is open: it follows them.
@@ -213,8 +206,8 @@ export function DisplaySection({ inRun = false }: { inRun?: boolean }) {
           {(ids) => <Switch aria-labelledby={ids.label} aria-describedby={ids.hint} checked={scannerPro} onChange={(on) => setPrefs({ scannerPro: on })} />}
         </SettingRow>
       )}
-      {inRun ? null : <InstallRow />}
       {inRun ? null : <FullscreenRow />}
+      <HudScaleRow inRun={inRun} />
       <SettingRow label={t.cursorOn} hint={t.cursorOnHint}>
         {(ids) => <Switch aria-labelledby={ids.label} aria-describedby={ids.hint} checked={cursor.on} onChange={(on) => change({ on })} />}
       </SettingRow>

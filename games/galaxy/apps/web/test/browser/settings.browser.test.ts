@@ -8,7 +8,7 @@ import { page } from 'vitest/browser';
 import { PauseMenu } from '../../src/arena/hud/PauseMenu';
 import { SettingsScreen } from '../../src/hub/SettingsScreen';
 import { SETTINGS_TABS } from '../../src/settings/SettingsPanel';
-import { resetPrefs } from '../../src/settings/prefs';
+import { applyPrefs, resetPrefs, setPrefs } from '../../src/settings/prefs';
 import { startSync } from '../../src/settings/sync';
 import '../../src/styles/app.css';
 
@@ -95,7 +95,7 @@ test('los ajustes de la pausa caben sin barra en 1280×720', async () => {
     expect(r.top).toBeGreaterThanOrEqual(0);
     expect(r.bottom).toBeLessThanOrEqual(720);
     expect(modal.scrollHeight).toBeLessThanOrEqual(modal.clientHeight + 1);
-    if (import.meta.env['VITE_SETTINGS_SHOTS'] && (tab === 'sonido' || tab === 'ayuda' || tab === 'incursion')) await page.screenshot({ path: `__shots__/settings-pause-${tab}.png`, element: modal });
+    if (import.meta.env['VITE_SETTINGS_SHOTS'] && (tab === 'sonido' || tab === 'graficos' || tab === 'controles' || tab === 'ayuda')) await page.screenshot({ path: `__shots__/settings-pause-${tab}.png`, element: modal });
   }
 }, 60_000);
 
@@ -125,6 +125,42 @@ for (const [w, h] of [
       if (import.meta.env['VITE_SETTINGS_SHOTS']) await page.screenshot({ path: `__shots__/settings-sync-${w}.png` });
     } finally {
       stop();
+    }
+  });
+}
+
+// The run's HUD scale (the owner, 2026-12-13): the HUD's pieces and the map's cards take it, times the quarter that large
+// screens add; the menus keep their size.
+for (const [w, h, k] of [
+  [1920, 1080, 1.2],
+  [2560, 1080, 1.2],
+  [2560, 1440, 1.5],
+] as const) {
+  test(`con la escala de HUD al 120 %, el HUD de la incursión se ve a ${k}× en ${w}×${h} y los menús no cambian`, async () => {
+    await page.viewport(w, h);
+    setPrefs({ hudScale: 120 });
+    const stop = applyPrefs();
+    const arena = document.createElement('div');
+    arena.className = 'arena';
+    for (const name of ['arena-hud', 'hud-boss', 'rn-wrap', 'coop-team', 'pin-layer']) {
+      const el = document.createElement('div');
+      el.className = name;
+      arena.append(el);
+    }
+    const hub = document.createElement('div');
+    hub.className = 'hub';
+    document.body.append(arena, hub);
+    try {
+      for (const name of ['arena-hud', 'hud-boss', 'rn-wrap', 'coop-team']) {
+        expect(Number(getComputedStyle(arena.querySelector(`.${name}`)!).zoom), name).toBeCloseTo(k, 5);
+      }
+      // pins.ts reads the cards' scale as a number.
+      expect(Number.parseFloat(getComputedStyle(arena.querySelector('.pin-layer')!).getPropertyValue('--pin-k'))).toBeCloseTo(k, 5);
+      expect(getComputedStyle(hub).zoom).toBe(w >= 2560 && h >= 1200 ? '1.25' : '1');
+    } finally {
+      stop();
+      document.documentElement.style.removeProperty('--hud-k');
+      resetPrefs();
     }
   });
 }

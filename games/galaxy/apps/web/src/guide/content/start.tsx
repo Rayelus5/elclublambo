@@ -15,7 +15,7 @@ const t = copy.guide.ch.start;
 const actions = copy.settings.controlActions;
 
 /** Where the controls are changed: Ajustes, its run tab, scrolled to «Controles». */
-export const CONTROLS_HREF = '/ajustes?seccion=incursion#controles';
+export const CONTROLS_HREF = '/ajustes?seccion=controles#controles';
 
 function Keys({ codes }: { codes: (string | null)[] }) {
   const bound = codes.filter((c): c is string => !!c);

@@ -82,14 +82,7 @@ function inDesktopApp() {
   };
 }
 
-describe('Ajustes › Pantalla dentro de la app de Windows', () => {
-  test('no ofrece instalar el juego: ya es una app', () => {
-    inDesktopApp();
-    linkManifest();
-    render(<DisplaySection />);
-    expect(screen.queryByText(t.install)).toBeNull();
-  });
-
+describe('Ajustes › Gráficos dentro de la app de Windows', () => {
   test('la pantalla completa es la de la ventana, con F11', async () => {
     inDesktopApp();
     render(<DisplaySection />);
@@ -113,67 +106,24 @@ describe('Ajustes › Pantalla dentro de la app de Windows', () => {
   });
 });
 
-describe('Ajustes › Pantalla: instalar el juego', () => {
-  test('con la oferta del navegador, «Instalar» la abre', async () => {
+// The owner, 2026-12-13: the home's install pill is the one way in; Ajustes › Gráficos no longer offers it.
+describe('Ajustes › Gráficos ya no ofrece instalar el juego', () => {
+  test('ni con la oferta del navegador, ni en la app instalada, ni en una incursión', () => {
     linkManifest();
-    render(<DisplaySection />);
-    expect(screen.getByText(t.install)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: t.installButton })).toBeNull();
-    const event = offer();
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: t.installButton })));
-    expect(event.prompt).toHaveBeenCalledOnce();
-  });
-
-  test('en la app instalada dice que ya la tienes', () => {
+    const { unmount } = render(<DisplaySection />);
+    offer();
+    expect(screen.queryByText('Instalar el juego')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Instalar' })).toBeNull();
+    unmount();
     stop();
     standalone(true);
     stop = watchInstall(window);
-    linkManifest();
-    render(<DisplaySection />);
-    expect(screen.getByText(t.installDone)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: t.installButton })).toBeNull();
-  });
-
-  test('al instalarla desde aquí también lo dice', () => {
-    linkManifest();
-    render(<DisplaySection />);
-    offer();
-    act(() => {
-      window.dispatchEvent(new Event('appinstalled'));
-    });
-    expect(screen.getByText(t.installDone)).toBeInTheDocument();
-  });
-
-  test('sin oferta (en Chrome, ya instalada) explica dónde está el icono', () => {
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36');
-    linkManifest();
-    render(<DisplaySection />);
-    expect(screen.getByText(t.installHow.chromium)).toBeInTheDocument();
-  });
-
-  // Other browsers (the owner, 2026-11-18): each one is told its own way, or that it has none.
-  test.each([
-    ['firefox', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0'],
-    ['opera', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 OPR/125.0.0.0'],
-    ['safari', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'],
-  ] as const)('en %s dice cómo se hace allí', (kind, agent) => {
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(agent);
-    linkManifest();
-    render(<DisplaySection />);
-    expect(screen.getByText(t.installHow[kind])).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: t.installButton })).toBeNull();
-  });
-
-  test('donde no se puede instalar (sin manifest) y en una incursión, no sale', () => {
-    render(<DisplaySection />);
-    expect(screen.queryByText(t.install)).toBeNull();
-    linkManifest();
     render(<DisplaySection inRun />);
-    expect(screen.queryByText(t.install)).toBeNull();
+    expect(screen.queryByText('Instalar el juego')).toBeNull();
   });
 });
 
-describe('Ajustes › Pantalla: pantalla completa', () => {
+describe('Ajustes › Gráficos: pantalla completa', () => {
   test('el interruptor entra con el teclado bloqueado para Esc, y sale', async () => {
     const api = fullscreenApi();
     render(<DisplaySection />);
