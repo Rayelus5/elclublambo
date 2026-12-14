@@ -822,6 +822,18 @@ export const configSchemas = {
       materialGift: z.number().int().min(0).max(1000).default(40),
     })
     .strict(),
+  /**
+   * The waiting room (scaling spec, step 3): how many accounts may be inside at once. When it is full, newcomers wait
+   * their turn in a queue, with a lane served first for anyone who has paid in the shop; nobody inside is ever sent
+   * out. 500 comes from docs/PRUEBA_DE_CARGA.md (a process like PRE's, with coop.maxRooms at 6, until the referees
+   * move to worker threads).
+   */
+  admission: z
+    .object({
+      enabled: z.boolean().default(true),
+      maxOnline: z.number().int().min(1).max(100_000).default(500),
+    })
+    .strict(),
 } as const;
 
 export type ConfigKey = keyof typeof configSchemas;

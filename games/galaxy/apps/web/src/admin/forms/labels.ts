@@ -52,7 +52,7 @@ export const CATEGORIES: Category[] = [
     title: 'Avanzado',
     description: 'Economía de las incursiones, contenido y límites técnicos. Cambia esto solo si sabes lo que hace',
     icon: 'gear',
-    keys: ['runs', 'station', 'lab', 'probes', 'relics', 'galaxies', 'sectors', 'auth', 'content', 'features'],
+    keys: ['runs', 'station', 'lab', 'probes', 'relics', 'galaxies', 'sectors', 'auth', 'admission', 'content', 'features'],
     advanced: true,
   },
 ];
@@ -90,6 +90,7 @@ export const KEY_INFO: Record<ConfigKey, { title: string; description: string }>
   referrals: { title: 'Referidos', description: 'Código obligatorio al registrarse, regalos al invitado y al dueño, nivel de activación y topes contra cuentas secundarias' },
   mail: { title: 'Biblioteca del buzón', description: 'Los packs de regalos y las plantillas de mensaje que se usan desde Comunicación, y cuándo avisa el buzón de que algo caduca' },
   mailLimits: { title: 'Límites de los regalos', description: 'A partir de qué regalo o de cuántos destinatarios un mensaje solo lo puede enviar un superadmin. Solo un superadmin lo cambia' },
+  admission: { title: 'Sala de espera', description: 'Cuántos jugadores caben dentro a la vez. Con el tope lleno, los que llegan esperan su turno' },
   tutorial: { title: 'Tutorial', description: 'El material que PERKINS da en el capítulo de la estación a quien no tiene bastante para cargar la refinería' },
 };
 
@@ -281,6 +282,10 @@ export const FIELDS: Partial<Record<ConfigKey, Record<string, FieldInfo>>> = {
     abandonLimit: { label: 'Abandonos antes de esperar', hint: 'Partidas en grupo dejadas a medias dentro del plazo de abajo. 0 desactiva la espera' },
     abandonWindowMinutes: { label: 'Plazo en que se cuentan los abandonos', unit: 'minutes' },
     abandonWaitMinutes: { label: 'Espera tras el último abandono', unit: 'minutes' },
+  },
+  admission: {
+    enabled: { label: 'Sala de espera encendida', hint: 'Apagada, entra todo el mundo aunque se pase del tope' },
+    maxOnline: { label: 'Jugadores dentro a la vez como máximo', hint: 'Nunca se echa a nadie. Si lo bajas, solo se deja de admitir' },
   },
   social: {
     maxFriends: { label: 'Amigos como máximo' },

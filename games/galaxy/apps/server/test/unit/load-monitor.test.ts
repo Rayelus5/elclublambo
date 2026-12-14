@@ -13,6 +13,7 @@ function setup(over: Partial<LoadSources> = {}) {
     coop: () => ({ runs: 2, connected: 7, coreShare: 0.012, p99: 0.8 }),
     solo: () => 4,
     sockets: () => 31,
+    admission: () => ({ inside: 420, cap: 500, queued: { vip: 2, normal: 30 }, perMinute: 12.5 }),
     ...over,
   };
   const readers: LoadReaders = {
@@ -58,6 +59,12 @@ test('guarda la última hora (las últimas `keep` muestras), de la más vieja a 
   expect(times).toEqual([...times].sort((a, b) => a - b));
   // «Now» is read on the spot, not from the last sample.
   expect(Date.parse(view.now.at)).toBeGreaterThan(times.at(-1)!);
+});
+
+test('la muestra lleva la sala de espera, y en ceros si su fuente falla', () => {
+  expect(setup().monitor.sample().admission).toEqual({ inside: 420, cap: 500, queued: { vip: 2, normal: 30 }, perMinute: 12.5 });
+  const broken = setup({ admission: () => { throw new Error('x'); } });
+  expect(broken.monitor.sample().admission).toEqual({ inside: 0, cap: 0, queued: { vip: 0, normal: 0 }, perMinute: 0 });
 });
 
 test('si una fuente falla, la muestra sale igual con lo demás', () => {

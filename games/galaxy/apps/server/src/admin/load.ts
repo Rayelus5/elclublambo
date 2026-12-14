@@ -13,6 +13,8 @@ export interface LoadSources {
   coop: () => { runs: number; connected: number; coreShare: number; p99: number };
   solo: () => number;
   sockets: () => number;
+  /** The waiting room (scaling step 3). */
+  admission: () => AdminLoadSample['admission'];
 }
 
 /** Where the numbers of the process come from (injectable for the tests). */
@@ -91,6 +93,7 @@ export function createLoadMonitor(sources: LoadSources, opts: { everyMs?: number
       coop: { runs: coop.runs, connected: coop.connected },
       solo: safe(sources.solo, 0),
       sockets: safe(sources.sockets, 0),
+      admission: safe(sources.admission, { inside: 0, cap: 0, queued: { vip: 0, normal: 0 }, perMinute: 0 }),
       referee: { core: round(coop.coreShare, 4), p99: round(coop.p99) },
       loop: { p50: round(safe(r.loop.p50, 0)), p99: round(safe(r.loop.p99, 0)), max: round(safe(r.loop.max, 0)) },
       cpu: round(Math.max(0, share), 4),

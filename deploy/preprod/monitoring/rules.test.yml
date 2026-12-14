@@ -206,3 +206,32 @@ tests:
             exp_annotations:
               summary: Las cifras del contenedor no se actualizan
               description: La memoria y la CPU del contenedor de PRE llevan más de 2 minutos sin actualizarse
+
+  # Players waiting their turn for 2 minutes ring once, with how many; an empty queue never does.
+  - interval: 1m
+    input_series:
+      - series: 'galaxy_admission_queued{job="galaxy",instance="galaxy:9464",lane="vip"}'
+        values: '2x10'
+      - series: 'galaxy_admission_queued{job="galaxy",instance="galaxy:9464",lane="normal"}'
+        values: '30x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: GalaxySalaDeEspera
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: GalaxySalaDeEspera
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: Sala de espera activa
+              description: Hay 32 jugadores esperando su turno para entrar
+  - interval: 1m
+    input_series:
+      - series: 'galaxy_admission_queued{job="galaxy",instance="galaxy:9464",lane="vip"}'
+        values: '0x10'
+      - series: 'galaxy_admission_queued{job="galaxy",instance="galaxy:9464",lane="normal"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: GalaxySalaDeEspera
+        exp_alerts: []

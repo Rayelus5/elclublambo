@@ -15,6 +15,11 @@ export interface AdminLoadSample {
   solo: number;
   /** Live sockets open. */
   sockets: number;
+  /**
+   * The waiting room (scaling step 3): accounts inside and the cap (admission.maxOnline), who waits in each lane, and
+   * the turns claimed per minute over the last 10 min.
+   */
+  admission: { inside: number; cap: number; queued: { vip: number; normal: number }; perMinute: number };
   /** The group runs' referee: the share of one CPU core all of them take, and the worst step's p99 (ms). */
   referee: { core: number; p99: number };
   /** The event loop's delay (ms) since the last sample: a busy server answers late. */

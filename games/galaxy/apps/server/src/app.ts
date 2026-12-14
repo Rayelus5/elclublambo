@@ -3,6 +3,11 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 import { ZodError } from 'zod';
+import { registerAdmissionGate } from './admission/gate';
+import { admissionKey } from './admission/pass';
+import { registerAdmissionRoutes } from './admission/routes';
+import { createAdmission } from './admission/service';
+import { isVip } from './admission/vip';
 import { clearSessionCookie, registerSessionReader } from './auth/guards';
 import { registerAuthRoutes } from './auth/routes';
 import { createDraftService } from './config/drafts';
@@ -203,6 +208,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // Hook order matters: the session must be known before the maintenance gate decides.
     registerSessionReader(api, deps.db, now);
     registerMaintenanceGate(api, config);
+    // Scaling step 3: the waiting room. After the maintenance gate, so an admin passes both. The live socket, made
+    // below, counts as inside once it exists.
+    let onlineIds: () => Iterable<string> = () => [];
+    const admission = createAdmission({
+      config,
+      key: admissionKey(deps.env.GALAXY_TOTP_KEY),
+      now: () => now().getTime(),
+      online: () => onlineIds(),
+      isVip: (id) => isVip(deps.db, id),
+      onAdmitted: (lane) => metrics.countAdmitted(lane),
+    });
+    registerAdmissionGate(api, admission);
     registerHealth(api, deps.db);
     // Plan phase 5: the rooms, which the presence reads («in a room, 2/4», and its code when friends may join), and
     // (phase 6c) the room chat, which reaches who is in the room now. A probe chosen in the hangar shows in the room.
@@ -218,6 +235,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       },
     });
     api.addHook('onClose', async () => live.close());
+    onlineIds = () => live.onlineIds();
+    registerAdmissionRoutes(api, admission, deps.env.GALAXY_PUBLIC_ORIGINS);
+    admission.start();
+    api.addHook('onClose', async () => admission.stop());
     registerAuthRoutes(api, { env: deps.env, db: deps.db, config, now, onLogout: (id) => live.dropSession(id) });
     registerConfigRoutes(api, { env: deps.env, config, db: deps.db });
     // The content editor (2026-11-16, P2): config drafts, also tried in a test run.
@@ -253,6 +274,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         coop: () => coop.liveStats(),
         solo: () => soloFeeds.list().length,
         sockets: () => live.size(),
+        admission: () => admission.counts(),
       },
       { readers: processReaders() },
     );
@@ -264,6 +286,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       coop: () => coop.liveStats(),
       solo: () => soloFeeds.list().length,
       pool: () => dbPoolStats(deps.db),
+      admission: () => admission.counts(),
     });
     registerLoadRoutes(api, load);
     registerPlayerReportRoutes(api, { db: deps.db, trustCfIp: deps.env.TRUST_CF_IP });

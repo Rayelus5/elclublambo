@@ -47,6 +47,7 @@ export * from './api/rooms';
 export * from './api/servers';
 export * from './api/finds';
 export * from './api/admin-load';
+export * from './api/admission';
 export * from './api/coop';
 export * from './market/rules';
 export * from './api/market';

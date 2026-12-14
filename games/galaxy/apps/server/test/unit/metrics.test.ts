@@ -10,6 +10,7 @@ const sources = (over: Partial<MetricsSources> = {}): MetricsSources => ({
   coop: () => ({ runs: 2, connected: 6, coreShare: 0.14, p99: 1.4 }),
   solo: () => 4,
   pool: () => ({ total: 3, idle: 2, waiting: 1 }),
+  admission: () => ({ inside: 420, cap: 500, queued: { vip: 2, normal: 30 } }),
   ...over,
 });
 
@@ -30,6 +31,23 @@ describe('las métricas del juego', () => {
     expect(text).toContain('galaxy_solo_feeds 4');
     expect(text).toContain('galaxy_db_pool_connections{state="waiting"} 1');
     expect(text).toContain('galaxy_db_pool_connections{state="total"} 3');
+  });
+
+  test('las cifras de la sala de espera', async () => {
+    const m = createMetrics();
+    m.setSources(sources());
+    let text = await m.render();
+    expect(text).toContain('galaxy_admission_inside 420');
+    expect(text).toContain('galaxy_admission_cap 500');
+    expect(text).toContain('galaxy_admission_queued{lane="vip"} 2');
+    expect(text).toContain('galaxy_admission_queued{lane="normal"} 30');
+    expect(text).toContain('galaxy_admission_admitted_total{lane="vip"} 0');
+    m.countAdmitted('vip');
+    m.countAdmitted('normal');
+    m.countAdmitted('normal');
+    text = await m.render();
+    expect(text).toContain('galaxy_admission_admitted_total{lane="vip"} 1');
+    expect(text).toContain('galaxy_admission_admitted_total{lane="normal"} 2');
   });
 
   test('una petición cuenta con su patrón y su clase', async () => {
