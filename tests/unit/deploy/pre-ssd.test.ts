@@ -1,0 +1,294 @@
+// @vitest-environment node
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+
+// Moving PRE (CT 103) to the SSD (spec 2026-12-15-galaxy-pre-ssd-y-menores): deploy/preprod/host/pre-ssd.sh runs on the
+// Proxmox host. Here it runs with fake `pct`, `pvesm`, `pvesh`, `zfs`, `smartctl`, `curl`, `systemd-run` and `sleep` on
+// the PATH, which write down what they were asked and answer from files in a temp folder. Nothing touches Proxmox.
+// Needs bash (CI's Ubuntu; Git Bash on Windows).
+
+const script = join(process.cwd(), "deploy/preprod/host/pre-ssd.sh");
+const hasBash = spawnSync("bash", ["-c", "exit 0"]).status === 0;
+const WEBHOOK = "https://discord.example/api/webhooks/123/SECRETO-NO-SE-IMPRIME";
+
+// The fake pct. Configs live in $PRE_CONF_DIR/<id>.conf; a container's state in $FAKE/status-<id> (running without it).
+// `exec` answers the few commands the script runs inside the CT, from files in $FAKE.
+const PCT = `#!/usr/bin/env bash
+printf 'pct %s\\n' "$*" >> "$FAKE/log"
+cmd=$1; shift
+conf() { printf '%s/%s.conf' "$PRE_CONF_DIR" "$1"; }
+case "$cmd" in
+  status)
+    [ -e "$(conf "$1")" ] || { echo "Configuration file 'nodes/homelab/lxc/$1.conf' does not exist" >&2; exit 2; }
+    echo "status: $(cat "$FAKE/status-$1" 2>/dev/null || echo running)" ;;
+  config) [ -e "$(conf "$1")" ] || exit 2; cat "$(conf "$1")" ;;
+  listsnapshot) cat "$FAKE/snapshots" 2>/dev/null; echo '\`-> current                                             You are here!' ;;
+  exec)
+    id=$1; shift; [ "$1" = -- ] && shift
+    case "$*" in
+      *galaxy_online_players*) [ -e "$FAKE/prom-fails" ] && exit 1
+        printf '{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1765000000,"%s"]}]}}\\n' "$(cat "$FAKE/online" 2>/dev/null || echo 0)" ;;
+      *galaxy_coop_runs*) [ -e "$FAKE/prom-fails" ] && exit 1
+        printf '{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1765000000,"%s"]}]}}\\n' "$(cat "$FAKE/coop" 2>/dev/null || echo 0)" ;;
+      *elclub-pre-backup*) [ -e "$FAKE/backup-fails" ] && exit 1; echo "backup ok" ;;
+      *elclub-pre-offsite*) [ -e "$FAKE/offsite-fails" ] && exit 1; echo "offsite ok" ;;
+      *"builder prune"*) echo "Total reclaimed space: 9.4GB" ;;
+      *galaxy/api/health*) [ -e "$FAKE/down-$id" ] && exit 7; echo '{"ok":true,"db":"up","color":"blue"}' ;;
+      *127.0.0.1:*) [ -e "$FAKE/down-$id" ] && exit 7; echo '<!doctype html>' ;;
+      *findmnt*) cat "$FAKE/fstype" 2>/dev/null || echo ext4 ;;
+      *discord-webhook*) printf '%s\\n' "$WEBHOOK" ;;
+    esac ;;
+  shutdown) [ -e "$FAKE/shutdown-fails" ] && { echo "shutdown timed out" >&2; exit 1; }; echo stopped > "$FAKE/status-$1" ;;
+  stop) echo stopped > "$FAKE/status-$1" ;;
+  start) echo running > "$FAKE/status-$1"; [ -e "$FAKE/down-after-start" ] && touch "$FAKE/down-$1"; true ;;
+  reboot) ;;
+  move-volume)
+    id=$1; st=$3; f=$(conf "$id")
+    [ -e "$FAKE/move-fails" ] && { echo "rsync error" >&2; exit 1; }
+    old=$(sed -nE 's/^rootfs: ([^,]+).*/\\1/p' "$f")
+    if [ "$st" = local ]; then new="local:$id/vm-$id-disk-0.raw"; else new="$st:subvol-$id-disk-2"; fi
+    n=0; while grep -q "^unused$n:" "$f"; do n=$((n + 1)); done
+    sed -i -E "s#^rootfs: [^,]+#rootfs: $new#" "$f"
+    echo "unused$n: $old" >> "$f"
+    echo "$old" >> "$FAKE/volumes"; echo "$new" >> "$FAKE/volumes" ;;
+  snapshot) [ -e "$FAKE/snapshot-fails" ] && exit 1; echo "$2" >> "$FAKE/snapshot-made" ;;
+  delsnapshot) ;;
+  clone)
+    src=$1; dst=$2; shift 2; h=""
+    while [ $# -gt 0 ]; do [ "$1" = --hostname ] && h=$2; shift; done
+    [ -e "$FAKE/clone-fails" ] && { echo "clone failed" >&2; exit 1; }
+    printf 'hostname: %s\\nonboot: 1\\nrootfs: local:%s/vm-%s-disk-0.raw,size=80G\\nnet0: name=eth0,bridge=vmbr0\\n' "$(cat "$FAKE/clone-hostname" 2>/dev/null || echo "$h")" "$dst" "$dst" > "$(conf "$dst")"
+    echo stopped > "$FAKE/status-$dst" ;;
+  set)
+    id=$1; shift; f=$(conf "$id")
+    while [ $# -gt 0 ]; do
+      if [ "$1" = --delete ]; then
+        for k in $(printf '%s' "$2" | tr ',' ' '); do sed -i "/^$k:/d" "$f"; done; shift
+      fi
+      shift
+    done ;;
+  mount|unmount|fstrim) ;;
+  destroy) rm -f "$(conf "$1")" ;;
+esac
+exit 0
+`;
+// The fake pvesm: `local` has $FAKE/local-avail KiB free (372 GB without it); volumes are listed in $FAKE/volumes.
+const PVESM = `#!/usr/bin/env bash
+printf 'pvesm %s\\n' "$*" >> "$FAKE/log"
+case "$1" in
+  status)
+    echo "Name             Type     Status     Total (KiB)      Used (KiB) Available (KiB)        %"
+    case "$*" in
+      *"--storage local"*) echo "local             dir     active       481400728        88273488       $(cat "$FAKE/local-avail" 2>/dev/null || echo 372517376)   18.34%" ;;
+      *"--storage copias-ct"*) [ -e "$FAKE/storage-copias-ct" ] || exit 1; echo "copias-ct         dir     active      1205048581               0      1205048581    0.00%" ;;
+      *"--content rootdir"*) echo "data-pool     zfspool     active      2787622559      1582573978      1205048581   56.77%"
+        [ -e "$FAKE/local-no-rootdir" ] || echo "local             dir     active       481400728        88273488       372517376   18.34%" ;;
+    esac ;;
+  path) printf '%s/zfs/%s\\n' "$FAKE" "\${2#*:}" ;;
+  list) echo "Volid Format Type Size VMID"; grep "^$2:" "$FAKE/volumes" 2>/dev/null | sed 's/$/ raw rootdir 1 103/' ;;
+  free) grep -vx "$2" "$FAKE/volumes" > "$FAKE/volumes.new" || true; mv "$FAKE/volumes.new" "$FAKE/volumes" ;;
+  add) touch "$FAKE/storage-$3" ;;
+esac
+exit 0
+`;
+const ZFS = `#!/usr/bin/env bash
+printf 'zfs %s\\n' "$*" >> "$FAKE/log"
+case "$1" in
+  list) case "\${@: -1}" in
+      */copias-ct) [ -e "$FAKE/dataset-copias" ] || exit 1; echo data-pool/copias-ct ;;
+      *) echo "data-pool/\${@: -1##*/}" ;;
+    esac ;;
+  get) cat "$FAKE/logical" 2>/dev/null || echo 40372000000 ;;
+  create) touch "$FAKE/dataset-copias" ;;
+esac
+exit 0
+`;
+const SMARTCTL = `#!/usr/bin/env bash
+printf 'smartctl %s\\n' "$*" >> "$FAKE/log"
+case "$1" in
+  -H) echo "SMART overall-health self-assessment test result: $(cat "$FAKE/smart" 2>/dev/null || echo PASSED)" ;;
+  -A) echo "Percentage Used:                    $(cat "$FAKE/wear" 2>/dev/null || echo 4)%"
+      echo "Media and Data Integrity Errors:    $(cat "$FAKE/media" 2>/dev/null || echo 0)" ;;
+esac
+`;
+// The fake pvesh: a path exists when $FAKE/pvesh/<path with / as _> exists; create makes path/<id or name>.
+const PVESH = `#!/usr/bin/env bash
+printf 'pvesh %s\\n' "$*" >> "$FAKE/log"
+key() { printf '%s' "$1" | tr '/' '_'; }
+case "$1" in
+  get) [ -e "$FAKE/pvesh/$(key "$2")" ] || { echo "no such resource" >&2; exit 2; } ;;
+  create)
+    p=$2; shift 2; id=""
+    while [ $# -gt 0 ]; do case "$1" in --id|--name) id=$2 ;; esac; shift; done
+    mkdir -p "$FAKE/pvesh"; touch "$FAKE/pvesh/$(key "$p/$id")" ;;
+esac
+exit 0
+`;
+const CURL = `#!/usr/bin/env bash
+printf 'curl %s\\n' "$*" >> "$FAKE/log"
+[ -e "$FAKE/public-down" ] && exit 7
+echo '{"ok":true,"db":"up","color":"blue"}'
+`;
+const LOGGER = (name: string) => `#!/usr/bin/env bash
+printf '${name} %s\\n' "$*" >> "$FAKE/log"
+`;
+
+let dir: string;
+let fake: string;
+let confDir: string;
+let estado: string;
+let cron: string;
+const CONF_103 = [
+  "arch: amd64",
+  "cores: 4",
+  "features: nesting=1,keyctl=1",
+  "hostname: elclub-pre",
+  "memory: 8192",
+  "mp0: data-pool:subvol-103-disk-1,mp=/srv/backups,size=40G",
+  "onboot: 1",
+  "ostype: debian",
+  "rootfs: data-pool:subvol-103-disk-0,size=80G",
+  "unprivileged: 1",
+  "",
+].join("\n");
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "pre-ssd-"));
+  fake = join(dir, "fake");
+  confDir = join(dir, "lxc");
+  estado = join(dir, "estado");
+  cron = join(dir, "cron.d");
+  const stubs = join(dir, "stubs");
+  for (const d of [fake, confDir, cron, stubs]) mkdirSync(d, { recursive: true });
+  const bins: Record<string, string> = {
+    pct: PCT,
+    pvesm: PVESM,
+    pvesh: PVESH,
+    zfs: ZFS,
+    smartctl: SMARTCTL,
+    curl: CURL,
+    "systemd-run": LOGGER("systemd-run"),
+    sleep: LOGGER("sleep"),
+  };
+  for (const [name, body] of Object.entries(bins)) {
+    writeFileSync(join(stubs, name), body.replace(/\r\n/g, "\n"));
+    chmodSync(join(stubs, name), 0o755);
+  }
+  writeFileSync(join(fake, "log"), "");
+  writeFileSync(join(fake, "volumes"), "data-pool:subvol-103-disk-0\ndata-pool:subvol-103-disk-1\n");
+  writeFileSync(join(confDir, "103.conf"), CONF_103);
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+const slash = (p: string) => p.replace(/\\/g, "/");
+function run(...args: string[]) {
+  const res = spawnSync("bash", ["-c", 'PATH="$(cd "$STUBS" && pwd):$PATH"; exec bash "$SCRIPT" "$@"', "_", ...args], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      STUBS: slash(join(dir, "stubs")),
+      SCRIPT: slash(script),
+      FAKE: slash(fake),
+      WEBHOOK,
+      PRE_CONF_DIR: slash(confDir),
+      PRE_ESTADO: slash(estado),
+      PRE_CRON_DIR: slash(cron),
+      PRE_LXC_ROOT: slash(join(dir, "lxc-root")),
+      PRE_COPIAS_DIR: slash(join(dir, "copias-ct")),
+      PRE_SSD_DESATADO: "",
+    },
+  });
+  return { code: res.status, out: res.stdout ?? "", err: res.stderr ?? "", all: (res.stdout ?? "") + (res.stderr ?? "") };
+}
+const log = () => readFileSync(join(fake, "log"), "utf8");
+const calls = (prefix: string) =>
+  log()
+    .split("\n")
+    .filter((l) => l.startsWith(prefix));
+const conf = (id = "103") => readFileSync(join(confDir, `${id}.conf`), "utf8");
+const touch = (name: string, body = "") => writeFileSync(join(fake, name), body);
+
+describe.skipIf(!hasBash)("pre-ssd.sh comprobar", { timeout: 60_000 }, () => {
+  test("comprobar da todo listo con el CT en los discos duros y sitio en la SSD", () => {
+    const r = run("comprobar");
+    expect(r.all).toContain("pre-ssd: todo listo");
+    expect(r.code).toBe(0);
+  });
+
+  test("comprobar se niega si el CT tiene instantáneas", () => {
+    touch("snapshots", "`-> antes-de-actualizar    2026-12-01 10:00:00     sin descripción\n");
+    const r = run("comprobar");
+    expect(r.code).toBe(1);
+    expect(r.all).toContain("antes-de-actualizar");
+  });
+
+  test("comprobar se niega si el CT está bloqueado", () => {
+    writeFileSync(join(confDir, "103.conf"), CONF_103 + "lock: backup\n");
+    const r = run("comprobar");
+    expect(r.code).toBe(1);
+    expect(r.all).toContain("bloqueado");
+  });
+
+  test("comprobar se niega si no quedarían 100 GB libres en la SSD", () => {
+    touch("local-avail", String(150 * 1024 * 1024));
+    const r = run("comprobar");
+    expect(r.code).toBe(1);
+    expect(r.all).toContain("sitio");
+  });
+
+  test("comprobar se niega si la SSD no está sana", () => {
+    touch("wear", "60");
+    expect(run("comprobar").code).toBe(1);
+    touch("wear", "4");
+    touch("media", "3");
+    expect(run("comprobar").code).toBe(1);
+    touch("media", "0");
+    touch("smart", "FAILED!");
+    expect(run("comprobar").code).toBe(1);
+  });
+
+  test("comprobar se niega si el disco sin comprimir no cabe", () => {
+    touch("logical", String(78 * 1024 ** 3));
+    const r = run("comprobar");
+    expect(r.code).toBe(1);
+    expect(r.all).toContain("no cabe");
+  });
+
+  test("comprobar se niega si la SSD no admite contenedores", () => {
+    touch("local-no-rootdir");
+    const r = run("comprobar");
+    expect(r.code).toBe(1);
+    expect(r.all).toContain("pvesm set local");
+  });
+
+  test("comprobar dice que ya está hecho si el CT ya vive en la SSD", () => {
+    writeFileSync(join(confDir, "103.conf"), CONF_103.replace("rootfs: data-pool:subvol-103-disk-0", "rootfs: local:103/vm-103-disk-0.raw"));
+    const r = run("comprobar");
+    expect(r.code).toBe(0);
+    expect(r.all).toContain("ya está en la SSD");
+  });
+
+  test("comprobar no cambia nada", () => {
+    run("comprobar");
+    expect(log()).not.toMatch(/^pct (shutdown|stop|start|set|move-volume|snapshot|destroy|clone)/m);
+    expect(conf()).toBe(CONF_103);
+  });
+
+  test("estado enseña el CT sin cambiar nada", () => {
+    const r = run("estado");
+    expect(r.code).toBe(0);
+    expect(r.all).toContain("status: running");
+    expect(r.all).toContain("rootfs: data-pool:subvol-103-disk-0");
+  });
+
+  test("una orden desconocida dice cómo se usa", () => {
+    const r = run("mudar");
+    expect(r.code).toBe(2);
+    expect(r.all).toContain("Uso:");
+  });
+});
+
+export { calls, conf, existsSync };
