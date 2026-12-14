@@ -77,6 +77,7 @@ import type { DB } from './db/schema';
 import type { Env } from './env';
 import { HttpError } from './errors';
 import { registerHealth, registerPing } from './health';
+import { createDrain } from './drain';
 import { createJobs } from './jobs';
 import { createMetrics, registerRequestMetrics } from './metrics';
 import { dbPoolStats } from './db';
@@ -207,6 +208,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const coop = new CoopService({ db: deps.db, config, now, log: app.log, autoRecover: process.env.NODE_ENV !== 'test', referees, ...(replayer ? { replayer } : {}) });
   app.decorate('galaxyCoop', coop);
   app.jobs.add('coop-recover', () => coop.stopRecovery());
+  // Blue/green deploys (scaling step 4b): what the drain moves and closes is made inside the API plugin below.
+  const draining = { rooms: async () => {}, live: () => {}, queue: () => {} };
+  app.decorate(
+    'drain',
+    createDrain({
+      jobs: app.jobs,
+      rooms: { drain: () => draining.rooms() },
+      live: { moveAll: () => draining.live() },
+      queue: { moveAll: () => draining.queue() },
+      coop,
+      log: app.log,
+    }),
+  );
   // The runs' logs are asked of their threads before the threads stop.
   app.addHook('onClose', async () => {
     await coop.close();
@@ -253,7 +267,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     });
     api.addHook('onClose', async () => live.close());
     onlineIds = () => live.onlineIds();
-    registerAdmissionRoutes(api, admission, deps.env.GALAXY_PUBLIC_ORIGINS);
+    const queue = registerAdmissionRoutes(api, admission, deps.env.GALAXY_PUBLIC_ORIGINS);
+    draining.queue = () => queue.moveAll();
+    draining.live = () => live.moveAll();
+    draining.rooms = () => rooms.drain();
     admission.start();
     api.addHook('onClose', async () => admission.stop());
     registerAuthRoutes(api, { env: deps.env, db: deps.db, config, now, onLogout: (id) => live.dropSession(id) });

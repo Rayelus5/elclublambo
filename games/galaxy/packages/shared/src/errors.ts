@@ -156,6 +156,8 @@ export const API_ERROR_CODES = [
   'room_not_ready',
   'room_alone',
   'room_limit',
+  // Blue/green deploys (scaling step 4b): this server is handing over to its new version; the next try reaches it.
+  'server_updating',
   'invite_refused',
   'invite_offline',
   'coop_soon',

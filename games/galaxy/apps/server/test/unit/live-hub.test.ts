@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { LiveEvent } from '@galaxy/shared';
+import { type LiveEvent, RECONNECT_NOW } from '@galaxy/shared';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import { LIVE_SOCKETS_PER_ACCOUNT, LiveHub } from '../../src/realtime/live-hub';
@@ -201,4 +201,37 @@ test('si la base de datos falla al avisar a los amigos de que alguien se va, el 
   } finally {
     process.off('unhandledRejection', onUnhandled);
   }
+});
+
+// Blue/green deploys (scaling step 4b): the draining color sends every live socket to the new one with «reconnect
+// now». Its players are not leaving, so their friends hear nothing; a socket that still reaches it is moved too.
+test('mover los sockets los cierra con el código de reconectar ya y no avisa a los amigos de que te has ido', async () => {
+  const friendsOf = vi.fn(async (id: string) => friends[id] ?? []);
+  hub = new LiveHub({ friendsOf, showsStatus: async () => true });
+  const a = sock();
+  const b = sock();
+  join(a, 'a');
+  join(b, 'b');
+  await vi.advanceTimersByTimeAsync(0);
+  const asked = friendsOf.mock.calls.length;
+  hub.moveAll();
+  expect(a.closed).toBe(RECONNECT_NOW);
+  expect(b.closed).toBe(RECONNECT_NOW);
+  a.emit('close');
+  b.emit('close');
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(friendsOf.mock.calls.length).toBe(asked);
+  expect(hub.isOnline('a')).toBe(false);
+});
+
+test('un socket que llega después de mover también se cierra con ese código', () => {
+  hub.moveAll();
+  const late = sock();
+  join(late, 'a');
+  expect(late.closed).toBe(RECONNECT_NOW);
+  expect(hub.isOnline('a')).toBe(false);
+});
+
+test('el código de reconectar ya es 4012', () => {
+  expect(RECONNECT_NOW).toBe(4012);
 });

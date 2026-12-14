@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { type AdminLoadView, type LiveEvent, PROBE_TEST, type RoomsView, type RoomView } from '@galaxy/shared';
+import { type AdminLoadView, type LiveEvent, PROBE_TEST, RECONNECT_NOW, type RoomsView, type RoomView } from '@galaxy/shared';
 import { SIM_VERSION } from '@galaxy/sim';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type WebSocket from 'ws';
+import type { CoopService } from '../../src/coop/service';
 import { createAdminViaCli, get, ORIGIN, post, put, sessionCookie, testApp, totpNow, uniqueName } from '../helpers';
 
 // Rooms (multiplayer plan, phase 5): who may play in a group, public/private/friends rooms, Entrar rápido, the leader's
@@ -374,5 +375,88 @@ describe('la cookie de la sala con dos colores', () => {
     expect(made.statusCode, made.body).toBe(200);
     expect(srv(made)).toEqual([]);
     expect(srv(await act(p, '/leave'))).toEqual([]);
+  });
+});
+
+// Blue/green deploys (scaling step 4b): the old color drains. Its lobbies close with a reason, nobody opens or joins a
+// room there any more, and a run that ends closes its room instead of sending it back to waiting.
+describe('al drenar', () => {
+  let green: Awaited<ReturnType<typeof testApp>>;
+  beforeAll(async () => {
+    green = await testApp({ env: { color: 'green' }, configOverrides: { coop: { maxRooms: 500 } } });
+  });
+  afterAll(() => green.close());
+
+  async function greenPlayer() {
+    const username = uniqueName('rdrn');
+    const res = await post(green.app, '/galaxy/api/auth/register', { username, password: 'una-clave-larga' });
+    const cookie = sessionCookie(res);
+    await put(green.app, '/galaxy/api/tutorial', { action: 'skip' }, { cookie });
+    return { cookie, id: (res.json() as { id: string }).id, username };
+  }
+  async function liveOn(p: { cookie: string }) {
+    const events: LiveEvent[] = [];
+    let closed!: Promise<number>;
+    await green.app.injectWS(
+      '/galaxy/api/live/ws',
+      { headers: { origin: ORIGIN, cookie: `gs_sid=${p.cookie}` } },
+      {
+        onInit: (socket) => {
+          socket.on('message', (data) => events.push(JSON.parse(String(data)) as LiveEvent));
+          closed = new Promise<number>((resolve) => socket.on('close', (code) => resolve(code)));
+        },
+      },
+    );
+    return { events, closed: () => closed };
+  }
+  const srv = (res: { headers: Record<string, unknown> }) => [res.headers['set-cookie']].flat().filter((c): c is string => typeof c === 'string' && c.startsWith('gs_srv='));
+
+  test('una sala sin empezar se cierra con el aviso de que el servidor se ha actualizado, y el directo se va al otro color', async () => {
+    const [a, b, c, d] = [await greenPlayer(), await greenPlayer(), await greenPlayer(), await greenPlayer()];
+    // A run that plays keeps its room (and the drain waits for it); a lobby closes.
+    const lobby = (await post(green.app, '/galaxy/api/rooms', { kind: 'private', sector: 'outer-nebula' }, { cookie: a.cookie })).json() as RoomView;
+    await post(green.app, '/galaxy/api/rooms/join', { code: lobby.code }, { cookie: b.cookie });
+    const playing = (await post(green.app, '/galaxy/api/rooms', { kind: 'private', sector: 'outer-nebula' }, { cookie: c.cookie })).json() as RoomView;
+    await post(green.app, '/galaxy/api/rooms/join', { code: playing.code }, { cookie: d.cookie });
+    await post(green.app, '/galaxy/api/rooms/ready', { ready: true }, { cookie: d.cookie });
+    const started = await post(green.app, '/galaxy/api/rooms/start', undefined, { cookie: c.cookie });
+    expect(started.statusCode, started.body).toBe(200);
+    const runId = (started.json() as RoomView).run!.id;
+    const [la, lb] = [await liveOn(a), await liveOn(b)];
+    await settle();
+
+    const drained = green.app.drain.start();
+    await settle(300);
+    expect(green.app.drain.draining()).toBe(true);
+    for (const l of [la, lb]) {
+      expect(l.events).toContainEqual({ type: 'room', room: null, why: 'updated' });
+      expect(await l.closed()).toBe(RECONNECT_NOW);
+    }
+    const listed = await get(green.app, '/galaxy/api/rooms', { cookie: a.cookie, headers: { cookie: `gs_sid=${a.cookie}; gs_srv=green` } });
+    expect((listed.json() as RoomsView).mine).toBeNull();
+    expect(srv(listed)[0]).toMatch(/^gs_srv=; /);
+    // The playing room is still there for its players.
+    expect((await get(green.app, '/galaxy/api/rooms', { cookie: c.cookie })).json()).toMatchObject({ mine: { code: playing.code, state: 'running' } });
+
+    // Its run ends: the room closes instead of waiting again, and with no run left the drain is over.
+    await (green.app as unknown as { galaxyCoop: CoopService }).galaxyCoop.onRunEnded(playing.id, runId);
+    expect((await get(green.app, '/galaxy/api/rooms', { cookie: c.cookie })).json()).toMatchObject({ mine: null });
+    green.app.drain.hurry();
+    expect(['empty', 'hurry']).toContain(await drained);
+  });
+
+  test('crear, unirse o entrar rápido responde server_updating y borra gs_srv', async () => {
+    // The previous test drained this app for good.
+    const p = await greenPlayer();
+    for (const [path, body] of [
+      ['', { kind: 'public', sector: 'outer-nebula' }],
+      ['/join', { code: 'ABCDEF' }],
+      ['/quick', undefined],
+    ] as const) {
+      const res = await post(green.app, `/galaxy/api/rooms${path}`, body, { cookie: p.cookie });
+      expect(res.statusCode, path).toBe(503);
+      expect(res.json()).toMatchObject({ error: 'server_updating' });
+      expect(srv(res)[0]).toMatch(/^gs_srv=; /);
+    }
   });
 });

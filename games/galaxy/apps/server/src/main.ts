@@ -7,6 +7,7 @@ import { startMarketJobs } from './market/jobs';
 import { tryStartMetricsServer } from './metrics-server';
 import { REFEREE_WORKER_URL, refereeWorkers } from './referee/pool';
 import { startRetention } from './retention';
+import { onSignals } from './signals';
 
 // Production entry (`node dist/main.js`): env from the container, listen on 0.0.0.0:PORT, close cleanly on SIGTERM
 // (docker stop / compose recreate) so in-flight requests finish and the pool is released.
@@ -16,7 +17,7 @@ const db = createDb(env.DATABASE_URL);
 // Scaling step 4a: the group runs' referees in worker threads, the cores but two (REFEREE_WORKERS; 0: the main thread).
 const workers = refereeWorkers(process.env.REFEREE_WORKERS, availableParallelism());
 const app = await buildApp({ env, db, jobs: { mail: true, seasons: true, tournaments: true }, seasons: true, referees: { workers, url: REFEREE_WORKER_URL() } });
-app.log.info({ workers }, 'referee_threads');
+app.log.info({ workers, color: env.color }, 'referee_threads');
 // A promise nobody waited on that failed (a database out of connections under load, 2026-12-14) is a bug to log, not a
 // reason to throw every live group run out: the process stays up. Thrown errors still stop it.
 process.on('unhandledRejection', (err) => app.log.error({ err: (err as Error)?.name ?? 'Error', reason: (err as Error)?.message }, 'unhandled_rejection'));
@@ -49,7 +50,8 @@ async function shutdown(signal: string) {
   await db.destroy();
   process.exit(0);
 }
-process.on('SIGTERM', () => void shutdown('SIGTERM'));
-process.on('SIGINT', () => void shutdown('SIGINT'));
+// Blue/green deploys (scaling step 4b): with a color, SIGTERM drains first (its group runs finish, 40 min at most) and a
+// second SIGTERM hurries it; without one it shuts down at once, as before (signals.ts).
+onSignals(process, { color: env.color, drain: app.drain, shutdown });
 
 await app.listen({ host: '0.0.0.0', port: env.PORT });
