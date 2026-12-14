@@ -1,5 +1,6 @@
 import { COOP_SUM_EVERY, type CoopGate, type CoopMark, type CoopRunStart, type CoopServerMessage, coopSimOptions } from '@galaxy/shared';
 import { createStepTimes, type StepSummary } from './step-times';
+import { type RefereeView, refereeView } from './view';
 import { CoopFeed, createSim, DASH, encodeLog, MOVE, PICK_SEQ, PRESENCE, type Sim, stateHash, step, toBase64 } from '@galaxy/sim';
 
 // One co-op run as the server plays it (multiplayer plan, phase 6). Inputs arrive from the players' sockets and are
@@ -67,6 +68,21 @@ export interface Gone {
   /** The group's Cores until then (those killed after it went are not its own). */
   bossKills: number;
   loot: { coins: number; dust: number; components: number }[];
+}
+
+/** A run's sealed log and the tick it closes up to: what is saved every few seconds. */
+export interface RunSnapshot {
+  log: Uint8Array;
+  closed: number;
+}
+
+/** Everything a run's end hands to its pay (scaling step 4a: plain data, it may come from a worker thread). */
+export interface RunEnding extends RunSnapshot {
+  view: RefereeView;
+  gone: (Gone | null)[];
+  playersByLayer: number[];
+  idle: boolean[];
+  cpu: StepSummary;
 }
 
 const PRESENCE_UP = 0;
@@ -420,6 +436,23 @@ export class CoopRun {
   closeAll(code: number, reason: string): void {
     for (const set of this.sockets) for (const s of set) s.close(code, reason);
     for (const s of this.watchers) s.close(code, reason);
+  }
+
+  /** The log and the tick closed now, to save. */
+  snapshot(): RunSnapshot {
+    return { log: this.log(), closed: this.closed };
+  }
+
+  /** What the pay needs once the run ended: the referee's view, who left, the players per layer, who idled, the cost. */
+  ending(): RunEnding {
+    return {
+      ...this.snapshot(),
+      view: refereeView(this.referee),
+      gone: this.gone.map((g) => (g ? { ...g, loot: g.loot.map((l) => ({ ...l })) } : null)),
+      playersByLayer: [...this.playersByLayer],
+      idle: this.slots.map((_, i) => this.idle(i)),
+      cpu: this.cpu(),
+    };
   }
 
   /** The sealed log so far (log v2 when it has picks or presence), to save. */

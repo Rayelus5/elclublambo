@@ -11,6 +11,7 @@ import { loadoutSnapshot, newRunSeed } from '../runs/service';
 import { CoopRun, type CoopRunBase, type CoopSlot, type Gone, type PlaySocket, START_GATE, type StartGate } from './relay';
 import type { Room } from './rooms';
 import { settleCoop } from './settle';
+import { refereeView } from './view';
 
 // The co-op runs of this server (multiplayer plan, phase 6): launching a room's run (every player's probe snapshotted
 // like a solo run's, one row each), the clock that closes their ticks, saving their logs every few seconds, paying
@@ -324,12 +325,13 @@ export class CoopService {
   }
 
   private async finish(run: CoopRun): Promise<void> {
-    const outcome: CoopOutcome = run.referee.status === 'extracted' ? 'extracted' : 'died';
+    const ending = run.ending();
+    const outcome: CoopOutcome = ending.view.status === 'extracted' ? 'extracted' : 'died';
     try {
       await this.saveLast(run);
       const results = await settleCoop(
         { db: this.deps.db, config: this.deps.config, now: this.now, log: this.deps.log, live: { send: (id, e) => this.notify(id, e) } },
-        { coopRunId: run.id, slots: run.slots, referee: run.referee, gone: run.gone, playersByLayer: run.playersByLayer, outcome, idle: run.slots.map((_, i) => run.idle(i)) },
+        { coopRunId: run.id, slots: run.slots, view: ending.view, gone: ending.gone, playersByLayer: ending.playersByLayer, outcome, idle: ending.idle },
       );
       for (let slot = 0; slot < run.slots.length; slot++) {
         const result = results[slot] ?? null;
@@ -339,7 +341,7 @@ export class CoopService {
       }
       run.tellWatchers({ t: 'end', outcome, result: null });
       // What the referee cost (2026-11-16): ms per step and the share of a core, to size the homelab.
-      this.deps.log?.info({ run: run.id, players: run.slots.length, ticks: run.referee.tick, ...run.cpu() }, 'coop_cpu');
+      this.deps.log?.info({ run: run.id, players: run.slots.length, ticks: ending.view.tick, ...ending.cpu }, 'coop_cpu');
     } catch (err) {
       this.deps.log?.error({ err: (err as Error).name, run: run.id }, 'coop_settle_failed');
       run.broadcast({ t: 'end', outcome, result: null });
@@ -428,7 +430,7 @@ export class CoopService {
     // How it really ended, if its log reaches the end (a payment retried after a failure); otherwise interrupted.
     const status = replayer.sim.status;
     const real: CoopOutcome = status === 'dead' ? 'died' : status === 'extracted' ? 'extracted' : outcome;
-    await settleCoop({ db: this.deps.db, config: this.deps.config, now: () => now, log: this.deps.log, live: { send: (id, e) => this.notify(id, e) } }, { coopRunId: row.id, slots, referee: replayer.sim, gone, playersByLayer, outcome: real });
+    await settleCoop({ db: this.deps.db, config: this.deps.config, now: () => now, log: this.deps.log, live: { send: (id, e) => this.notify(id, e) } }, { coopRunId: row.id, slots, view: refereeView(replayer.sim), gone, playersByLayer, outcome: real });
   }
 
   private async contentOf(version: number): Promise<Content> {
