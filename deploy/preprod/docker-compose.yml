@@ -159,8 +159,9 @@ services:
       - ALL
     restart: unless-stopped
 
-  # The container's disks, network and load. CT 103 is an LXC: node-exporter reads the CT's own /proc and /sys through
-  # the recursive bind of / (so it sees its 4 cores and its own mounts). Its memory and CPU come from ct-stats.
+  # The container's disks. CT 103 is an LXC: node-exporter reads the CT's own /proc and /sys through the recursive bind
+  # of / (so it sees its own mounts). Its memory and CPU come from ct-stats; its network and load are not the CT's (its
+  # own network namespace, lxcfs per reader), and nothing reads them.
   node-exporter:
     image: prom/node-exporter:v1.13.1
     command:

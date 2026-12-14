@@ -153,6 +153,7 @@ describe('la monitorización de PRE', () => {
         'La base de datos no da abasto',
         'Poca memoria',
         'Disco casi lleno',
+        'Las cifras del contenedor no se actualizan',
       ].sort(),
     );
     for (const r of rules) expect(r.annotations.description, r.annotations.summary).toMatch(/^[^.]+[^.\s]$/);
@@ -209,6 +210,11 @@ describe('la monitorización de PRE', () => {
     expect(services.grafana.env_file).toEqual([{ path: '/opt/elclub/pre/monitoring.env', required: false }]);
     expect(services.grafana.environment).toMatchObject({ GF_USERS_ALLOW_SIGN_UP: 'false', GF_AUTH_ANONYMOUS_ENABLED: 'false' });
     expect(services.alertmanager.volumes).toEqual(expect.arrayContaining(['/opt/elclub/pre/alertmanager/discord-webhook:/etc/alertmanager/discord-webhook:ro']));
+    // The runner (gh-runner) only checks the webhook exists: the folder lets it through (710) but never list or read it.
+    const guide = readFileSync(root + 'games/galaxy/docs/DEPLOY_PRE.md', 'utf8');
+    expect(guide).toContain('install -d -m 710 -o root -g gh-runner /opt/elclub/pre/alertmanager');
+    expect(guide).not.toContain('mkdir -p /opt/elclub/pre/alertmanager');
+    expect(guide).toContain('runuser -u gh-runner -- test -s /opt/elclub/pre/alertmanager/discord-webhook');
     for (const f of ['alertmanager.yml', 'prometheus.yml', 'rules.yml']) {
       expect(readFileSync(root + 'deploy/preprod/monitoring/' + f, 'utf8'), f).not.toMatch(/discord(app)?\.com\/api\/webhooks|192\.168\./);
     }

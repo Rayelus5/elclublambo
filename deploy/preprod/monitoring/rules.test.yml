@@ -119,21 +119,46 @@ tests:
         alertname: GalaxyLento
         exp_alerts: []
 
-  # The container's memory (its cgroup, written by ct-stats.sh) above 85 % for 10 minutes; 80 % never alerts.
+  # The container's memory (its cgroup, written by ct-stats.sh): 80 % for 12 minutes never alerts; 87.5 % for 10 does.
   - interval: 1m
     input_series:
       - series: 'ct_memory_limit_bytes{job="node",instance="node-exporter:9100"}'
-        values: '8000x20'
+        values: '8000x30'
       - series: 'ct_memory_working_set_bytes{job="node",instance="node-exporter:9100"}'
-        values: '6400x5 7000x15'
+        values: '6400x12 7000x17'
     alert_rule_test:
-      - eval_time: 8m
+      - eval_time: 12m
         alertname: ContenedorMemoria
         exp_alerts: []
-      - eval_time: 16m
+      - eval_time: 24m
         alertname: ContenedorMemoria
         exp_alerts:
           - exp_labels: { severity: warning, job: node, instance: 'node-exporter:9100' }
             exp_annotations:
               summary: Poca memoria
               description: El contenedor de PRE pasa del 85 % de su memoria desde hace 10 minutos
+
+  # ct-stats writes every 15 s: a file that keeps its age is a broken ct-stats, and «Poca memoria» would never ring.
+  - interval: 1m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{job="node",instance="node-exporter:9100",file="/textfile/ct.prom"}'
+        values: '0+60x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ContenedorCifrasParadas
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{job="node",instance="node-exporter:9100",file="/textfile/ct.prom"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ContenedorCifrasParadas
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ContenedorCifrasParadas
+        exp_alerts:
+          - exp_labels: { severity: warning, job: node, instance: 'node-exporter:9100', file: /textfile/ct.prom }
+            exp_annotations:
+              summary: Las cifras del contenedor no se actualizan
+              description: La memoria y la CPU del contenedor de PRE llevan más de 2 minutos sin actualizarse

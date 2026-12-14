@@ -66,6 +66,15 @@ groups:
           summary: Poca memoria
           description: El contenedor de PRE pasa del 85 % de su memoria desde hace 10 minutos
 
+      # ct-stats writes every 15 s; a file that stops changing means a broken ct-stats, and «Poca memoria» would be blind.
+      - alert: ContenedorCifrasParadas
+        expr: time() - node_textfile_mtime_seconds{job="node",file=~".*ct.prom"} > 120
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: Las cifras del contenedor no se actualizan
+          description: La memoria y la CPU del contenedor de PRE llevan más de 2 minutos sin actualizarse
+
       - alert: ContenedorDisco
         expr: |
           1 - node_filesystem_avail_bytes{job="node",fstype!~"tmpfs|overlay|squashfs|nsfs|fuse.*"}
