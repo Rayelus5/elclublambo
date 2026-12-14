@@ -17,7 +17,8 @@ const KNOWN = new Set<string>(API_ERROR_CODES);
 
 /**
  * JSON call to the game API (`/galaxy/api` + path), same-origin cookies. Errors always become ApiError with a known
- * code; a network failure or an unexpected body is `internal`. A 503 maintenance flips the global maintenance flag.
+ * code; a network failure or an unexpected body is `internal`. A 503 maintenance flips the global maintenance flag, and
+ * a 503 queue opens the waiting room (a 409 queue is the waiting room's own claim, already inside it).
  */
 export async function api<T>(
   path: string,
@@ -45,6 +46,7 @@ export async function api<T>(
   const raw = typeof body === 'object' && body !== null ? (body as { error?: unknown }).error : undefined;
   const code = typeof raw === 'string' && KNOWN.has(raw) ? (raw as ApiErrorCode) : 'internal';
   if (code === 'maintenance') useUi.getState().setMaintenance(true);
+  if (code === 'queue' && res.status === 503) useUi.getState().setQueued(true);
   const { error: _error, ...details } = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
   throw new ApiError(code, res.status, details);
 }

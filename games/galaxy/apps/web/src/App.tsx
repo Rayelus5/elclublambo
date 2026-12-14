@@ -51,6 +51,7 @@ import { ProfileScreen } from './social/ProfileScreen';
 import { PublicCollectionScreen } from './social/PublicCollectionScreen';
 import { ScannerScreen } from './scanner/ScannerScreen';
 import { ChatHost } from './chat/ChatPanel';
+import { startHeartbeat } from './admission/heartbeat';
 import { LiveConnection } from './live/LiveConnection';
 import { SettingsSync } from './settings/SettingsSync';
 import { NotesScreen } from './notes/NotesScreen';
@@ -133,6 +134,8 @@ function MusicStarter() {
 }
 
 export function App() {
+  // The waiting room's heartbeat: keeps an idle tab's pass alive (scaling spec, step 3).
+  useEffect(() => startHeartbeat(), []);
   // The chat sheet sits above every screen (M5b-2).
   return (
     <>

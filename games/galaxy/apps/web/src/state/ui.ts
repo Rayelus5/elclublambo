@@ -6,6 +6,9 @@ type UiState = {
   /** Set when any API call answers 503 maintenance. */
   maintenance: boolean;
   setMaintenance: (on: boolean) => void;
+  /** Set when any API call answers 503 queue: the game is full and the waiting room replaces it until the turn. */
+  queued: boolean;
+  setQueued: (on: boolean) => void;
   /** The chat sheet and the channel it shows, or null when it is closed (M5b-2). */
   chat: ChatChannel | null;
   openChat: (channel: ChatChannel) => void;
@@ -19,6 +22,8 @@ type UiState = {
 export const useUi = create<UiState>((set) => ({
   maintenance: false,
   setMaintenance: (on) => set({ maintenance: on }),
+  queued: false,
+  setQueued: (on) => set({ queued: on }),
   chat: null,
   openChat: (channel) => set({ chat: channel, friends: false }),
   closeChat: () => set({ chat: null }),
