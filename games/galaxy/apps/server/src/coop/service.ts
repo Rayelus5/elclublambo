@@ -1,5 +1,5 @@
-import { activeAnomaly, type CoopClientMessage, sectorPay, type CoopOutcome, type CoopPlayer, coopRulesOf, coopSimOptions, type LiveEvent, parseConfig } from '@galaxy/shared';
-import { createReplayer, decodeLog, type Content, SIM_VERSION } from '@galaxy/sim';
+import { activeAnomaly, type CoopClientMessage, sectorPay, type CoopOutcome, type CoopPlayer, coopRulesOf, type LiveEvent, parseConfig } from '@galaxy/shared';
+import { type Content, SIM_VERSION } from '@galaxy/sim';
 import { type Kysely, sql } from 'kysely';
 import type { ConfigReader } from '../config/reader';
 import type { DB } from '../db/schema';
@@ -9,11 +9,11 @@ import { labSeasonId } from '../lab/levels';
 import { ensureHangar, testedProbe } from '../runs/hangar';
 import { loadoutSnapshot, newRunSeed } from '../runs/service';
 import type { RefereePool } from '../referee/pool';
+import { type CoopReplayer, inlineCoopReplayer } from '../referee/replay-thread';
 import type { LiveRun } from './live-run';
-import { CoopRun, type CoopRunBase, type CoopSlot, type Gone, type PlaySocket, type RunEnding, type RunSnapshot, START_GATE, type StartGate } from './relay';
+import { CoopRun, type CoopRunBase, type CoopSlot, type PlaySocket, type RunEnding, type RunSnapshot, START_GATE, type StartGate } from './relay';
 import type { Room } from './rooms';
 import { settleCoop } from './settle';
-import { refereeView } from './view';
 
 // The co-op runs of this server (multiplayer plan, phase 6): launching a room's run (every player's probe snapshotted
 // like a solo run's, one row each), the clock that closes their ticks, saving their logs every few seconds, paying
@@ -24,6 +24,7 @@ const CLOCK_MS = 16;
 const SAVE_EVERY_MS = 5_000;
 /** A run whose log was not saved for this long belongs to no live server: it is paid as interrupted. */
 const ORPHAN_MS = 30_000;
+const INLINE_REPLAYER = inlineCoopReplayer();
 const RECOVER_EVERY_MS = 60_000;
 
 export interface CoopDeps {
@@ -37,6 +38,8 @@ export interface CoopDeps {
   startGate?: StartGate;
   /** The referee threads (scaling step 4a); none: every referee plays on the main thread. */
   referees?: RefereePool | null;
+  /** Who replays a lost run to pay it (production: a thread of its own; by default, the calling thread). */
+  replayer?: CoopReplayer;
 }
 
 export class CoopService {
@@ -443,29 +446,23 @@ export class CoopService {
   ): Promise<void> {
     const content = await this.contentOf(row.content_version);
     const players = row.players as CoopPlayer[];
-    const opts = coopSimOptions({ seed: String(row.seed), content, sector: row.sector, anomaly: row.anomaly, rules: row.rules as CoopRunBase['rules'], players });
-    const log = row.inputs && row.inputs.length > 0 ? decodeLog(new Uint8Array(row.inputs)) : { probes: players.length, events: [] };
-    const lastTick = log.events.length >= 6 ? log.events[log.events.length - 6]! : 0;
-    const replayer = createReplayer(opts, log, Math.max(lastTick, row.ticks ?? 0, 1));
-    // Who left, and the loot up to then, and the players each layer started with, as the referee had them.
-    const gone: (Gone | null)[] = players.map(() => null);
-    const playersByLayer: number[] = [replayer.sim.players];
-    while (replayer.next()) {
-      const sim = replayer.sim;
-      for (const e of sim.events) {
-        if (e.t === 'presence' && e.life === 'left') {
-          const p = sim.probes[e.probe]!;
-          gone[e.probe] = { tick: sim.tick, kills: p.kills, level: p.level, bossKills: sim.bossKills, loot: sim.loot.map((l) => ({ ...l })) };
-        }
-      }
-      playersByLayer[sim.layer - 1] ??= sim.players;
-    }
+    // The replay runs off the main thread in production: a long run would freeze every player meanwhile.
+    const { view, gone, playersByLayer } = await (this.deps.replayer ?? INLINE_REPLAYER).replay({
+      seed: String(row.seed),
+      content,
+      sector: row.sector,
+      anomaly: row.anomaly,
+      rules: row.rules as CoopRunBase['rules'],
+      players,
+      inputs: row.inputs && row.inputs.length > 0 ? new Uint8Array(row.inputs) : null,
+      ticks: row.ticks,
+    });
     const runRows = await this.deps.db.selectFrom('galaxy.runs').select(['id', 'account_id', 'slot']).where('coop_run_id', '=', row.id).orderBy('slot').execute();
     const slots: CoopSlot[] = runRows.map((r, i) => ({ accountId: r.account_id, username: players[i]?.username ?? '', runRowId: r.id }));
     // How it really ended, if its log reaches the end (a payment retried after a failure); otherwise interrupted.
-    const status = replayer.sim.status;
+    const status = view.status;
     const real: CoopOutcome = status === 'dead' ? 'died' : status === 'extracted' ? 'extracted' : outcome;
-    await settleCoop({ db: this.deps.db, config: this.deps.config, now: () => now, log: this.deps.log, live: { send: (id, e) => this.notify(id, e) } }, { coopRunId: row.id, slots, view: refereeView(replayer.sim), gone, playersByLayer, outcome: real });
+    await settleCoop({ db: this.deps.db, config: this.deps.config, now: () => now, log: this.deps.log, live: { send: (id, e) => this.notify(id, e) } }, { coopRunId: row.id, slots, view, gone, playersByLayer, outcome: real });
   }
 
   private async contentOf(version: number): Promise<Content> {

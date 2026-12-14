@@ -5,8 +5,8 @@ import type { CoopService } from '../../src/coop/service';
 import { buildRefereeWorker } from '../referee-bundle';
 import { get, ORIGIN, post, put, sessionCookie, testApp, uniqueName } from '../helpers';
 
-// Scaling step 4a: a group run refereed in a worker thread plays and pays like one on the main thread, and its log is
-// saved on shutdown. The thread is the real bundle (test/referee-bundle.ts), with its own clock.
+// Scaling step 4a: a group run refereed in a worker thread plays and pays like one on the main thread, a run the server
+// lost is paid by replaying its log in the replay thread, and its log is saved on shutdown. The thread is the real bundle (test/referee-bundle.ts), with its own clock.
 
 let ctx: Awaited<ReturnType<typeof testApp>>;
 let coop: CoopService;
@@ -76,6 +76,21 @@ test('una partida en grupo en un hilo se juega y se paga', async () => {
   const mine = (await get(ctx.app, '/galaxy/api/rooms', { cookie: players[0]!.cookie })).json() as RoomsView;
   expect(mine.mine).toMatchObject({ state: 'lobby', run: null });
   expect(coop.liveStats()).toMatchObject({ runs: 0, workers: 1 });
+}, 30_000);
+
+test('una partida que el servidor pierde se paga repitiendo su registro en el hilo de repeticiones', async () => {
+  const { players, room } = await launched();
+  const runId = room.run!.id;
+  const a = await play(players[0]!, runId);
+  await waitFor(() => a.got.some((m) => m.t === 'f' && m.to > 30));
+  // The server loses it without settling: the run stays «running» with its log saved.
+  await coop.forget(runId);
+  a.ws.terminate();
+  const later = new Date(Date.now() + 120_000);
+  expect(await coop.recover(later)).toContain(runId);
+  const rows = await ctx.db.selectFrom('galaxy.runs').select(['outcome', 'finished_at']).where('coop_run_id', '=', runId).execute();
+  expect(rows.map((r) => r.outcome)).toEqual(['extracted', 'extracted']);
+  expect(rows.every((r) => r.finished_at !== null)).toBe(true);
 }, 30_000);
 
 test('al apagar, el registro de la partida en un hilo se guarda', async () => {
