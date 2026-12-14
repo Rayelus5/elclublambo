@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router';
 import { ApiError, api } from '../api/client';
 import { ME_KEY } from '../auth/useMe';
 import { copy } from '../copy/es';
+import { movedWait } from '../live/moved';
 import { useUi } from '../state/ui';
 import { Icon } from '../ui/Icon';
 import { playTurn } from './sfx';
@@ -55,6 +56,8 @@ export function WaitingRoom() {
     let enterTimer: number | undefined;
     let attempt = 0;
     let first: number | null = null;
+    /** When the server last said «reconnect now» (live/moved.ts). */
+    let lastMoved: number | null = null;
 
     const halt = () => {
       stopped = true;
@@ -120,10 +123,15 @@ export function WaitingRoom() {
         if (stopped || socket !== s) return;
         socket = null;
         if (c.code === 4401) return toEntrar();
-        // The server handed its sockets to its new version (scaling step 4b): the signed ticket keeps the place.
+        // The server handed its sockets to its new version (scaling step 4b): the signed ticket keeps the place, so
+        // the screen listens again in a moment; a second «reconnect now» soon after waits like any drop.
         if (c.code === RECONNECT_NOW) {
+          const wait = movedWait(lastMoved, Date.now());
+          lastMoved = Date.now();
+          if (wait === null) return redial();
           attempt = 0;
-          return connect();
+          retry = window.setTimeout(connect, wait);
+          return;
         }
         // No place left (a long sleep): the claim enters if there is room, or gives a new place to listen to at once;
         // a failed claim waits like any other drop, so a struggling server is not hammered.

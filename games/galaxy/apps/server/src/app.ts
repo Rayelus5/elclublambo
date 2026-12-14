@@ -209,12 +209,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.decorate('galaxyCoop', coop);
   app.jobs.add('coop-recover', () => coop.stopRecovery());
   // Blue/green deploys (scaling step 4b): what the drain moves and closes is made inside the API plugin below.
-  const draining = { rooms: async () => {}, live: () => {}, queue: () => {} };
+  const draining = { rooms: async () => {}, launching: () => 0, live: () => {}, queue: () => {} };
   app.decorate(
     'drain',
     createDrain({
       jobs: app.jobs,
-      rooms: { drain: () => draining.rooms() },
+      rooms: { drain: () => draining.rooms(), launching: () => draining.launching() },
       live: { moveAll: () => draining.live() },
       queue: { moveAll: () => draining.queue() },
       coop,
@@ -271,6 +271,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     draining.queue = () => queue.moveAll();
     draining.live = () => live.moveAll();
     draining.rooms = () => rooms.drain();
+    draining.launching = () => rooms.manager.all().filter((r) => r.state === 'starting').length;
     admission.start();
     api.addHook('onClose', async () => admission.stop());
     registerAuthRoutes(api, { env: deps.env, db: deps.db, config, now, onLogout: (id) => live.dropSession(id) });

@@ -509,8 +509,9 @@ test('una pestaña sustituida que vuelve no repite los avisos que ya dio la pest
 });
 
 // Blue/green deploys (scaling step 4b): the old server hands its sockets to the new one with «reconnect now» (4012),
-// so the live socket opens again at once instead of waiting its back-off.
-test('si el servidor dice reconecta ya, el directo vuelve a conectar al momento', async () => {
+// so the live socket opens again within a moment (spread over 2 s, so a whole color's players never knock at once)
+// instead of waiting its back-off, and no «reconnecting» shows.
+test('si el servidor dice reconecta ya, el directo vuelve a conectar en un momento', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: false });
   mockApi({ 'GET /galaxy/api/auth/me': () => jsonResponse(200, me), 'GET /galaxy/api/friends': () => jsonResponse(200, view()) });
   renderAt('/', shell);
@@ -518,10 +519,51 @@ test('si el servidor dice reconecta ya, el directo vuelve a conectar al momento'
   const ws = FakeSocket.last!;
   act(() => ws.open());
   act(() => ws.onclose?.({ code: RECONNECT_NOW }));
+  expect(useLive.getState().dropped).toBe(false);
+  act(() => vi.advanceTimersByTime(2_000));
   const back = FakeSocket.last!;
   expect(back).not.toBe(ws);
   // And it is not counted as a failure: a drop right after still waits only the first step.
   act(() => back.onclose?.({ code: 1006 }));
   act(() => vi.advanceTimersByTime(1_000));
   expect(FakeSocket.last).not.toBe(back);
+});
+
+test('los que reconectan tras reconecta ya no llaman todos a la vez', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: false });
+  vi.spyOn(Math, 'random').mockReturnValue(0.75);
+  mockApi({ 'GET /galaxy/api/auth/me': () => jsonResponse(200, me), 'GET /galaxy/api/friends': () => jsonResponse(200, view()) });
+  renderAt('/', shell);
+  await vi.waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const ws = FakeSocket.last!;
+  act(() => ws.open());
+  act(() => ws.onclose?.({ code: RECONNECT_NOW }));
+  act(() => vi.advanceTimersByTime(1_400));
+  expect(FakeSocket.last).toBe(ws);
+  act(() => vi.advanceTimersByTime(200));
+  expect(FakeSocket.last).not.toBe(ws);
+});
+
+// A process that keeps saying «reconnect now» is not handing over (a stop that is not a deploy): the socket waits like
+// after any drop, so nobody loops against it.
+test('si vuelve a decir reconecta ya enseguida, espera como tras cualquier corte', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: false });
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  mockApi({ 'GET /galaxy/api/auth/me': () => jsonResponse(200, me), 'GET /galaxy/api/friends': () => jsonResponse(200, view()) });
+  renderAt('/', shell);
+  await vi.waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const ws = FakeSocket.last!;
+  act(() => ws.open());
+  act(() => ws.onclose?.({ code: RECONNECT_NOW }));
+  act(() => vi.advanceTimersByTime(0));
+  const again = FakeSocket.last!;
+  expect(again).not.toBe(ws);
+  act(() => again.open());
+  act(() => vi.advanceTimersByTime(5_000));
+  act(() => again.onclose?.({ code: RECONNECT_NOW }));
+  expect(useLive.getState().dropped).toBe(true);
+  act(() => vi.advanceTimersByTime(900));
+  expect(FakeSocket.last).toBe(again);
+  act(() => vi.advanceTimersByTime(100));
+  expect(FakeSocket.last).not.toBe(again);
 });

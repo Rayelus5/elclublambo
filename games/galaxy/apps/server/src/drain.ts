@@ -15,15 +15,18 @@ export type DrainEnd = 'empty' | 'timeout' | 'hurry';
 
 export type DrainDeps = {
   jobs: Jobs;
-  /** Closes the lobbies that never started (their members are told) and refuses new rooms from now on. */
-  rooms: { drain(): Promise<void> };
+  /**
+   * Closes the lobbies that never started (their members are told) and refuses new rooms from now on. `launching` counts
+   * the rooms whose leader pressed Despegar before the drain: their run starts here a moment later and is waited for.
+   */
+  rooms: { drain(): Promise<void>; launching(): number };
   /** Sends every live socket to the other color (RECONNECT_NOW). */
   live: { moveAll(): void };
   /** The same for the waiting room's queue sockets. */
   queue: { moveAll(): void };
   /** Group runs still playing here. */
   coop: { size(): number };
-  log?: { info: (o: object, msg: string) => void };
+  log?: { info: (o: object, msg: string) => void; error: (o: object, msg: string) => void };
   maxMs?: number;
   pollMs?: number;
 };
@@ -48,34 +51,49 @@ export function createDrain(deps: DrainDeps): Drain {
   let started: Promise<DrainEnd> | null = null;
   let wake: ((end: DrainEnd) => void) | null = null;
   let hurried = false;
-  const run = async (): Promise<DrainEnd> => {
-    deps.log?.info({ runs: deps.coop.size() }, 'drain_started');
-    await deps.jobs.stopAll();
-    // The lobbies' members hear why on their live socket, so this goes before the sockets move.
-    await deps.rooms.drain();
-    deps.live.moveAll();
-    deps.queue.moveAll();
-    const end = await new Promise<DrainEnd>((resolve) => {
-      if (hurried) return resolve('hurry');
-      if (deps.coop.size() === 0) return resolve('empty');
-      const deadline = setTimeout(() => finish('timeout'), maxMs);
-      const poll = setInterval(() => {
-        if (deps.coop.size() === 0) finish('empty');
-      }, pollMs);
-      // The HTTP server keeps the process alive while it drains; these timers never do on their own.
-      deadline.unref();
-      poll.unref();
+  // A step that fails (a DB blip while the lobbies hear the news) is logged and the drain goes on: the sockets still
+  // move and the runs still end here. One that never ends is cut short by the deadline or a hurry.
+  const step = async (name: string, fn: () => unknown): Promise<void> => {
+    try {
+      await fn();
+    } catch (err) {
+      deps.log?.error({ err, step: name }, 'drain_step_failed');
+    }
+  };
+  const busy = () => deps.coop.size() + deps.rooms.launching();
+  const run = (): Promise<DrainEnd> =>
+    new Promise<DrainEnd>((resolve) => {
+      deps.log?.info({ runs: deps.coop.size() }, 'drain_started');
+      let poll: ReturnType<typeof setInterval> | undefined;
+      let ended = false;
       const finish = (why: DrainEnd) => {
+        if (ended) return;
+        ended = true;
         clearTimeout(deadline);
         clearInterval(poll);
         wake = null;
+        deps.log?.info({ why, runs: deps.coop.size() }, 'drain_done');
         resolve(why);
       };
+      // The 40 minutes count from the SIGTERM. The HTTP server keeps the process alive meanwhile; these timers never do.
+      const deadline = setTimeout(() => finish('timeout'), maxMs);
+      deadline.unref();
       wake = finish;
+      if (hurried) return finish('hurry');
+      void (async () => {
+        await step('jobs', () => deps.jobs.stopAll());
+        // The lobbies' members hear why on their live socket, so this goes before the sockets move.
+        await step('rooms', () => deps.rooms.drain());
+        await step('live', () => deps.live.moveAll());
+        await step('queue', () => deps.queue.moveAll());
+        if (ended) return;
+        if (busy() === 0) return finish('empty');
+        poll = setInterval(() => {
+          if (busy() === 0) finish('empty');
+        }, pollMs);
+        poll.unref();
+      })();
     });
-    deps.log?.info({ why: end, runs: deps.coop.size() }, 'drain_done');
-    return end;
-  };
   return {
     start: () => (started ??= run()),
     hurry() {
