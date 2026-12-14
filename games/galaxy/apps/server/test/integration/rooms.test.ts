@@ -392,6 +392,8 @@ describe('al drenar', () => {
     const res = await post(green.app, '/galaxy/api/auth/register', { username, password: 'una-clave-larga' });
     const cookie = sessionCookie(res);
     await put(green.app, '/galaxy/api/tutorial', { action: 'skip' }, { cookie });
+    // A group run needs the probe test done.
+    await post(green.app, '/galaxy/api/probe-test', { answers: PROBE_TEST.questions.map((q) => q.answers.indexOf('lumen' as never)) }, { cookie });
     return { cookie, id: (res.json() as { id: string }).id, username };
   }
   async function liveOn(p: { cookie: string }) {
@@ -446,8 +448,11 @@ describe('al drenar', () => {
   });
 
   test('crear, unirse o entrar rápido responde server_updating y borra gs_srv', async () => {
-    // The previous test drained this app for good.
+    // A drain happens once: this one is the previous test's, or starts here if that one stopped early.
     const p = await greenPlayer();
+    void green.app.drain.start();
+    green.app.drain.hurry();
+    await settle(100);
     for (const [path, body] of [
       ['', { kind: 'public', sector: 'outer-nebula' }],
       ['/join', { code: 'ABCDEF' }],
