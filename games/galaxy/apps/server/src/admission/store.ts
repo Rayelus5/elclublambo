@@ -24,6 +24,8 @@ export interface AdmissionStore {
   seen(accountId: string, at: number): void;
   /** Accounts seen in the last 2 min plus unclaimed turns. */
   inside(): number;
+  /** Whether this account has given a signal recently (it is already counted inside). */
+  present(accountId: string): boolean;
   /** Adds an account to the queue, or refreshes it keeping the oldest arrival. */
   enqueue(t: Ticket, at: number): void;
   connected(accountId: string, at: number): void;
@@ -64,6 +66,10 @@ export class MemoryAdmissionStore implements AdmissionStore {
     let n = this.seenAt.size;
     for (const id of this.turns.keys()) if (!this.seenAt.has(id)) n++;
     return n;
+  }
+
+  present(accountId: string): boolean {
+    return this.seenAt.has(accountId);
   }
 
   enqueue(t: Ticket, at: number): void {

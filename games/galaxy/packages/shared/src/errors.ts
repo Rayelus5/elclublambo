@@ -13,6 +13,8 @@ export const API_ERROR_CODES = [
   'origin_rejected',
   'registration_closed',
   'maintenance',
+  // The waiting room (scaling spec, step 3): the game is full and the player waits their turn.
+  'queue',
   'invalid_reset_code',
   'config_invalid',
   'config_conflict',

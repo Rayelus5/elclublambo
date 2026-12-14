@@ -6931,6 +6931,7 @@ export const copy = {
     referral_not_found: 'Ese jugador no entró con un código',
     referral_not_held: 'Ese registro ya no está retenido',
     maintenance: 'El juego está en mantenimiento. Vuelve en un rato',
+    queue: 'El juego está lleno. Te guardamos el sitio en la sala de espera',
     invalid_reset_code: 'El código no es válido o ha caducado. Pide uno nuevo',
     config_invalid: 'La configuración no es válida',
     config_conflict: 'Alguien publicó otra versión mientras editabas. Carga lo publicado y vuelve a hacer tus cambios',

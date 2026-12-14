@@ -114,6 +114,15 @@ describe('la cola de la sala de espera', () => {
     expect(s.perMinute(1_200_000)).toBe(0);
   });
 
+  it('quien ya está dentro se reconoce hasta que caduca su señal', () => {
+    const s = new MemoryAdmissionStore();
+    s.seen('a', 0);
+    expect(s.present('a')).toBe(true);
+    expect(s.present('b')).toBe(false);
+    s.tick(120_001, 0);
+    expect(s.present('a')).toBe(false);
+  });
+
   it('las posiciones de todos salen de una vez, en el mismo orden', () => {
     const s = new MemoryAdmissionStore();
     s.enqueue(t('a', 1), 0);
