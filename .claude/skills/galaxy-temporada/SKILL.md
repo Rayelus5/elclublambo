@@ -20,7 +20,7 @@ Antes de empezar, lee:
 
 Con el acceso SSH a PRE de `docs/DEPLOY_PRE.md` (`<PRE>`; comandos para Git Bash), guarda en una carpeta temporal **fuera del repositorio**:
 ```
-ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js show-config season --data" > <tmp>/season.vivo.json
+ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli show-config season --data" > <tmp>/season.vivo.json
 ```
 Haz lo mismo con `seasonRoute`, `missions`, `achievements`, `events` y `content` (para ver qué anomalías hay en `content.anomalies`). `show-config season` y `seasonRoute` ya dan la temporada abierta de las fichas. Para ver todas las fichas: `season-list`, y una entera con `season-show <id>`.
 
@@ -73,10 +73,10 @@ Si la temporada cambia de tema, revisa también los textos fijos: su capítulo d
 1. Rama `feature/galaxy-temporada-<n>` desde `develop` con la carpeta, PR con «Qué cambia» y «Pruebas», CI en verde y merge.
 2. **En PRE, con el OK del propietario** (comandos para Git Bash, `<PRE>` de `docs/DEPLOY_PRE.md`):
    ```
-   node games/galaxy/scripts/ops-bundle.mjs games/galaxy/ops/launch/<carpeta> | ssh <PRE> "docker exec -i elclub-pre-galaxy-1 node dist/cli.js check-config -"
-   node games/galaxy/scripts/ops-bundle.mjs games/galaxy/ops/launch/<carpeta> | ssh <PRE> "docker exec -i elclub-pre-galaxy-1 node dist/cli.js season-import - --reason '<motivo>'"
-   ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js season-schedule <id> --reason '<motivo>'"
-   ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js season-list"
+   node games/galaxy/scripts/ops-bundle.mjs games/galaxy/ops/launch/<carpeta> | ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli check-config -"
+   node games/galaxy/scripts/ops-bundle.mjs games/galaxy/ops/launch/<carpeta> | ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli season-import - --reason '<motivo>'"
+   ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli season-schedule <id> --reason '<motivo>'"
+   ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli season-list"
    ```
    `season-import` la deja como borrador (se puede repetir para corregirla); `season-schedule` la programa. Se puede programar con días de antelación: empieza sola a su hora. También se puede preparar entera desde Administración › Temporadas (paso «Ruta, tienda y misiones», con el selector de regalos del buzón); si da premios grandes, la programa un superadmin.
 3. Las claves de la carpeta (logros, eventos, escáneres, contenido) se publican con la skill `galaxy-publicar-config`.

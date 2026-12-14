@@ -3,13 +3,23 @@
 groups:
   - name: galaxy
     rules:
+      # Two colors (scaling step 4b): the free one is stopped between deploys, so only both down is the game down.
       - alert: GalaxyCaido
-        expr: up{job="galaxy"} == 0
+        expr: max(up{job="galaxy"}) == 0
         for: 2m
         labels: { severity: critical }
         annotations:
           summary: El juego no responde
-          description: Prometheus lleva 2 minutos sin poder leer el juego
+          description: Prometheus lleva 2 minutos sin poder leer ningún color del juego
+
+      # The porter in front of the colors: down, nobody reaches the game.
+      - alert: GalaxyPorteroCaido
+        expr: up{job="galaxy-proxy"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: El portero del juego no responde
+          description: Prometheus lleva 2 minutos sin poder leer el portero que reparte el juego
 
       - alert: GalaxyCPU
         expr: rate(process_cpu_seconds_total{job="galaxy"}[5m]) > 0.8

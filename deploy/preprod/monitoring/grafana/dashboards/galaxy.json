@@ -31,7 +31,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "galaxy_online_players{job=\"galaxy\"}",
+          "expr": "sum(galaxy_online_players{job=\"galaxy\"})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -143,7 +143,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "galaxy_coop_rooms_max{job=\"galaxy\"}",
+          "expr": "max(galaxy_coop_rooms_max{job=\"galaxy\"})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -199,7 +199,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "galaxy_coop_runs{job=\"galaxy\"}",
+          "expr": "sum(galaxy_coop_runs{job=\"galaxy\"})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -255,7 +255,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(process_cpu_seconds_total{job=\"galaxy\"}[5m])",
+          "expr": "sum(rate(process_cpu_seconds_total{job=\"galaxy\"}[5m]))",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -312,7 +312,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "process_resident_memory_bytes{job=\"galaxy\"}",
+          "expr": "sum(process_resident_memory_bytes{job=\"galaxy\"})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -368,7 +368,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "galaxy_online_players{job=\"galaxy\"}",
+          "expr": "sum(galaxy_online_players{job=\"galaxy\"})",
           "legendFormat": "Jugadores conectados",
           "datasource": {
             "type": "prometheus",
@@ -377,7 +377,7 @@
         },
         {
           "refId": "B",
-          "expr": "galaxy_live_sockets{job=\"galaxy\"}",
+          "expr": "sum(galaxy_live_sockets{job=\"galaxy\"})",
           "legendFormat": "Sockets abiertos",
           "datasource": {
             "type": "prometheus",
@@ -429,7 +429,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "galaxy_coop_rooms{job=\"galaxy\"}",
+          "expr": "sum by (state) (galaxy_coop_rooms{job=\"galaxy\"})",
           "legendFormat": "{{state}}",
           "datasource": {
             "type": "prometheus",
@@ -438,7 +438,7 @@
         },
         {
           "refId": "B",
-          "expr": "galaxy_coop_rooms_max{job=\"galaxy\"}",
+          "expr": "max(galaxy_coop_rooms_max{job=\"galaxy\"})",
           "legendFormat": "Tope",
           "datasource": {
             "type": "prometheus",
@@ -490,7 +490,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "galaxy_coop_runs{job=\"galaxy\"}",
+          "expr": "sum(galaxy_coop_runs{job=\"galaxy\"})",
           "legendFormat": "Partidas en grupo",
           "datasource": {
             "type": "prometheus",
@@ -499,7 +499,7 @@
         },
         {
           "refId": "B",
-          "expr": "galaxy_coop_players{job=\"galaxy\"}",
+          "expr": "sum(galaxy_coop_players{job=\"galaxy\"})",
           "legendFormat": "Jugadores en salas",
           "datasource": {
             "type": "prometheus",
@@ -508,7 +508,7 @@
         },
         {
           "refId": "C",
-          "expr": "galaxy_solo_feeds{job=\"galaxy\"}",
+          "expr": "sum(galaxy_solo_feeds{job=\"galaxy\"})",
           "legendFormat": "Partidas en solitario con público",
           "datasource": {
             "type": "prometheus",
@@ -560,7 +560,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "galaxy_referee_core_share{job=\"galaxy\"}",
+          "expr": "sum(galaxy_referee_core_share{job=\"galaxy\"})",
           "legendFormat": "Parte de un núcleo",
           "datasource": {
             "type": "prometheus",
@@ -569,7 +569,7 @@
         },
         {
           "refId": "B",
-          "expr": "galaxy_referee_step_p99_ms{job=\"galaxy\"}",
+          "expr": "max(galaxy_referee_step_p99_ms{job=\"galaxy\"})",
           "legendFormat": "Paso p99",
           "datasource": {
             "type": "prometheus",
@@ -742,7 +742,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "nodejs_eventloop_lag_p99_seconds{job=\"galaxy\"}",
+          "expr": "max(nodejs_eventloop_lag_p99_seconds{job=\"galaxy\"})",
           "legendFormat": "p99",
           "datasource": {
             "type": "prometheus",
@@ -751,7 +751,7 @@
         },
         {
           "refId": "B",
-          "expr": "nodejs_eventloop_lag_p50_seconds{job=\"galaxy\"}",
+          "expr": "max(nodejs_eventloop_lag_p50_seconds{job=\"galaxy\"})",
           "legendFormat": "p50",
           "datasource": {
             "type": "prometheus",
@@ -803,7 +803,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(process_cpu_seconds_total{job=\"galaxy\"}[5m])",
+          "expr": "sum(rate(process_cpu_seconds_total{job=\"galaxy\"}[5m]))",
           "legendFormat": "CPU (un núcleo es 100 %)",
           "datasource": {
             "type": "prometheus",
@@ -812,7 +812,7 @@
         },
         {
           "refId": "B",
-          "expr": "nodejs_heap_size_used_bytes{job=\"galaxy\"} / process_resident_memory_bytes{job=\"galaxy\"}",
+          "expr": "sum(nodejs_heap_size_used_bytes{job=\"galaxy\"}) / sum(process_resident_memory_bytes{job=\"galaxy\"})",
           "legendFormat": "Parte de la memoria en uso por JavaScript",
           "datasource": {
             "type": "prometheus",
@@ -1023,7 +1023,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "galaxy_db_pool_connections{job=\"galaxy\"}",
+          "expr": "sum by (state) (galaxy_db_pool_connections{job=\"galaxy\"})",
           "legendFormat": "{{state}}",
           "datasource": {
             "type": "prometheus",
@@ -1075,7 +1075,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "increase(galaxy_metrics_source_errors_total{job=\"galaxy\"}[5m])",
+          "expr": "sum by (source) (increase(galaxy_metrics_source_errors_total{job=\"galaxy\"}[5m]))",
           "legendFormat": "{{source}}",
           "datasource": {
             "type": "prometheus",
@@ -1127,7 +1127,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "galaxy_admission_inside{job=\"galaxy\"}",
+          "expr": "sum(galaxy_admission_inside{job=\"galaxy\"})",
           "legendFormat": "Dentro",
           "datasource": {
             "type": "prometheus",
@@ -1136,7 +1136,7 @@
         },
         {
           "refId": "B",
-          "expr": "galaxy_admission_cap{job=\"galaxy\"}",
+          "expr": "max(galaxy_admission_cap{job=\"galaxy\"})",
           "legendFormat": "Tope",
           "datasource": {
             "type": "prometheus",
@@ -1145,7 +1145,7 @@
         },
         {
           "refId": "C",
-          "expr": "galaxy_admission_queued{job=\"galaxy\"}",
+          "expr": "sum by (lane) (galaxy_admission_queued{job=\"galaxy\"})",
           "legendFormat": "En cola {{lane}}",
           "datasource": {
             "type": "prometheus",

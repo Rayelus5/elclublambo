@@ -94,7 +94,7 @@ pnpm -C games/galaxy typecheck && pnpm -C games/galaxy lint
 
 1. Rama `feature/galaxy-reliquias-<slug>` desde `develop`, PR con «Qué cambia» y «Pruebas», CI en verde, merge y despliegue en PRE.
 2. Con el código desplegado, en una rama nueva, crea `ops/launch/<aaaa-mm-dd>-<slug>/`:
-   - `content.json`: `ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js draft-config content relics" > …/content.json` (o `elements`). Como `relics` no es una lista con ids, sale entero del código: si el propietario retocó reliquias desde el panel, `check-config` lo mostrará como cambio y habrá que decidir con él;
+   - `content.json`: `ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli draft-config content relics" > …/content.json` (o `elements`). Como `relics` no es una lista con ids, sale entero del código: si el propietario retocó reliquias desde el panel, `check-config` lo mostrará como cambio y habrá que decidir con él;
    - o `relics.json`, para niveles y ranuras (`show-config relics --data` más tu cambio);
    - y su `LEEME.md`.
    Si no puedes llegar a PRE, para y pide al propietario la salida de esos comandos.

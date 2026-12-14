@@ -38,7 +38,7 @@ Las reglas están en la parte B de `games/galaxy/docs/CONTENIDO.md`. El acceso S
    - Si no está, para: el esquema es estricto y la publicación fallaría, o el arte faltaría en pantalla.
 3. **La CLI de PRE tiene las comprobaciones:**
    ```
-   ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js" | grep -E "check-config|draft-config"
+   ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli" | grep -E "check-config|draft-config"
    ```
    Si no salen, el código de las skills aún no está desplegado: **para**. Sin `check-config` no se publica.
 4. **El `LEEME.md` de la carpeta** dice el orden. **Temporadas:** desde el 21/11/2026 son fichas (`temporada.json`), no claves: no se publican con `publish-config` (el servidor lo rechaza), se importan y se programan con `season-import` y `season-schedule` (skill `galaxy-temporada`), y empiezan solas a su hora. `check-config` sí comprueba la ficha junto al resto de la carpeta.
@@ -47,7 +47,7 @@ Las reglas están en la parte B de `games/galaxy/docs/CONTENIDO.md`. El acceso S
 
 1. **Comprueba la carpeta entera** sobre lo que está publicado de verdad:
    ```
-   node games/galaxy/scripts/ops-bundle.mjs <carpeta> | ssh <PRE> "docker exec -i elclub-pre-galaxy-1 node dist/cli.js check-config -"
+   node games/galaxy/scripts/ops-bundle.mjs <carpeta> | ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli check-config -"
    ```
    Por cada clave, en el orden canónico, dice la versión viva y la que quedaría (`v12 → v13`), qué campos cambian y, en las listas, qué ids entran (`+`), salen (`-`) o cambian (`~`). Al final, si todo se sostiene entre claves: eventos y escáneres, temporada, destacadas, misiones y anomalía.
    - **Si sale un `-` que el `LEEME.md` no explica** (por ejemplo, un evento ya terminado), el borrador no partía de lo vivo y borraría algo: para y rehazlo.
@@ -56,7 +56,7 @@ Las reglas están en la parte B de `games/galaxy/docs/CONTENIDO.md`. El acceso S
    ```
    mkdir -p <carpeta>/antes
    for k in <claves>; do
-     ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js show-config $k --data" > <carpeta>/antes/$k.json
+     ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli show-config $k --data" > <carpeta>/antes/$k.json
    done
    ```
 
@@ -79,20 +79,20 @@ Solo sigues con la primera respuesta.
 1. **Repite `check-config` justo antes:** si alguien publicó desde el panel mientras tanto, la CLI lo pisaría sin avisar. Si la salida cambió, vuelve al paso 3.
 2. **Clave a clave, en orden.** Para en el primer fallo y avisa; si ya se publicó parte (por ejemplo, `events` sin su `gacha`), propón arreglarlo enseguida o volver a publicar lo de `antes/`.
 ```
-ssh <PRE> "docker exec -i elclub-pre-galaxy-1 node dist/cli.js publish-config <clave> - --reason '<motivo>'" < <carpeta>/<clave>.json
+ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli publish-config <clave> - --reason '<motivo>'" < <carpeta>/<clave>.json
 ```
 El motivo va entre comillas simples dentro de las dobles; no pongas apóstrofos.
 
 Aviso, si lo hay:
 ```
-ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js notice '<texto>' --tone info --days <N> --reason '<motivo>'"
+ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli notice '<texto>' --tone info --days <N> --reason '<motivo>'"
 ```
 
 ## 5. Comprueba
 
 - **`show-config <clave>` de cada clave:** la versión subió en una y los datos son los tuyos.
 - **Salud:** `curl -fsS https://pre.elclub.party/galaxy/api/health`.
-- **Errores en el contenedor:** `ssh <PRE> "docker logs --since 10m elclub-pre-galaxy-1 2>&1 | grep -i -E 'error|invalid' | tail -20"`. Un contenido que no valida se sustituye en silencio por el de por defecto y deja un aviso en el log.
+- **Errores en el contenedor:** `ssh <PRE> 'docker logs --since 10m "$(/opt/elclub/pre/bin/galaxy-activo)" 2>&1 | grep -i -E "error|invalid" | tail -20'` (comillas simples: el nombre del contenedor del color activo lo saca PRE). Un contenido que no valida se sustituye en silencio por el de por defecto y deja un aviso en el log.
 - **El propietario lo prueba en PRE.** No crees cuentas para comprobarlo tú.
 
 ## 6. Deja constancia

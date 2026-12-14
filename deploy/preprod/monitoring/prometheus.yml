@@ -13,10 +13,15 @@ alerting:
         - targets: ['alertmanager:9093']
 
 scrape_configs:
-  # The game's internal metrics port (METRICS_PORT in docker-compose.yml).
+  # The game's internal metrics port (METRICS_PORT in docker-compose.yml), in both colors (scaling step 4b): the free one
+  # is usually stopped, so its target is down and the alerts read the best of the two.
   - job_name: galaxy
     static_configs:
-      - targets: ['galaxy:9464']
+      - targets: ['galaxy-blue:9464', 'galaxy-green:9464']
+  # The porter in front of them (its internal metrics site, deploy/preprod/galaxy/Caddyfile).
+  - job_name: galaxy-proxy
+    static_configs:
+      - targets: ['galaxy-proxy:9180']
   - job_name: node
     static_configs:
       - targets: ['node-exporter:9100']

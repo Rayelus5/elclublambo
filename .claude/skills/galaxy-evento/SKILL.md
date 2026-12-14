@@ -18,7 +18,7 @@ Antes de empezar, lee:
 Con el acceso SSH a PRE de `docs/DEPLOY_PRE.md` (`<PRE>`; comandos para Git Bash), en una carpeta temporal **fuera del repositorio** (`<tmp>`):
 ```
 for k in events gacha boosts season; do
-  ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js show-config $k --data" > <tmp>/$k.vivo.json
+  ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli show-config $k --data" > <tmp>/$k.vivo.json
 done
 ```
 Las listas se publican enteras: tu borrador parte de lo vivo. Si no puedes llegar a PRE o `show-config` todavía no existe allí (la CLI responde «Comando desconocido»), pide al propietario que exporte las claves desde el panel. Nunca partas de los valores del código.

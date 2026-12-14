@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# The game's CLI in the active color of PRE (scaling step 4b; games/galaxy/docs/DEPLOY_PRE.md «Operación»), for the
+# owner and the skills over SSH: /opt/elclub/pre/bin/galaxy-cli <command> [args]. Standard input reaches the CLI
+# (publish-config <key> - reads the JSON from it).
+set -euo pipefail
+exec docker exec -i "elclub-pre-galaxy-$(cat "${GALAXY_ESTADO:-/opt/elclub/pre/galaxy}/activo")-1" node dist/cli.js "$@"

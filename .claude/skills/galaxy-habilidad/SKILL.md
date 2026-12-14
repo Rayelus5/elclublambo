@@ -100,7 +100,7 @@ pnpm -C games/galaxy typecheck && pnpm -C games/galaxy lint
    1. En una rama nueva desde `develop`, crea `ops/launch/<aaaa-mm-dd>-<arma>/` (fecha de publicación, minúsculas y guiones).
    2. Arma el borrador desde lo vivo con la CLI de PRE (acceso en `docs/DEPLOY_PRE.md`; si no puedes llegar a PRE, para y pídele al propietario la salida):
       ```
-      ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js draft-config content weapons" > ops/launch/<carpeta>/content.json
+      ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli draft-config content weapons" > ops/launch/<carpeta>/content.json
       ```
       Añade `,passives` si añadiste una pasiva, y `--ids <id>,<id-evo>` si solo quieres esas entradas. Nunca lo escribas a mano ni lo copies de `DEFAULT_CONTENT`.
    3. Añade el `LEEME.md` de la carpeta.
