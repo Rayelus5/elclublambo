@@ -1,0 +1,76 @@
+# Alert rules of PRE (scaling step 2, 2026-12-14). Alertmanager sends them to the owner's private Discord channel, so
+# their summary is in Spanish. Tested by rules.test.yml (promtool test rules), in CI by monitoring-check.yml.
+groups:
+  - name: galaxy
+    rules:
+      - alert: GalaxyCaido
+        expr: up{job="galaxy"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: El juego no responde
+          description: Prometheus lleva 2 minutos sin poder leer el juego
+
+      - alert: GalaxyCPU
+        expr: rate(process_cpu_seconds_total{job="galaxy"}[5m]) > 0.8
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: El juego va justo de CPU
+          description: El proceso del juego usa más del 80 % de un núcleo desde hace 10 minutos
+
+      - alert: GalaxyTirones
+        expr: nodejs_eventloop_lag_p99_seconds{job="galaxy"} > 0.1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: El juego va a tirones
+          description: El bucle del juego se retrasa más de 100 ms desde hace 5 minutos
+
+      # Only with real traffic (one request every 5 s or more): a lone slow admin export is not a slow game.
+      - alert: GalaxyLento
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(galaxy_http_request_duration_seconds_bucket{job="galaxy"}[5m]))) > 1
+          and on() sum(rate(galaxy_http_requests_total{job="galaxy"}[5m])) > 0.2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Las respuestas van lentas
+          description: El 5 % más lento de las respuestas tarda más de 1 segundo desde hace 10 minutos
+
+      # A cap of 0 means the source never answered, never that the rooms are full.
+      - alert: GalaxySalasLlenas
+        expr: |
+          sum without (state) (galaxy_coop_rooms{job="galaxy"}) >= galaxy_coop_rooms_max{job="galaxy"}
+          and galaxy_coop_rooms_max{job="galaxy"} > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: Salas llenas
+          description: Las salas en grupo llevan 15 minutos en el tope
+
+      - alert: GalaxyBaseDatos
+        expr: galaxy_db_pool_connections{job="galaxy",state="waiting"} > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: La base de datos no da abasto
+          description: Hay peticiones esperando una conexión a la base de datos desde hace 5 minutos
+
+      - alert: ContenedorMemoria
+        expr: 1 - node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"} > 0.85
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Poca memoria
+          description: El contenedor de PRE pasa del 85 % de su memoria desde hace 10 minutos
+
+      - alert: ContenedorDisco
+        expr: |
+          1 - node_filesystem_avail_bytes{job="node",fstype!~"tmpfs|overlay|squashfs|nsfs|fuse.*"}
+            / node_filesystem_size_bytes{job="node",fstype!~"tmpfs|overlay|squashfs|nsfs|fuse.*"} > 0.85
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: Disco casi lleno
+          description: Un disco del contenedor de PRE pasa del 85 %
