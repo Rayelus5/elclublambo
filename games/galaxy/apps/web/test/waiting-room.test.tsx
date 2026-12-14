@@ -26,6 +26,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const flush = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
@@ -162,10 +163,26 @@ test('con 4409 y la reclamación fallida espera antes de volver a conectar', asy
 
 // Blue/green deploys (scaling step 4b): the old server hands its queue sockets to the new one; the signed ticket keeps
 // the place, so the screen just listens again at once.
-test('si el servidor dice reconecta ya, la cola vuelve a conectar al momento sin reclamar', async () => {
+test('si el servidor dice reconecta ya, la cola vuelve a conectar en un momento sin reclamar', async () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
   const { ws, claims } = await open();
   act(() => ws.onclose?.({ code: RECONNECT_NOW }));
   await flush();
+  expect(FakeSocket.last).toBe(ws);
+  act(() => vi.advanceTimersByTime(1_000));
   expect(FakeSocket.last).not.toBe(ws);
   expect(claims()).toBe(0);
+});
+
+test('si la cola oye reconecta ya dos veces seguidas, la segunda espera como tras cualquier corte', async () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  const { ws } = await open();
+  act(() => ws.onclose?.({ code: RECONNECT_NOW }));
+  act(() => vi.advanceTimersByTime(0));
+  const again = FakeSocket.last!;
+  expect(again).not.toBe(ws);
+  act(() => again.onopen?.());
+  act(() => again.onclose?.({ code: RECONNECT_NOW }));
+  act(() => vi.advanceTimersByTime(0));
+  expect(FakeSocket.last).toBe(again);
 });

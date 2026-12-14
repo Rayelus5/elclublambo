@@ -201,7 +201,11 @@ export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
 
   deps.rooms.drain = async () => {
     draining = true;
-    for (const room of rooms.all()) if (room.state === 'lobby') await closeUpdated(room);
+    // Each lobby closes even if telling an earlier one failed (a DB blip): its members' rooms poll heals the screen.
+    for (const room of rooms.all()) {
+      if (room.state !== 'lobby') continue;
+      await closeUpdated(room).catch((err: unknown) => api.log.error({ err, room: room.code }, 'drain_room_failed'));
+    }
   };
 
   const mine = async (accountId: string): Promise<RoomView | null> => {

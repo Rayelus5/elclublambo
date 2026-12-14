@@ -3,8 +3,9 @@ name: monitoring-check
 # The monitoring of PRE (scaling step 2, 2026-12-14): Prometheus' config, the alert rules and their unit tests, and
 # Alertmanager's config, checked with the same pinned images docker-compose.yml runs. GitHub-hosted only: never on the
 # self-hosted PRE runner.
-# It also runs the deploy tests (the site's tests/unit/deploy and the game's deploy-config and ct-stats) on any PR that
-# touches the deploy: galaxy-ci only runs on games/**, and the site's tests only run on main, before production.
+# It also runs the deploy tests (the site's tests/unit/deploy and the game's deploy-config, deploy-scripts and ct-stats)
+# on any PR that touches the deploy: galaxy-ci only runs on games/**, and the site's tests only run on main, before
+# production. Since scaling step 4b it also checks the game's deploy scripts and runs the porter for real (Docker).
 on:
   pull_request:
     paths:
@@ -65,4 +66,10 @@ jobs:
         run: pnpm exec vitest run tests/unit/deploy
 
       - name: Juego
-        run: pnpm -C games/galaxy exec vitest run --project unit apps/server/test/unit/deploy-config.test.ts apps/server/test/unit/ct-stats.test.ts
+        run: pnpm -C games/galaxy exec vitest run --project unit apps/server/test/unit/deploy-config.test.ts apps/server/test/unit/ct-stats.test.ts apps/server/test/unit/deploy-scripts.test.ts
+
+      - name: Scripts del juego
+        run: shellcheck -S warning deploy/preprod/galaxy/*.sh deploy/preprod/galaxy/bin/*
+
+      - name: Portero
+        run: bash deploy/preprod/galaxy/proxy.test.sh

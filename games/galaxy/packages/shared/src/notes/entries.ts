@@ -36,6 +36,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     items: [
       { kind: 'nuevo', text: 'Si el juego se llena, esperas tu turno en la sala de espera: ves tu puesto y cuánto falta, y suena un aviso cuando te toca' },
       { kind: 'mejora', text: 'Si ya estás dentro, el juego lleno no te saca' },
+      { kind: 'mejora', text: 'Las actualizaciones del juego ya no cortan las partidas en grupo en marcha' },
+      { kind: 'mejora', text: 'Si una actualización cierra tu sala antes de despegar, te lo decimos para que la vuelvas a crear' },
     ],
   },
   // The Windows app (plan «Galaxy Survivor para Windows», 2026-12-13).

@@ -6,11 +6,12 @@
 tunnel: elclub-pre
 credentials-file: /etc/cloudflared/credentials.json
 ingress:
-  # Galaxy Survivor (games/galaxy): its own container, outside Next (no login proxy, no forum CSP, no wallets).
+  # Galaxy Survivor (games/galaxy): its porter (galaxy-proxy, which sends each request to a color of the game), outside
+  # Next (no login proxy, no forum CSP, no wallets).
   # Must stay BEFORE the catch-all pre.elclub.party rule.
   - hostname: pre.elclub.party
     path: ^/galaxy(/|$)
-    service: http://galaxy:8080
+    service: http://galaxy-proxy:8080
   - hostname: pre.elclub.party
     service: http://web:3000
   - hostname: pre-api.elclub.party
@@ -18,10 +19,10 @@ ingress:
     service: http://kong:8000
   - hostname: pre-api.elclub.party
     service: http_status:404
-  # Galaxy Survivor's own domain: the whole host is the game server's (it redirects www to the apex itself). After every
+  # Galaxy Survivor's own domain: the whole host is the game's (it redirects www to the apex itself). After every
   # elclub.party rule, so their order does not change.
   - hostname: galaxysurvivor.es
-    service: http://galaxy:8080
+    service: http://galaxy-proxy:8080
   - hostname: www.galaxysurvivor.es
-    service: http://galaxy:8080
+    service: http://galaxy-proxy:8080
   - service: http_status:404

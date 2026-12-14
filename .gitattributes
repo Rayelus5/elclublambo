@@ -2,4 +2,7 @@
 *.yml text eol=lf
 Dockerfile text eol=lf
 deploy/preprod/cron/crontab text eol=lf
+# The game's porter and its host helpers (scaling step 4b): read on Linux, no extension to match *.sh.
+deploy/preprod/galaxy/Caddyfile text eol=lf
+deploy/preprod/galaxy/bin/* text eol=lf
 *.env.example text eol=lf

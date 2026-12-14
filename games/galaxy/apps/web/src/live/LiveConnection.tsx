@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { create } from 'zustand';
 import { FRIEND_ACTION_KEY, FRIENDS_KEY, refreshFriends, setPresence } from '../api/friends';
-import { setMyRoom } from '../api/rooms';
+import { ROOMS_KEY, setMyRoom } from '../api/rooms';
 import { onPurchaseDelivered } from '../api/shop';
 import { CHAT_KEY } from '../api/chat';
 import { modLiveChat, modLiveReport, useModLive } from '../api/moderation';
@@ -14,6 +14,7 @@ import { TRADES_KEY } from '../api/trades';
 import { useMe } from '../auth/useMe';
 import { isChatEvent, onChatEvent } from '../chat/live';
 import { retryDelay } from '../chat/useChatSocket';
+import { movedWait } from './moved';
 import { useUi } from '../state/ui';
 import { applyNotice } from './notices';
 
@@ -174,6 +175,8 @@ function LiveSocket() {
     let attempt = 0;
     let stopped = false;
     let replaced = false;
+    /** When the server last said «reconnect now» (moved.ts). */
+    let lastMoved: number | null = null;
     /** A hello already came on some socket: the next ones are comebacks, and say what happened meanwhile. */
     let greeted = false;
     /** The next try after a drop, a while from now. */
@@ -278,6 +281,9 @@ function LiveSocket() {
           // The leader launched: whoever is elsewhere (not in a run) goes to the room, which is the run now.
           if (event.room?.run && !useLive.getState().run && !window.location.pathname.endsWith('/incursion')) void go.current('/incursion');
           if (!event.room && event.why) toast({ kind: event.why, username: '' });
+          // Closed by an update: the rooms are read again now, and that answer drops the cookie that still points at
+          // the old server, so the next «Crear sala» reaches the new one the first time.
+          if (!event.room && event.why === 'updated') void qc.invalidateQueries({ queryKey: ROOMS_KEY });
         } else if (event.type === 'invite') toast({ kind: 'invite', username: event.invite.from, invite: event.invite });
         else if (event.type === 'coopResult') toast({ kind: 'coopResult', username: '', result: event.result });
         else if (event.type === 'notice') {
@@ -298,15 +304,20 @@ function LiveSocket() {
         socket.current = null;
         clearInterval(beat);
         heard();
-        // «Reconnect now» (scaling step 4b): the server handed its sockets to its new version, so the next one opens at
-        // once, with no back-off and no «reconnecting» shown.
+        // «Reconnect now» (scaling step 4b): the server handed its sockets to its new version, so the next one opens in
+        // a moment (moved.ts), with no back-off and no «reconnecting» shown; a second one soon after waits as any drop.
         const moved = e.code === RECONNECT_NOW;
-        useLive.setState({ connected: false, dropped: !stopped && !moved && !FINAL.has(e.code) });
+        const wait = moved ? movedWait(lastMoved, Date.now()) : null;
+        if (moved) lastMoved = Date.now();
+        useLive.setState({ connected: false, dropped: !stopped && wait === null && !FINAL.has(e.code) });
         replaced = e.code === REPLACED;
         if (stopped || FINAL.has(e.code)) return;
-        if (moved) {
+        if (wait !== null) {
           attempt = 0;
-          connect();
+          timer = setTimeout(() => {
+            timer = undefined;
+            connect();
+          }, wait);
           return;
         }
         retry();

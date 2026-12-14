@@ -69,7 +69,7 @@ En PRE `content` está publicado (también los cambios a mano del propietario de
 - **Primero se despliega, después se publica.** El esquema es estricto: publicar un campo que el servidor desplegado no conoce da `config_invalid`. El orden es merge, despliegue de PRE y publicación.
 - **Se publican campos de primer nivel enteros, partiendo de lo vivo.** Publicar `{ "weapons": [...] }` sustituye toda la lista y deja igual el resto de `content`. Nunca se hace con `DEFAULT_CONTENT` a ciegas, que borraría lo que el propietario cambió en el panel. El borrador lo arma la CLI en PRE, ya desplegado el código:
   ```
-  ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js draft-config content weapons,passives" > content.json
+  ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli draft-config content weapons,passives" > content.json
   ```
   `draft-config` toma cada campo tal como está publicado y le añade las entradas del código que le faltan (o, con `--ids a,b`, solo esas, añadidas o sustituyendo a las vivas). Un campo que no es una lista con ids (como `relics` o `drops`) lo toma entero del código: revisa con `check-config` qué cambia (B2).
 - **Las entradas antiguas de `DEPLOY_PRE.md`** que dicen «vuelve a publicarla desde el valor por defecto» son de antes de que el propietario editara `content` en el panel. Hoy manda esta regla.
@@ -280,7 +280,7 @@ pnpm -C games/galaxy exec vitest run --project unit packages/shared/test/launch-
 
 **Ojo:** el test reconstruye lo vivo a partir de las carpetas, pero los cambios hechos a mano desde el panel no están en ellas. Lo que manda antes de publicar es `check-config` contra lo vivo de verdad, que hace las mismas comprobaciones (`packages/shared/src/config/ops-checks.ts`, `opsProblems`):
 ```
-node games/galaxy/scripts/ops-bundle.mjs games/galaxy/ops/launch/<carpeta> | ssh <PRE> "docker exec -i elclub-pre-galaxy-1 node dist/cli.js check-config -"
+node games/galaxy/scripts/ops-bundle.mjs games/galaxy/ops/launch/<carpeta> | ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli check-config -"
 ```
 Dice, por clave, la versión viva y la que quedaría y qué cambia (en las listas, qué ids entran `+`, salen `-` o cambian `~`), y al final si todo se sostiene. **Un `-` inesperado es una parada:** el borrador no partía de lo vivo y borraría algo.
 

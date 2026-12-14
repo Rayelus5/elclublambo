@@ -4,6 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { copy } from '../src/copy/es';
+import { useRooms } from '../src/api/rooms';
 import { HangarScreen } from '../src/hangar/HangarScreen';
 import { LiveConnection, useLive } from '../src/live/LiveConnection';
 import { LiveToasts } from '../src/live/Toasts';
@@ -321,6 +322,29 @@ test('una invitación llega como aviso con Unirse, que entra en la sala; y si te
   const toast = (await screen.findByText(t.toastInvite('lyra', nebula.name))).closest('li')!;
   await user.click(within(toast).getByRole('button', { name: t.accept }));
   await waitFor(() => expect(bodyOf(fetch, '/galaxy/api/rooms/join')).toEqual({ code: 'QWERTY' }));
+});
+
+// The old color still plays runs, so the gs_srv cookie still points at it: the rooms are read again at once, and that
+// answer (no room) drops the cookie, so the player's next «Crear sala» reaches the new color the first time.
+test('si una actualización cierra tu sala, las salas se leen otra vez al momento', async () => {
+  vi.stubGlobal('WebSocket', FakeSocket);
+  const fetch = mockApi(base(rooms({ mine: room() })));
+  const reads = () => fetch.mock.calls.filter(([url, init]) => String(url).endsWith('/galaxy/api/rooms') && (init?.method ?? 'GET') === 'GET').length;
+  function RoomsProbe() {
+    useRooms();
+    return null;
+  }
+  renderAt('/', { '/': (
+    <>
+      <RoomsProbe />
+      <LiveConnection />
+    </>
+  ) });
+  await waitFor(() => expect(reads()).toBe(1));
+  await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  act(() => FakeSocket.last!.open());
+  act(() => FakeSocket.last!.push({ type: 'room', room: null, why: 'updated' }));
+  await waitFor(() => expect(reads()).toBe(2));
 });
 
 test('durante una incursión no salen avisos, y una invitación que llega entonces se descarta', async () => {

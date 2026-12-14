@@ -22,9 +22,9 @@ Antes de empezar, lee:
 
 Con el acceso SSH a PRE de `docs/DEPLOY_PRE.md` (`<PRE>`; comandos para Git Bash):
 ```
-ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js season-list"
-ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js tournament-list"
-ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js show-config content --data" > <tmp>/content.vivo.json
+ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli season-list"
+ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli tournament-list"
+ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli show-config content --data" > <tmp>/content.vivo.json
 ```
 - **`season-list`:** el torneo tiene que caber en una temporada **programada**. Si la que toca aún es un borrador, se programa antes (skill `galaxy-temporada`).
 - **`tournament-list`:** lo que ya hay. Un torneo exclusivo que coincide en fechas con otro exclusivo obliga a elegir: nadie puede estar en los dos.
@@ -89,7 +89,7 @@ Comprueba la ficha: fechas, tramos, entrada y dinero, regalos que no caducan, se
 
 Después, contra lo vivo de PRE (solo lectura):
 ```
-node games/galaxy/scripts/ops-bundle.mjs games/galaxy/ops/launch/<carpeta> | ssh <PRE> "docker exec -i elclub-pre-galaxy-1 node dist/cli.js check-config -"
+node games/galaxy/scripts/ops-bundle.mjs games/galaxy/ops/launch/<carpeta> | ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli check-config -"
 ```
 Tiene que decir «Torneo <slug>: se puede guardar y programar». Si no, cada línea dice el campo y el problema; el texto de cada código está en `apps/web/src/copy/es.ts` (`tournamentIssues`). Lo que sale como «Problema:» es del resto de lo vivo, no del torneo: cuéntaselo al propietario.
 
@@ -98,7 +98,7 @@ Tiene que decir «Torneo <slug>: se puede guardar y programar». Si no, cada lí
 1. Rama `feature/galaxy-torneo-<slug>` desde `develop` con la carpeta, PR con «Qué cambia» y «Pruebas», CI en verde y merge.
 2. **Con el OK explícito del propietario en esta conversación,** guárdalo como borrador:
    ```
-   node games/galaxy/scripts/ops-bundle.mjs games/galaxy/ops/launch/<carpeta> | ssh <PRE> "docker exec -i elclub-pre-galaxy-1 node dist/cli.js tournament-draft - --reason '<motivo>'"
+   node games/galaxy/scripts/ops-bundle.mjs games/galaxy/ops/launch/<carpeta> | ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli tournament-draft - --reason '<motivo>'"
    ```
    Si ya hay un borrador con ese slug, lo sustituye. Si ya está programado, no se toca: hay que desprogramarlo antes en el panel (solo antes de empezar y sin inscritos).
 3. Dile al propietario que abra Administración › Torneos › el borrador:

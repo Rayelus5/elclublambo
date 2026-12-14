@@ -12,7 +12,8 @@ export function onSignals(proc: { on(signal: Signal, fn: () => void): unknown },
   proc.on('SIGTERM', () => {
     if (!deps.color) return void deps.shutdown('SIGTERM');
     if (deps.drain.draining()) return deps.drain.hurry();
-    void deps.drain.start().then(() => deps.shutdown('SIGTERM'));
+    // Whatever the drain ends with (or if it breaks), the process shuts down.
+    void deps.drain.start().catch(() => 'failed').then(() => deps.shutdown('SIGTERM'));
   });
   proc.on('SIGINT', () => {
     deps.drain.hurry();

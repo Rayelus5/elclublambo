@@ -9,15 +9,21 @@ import { onSignals } from '../../src/signals';
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-function setup(runs = 2) {
+function setup(runs = 2, rooms: () => Promise<void> = async () => {}) {
   const order: string[] = [];
   const jobs = createJobs();
   jobs.add('x', () => void order.push('jobs'));
-  const state = { runs };
-  const log = { info: vi.fn() };
+  const state = { runs, launching: 0 };
+  const log = { info: vi.fn(), error: vi.fn() };
   const drain = createDrain({
     jobs,
-    rooms: { drain: async () => void order.push('rooms') },
+    rooms: {
+      drain: async () => {
+        order.push('rooms');
+        await rooms();
+      },
+      launching: () => state.launching,
+    },
     live: { moveAll: () => void order.push('live') },
     queue: { moveAll: () => void order.push('queue') },
     coop: { size: () => state.runs },
@@ -71,6 +77,56 @@ describe('el drenaje', () => {
     expect(done).toBe('hurry');
   });
 
+  // A DB blip while the lobbies close (their news reads the live config) must not leave the process half drained.
+  test('si cerrar las salas falla, mueve los sockets igual y sigue drenando', async () => {
+    const { drain, order, state, log } = setup(1, async () => {
+      throw new Error('db down');
+    });
+    let done: string | null = null;
+    void drain.start().then((w) => (done = w));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(order).toEqual(['jobs', 'rooms', 'live', 'queue']);
+    expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ step: 'rooms' }), 'drain_step_failed');
+    state.runs = 0;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(done).toBe('empty');
+  });
+
+  test('meterle prisa acaba aunque un paso del drenaje no termine nunca', async () => {
+    const { drain } = setup(1, () => new Promise<void>(() => {}));
+    let done: string | null = null;
+    void drain.start().then((w) => (done = w));
+    await vi.advanceTimersByTimeAsync(5_000);
+    drain.hurry();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toBe('hurry');
+  });
+
+  test('los 40 minutos cuentan desde el principio aunque un paso no termine nunca', async () => {
+    const { drain } = setup(0, () => new Promise<void>(() => {}));
+    let done: string | null = null;
+    void drain.start().then((w) => (done = w));
+    await vi.advanceTimersByTimeAsync(40 * 60_000);
+    expect(done).toBe('timeout');
+  });
+
+  // A room whose leader pressed Despegar just before the drain gets its run a moment later: that run plays here too.
+  test('espera a la sala que está despegando y después a su partida', async () => {
+    const { drain, state } = setup(0);
+    state.launching = 1;
+    let done: string | null = null;
+    void drain.start().then((w) => (done = w));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(done).toBeNull();
+    state.launching = 0;
+    state.runs = 1;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(done).toBeNull();
+    state.runs = 0;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(done).toBe('empty');
+  });
+
   test('empezar dos veces drena una sola vez', async () => {
     const { drain, order } = setup(0);
     const [a, b] = await Promise.all([drain.start(), drain.start()]);
@@ -109,6 +165,16 @@ describe('las señales del proceso', () => {
     p.fire('SIGTERM');
     await vi.advanceTimersByTimeAsync(0);
     expect(shutdown).toHaveBeenCalledTimes(1);
+    expect(shutdown).toHaveBeenCalledWith('SIGTERM');
+  });
+
+  test('con color, si el drenaje falla, apaga igual', async () => {
+    const p = proc();
+    const shutdown = vi.fn(async () => {});
+    const drain = { start: () => Promise.reject(new Error('boom')), hurry: vi.fn(), draining: () => false };
+    onSignals(p, { color: 'blue', drain, shutdown });
+    p.fire('SIGTERM');
+    await vi.advanceTimersByTimeAsync(0);
     expect(shutdown).toHaveBeenCalledWith('SIGTERM');
   });
 

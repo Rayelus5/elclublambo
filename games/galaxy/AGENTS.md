@@ -75,7 +75,7 @@ pnpm viene de corepack y se usa Node 22. Desde la raíz del repo, con `-C games/
 - **CSP estricta:** nada de `<style>` ni `style=""` en línea (se usan variables CSS o el CSSOM). Sonidos sintetizados (los del escáner pro pueden venir de archivos propios en `apps/web/src/assets/audio/escaner/`, con su versión sintetizada siempre detrás), fuentes propias. Pixi se importa como `pixi.js/unsafe-eval`.
 - **Migraciones:**
   - nombre `YYYYMMDDHHMMSS_galaxy_<nombre>.sql`, nunca con fecha futura (hay un test que lo comprueba);
-  - compatibles hacia atrás;
+  - compatibles hacia atrás: al desplegar, el color viejo sigue jugando hasta 40 minutos con el esquema nuevo. Se añade (con null o valor por defecto, sin restricciones que rompan el código viejo) y lo que se quita va en un despliegue posterior, al menos 40 minutos después del que dejó de usarlo (DEPLOY_PRE, «Despliegues sin cortes»);
   - si añades tablas, actualiza `apps/server/src/db/schema.ts`;
   - nunca hagas UPDATE ni DELETE en tablas de solo añadir (`ledger`, `runs`, `gacha_pulls`, `operations`…).
 - **Economía:**

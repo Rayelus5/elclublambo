@@ -116,7 +116,7 @@ Se sirve en **`galaxysurvivor.es/galaxy`** desde el 2026-11-17 (antes en `pre.el
     ```yaml
     - hostname: pre.elclub.party
       path: ^/galaxy(/|$)
-      service: http://galaxy:8080
+      service: http://galaxy-proxy:8080
     ```
     Así el juego queda fuera de Next: sin proxy de login (`src/proxy.ts`), sin la CSP del foro y sin wallets.
   - **CSP propia y estricta:** `script-src 'self'`, `connect-src 'self'`, `worker-src 'self' blob:`, `frame-ancestors 'none'`, HSTS. PixiJS se importa como `pixi.js/unsafe-eval`.

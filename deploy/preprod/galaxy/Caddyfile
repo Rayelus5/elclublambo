@@ -1,0 +1,40 @@
+# The porter of Galaxy Survivor in PRE (scaling step 4b, blue/green deploys; games/galaxy/docs/DEPLOY_PRE.md
+# «Despliegues sin cortes»). The tunnel sends the game here, and the porter sends each request to a color of the game:
+# what belongs to a room (the room, its group run, its chat) to the color in the player's gs_srv cookie while that color
+# lives, and the rest to the active color. The routes live in rutas.caddy, which activar.sh writes (rutas.sh) next to a
+# copy of this file in /opt/elclub/pre/galaxy, mounted here on /etc/caddy/estado, and then reloads: a change never needs
+# a new container, which would close every socket.
+{
+	admin localhost:2019
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+# A room's color, with the active color behind it once that color is gone: the first one that answers. A color that
+# failed 3 times in 10 s is skipped for 10 s. A reload keeps the open sockets (a group run, its watchers) of the old
+# routes for 45 min, longer than a drain lasts (40 min, apps/server/src/drain.ts).
+(pegado) {
+	lb_policy first
+	lb_try_duration 5s
+	fail_duration 10s
+	max_fails 3
+	stream_close_delay 45m
+}
+
+# The active color alone, never marked down (a database hiccup makes its health answer 503, and the landing and the
+# game's pages must still load); a request is retried for 5 s while it does not answer at all.
+(activo) {
+	lb_try_duration 5s
+	stream_close_delay 45m
+}
+
+:8080 {
+	import /etc/caddy/estado/rutas.caddy
+}
+
+# Prometheus reads the porter here, inside Docker's network only (never published or tunnelled).
+:9180 {
+	metrics
+}

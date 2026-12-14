@@ -122,7 +122,7 @@ pnpm -C games/galaxy typecheck && pnpm -C games/galaxy lint
 
 1. Rama `feature/galaxy-<slug>` desde `develop`, PR, CI en verde, merge y despliegue en PRE. El arte tiene que estar desplegado antes de publicar el contenido que lo usa.
 2. Con el código desplegado, en una rama nueva, crea `ops/launch/<aaaa-mm-dd>-<slug>/` con lo que cambie:
-   - `content.json`, armado desde lo vivo por la CLI de PRE: `ssh <PRE> "docker exec elclub-pre-galaxy-1 node dist/cli.js draft-config content enemies,bosses,sectors" > …/content.json` (los campos que toquen: `enemies`, `bosses`, `sectors`, `anomalies`, `probes`; cada entrada nueva queda en su sitio, tras la que la precede en el código, lo que importa en `sectors`);
+   - `content.json`, armado desde lo vivo por la CLI de PRE: `ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli draft-config content enemies,bosses,sectors" > …/content.json` (los campos que toquen: `enemies`, `bosses`, `sectors`, `anomalies`, `probes`; cada entrada nueva queda en su sitio, tras la que la precede en el código, lo que importa en `sectors`);
    - `sectors.json` y/o `probes.json`, si hay desbloqueos (`show-config <clave> --data` más tu condición);
    - su `LEEME.md`.
    Si no puedes llegar a PRE, para y pide al propietario la salida de esos comandos.

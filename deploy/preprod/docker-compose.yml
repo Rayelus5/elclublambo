@@ -2,10 +2,46 @@
 # Self-hosted Supabase is a separate compose project (/opt/supabase/docker, project "supabase"); this one only joins its
 # default network so the tunnel can reach Kong. Every published host port binds 127.0.0.1, except Grafana's (3030), which
 # binds the CT's home-network address (GRAFANA_BIND_IP in web.env; 127.0.0.1 when unset); the tunnel never reaches it.
-# Run from the repo root:
-#   docker compose --env-file /opt/elclub/pre/web.env -f deploy/preprod/docker-compose.yml up -d
+# Run from the repo root, always naming the services (never a bare `up -d`: it would start the game's stopped color with
+# its old code; the game is deployed by deploy/preprod/galaxy/desplegar.sh, DEPLOY_PRE.md «Despliegues sin cortes»):
+#   docker compose --env-file /opt/elclub/pre/web.env -f deploy/preprod/docker-compose.yml up -d web cron cloudflared
 # The --env-file feeds the NEXT_PUBLIC_* build args below; env_file feeds the runtime env (secrets included).
 name: elclub-pre
+
+# Galaxy Survivor (games/galaxy, GDD §18.1): Fastify serves /galaxy/api/* and the Vite build under /galaxy/*. It reaches
+# Postgres straight at the `db` service on supabase_default as the galaxy_api role (only schema galaxy). Its secrets
+# (DATABASE_URL with the galaxy_api password, GALAXY_TOTP_KEY) live in /opt/elclub/pre/galaxy.env, never in the image.
+# read_only: the server writes nothing but /tmp.
+# Scaling step 4b (blue/green, DEPLOY_PRE.md «Despliegues sin cortes»): it runs as two colors that differ only in
+# GALAXY_COLOR, their image tag and their port, behind the porter (galaxy-proxy). Only deploy/preprod/galaxy/desplegar.sh
+# starts a color: it tags the commit's image with it, waits for it to answer and switches the porter; the old color then
+# drains (up to 40 min) and exits. Only that SIGTERM drains: Docker's own stop (`docker stop`, `compose stop`/`down`, a
+# Docker upgrade, a reboot of the CT) sends SIGINT, which shuts down at once and saves the runs' logs, as before.
+# stop_grace_period is for those stops.
+x-galaxy-env: &galaxy-env
+  # The game's own domain (public values, never secrets; DEPLOY_PRE.md «Dominio propio»). GALAXY_CANONICAL_ORIGIN joins
+  # GALAXY_PUBLIC_ORIGINS and redirects its www; GALAXY_LEGACY_REDIRECT_FROM is the cutover switch (empty: off). On since
+  # the move (2026-11-17): pre.elclub.party's pages show «Galaxy Survivor se ha mudado» and send to galaxysurvivor.es.
+  GALAXY_CANONICAL_ORIGIN: https://galaxysurvivor.es
+  GALAXY_LEGACY_REDIRECT_FROM: pre.elclub.party
+  # Scaling step 2: Prometheus reads the metrics here, inside Docker's network only (never published or tunnelled).
+  METRICS_PORT: "9464"
+
+x-galaxy: &galaxy
+  env_file: ${GALAXY_ENV_FILE:-/opt/elclub/pre/galaxy.env}
+  networks:
+    - default
+    - supabase_default
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  stop_signal: SIGINT
+  stop_grace_period: 2m
+  restart: unless-stopped
 
 services:
   web:
@@ -38,36 +74,47 @@ services:
       - ALL
     restart: unless-stopped
 
-  # Galaxy Survivor (games/galaxy, GDD §18.1): Fastify serves /galaxy/api/* and the Vite build under /galaxy/*. It
-  # reaches Postgres straight at the `db` service on supabase_default as the galaxy_api role (only schema galaxy). Its secrets
-  # (DATABASE_URL with the galaxy_api password, GALAXY_TOTP_KEY) live in /opt/elclub/pre/galaxy.env, never in the image.
-  # read_only: the server writes nothing but /tmp. `up -d` recreates it only when its image changes.
-  galaxy:
-    image: elclub-galaxy:pre
-    build:
-      context: ../../games/galaxy
-      dockerfile: Dockerfile
-    env_file: ${GALAXY_ENV_FILE:-/opt/elclub/pre/galaxy.env}
-    # The game's own domain (public values, never secrets; DEPLOY_PRE.md «Dominio propio»). GALAXY_CANONICAL_ORIGIN joins
-    # GALAXY_PUBLIC_ORIGINS and redirects its www; GALAXY_LEGACY_REDIRECT_FROM is the cutover switch (empty: off). On since
-    # the move (2026-11-17): pre.elclub.party's pages show «Galaxy Survivor se ha mudado» and send to galaxysurvivor.es.
+  galaxy-blue:
+    <<: *galaxy
+    image: elclub-galaxy:blue
     environment:
-      GALAXY_CANONICAL_ORIGIN: https://galaxysurvivor.es
-      GALAXY_LEGACY_REDIRECT_FROM: pre.elclub.party
-      # Scaling step 2: Prometheus reads the metrics here, inside Docker's network only (never published or tunnelled).
-      METRICS_PORT: "9464"
+      <<: *galaxy-env
+      GALAXY_COLOR: blue
+    ports:
+      - "127.0.0.1:8081:8080"
+
+  galaxy-green:
+    <<: *galaxy
+    image: elclub-galaxy:green
+    environment:
+      <<: *galaxy-env
+      GALAXY_COLOR: green
+    ports:
+      - "127.0.0.1:8082:8080"
+
+  # The porter (scaling step 4b, deploy/preprod/galaxy/Caddyfile): the tunnel sends the game here and it sends each
+  # request to a color. Its Caddyfile and routes are files in /opt/elclub/pre/galaxy (activar.sh writes them and reloads
+  # it), so a deploy never recreates it: that would close every socket. Root inside, with no capability but binding.
+  galaxy-proxy:
+    image: caddy:2.11.9-alpine
+    command: ["caddy", "run", "--config", "/etc/caddy/estado/Caddyfile", "--adapter", "caddyfile"]
     ports:
       - "127.0.0.1:8080:8080"
-    networks:
-      - default
-      - supabase_default
+    volumes:
+      - /opt/elclub/pre/galaxy:/etc/caddy/estado:ro
+    # Every player's sockets pass through it (live, queue and play, ~64–80 KB each), plus the old ones it keeps for up to
+    # 45 min after a reload. A change here applies only when the porter is recreated (DEPLOY_PRE.md, «El portero»).
+    mem_limit: 512m
     read_only: true
     tmpfs:
-      - /tmp
+      - /data
+      - /config
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    cap_add:
+      - NET_BIND_SERVICE
     restart: unless-stopped
 
   # Hourly GET /api/cron/dao (Vercel Cron's job in production). busybox crond does not hand the container env to its
@@ -107,9 +154,9 @@ services:
   cloudflared:
     image: cloudflare/cloudflared:2026.10.0
     command: tunnel --config /etc/cloudflared/config.yml run
+    # Not the porter: a dependency would start it (and recreate it, closing every socket) with every `up` of the tunnel.
     depends_on:
       - web
-      - galaxy
     volumes:
       - ./cloudflared/config.yml:/etc/cloudflared/config.yml:ro
       - /opt/elclub/pre/cloudflared/credentials.json:/etc/cloudflared/credentials.json:ro

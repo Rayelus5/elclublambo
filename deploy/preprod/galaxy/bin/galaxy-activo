@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Prints the name of the active color's container in PRE (scaling step 4b), for docker logs, docker exec and docker stats:
+#   docker logs --since 10m "$(/opt/elclub/pre/bin/galaxy-activo)"
+set -euo pipefail
+printf 'elclub-pre-galaxy-%s-1\n' "$(cat "${GALAXY_ESTADO:-/opt/elclub/pre/galaxy}/activo")"

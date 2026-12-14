@@ -130,11 +130,13 @@ describe("preproduction compose", () => {
 
   it("publishes only 127.0.0.1 ports and never Kong, Postgres or Studio", () => {
     const ports = [...compose.matchAll(/^\s+-\s+"?([\d.:]+)"?\s*$/gm)].map((m) => m[1]!).filter((p) => p.includes(":"));
-    // web (Next) and galaxy (Galaxy Survivor, games/galaxy): both bound to 127.0.0.1 only.
-    expect(ports).toEqual(["127.0.0.1:3000:3000", "127.0.0.1:8080:8080"]);
+    // web (Next) and Galaxy Survivor (games/galaxy): its two colors and its porter (blue/green deploys), all on 127.0.0.1.
+    expect(ports).toEqual(["127.0.0.1:3000:3000", "127.0.0.1:8081:8080", "127.0.0.1:8082:8080", "127.0.0.1:8080:8080"]);
     // Galaxy's Grafana (scaling step 2) is the only other one: the CT's home-network address from web.env, 127.0.0.1 if unset.
     expect(compose.match(/^\s+-\s+"?\S+:\d+:\d+"?\s*$/gm)?.map((l) => l.trim())).toEqual([
       '- "127.0.0.1:3000:3000"',
+      '- "127.0.0.1:8081:8080"',
+      '- "127.0.0.1:8082:8080"',
       '- "127.0.0.1:8080:8080"',
       '- "${GRAFANA_BIND_IP:-127.0.0.1}:3030:3000"',
     ]);
@@ -217,8 +219,8 @@ describe("preproduction compose", () => {
 describe("tunnel ingress", () => {
   it("serves the app on pre.elclub.party keeping the original Host (server actions CSRF check, S14)", () => {
     const rules = ingressRules();
-    // Galaxy Survivor's own container takes /galaxy first (outside Next: no login proxy, no forum CSP); the rest is web.
-    expect(rules[0]).toEqual({ hostname: "pre.elclub.party", path: "^/galaxy(/|$)", service: "http://galaxy:8080" });
+    // Galaxy Survivor's porter takes /galaxy first (outside Next: no login proxy, no forum CSP); the rest is web.
+    expect(rules[0]).toEqual({ hostname: "pre.elclub.party", path: "^/galaxy(/|$)", service: "http://galaxy-proxy:8080" });
     expect(rules[1]).toEqual({ hostname: "pre.elclub.party", service: "http://web:3000" });
     expect(code(tunnel)).not.toMatch(/httpHostHeader|originServerName/);
   });
@@ -233,12 +235,12 @@ describe("tunnel ingress", () => {
     expect(code(tunnel)).not.toMatch(/studio|5432|54323/i);
   });
 
-  it("sends the game's own domain and its www to the galaxy container, whole host, right before the final 404", () => {
+  it("sends the game's own domain and its www to the game's porter, whole host, right before the final 404", () => {
     const rules = ingressRules();
     // galaxysurvivor.es: the game server owns the whole host (its www → apex redirect lives in the server).
     expect(rules.slice(-3)).toEqual([
-      { hostname: "galaxysurvivor.es", service: "http://galaxy:8080" },
-      { hostname: "www.galaxysurvivor.es", service: "http://galaxy:8080" },
+      { hostname: "galaxysurvivor.es", service: "http://galaxy-proxy:8080" },
+      { hostname: "www.galaxysurvivor.es", service: "http://galaxy-proxy:8080" },
       { service: "http_status:404" },
     ]);
     // After every elclub.party rule, so their order does not change.
@@ -287,13 +289,18 @@ describe("preproduction workflow", () => {
     const s = steps();
     const build = s.indexOf("$COMPOSE build web");
     const push = s.indexOf("supabase db push");
-    const up = s.indexOf("$COMPOSE up -d --no-build web galaxy cron cloudflared");
-    // Bind-mounted single files (crontab, tunnel config) can stay stale after `up -d`: cron and cloudflared are always recreated.
-    const recreate = s.indexOf("$COMPOSE up -d --no-build --force-recreate cron cloudflared");
+    // The game deploys on its own (blue/green, deploy/preprod/galaxy/desplegar.sh), right before the rest restarts.
+    const game = s.indexOf('bash deploy/preprod/galaxy/desplegar.sh "$GITHUB_SHA"');
+    const up = s.indexOf("$COMPOSE up -d --no-build web cron cloudflared");
+    // Bind-mounted single files (crontab, tunnel config) can stay stale after `up -d`: cron is always recreated, and the
+    // tunnel (which carries every player's sockets) only when its config changed.
+    const recreate = s.indexOf("$COMPOSE up -d --no-build --force-recreate cron\n");
+    expect(s.indexOf("$COMPOSE up -d --no-build --force-recreate cloudflared")).toBeGreaterThan(up);
     const smoke = s.indexOf("http://127.0.0.1:3000/foro/login");
     expect(build).toBeGreaterThan(-1);
     expect(build).toBeLessThan(push);
-    expect(push).toBeLessThan(up);
+    expect(push).toBeLessThan(game);
+    expect(game).toBeLessThan(up);
     expect(up).toBeLessThan(recreate);
     expect(recreate).toBeLessThan(smoke);
     expect(s).toContain('supabase db push --db-url "$PREPROD_DB_URL" --yes');

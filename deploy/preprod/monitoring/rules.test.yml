@@ -4,11 +4,25 @@ rule_files:
 evaluation_interval: 1m
 
 tests:
-  # A deploy restarts the game for under a minute: no alert. Two minutes without answering: alert.
+  # Scaling step 4b: one color stopped (the free one, between deploys) never alerts while the other answers.
   - interval: 1m
     input_series:
-      - series: 'up{job="galaxy",instance="galaxy:9464"}'
+      - series: 'up{job="galaxy",instance="galaxy-blue:9464"}'
+        values: '1x10'
+      - series: 'up{job="galaxy",instance="galaxy-green:9464"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: GalaxyCaido
+        exp_alerts: []
+
+  # Both colors down for under two minutes: no alert. Two minutes: alert.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="galaxy",instance="galaxy-blue:9464"}'
         values: '1 0 0 0 0 0'
+      - series: 'up{job="galaxy",instance="galaxy-green:9464"}'
+        values: '0 0 0 0 0 0'
     alert_rule_test:
       - eval_time: 2m
         alertname: GalaxyCaido
@@ -16,15 +30,32 @@ tests:
       - eval_time: 4m
         alertname: GalaxyCaido
         exp_alerts:
-          - exp_labels: { severity: critical, job: galaxy, instance: 'galaxy:9464' }
+          - exp_labels: { severity: critical }
             exp_annotations:
               summary: El juego no responde
-              description: Prometheus lleva 2 minutos sin poder leer el juego
+              description: Prometheus lleva 2 minutos sin poder leer ningún color del juego
+
+  # The porter down for two minutes alerts.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="galaxy-proxy",instance="galaxy-proxy:9180"}'
+        values: '1 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: GalaxyPorteroCaido
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: GalaxyPorteroCaido
+        exp_alerts:
+          - exp_labels: { severity: critical, job: galaxy-proxy, instance: 'galaxy-proxy:9180' }
+            exp_annotations:
+              summary: El portero del juego no responde
+              description: Prometheus lleva 2 minutos sin poder leer el portero que reparte el juego
 
   # Queries waiting for a database connection for 5 minutes.
   - interval: 1m
     input_series:
-      - series: 'galaxy_db_pool_connections{job="galaxy",instance="galaxy:9464",state="waiting"}'
+      - series: 'galaxy_db_pool_connections{job="galaxy",instance="galaxy-blue:9464",state="waiting"}'
         values: '0 3x10'
     alert_rule_test:
       - eval_time: 4m
@@ -33,7 +64,7 @@ tests:
       - eval_time: 7m
         alertname: GalaxyBaseDatos
         exp_alerts:
-          - exp_labels: { severity: warning, job: galaxy, instance: 'galaxy:9464', state: waiting }
+          - exp_labels: { severity: warning, job: galaxy, instance: 'galaxy-blue:9464', state: waiting }
             exp_annotations:
               summary: La base de datos no da abasto
               description: Hay peticiones esperando una conexión a la base de datos desde hace 5 minutos
@@ -41,11 +72,11 @@ tests:
   # 9 of 10 rooms is not full; 10 of 10 for 15 minutes is.
   - interval: 1m
     input_series:
-      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy:9464",state="lobby"}'
+      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy-blue:9464",state="lobby"}'
         values: '4x20'
-      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy:9464",state="running"}'
+      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy-blue:9464",state="running"}'
         values: '5x20'
-      - series: 'galaxy_coop_rooms_max{job="galaxy",instance="galaxy:9464"}'
+      - series: 'galaxy_coop_rooms_max{job="galaxy",instance="galaxy-blue:9464"}'
         values: '10x20'
     alert_rule_test:
       - eval_time: 16m
@@ -53,11 +84,11 @@ tests:
         exp_alerts: []
   - interval: 1m
     input_series:
-      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy:9464",state="lobby"}'
+      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy-blue:9464",state="lobby"}'
         values: '5x20'
-      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy:9464",state="running"}'
+      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy-blue:9464",state="running"}'
         values: '5x20'
-      - series: 'galaxy_coop_rooms_max{job="galaxy",instance="galaxy:9464"}'
+      - series: 'galaxy_coop_rooms_max{job="galaxy",instance="galaxy-blue:9464"}'
         values: '10x20'
     alert_rule_test:
       - eval_time: 10m
@@ -66,7 +97,7 @@ tests:
       - eval_time: 16m
         alertname: GalaxySalasLlenas
         exp_alerts:
-          - exp_labels: { severity: warning, job: galaxy, instance: 'galaxy:9464' }
+          - exp_labels: { severity: warning, job: galaxy, instance: 'galaxy-blue:9464' }
             exp_annotations:
               summary: Salas llenas
               description: Las salas en grupo llevan 15 minutos en el tope
@@ -74,9 +105,9 @@ tests:
   # A cap of 0 (a source that never answered) never counts as full.
   - interval: 1m
     input_series:
-      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy:9464",state="lobby"}'
+      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy-blue:9464",state="lobby"}'
         values: '0x20'
-      - series: 'galaxy_coop_rooms_max{job="galaxy",instance="galaxy:9464"}'
+      - series: 'galaxy_coop_rooms_max{job="galaxy",instance="galaxy-blue:9464"}'
         values: '0x20'
     alert_rule_test:
       - eval_time: 16m
@@ -86,13 +117,13 @@ tests:
   # Slow answers with real traffic (1 per second, all between 1 and 2.5 s) alert after 10 minutes.
   - interval: 1m
     input_series:
-      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="1"}'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/x",method="GET",le="1"}'
         values: '0+0x30'
-      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="2.5"}'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/x",method="GET",le="2.5"}'
         values: '0+60x30'
-      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="+Inf"}'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/x",method="GET",le="+Inf"}'
         values: '0+60x30'
-      - series: 'galaxy_http_requests_total{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",status="2xx"}'
+      - series: 'galaxy_http_requests_total{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/x",method="GET",status="2xx"}'
         values: '0+60x30'
     alert_rule_test:
       - eval_time: 16m
@@ -106,13 +137,13 @@ tests:
   # The same slow answers with almost no traffic (one every 10 s, an admin export) never alert.
   - interval: 1m
     input_series:
-      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="1"}'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/x",method="GET",le="1"}'
         values: '0+0x30'
-      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="2.5"}'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/x",method="GET",le="2.5"}'
         values: '0+6x30'
-      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="+Inf"}'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/x",method="GET",le="+Inf"}'
         values: '0+6x30'
-      - series: 'galaxy_http_requests_total{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",status="2xx"}'
+      - series: 'galaxy_http_requests_total{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/x",method="GET",status="2xx"}'
         values: '0+6x30'
     alert_rule_test:
       - eval_time: 16m
@@ -122,21 +153,21 @@ tests:
   # Slow admin pages (an export, a big list) with game traffic that is fast never alert: the game is not slow.
   - interval: 1m
     input_series:
-      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/admin/players",method="GET",le="1"}'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/admin/players",method="GET",le="1"}'
         values: '0+0x30'
-      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/admin/players",method="GET",le="2.5"}'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/admin/players",method="GET",le="2.5"}'
         values: '0+60x30'
-      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/admin/players",method="GET",le="+Inf"}'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/admin/players",method="GET",le="+Inf"}'
         values: '0+60x30'
-      - series: 'galaxy_http_requests_total{job="galaxy",instance="galaxy:9464",route="/galaxy/api/admin/players",method="GET",status="2xx"}'
+      - series: 'galaxy_http_requests_total{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/admin/players",method="GET",status="2xx"}'
         values: '0+60x30'
-      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="1"}'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/x",method="GET",le="1"}'
         values: '0+60x30'
-      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="2.5"}'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/x",method="GET",le="2.5"}'
         values: '0+60x30'
-      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="+Inf"}'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/x",method="GET",le="+Inf"}'
         values: '0+60x30'
-      - series: 'galaxy_http_requests_total{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",status="2xx"}'
+      - series: 'galaxy_http_requests_total{job="galaxy",instance="galaxy-blue:9464",route="/galaxy/api/x",method="GET",status="2xx"}'
         values: '0+60x30'
     alert_rule_test:
       - eval_time: 16m
@@ -210,9 +241,9 @@ tests:
   # Players waiting their turn for 2 minutes ring once, with how many; an empty queue never does.
   - interval: 1m
     input_series:
-      - series: 'galaxy_admission_queued{job="galaxy",instance="galaxy:9464",lane="vip"}'
+      - series: 'galaxy_admission_queued{job="galaxy",instance="galaxy-blue:9464",lane="vip"}'
         values: '2x10'
-      - series: 'galaxy_admission_queued{job="galaxy",instance="galaxy:9464",lane="normal"}'
+      - series: 'galaxy_admission_queued{job="galaxy",instance="galaxy-blue:9464",lane="normal"}'
         values: '30x10'
     alert_rule_test:
       - eval_time: 1m
@@ -227,9 +258,9 @@ tests:
               description: Hay 32 jugadores esperando su turno para entrar
   - interval: 1m
     input_series:
-      - series: 'galaxy_admission_queued{job="galaxy",instance="galaxy:9464",lane="vip"}'
+      - series: 'galaxy_admission_queued{job="galaxy",instance="galaxy-blue:9464",lane="vip"}'
         values: '0x10'
-      - series: 'galaxy_admission_queued{job="galaxy",instance="galaxy:9464",lane="normal"}'
+      - series: 'galaxy_admission_queued{job="galaxy",instance="galaxy-blue:9464",lane="normal"}'
         values: '0x10'
     alert_rule_test:
       - eval_time: 5m
