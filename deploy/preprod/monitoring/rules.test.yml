@@ -119,6 +119,50 @@ tests:
         alertname: GalaxyLento
         exp_alerts: []
 
+  # Slow admin pages (an export, a big list) with game traffic that is fast never alert: the game is not slow.
+  - interval: 1m
+    input_series:
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/admin/players",method="GET",le="1"}'
+        values: '0+0x30'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/admin/players",method="GET",le="2.5"}'
+        values: '0+60x30'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/admin/players",method="GET",le="+Inf"}'
+        values: '0+60x30'
+      - series: 'galaxy_http_requests_total{job="galaxy",instance="galaxy:9464",route="/galaxy/api/admin/players",method="GET",status="2xx"}'
+        values: '0+60x30'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="1"}'
+        values: '0+60x30'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="2.5"}'
+        values: '0+60x30'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="+Inf"}'
+        values: '0+60x30'
+      - series: 'galaxy_http_requests_total{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",status="2xx"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: GalaxyLento
+        exp_alerts: []
+
+  # A full disk says which one it is; a full tmpfs never alerts.
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{job="node",instance="node-exporter:9100",device="pool/backups",fstype="zfs",mountpoint="/srv/backups"}'
+        values: '10x30'
+      - series: 'node_filesystem_size_bytes{job="node",instance="node-exporter:9100",device="pool/backups",fstype="zfs",mountpoint="/srv/backups"}'
+        values: '100x30'
+      - series: 'node_filesystem_avail_bytes{job="node",instance="node-exporter:9100",device="tmpfs",fstype="tmpfs",mountpoint="/run"}'
+        values: '0x30'
+      - series: 'node_filesystem_size_bytes{job="node",instance="node-exporter:9100",device="tmpfs",fstype="tmpfs",mountpoint="/run"}'
+        values: '100x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ContenedorDisco
+        exp_alerts:
+          - exp_labels: { severity: warning, job: node, instance: 'node-exporter:9100', device: pool/backups, fstype: zfs, mountpoint: /srv/backups }
+            exp_annotations:
+              summary: Disco casi lleno
+              description: El disco /srv/backups del contenedor de PRE pasa del 85 %
+
   # The container's memory (its cgroup, written by ct-stats.sh): 80 % for 12 minutes never alerts; 87.5 % for 10 does.
   - interval: 1m
     input_series:

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { Registry, collectDefaultMetrics } from '@prometheus-io/client';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
@@ -156,7 +157,8 @@ describe('la monitorización de PRE', () => {
         'Las cifras del contenedor no se actualizan',
       ].sort(),
     );
-    for (const r of rules) expect(r.annotations.description, r.annotations.summary).toMatch(/^[^.]+[^.\s]$/);
+    // Labels ({{ $labels.x }}) are filled in by Prometheus; the rest is one sentence with no final period.
+    for (const r of rules) expect(r.annotations.description.replace(/\{\{[^}]*\}\}/g, 'x'), r.annotations.summary).toMatch(/^[^.]+[^.\s]$/);
   });
 
   test('el tablero y las alertas solo usan métricas del juego que existen', () => {
@@ -167,6 +169,38 @@ describe('la monitorización de PRE', () => {
       .map((m) => m.replace(/_(bucket|count|sum)$/, ''));
     expect(used.length).toBeGreaterThan(10);
     for (const name of new Set(used)) expect(source, name).toContain(`'${name}'`);
+  });
+
+  test('el tablero y las alertas solo usan métricas de Node que la librería da', async () => {
+    const registry = new Registry();
+    collectDefaultMetrics({ register: registry });
+    const given = new Set((await registry.getMetricsAsJSON()).map((m) => m.name));
+    const used = [readFileSync(root + 'deploy/preprod/monitoring/rules.yml', 'utf8'), readFileSync(root + 'deploy/preprod/monitoring/grafana/dashboards/galaxy.json', 'utf8')]
+      .join('\n')
+      .match(/\b(nodejs|process)_[a-z0-9_]+/g)!
+      .map((m) => m.replace(/_(bucket|count|sum)$/, ''));
+    expect(used).toContain('nodejs_eventloop_lag_p99_seconds');
+    for (const name of new Set(used)) expect(given.has(name), name).toBe(true);
+  });
+
+  test('Grafana encuentra todas las carpetas de provisión que busca al arrancar', () => {
+    for (const dir of ['datasources', 'dashboards', 'plugins', 'alerting']) {
+      expect(existsSync(root + 'deploy/preprod/monitoring/grafana/provisioning/' + dir), dir).toBe(true);
+    }
+  });
+
+  test('Alertmanager no abre su puerto de clúster, porque hay uno solo', () => {
+    expect(load('deploy/preprod/docker-compose.yml').services.alertmanager.command).toEqual(expect.arrayContaining(['--cluster.listen-address=']));
+  });
+
+  test('las PR que solo tocan el despliegue pasan sus pruebas', () => {
+    const ci = load('.github/workflows/monitoring-check.yml');
+    for (const p of ['deploy/**', 'docs/deploy/**', 'games/galaxy/docs/DEPLOY_PRE.md', '.github/workflows/preproduction.yml']) {
+      expect(ci.on.pull_request.paths, p).toContain(p);
+    }
+    const runs = JSON.stringify(ci.jobs);
+    expect(runs).toContain('vitest run tests/unit/deploy');
+    expect(runs).toContain('apps/server/test/unit/deploy-config.test.ts apps/server/test/unit/ct-stats.test.ts');
   });
 
   test('el tablero apunta a la fuente de datos de Prometheus', () => {

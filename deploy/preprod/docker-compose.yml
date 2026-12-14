@@ -146,6 +146,8 @@ services:
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
+      # One Alertmanager: no gossip port (9094) for peers that do not exist.
+      - --cluster.listen-address=
     volumes:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       # Owned by the image's user (65534) with mode 400; deploy/preprod docs say how it is made.

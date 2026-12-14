@@ -1,4 +1,4 @@
-import { collectDefaultMetrics } from 'prom-client';
+import { collectDefaultMetrics } from '@prometheus-io/client';
 import { buildApp } from './app';
 import { createDb } from './db';
 import { loadEnv } from './env';

@@ -27,11 +27,12 @@ groups:
           summary: El juego va a tirones
           description: El bucle del juego se retrasa más de 100 ms desde hace 5 minutos
 
-      # Only with real traffic (one request every 5 s or more): a lone slow admin export is not a slow game.
+      # The players' requests only (admin pages are slow by nature: exports, big lists), and only with real traffic
+      # (one request every 5 s or more).
       - alert: GalaxyLento
         expr: |
-          histogram_quantile(0.95, sum by (le) (rate(galaxy_http_request_duration_seconds_bucket{job="galaxy"}[5m]))) > 1
-          and on() sum(rate(galaxy_http_requests_total{job="galaxy"}[5m])) > 0.2
+          histogram_quantile(0.95, sum by (le) (rate(galaxy_http_request_duration_seconds_bucket{job="galaxy",route!~"/galaxy/api/admin/.*"}[5m]))) > 1
+          and on() sum(rate(galaxy_http_requests_total{job="galaxy",route!~"/galaxy/api/admin/.*"}[5m])) > 0.2
         for: 10m
         labels: { severity: warning }
         annotations:
@@ -83,4 +84,4 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: Disco casi lleno
-          description: Un disco del contenedor de PRE pasa del 85 %
+          description: El disco {{ $labels.mountpoint }} del contenedor de PRE pasa del 85 %

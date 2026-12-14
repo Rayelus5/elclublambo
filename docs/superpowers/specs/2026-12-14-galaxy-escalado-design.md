@@ -98,7 +98,7 @@ Habremos acertado cuando:
 
 ### 2a. Métricas del juego
 
-Se usa `prom-client` en `apps/server`. El registro lleva:
+Se usa `@prometheus-io/client` (antes `prom-client`, que cambió de nombre) en `apps/server`. El registro lleva:
 
 - **Las métricas de proceso por defecto:** CPU, memoria, GC y retraso del bucle.
 - **Las peticiones:** `galaxy_http_requests_total{route,method,status}` y el histograma
