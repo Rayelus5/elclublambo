@@ -8,3 +8,4 @@ const port = parentPort;
 if (!port) throw new Error('referee-worker runs as a worker thread');
 const host = new RefereeHost((batch) => port.postMessage(batch), { manual: Boolean((workerData as { manual?: boolean } | null)?.manual) });
 port.on('message', (batch: RefereeIn[]) => host.handle(batch));
+port.postMessage([{ t: 'ready' }]);

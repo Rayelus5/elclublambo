@@ -32,6 +32,8 @@ export type RefereeIn =
 
 /** From a referee thread to the main thread. */
 export type RefereeOut =
+  /** The thread started (the first thing it says). */
+  | { t: 'ready' }
   /** The same text to every numbered socket. */
   | { t: 'send'; socks: number[]; data: string }
   | { t: 'snapshot'; id: number; snap: RunSnapshot | null }

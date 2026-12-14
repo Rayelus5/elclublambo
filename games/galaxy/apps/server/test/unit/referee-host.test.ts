@@ -142,3 +142,21 @@ test('las cifras salen cada segundo', () => {
   if (stats[0]?.t !== 'stats') throw new Error('no stats');
   expect(stats[0].runs).toEqual([{ run: 'r1', coreShare: expect.any(Number), p99: expect.any(Number) }]);
 });
+
+test('una partida que no puede empezar se aparta sin tirar el hilo', () => {
+  const x = twoIn('good');
+  const bad = init('bad');
+  expect(() => x.send({ t: 'start', run: { ...bad, base: { ...bad.base, sector: 'no-existe' } } })).not.toThrow();
+  expect(x.out().find((m) => m.t === 'dropped')).toMatchObject({ t: 'dropped', run: 'bad', snap: null });
+  const before = x.to(1).length;
+  x.pump(T0, T0 + 300);
+  expect(x.to(1).length).toBeGreaterThan(before);
+});
+
+test('un mensaje que no se entiende no tira el hilo', () => {
+  const x = twoIn();
+  expect(() => x.send({ t: 'start', run: null } as unknown as RefereeIn)).not.toThrow();
+  const before = x.to(1).length;
+  x.pump(T0, T0 + 300);
+  expect(x.to(1).length).toBeGreaterThan(before);
+});

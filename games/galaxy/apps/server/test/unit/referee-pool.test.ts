@@ -1,3 +1,7 @@
+import { writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { COOP_SUM_EVERY, coopRulesOf, parseConfig } from '@galaxy/shared';
 import { DEFAULT_CONTENT, stateHash } from '@galaxy/sim';
 import { afterEach, expect, test } from 'vitest';
@@ -150,8 +154,9 @@ test('si un hilo muere, sus partidas se dan por caídas y el hilo vuelve', { tim
   const p = await pool(2);
   const one = listen();
   const two = listen();
-  p.start(init('uno'), one.h);
-  p.start(init('dos'), two.h);
+  const runs = [p.start(init('uno'), one.h), p.start(init('dos'), two.h)];
+  // Both threads answer (they had started: a death after that brings the thread back at once).
+  await Promise.all(runs.map((r) => r.snapshot()));
   const victim = p.workerOf('uno');
   p.kill(victim);
   await until(() => one.heard.dropped.length === 1);
@@ -185,4 +190,54 @@ test('el hilo principal pide el registro de una partida en un hilo', { timeout: 
   const snap = await run.snapshot();
   expect(snap.closed).toBeGreaterThan(100);
   expect(snap.log).toBeInstanceOf(Uint8Array);
+});
+
+let fakes = 0;
+/** A worker of our own making, to play a thread that hangs or never starts. */
+function fake(code: string): URL {
+  const file = path.join(tmpdir(), `referee-fake-${process.pid}-${fakes++}.mjs`);
+  writeFileSync(file, code);
+  return pathToFileURL(file);
+}
+
+test('un hilo que arranca avisa de que está listo', { timeout: 30_000 }, async () => {
+  const p = await pool(1);
+  await until(() => p.up());
+});
+
+test('un hilo que se cuelga se da por muerto y sus partidas se cortan', { timeout: 30_000 }, async () => {
+  const url = fake(`import { parentPort } from 'node:worker_threads';
+parentPort.postMessage([{ t: 'ready' }]);
+parentPort.on('message', () => { for (;;) {} });`);
+  const errors: string[] = [];
+  const p = new RefereePool({ size: 1, url, hangMs: 400, log: { error: (_o, m) => errors.push(m) } });
+  pools.push(p);
+  await until(() => p.up());
+  const one = listen();
+  p.start(init('uno'), one.h);
+  await until(() => one.heard.dropped.length === 1, 5000);
+  expect(one.heard.dropped).toEqual([null]);
+  expect(errors).toContain('referee_thread_hung');
+});
+
+test('un hilo que trabaja no se da por colgado', { timeout: 30_000 }, async () => {
+  const p = new RefereePool({ size: 1, url: await buildRefereeWorker(), hangMs: 2500 });
+  pools.push(p);
+  await until(() => p.up());
+  const one = listen();
+  const run = p.start(init('uno'), one.h);
+  run.attach(0, socket(), Date.now());
+  await new Promise((r) => setTimeout(r, 4000));
+  expect(one.heard.dropped).toEqual([]);
+});
+
+test('un hilo que no arranca se reintenta cada vez más despacio', { timeout: 30_000 }, async () => {
+  const errors: string[] = [];
+  const p = new RefereePool({ size: 1, url: fake(`throw new Error('roto');`), log: { error: (_o, m) => errors.push(m) } });
+  pools.push(p);
+  await new Promise((r) => setTimeout(r, 1800));
+  const died = errors.filter((m) => m === 'referee_thread_died').length;
+  expect(died).toBeGreaterThanOrEqual(1);
+  expect(died).toBeLessThanOrEqual(3);
+  expect(p.up()).toBe(false);
 });

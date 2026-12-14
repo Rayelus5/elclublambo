@@ -54,8 +54,13 @@ export class RefereeHost {
   /** One batch from the main thread, in order; whatever it makes leaves in one batch. */
   handle(batch: RefereeIn[]): void {
     for (const m of batch) {
-      if (m.t === 'pump') this.step(m.now);
-      else this.apply(m);
+      // Nothing one message does may stop the thread (its other runs would go with it).
+      try {
+        if (m.t === 'pump') this.step(m.now);
+        else this.apply(m);
+      } catch {
+        // A message nobody understands: dropped.
+      }
     }
     this.flush();
   }
@@ -127,7 +132,15 @@ export class RefereeHost {
   }
 
   private start(init: RunInit): void {
-    this.runs.set(init.id, { run: new CoopRun(init.id, init.roomId, init.base, init.slots, init.t0, init.gate), socks: new Map() });
+    let run: CoopRun;
+    try {
+      run = new CoopRun(init.id, init.roomId, init.base, init.slots, init.t0, init.gate);
+    } catch (err) {
+      // A run that cannot start (content changed under a loadout): out alone, with no log to keep.
+      this.outbox.push({ t: 'dropped', run: init.id, snap: null, err: (err as Error)?.name ?? 'Error' });
+      return;
+    }
+    this.runs.set(init.id, { run, socks: new Map() });
     if (!this.opts.manual && !this.clock) this.clock = setInterval(() => this.tick(Date.now()), CLOCK_MS);
   }
 

@@ -182,7 +182,8 @@ export class CoopService {
     const t0 = Date.now();
     const gate = this.deps.startGate ?? START_GATE;
     const pool = this.deps.referees;
-    const run: LiveRun = pool
+    // No thread up (none yet, or a broken bundle that keeps failing to start): the main thread referees, as before.
+    const run: LiveRun = pool?.up()
       ? pool.start(
           { id, roomId: room.id, base, slots, t0, gate },
           {
