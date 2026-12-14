@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Lane } from '../../src/admission/pass';
 import { MemoryAdmissionStore } from '../../src/admission/store';
 
-const t = (accountId: string, arrivedAt: number, lane: Lane = 'normal') => ({ accountId, arrivedAt, lane });
+const t = (accountId: string, arrivedAt: number, lane: Lane = 'normal') => ({ accountId, arrivedAt, lane, touchedAt: arrivedAt });
 
 describe('la cola de la sala de espera', () => {
   it('la fila VIP pasa antes aunque haya llegado después', () => {
@@ -121,6 +121,22 @@ describe('la cola de la sala de espera', () => {
     expect(s.present('b')).toBe(false);
     s.tick(120_001, 0);
     expect(s.present('a')).toBe(false);
+  });
+
+  it('quien tiene turno no vuelve a la cola', () => {
+    const s = new MemoryAdmissionStore();
+    s.enqueue(t('a', 0), 0);
+    s.tick(1_000, 1);
+    s.enqueue(t('a', 0), 2_000);
+    expect(s.position('a')).toBeNull();
+    expect(s.queued()).toEqual({ vip: 0, normal: 0 });
+  });
+
+  it('el puesto en memoria dice su fila y su llegada', () => {
+    const s = new MemoryAdmissionStore();
+    s.enqueue(t('a', 7_000, 'vip'), 9_000);
+    expect(s.placeOf('a')).toEqual({ lane: 'vip', arrivedAt: 7_000 });
+    expect(s.placeOf('b')).toBeNull();
   });
 
   it('las posiciones de todos salen de una vez, en el mismo orden', () => {

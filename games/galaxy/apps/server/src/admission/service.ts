@@ -5,7 +5,7 @@
 import { type AdmissionEvent, type ConfigValue, configSchemas } from '@galaxy/shared';
 import type { FastifyReply } from 'fastify';
 import type { ConfigReader } from '../config/reader';
-import { type Lane, signPass, signTicket, type Ticket } from './pass';
+import { type Lane, readTicket, signPass, signTicket, type Ticket } from './pass';
 import { type AdmissionStore, MemoryAdmissionStore } from './store';
 
 export const ADMISSION_COOKIE = 'gs_adm';
@@ -13,8 +13,13 @@ export const TICKET_COOKIE = 'gs_q';
 /** A pass lasts 30 min and is renewed when under 15 min are left. */
 export const PASS_MS = 30 * 60_000;
 export const RENEW_MS = 15 * 60_000;
-/** A queue ticket keeps its arrival for 2 h. */
+/** The ticket cookie's life in the browser; every refresh signs it again. */
 export const TICKET_MS = 2 * 60 * 60_000;
+/**
+ * A ticket not refreshed for this long is a new arrival: the queue keeps a place without a socket for 1 min, so an old
+ * cookie must not bring back a place given up long ago. The waiting room's screen refreshes it with the claim.
+ */
+export const TICKET_STALE_MS = 3 * 60_000;
 /** After a start nobody gets a turn from the queue, and only half the cap enters directly. */
 export const WARMUP_MS = 90_000;
 
@@ -50,11 +55,16 @@ export interface Admission {
   warming(at: number): boolean;
   /** Whether a newcomer may enter without queueing now: nobody waits and there is room under the cap. */
   hasRoom(cfg: ConfigValue<'admission'>, at: number): boolean;
-  /** Sets a fresh pass and counts the signal. */
-  grant(reply: FastifyReply | null, accountId: string, at: number): void;
+  /** Sets a fresh pass and counts the signal; drops the ticket cookie when the request carried one. */
+  grant(reply: FastifyReply | null, accountId: string, at: number, hadTicket?: boolean): void;
   /** Consumes the account's turn, if it has one: sets the pass, drops the ticket and counts the admission. */
   claimTurn(reply: FastifyReply | null, accountId: string, at: number): boolean;
   setTicket(reply: FastifyReply, t: Ticket): void;
+  /**
+   * Where this account waits: its place in this process, else a ticket refreshed in the last 3 min, else null. The
+   * place in memory wins, keeping the oldest arrival and the VIP lane if either says so.
+   */
+  placeFor(accountId: string, rawTicket: string | undefined, at: number): { lane: Lane; arrivedAt: number } | null;
   /** A queue socket for this account; returns its unsubscribe. */
   subscribe(accountId: string, send: (e: AdmissionEvent) => void): () => void;
   /** The 1 s clock. */
@@ -92,20 +102,28 @@ export function createAdmission(deps: AdmissionDeps): Admission {
       const limit = warming(at) ? Math.floor(cfg.maxOnline / 2) : cfg.maxOnline;
       return store.inside() < limit;
     },
-    grant(reply, accountId, at) {
+    grant(reply, accountId, at, hadTicket = false) {
       reply?.setCookie(ADMISSION_COOKIE, signPass(deps.key, { accountId, exp: at + PASS_MS }), { ...COOKIE_ATTRS, maxAge: PASS_MS / 1000 });
+      if (hadTicket) reply?.setCookie(TICKET_COOKIE, '', { ...COOKIE_ATTRS, maxAge: 0, expires: new Date(0) });
       store.seen(accountId, at);
     },
     claimTurn(reply, accountId, at) {
       const lane = store.claim(accountId, at);
       if (!lane) return false;
-      admission.grant(reply, accountId, at);
-      reply?.setCookie(TICKET_COOKIE, '', { ...COOKIE_ATTRS, maxAge: 0, expires: new Date(0) });
+      admission.grant(reply, accountId, at, true);
       deps.onAdmitted?.(lane);
       return true;
     },
     setTicket(reply, t) {
       reply.setCookie(TICKET_COOKIE, signTicket(deps.key, t), { ...COOKIE_ATTRS, maxAge: TICKET_MS / 1000 });
+    },
+    placeFor(accountId, rawTicket, at) {
+      const t = readTicket(deps.key, rawTicket);
+      const fresh = t && t.accountId === accountId && at - t.touchedAt <= TICKET_STALE_MS ? t : null;
+      const place = store.placeOf(accountId);
+      if (!place) return fresh ? { lane: fresh.lane, arrivedAt: fresh.arrivedAt } : null;
+      if (!fresh) return place;
+      return { lane: place.lane === 'vip' || fresh.lane === 'vip' ? 'vip' : 'normal', arrivedAt: Math.min(place.arrivedAt, fresh.arrivedAt) };
     },
     subscribe(accountId, fn) {
       const set = sockets.get(accountId) ?? new Set();

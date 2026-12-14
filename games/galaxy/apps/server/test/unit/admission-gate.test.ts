@@ -5,7 +5,7 @@ import type { AdmissionEvent, ConfigValue } from '@galaxy/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import type WebSocket from 'ws';
-import { readPass } from '../../src/admission/pass';
+import { readPass, readTicket } from '../../src/admission/pass';
 import { registerAdmissionRoutes } from '../../src/admission/routes';
 import { registerAdmissionGate } from '../../src/admission/gate';
 import { ADMISSION_COOKIE, type Admission, createAdmission, TICKET_COOKIE } from '../../src/admission/service';
@@ -33,6 +33,7 @@ interface Harness {
   clock: { at: number };
   vipCalls: string[];
   vips: Set<string>;
+  vipFails: { on: boolean };
   online: Set<string>;
   admittedLanes: Lane[];
   jars: Map<string, Map<string, string>>;
@@ -51,6 +52,7 @@ async function harness(opts: { maxOnline?: number; warm?: boolean } = {}): Promi
   const config = { get: async () => cfg, getVersioned: async () => ({ value: cfg, version: 1 }) } as unknown as ConfigReader;
   const vipCalls: string[] = [];
   const vips = new Set<string>();
+  const vipFails = { on: false };
   const online = new Set<string>();
   const admittedLanes: Lane[] = [];
   const admission = createAdmission({
@@ -60,6 +62,7 @@ async function harness(opts: { maxOnline?: number; warm?: boolean } = {}): Promi
     online: () => online,
     isVip: async (who) => {
       vipCalls.push(who);
+      if (vipFails.on) throw new Error('db down');
       return vips.has(who);
     },
     startedAt: opts.warm ? clock.at : clock.at - 10 * MIN,
@@ -83,6 +86,8 @@ async function harness(opts: { maxOnline?: number; warm?: boolean } = {}): Promi
     registerAdmissionGate(api, admission);
     registerAdmissionRoutes(api, admission, [ORIGIN]);
     api.get('/galaxy/api/station', async () => ({ ok: true }));
+    // A gated socket, like the live one: its upgrade goes through the gate without cookies back.
+    api.get('/galaxy/api/live/ws', { websocket: true }, (socket) => socket.close(1000, 'ok'));
     api.get('/galaxy/api/health', async () => ({ ok: true }));
     api.get('/galaxy/api/auth/me', async () => ({ ok: true }));
     api.post('/galaxy/api/auth/login', async () => ({ ok: true }));
@@ -107,7 +112,7 @@ async function harness(opts: { maxOnline?: number; warm?: boolean } = {}): Promi
     }
     return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null, set };
   };
-  return { app, admission, cfg, clock, vipCalls, vips, online, admittedLanes, jars, call };
+  return { app, admission, cfg, clock, vipCalls, vips, vipFails, online, admittedLanes, jars, call };
 }
 
 async function openQueue(h: Harness, who: string, origin = ORIGIN) {
@@ -191,7 +196,8 @@ describe('la barrera de la sala de espera', () => {
     expect(h.admission.store.position(C)).toEqual({ position: 1, lane: 'vip' });
   });
 
-  it('el health con pase cuenta como señal', async () => {
+  // The web's heartbeat with credentials comes with the waiting room's screen; any request with a pass counts.
+  it('una petición con pase cada poco mantiene la señal', async () => {
     const h = await harness({ maxOnline: 1 });
     await h.call(A, '/galaxy/api/station');
     for (let i = 0; i < 12; i++) {
@@ -268,6 +274,125 @@ describe('la barrera de la sala de espera', () => {
     expect(r.status).toBe(200);
     expect(r.set.has(ADMISSION_COOKIE)).toBe(true);
     expect(h.admittedLanes).toEqual(['normal']);
+  });
+});
+
+describe('lo que arregló la revisión final', () => {
+  const ticketOf = (h: Harness, who: string) => readTicket(h.admission.key, h.jars.get(who)?.get(TICKET_COOKIE));
+
+  it('una subida a websocket no gasta el turno', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    await h.call(C, '/galaxy/api/station');
+    h.cfg.maxOnline = 2;
+    await h.admission.tick();
+    const cookie = [...h.jars.get(C)!].map(([k, v]) => `${k}=${v}`).join('; ');
+    await h.app.injectWS('/galaxy/api/live/ws', { headers: { origin: ORIGIN, 'x-test-account': C, cookie } }).then(
+      (ws) => ws.terminate(),
+      () => undefined,
+    );
+    expect(h.admission.store.admitted(C)).toBe(true);
+    expect(h.admission.store.position(C)).toBeNull();
+    const claim = await h.call(C, '/galaxy/api/admission/claim', { method: 'POST' });
+    expect(claim.status).toBe(200);
+    expect(claim.set.has(ADMISSION_COOKIE)).toBe(true);
+  });
+
+  it('quien ya está dentro reclama y recibe su pase', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    h.jars.delete(A);
+    const claim = await h.call(A, '/galaxy/api/admission/claim', { method: 'POST' });
+    expect(claim.status).toBe(200);
+    expect(claim.set.has(ADMISSION_COOKIE)).toBe(true);
+  });
+
+  it('quien ya está dentro recibe admit en el socket de la cola', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    h.jars.delete(A);
+    const q = await openQueue(h, A);
+    expect(await q.closed).toBe(1000);
+    expect(q.events).toEqual([{ type: 'admit' }]);
+  });
+
+  it('el 503 renueva el puesto sin cambiar su llegada', async () => {
+    const h = await harness({ maxOnline: 1 });
+    const t0 = h.clock.at;
+    await h.call(A, '/galaxy/api/station');
+    await h.call(C, '/galaxy/api/station');
+    h.clock.at += 2 * MIN;
+    await h.call(C, '/galaxy/api/station');
+    expect(ticketOf(h, C)).toMatchObject({ arrivedAt: t0, touchedAt: t0 + 2 * MIN });
+  });
+
+  it('un puesto sin renovar en 3 min cuenta como llegada nueva', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    await h.call(C, '/galaxy/api/station');
+    h.clock.at += 3 * MIN + 1;
+    await h.call(A, '/galaxy/api/station');
+    await h.admission.tick();
+    await h.call(C, '/galaxy/api/station');
+    expect(ticketOf(h, C)).toMatchObject({ arrivedAt: h.clock.at, touchedAt: h.clock.at });
+  });
+
+  it('con un puesto caducado el socket se cierra con 4409', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    await h.call(C, '/galaxy/api/station');
+    h.clock.at += 3 * MIN + 1;
+    // By then the 1 s clock has dropped the place in memory: only the old cookie is left.
+    await h.call(A, '/galaxy/api/station');
+    await h.admission.tick();
+    const q = await openQueue(h, C);
+    expect(await q.closed).toBe(4409);
+  });
+
+  it('reclamar sin turno renueva el puesto', async () => {
+    const h = await harness({ maxOnline: 1 });
+    const t0 = h.clock.at;
+    await h.call(A, '/galaxy/api/station');
+    await h.call(C, '/galaxy/api/station');
+    h.clock.at += 2 * MIN;
+    const claim = await h.call(C, '/galaxy/api/admission/claim', { method: 'POST' });
+    expect(claim.status).toBe(409);
+    expect(ticketOf(h, C)).toMatchObject({ arrivedAt: t0, touchedAt: t0 + 2 * MIN });
+  });
+
+  it('al entrar se borra el puesto', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    await h.call(C, '/galaxy/api/station');
+    expect(h.jars.get(C)!.has(TICKET_COOKIE)).toBe(true);
+    h.cfg.maxOnline = 2;
+    h.clock.at += 61_000;
+    await h.call(A, '/galaxy/api/station');
+    await h.admission.tick();
+    expect((await h.call(C, '/galaxy/api/station')).status).toBe(200);
+    expect(h.jars.get(C)!.has(TICKET_COOKIE)).toBe(false);
+  });
+
+  it('si falla la consulta de VIP espera en la fila normal', async () => {
+    const h = await harness({ maxOnline: 1 });
+    h.vipFails.on = true;
+    await h.call(A, '/galaxy/api/station');
+    const r = await h.call(C, '/galaxy/api/station');
+    expect(r.status).toBe(503);
+    expect(r.body).toEqual({ error: 'queue' });
+    expect(h.admission.store.position(C)).toEqual({ position: 1, lane: 'normal' });
+  });
+
+  it('sin cookie de puesto no pregunta otra vez si es VIP mientras sigue en la cola', async () => {
+    const h = await harness({ maxOnline: 1 });
+    h.vips.add(C);
+    await h.call(A, '/galaxy/api/station');
+    await h.call(C, '/galaxy/api/station');
+    h.jars.delete(C);
+    h.clock.at += 1_000;
+    await h.call(C, '/galaxy/api/station');
+    expect(h.vipCalls).toEqual([C]);
+    expect(h.admission.store.position(C)).toEqual({ position: 1, lane: 'vip' });
   });
 });
 

@@ -13,7 +13,7 @@ describe('pases y puestos de la sala de espera', () => {
   });
 
   it('un puesto firmado se lee igual', () => {
-    const t = { accountId: id, arrivedAt: 1_797_000_000_123, lane: 'vip' as const };
+    const t = { accountId: id, arrivedAt: 1_797_000_000_123, lane: 'vip' as const, touchedAt: 1_797_000_060_000 };
     expect(readTicket(key, signTicket(key, t))).toEqual(t);
   });
 
@@ -26,7 +26,7 @@ describe('pases y puestos de la sala de espera', () => {
   });
 
   it('un puesto no vale como pase, ni al revés', () => {
-    const ticket = signTicket(key, { accountId: id, arrivedAt: 1, lane: 'normal' });
+    const ticket = signTicket(key, { accountId: id, arrivedAt: 1, lane: 'normal', touchedAt: 1 });
     const pass = signPass(key, { accountId: id, exp: 1 });
     expect(readPass(key, ticket)).toBeNull();
     expect(readTicket(key, pass)).toBeNull();

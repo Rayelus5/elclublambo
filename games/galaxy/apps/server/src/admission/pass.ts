@@ -14,16 +14,22 @@ export interface Pass {
   exp: number;
 }
 
-/** A place in the queue: who, which lane and when they first arrived (ms). */
+/** A place in the queue: who, which lane, when they first arrived and when the place was last refreshed (ms). */
 export interface Ticket {
   accountId: string;
   arrivedAt: number;
   lane: Lane;
+  touchedAt: number;
 }
 
 const passSchema = z.object({ accountId: z.string().uuid(), exp: z.number().int().nonnegative() }).strict();
 const ticketSchema = z
-  .object({ accountId: z.string().uuid(), arrivedAt: z.number().int().nonnegative(), lane: z.enum(['vip', 'normal']) })
+  .object({
+    accountId: z.string().uuid(),
+    arrivedAt: z.number().int().nonnegative(),
+    lane: z.enum(['vip', 'normal']),
+    touchedAt: z.number().int().nonnegative(),
+  })
   .strict();
 
 type Kind = 'adm' | 'q';
@@ -70,7 +76,7 @@ export function readPass(key: Buffer, raw: string | undefined): Pass | null {
 
 /** Signs a queue ticket. */
 export function signTicket(key: Buffer, t: Ticket): string {
-  return sign(key, 'q', { accountId: t.accountId, arrivedAt: t.arrivedAt, lane: t.lane });
+  return sign(key, 'q', { accountId: t.accountId, arrivedAt: t.arrivedAt, lane: t.lane, touchedAt: t.touchedAt });
 }
 
 /** The ticket in `raw` if its signature holds, else null. */

@@ -26,8 +26,10 @@ export interface AdmissionStore {
   inside(): number;
   /** Whether this account has given a signal recently (it is already counted inside). */
   present(accountId: string): boolean;
-  /** Adds an account to the queue, or refreshes it keeping the oldest arrival. */
+  /** Adds an account to the queue, or refreshes it keeping the oldest arrival. An account holding a turn stays out. */
   enqueue(t: Ticket, at: number): void;
+  /** Where this account waits in this process, or null. */
+  placeOf(accountId: string): { lane: Lane; arrivedAt: number } | null;
   connected(accountId: string, at: number): void;
   disconnected(accountId: string, at: number): void;
   queued(): { vip: number; normal: number };
@@ -73,6 +75,9 @@ export class MemoryAdmissionStore implements AdmissionStore {
   }
 
   enqueue(t: Ticket, at: number): void {
+    // A turn already left the queue: a request that queues it again (a socket upgrade, which cannot claim) must not
+    // put it back in line while it is counted inside.
+    if (this.turns.has(t.accountId)) return;
     const place = this.queue.get(t.accountId);
     if (!place) {
       this.queue.set(t.accountId, { lane: t.lane, arrivedAt: t.arrivedAt, sockets: 0, detachedSince: at });
@@ -81,6 +86,11 @@ export class MemoryAdmissionStore implements AdmissionStore {
     place.arrivedAt = Math.min(place.arrivedAt, t.arrivedAt);
     if (t.lane === 'vip') place.lane = 'vip';
     if (place.sockets === 0) place.detachedSince = at;
+  }
+
+  placeOf(accountId: string): { lane: Lane; arrivedAt: number } | null {
+    const place = this.queue.get(accountId);
+    return place ? { lane: place.lane, arrivedAt: place.arrivedAt } : null;
   }
 
   connected(accountId: string, _at: number): void {

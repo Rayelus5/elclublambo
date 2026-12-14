@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { requireSession } from '../auth/guards';
 import { HttpError } from '../errors';
 import { isAllowedOrigin } from '../security/origin';
-import { readPass, readTicket } from './pass';
+import { readPass } from './pass';
 import { ADMISSION_COOKIE, type Admission, TICKET_COOKIE } from './service';
 
 /** Registers GET /galaxy/api/admission/ws and POST /galaxy/api/admission/claim on the API plugin. */
@@ -19,13 +19,14 @@ export function registerAdmissionRoutes(api: FastifyInstance, admission: Admissi
     };
     const at = admission.now();
     const pass = readPass(admission.key, req.cookies[ADMISSION_COOKIE]);
-    if ((pass && pass.accountId === s.accountId && pass.exp > at) || admission.store.admitted(s.accountId)) {
+    const inside = (pass && pass.accountId === s.accountId && pass.exp > at) || admission.store.present(s.accountId);
+    if (inside || admission.store.admitted(s.accountId)) {
       send({ type: 'admit' });
       return socket.close(1000, 'admit');
     }
-    const ticket = readTicket(admission.key, req.cookies[TICKET_COOKIE]);
-    if (!ticket || ticket.accountId !== s.accountId) return socket.close(4409, 'ticket');
-    admission.store.enqueue(ticket, at);
+    const place = admission.placeFor(s.accountId, req.cookies[TICKET_COOKIE], at);
+    if (!place) return socket.close(4409, 'ticket');
+    admission.store.enqueue({ accountId: s.accountId, ...place, touchedAt: at }, at);
     admission.store.connected(s.accountId, at);
     const unsubscribe = admission.subscribe(s.accountId, send);
     socket.on('close', () => {
@@ -41,10 +42,19 @@ export function registerAdmissionRoutes(api: FastifyInstance, admission: Admissi
     const s = requireSession(req);
     const at = admission.now();
     if (admission.claimTurn(reply, s.accountId, at)) return { admitted: true };
+    const rawTicket = req.cookies[TICKET_COOKIE];
     const pass = readPass(admission.key, req.cookies[ADMISSION_COOKIE]);
-    if (pass && pass.accountId === s.accountId && pass.exp > at) {
-      admission.grant(reply, s.accountId, at);
+    // Inside already (a valid pass, or counted with the cookies lost): the pass again.
+    if ((pass && pass.accountId === s.accountId && pass.exp > at) || admission.store.present(s.accountId)) {
+      admission.grant(reply, s.accountId, at, rawTicket !== undefined);
       return { admitted: true };
+    }
+    // Still waiting: the claim refreshes the place, so the screen's periodic claim keeps the ticket fresh.
+    const place = admission.placeFor(s.accountId, rawTicket, at);
+    if (place) {
+      const ticket = { accountId: s.accountId, ...place, touchedAt: at };
+      admission.setTicket(reply, ticket);
+      admission.store.enqueue(ticket, at);
     }
     throw new HttpError(409, 'queue');
   });
