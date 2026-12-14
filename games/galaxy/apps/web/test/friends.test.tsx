@@ -1,4 +1,4 @@
-import type { FriendsView, LiveEvent, MeResponse } from '@galaxy/shared';
+import { RECONNECT_NOW, type FriendsView, type LiveEvent, type MeResponse } from '@galaxy/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -506,4 +506,22 @@ test('una pestaña sustituida que vuelve no repite los avisos que ya dio la pest
   const after = view({ incoming: [{ username: 'rigel', level: 3, at: '2026-12-12T09:05:00Z' }], outgoing: [], friends: [...view().friends, orionFriend] });
   act(() => back.push({ type: 'hello', friends: after }));
   expect(useLive.getState().toasts).toEqual([]);
+});
+
+// Blue/green deploys (scaling step 4b): the old server hands its sockets to the new one with «reconnect now» (4012),
+// so the live socket opens again at once instead of waiting its back-off.
+test('si el servidor dice reconecta ya, el directo vuelve a conectar al momento', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: false });
+  mockApi({ 'GET /galaxy/api/auth/me': () => jsonResponse(200, me), 'GET /galaxy/api/friends': () => jsonResponse(200, view()) });
+  renderAt('/', shell);
+  await vi.waitFor(() => expect(FakeSocket.last).not.toBeNull());
+  const ws = FakeSocket.last!;
+  act(() => ws.open());
+  act(() => ws.onclose?.({ code: RECONNECT_NOW }));
+  const back = FakeSocket.last!;
+  expect(back).not.toBe(ws);
+  // And it is not counted as a failure: a drop right after still waits only the first step.
+  act(() => back.onclose?.({ code: 1006 }));
+  act(() => vi.advanceTimersByTime(1_000));
+  expect(FakeSocket.last).not.toBe(back);
 });

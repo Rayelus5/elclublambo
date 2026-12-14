@@ -2,7 +2,7 @@
 // it replaces the whole game (App), so no query and no live socket keep knocking. It listens on the queue socket for the
 // position and the turn; the claim turns the turn into a pass, refreshes the ticket every minute (a ticket untouched
 // for 3 min is a new arrival) and, after a 4409 (no place left), enters directly if there is room or gets a new place.
-import type { AdmissionClaim, AdmissionEvent, AdmissionLane } from '@galaxy/shared';
+import { type AdmissionClaim, type AdmissionEvent, type AdmissionLane, RECONNECT_NOW } from '@galaxy/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -120,6 +120,11 @@ export function WaitingRoom() {
         if (stopped || socket !== s) return;
         socket = null;
         if (c.code === 4401) return toEntrar();
+        // The server handed its sockets to its new version (scaling step 4b): the signed ticket keeps the place.
+        if (c.code === RECONNECT_NOW) {
+          attempt = 0;
+          return connect();
+        }
         // No place left (a long sleep): the claim enters if there is room, or gives a new place to listen to at once;
         // a failed claim waits like any other drop, so a struggling server is not hammered.
         if (c.code === 4409) {

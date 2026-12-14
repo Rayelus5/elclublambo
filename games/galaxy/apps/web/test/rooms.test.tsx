@@ -314,6 +314,9 @@ test('una invitación llega como aviso con Unirse, que entra en la sala; y si te
   act(() => ws.open());
   act(() => ws.push({ type: 'room', room: null, why: 'kicked' }));
   expect(await screen.findByText(t.kicked)).toBeInTheDocument();
+  // Blue/green deploys (scaling step 4b): a lobby closed because the server was updated says so.
+  act(() => ws.push({ type: 'room', room: null, why: 'updated' }));
+  expect(await screen.findByText(t.updated)).toBeInTheDocument();
   act(() => ws.push({ type: 'invite', invite: { from: 'lyra', code: 'QWERTY', sector: nebula.id, kind: 'friends', size: 2 } }));
   const toast = (await screen.findByText(t.toastInvite('lyra', nebula.name))).closest('li')!;
   await user.click(within(toast).getByRole('button', { name: t.accept }));
