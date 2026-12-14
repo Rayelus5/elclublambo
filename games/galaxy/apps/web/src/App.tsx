@@ -52,9 +52,9 @@ import { PublicCollectionScreen } from './social/PublicCollectionScreen';
 import { ScannerScreen } from './scanner/ScannerScreen';
 import { ChatHost } from './chat/ChatPanel';
 import { startHeartbeat } from './admission/heartbeat';
+import { useWaitingRoomShown } from './admission/inRun';
 import { WaitingRoom } from './admission/WaitingRoom';
 import { LiveConnection } from './live/LiveConnection';
-import { useUi } from './state/ui';
 import { SettingsSync } from './settings/SettingsSync';
 import { NotesScreen } from './notes/NotesScreen';
 import { NewsAdmin } from './admin/NewsAdmin';
@@ -139,8 +139,8 @@ export function App() {
   // The waiting room's heartbeat: keeps an idle tab's pass alive (scaling spec, step 3).
   useEffect(() => startHeartbeat(), []);
   // The game is full (a 503 queue): the waiting room replaces everything, so no screen, query or socket keeps knocking.
-  const queued = useUi((s) => s.queued);
-  if (queued)
+  // A run in progress plays on first (admission/inRun).
+  if (useWaitingRoomShown())
     return (
       <>
         <MusicStarter />

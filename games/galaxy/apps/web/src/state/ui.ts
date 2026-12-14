@@ -9,6 +9,10 @@ type UiState = {
   /** Set when any API call answers 503 queue: the game is full and the waiting room replaces it until the turn. */
   queued: boolean;
   setQueued: (on: boolean) => void;
+  /** Run screens mounted now (solo or group): the waiting room waits until they close, so no run is thrown away. */
+  runs: number;
+  enterRun: () => void;
+  leaveRun: () => void;
   /** The chat sheet and the channel it shows, or null when it is closed (M5b-2). */
   chat: ChatChannel | null;
   openChat: (channel: ChatChannel) => void;
@@ -24,6 +28,9 @@ export const useUi = create<UiState>((set) => ({
   setMaintenance: (on) => set({ maintenance: on }),
   queued: false,
   setQueued: (on) => set({ queued: on }),
+  runs: 0,
+  enterRun: () => set((s) => ({ runs: s.runs + 1 })),
+  leaveRun: () => set((s) => ({ runs: Math.max(0, s.runs - 1) })),
   chat: null,
   openChat: (channel) => set({ chat: channel, friends: false }),
   closeChat: () => set({ chat: null }),

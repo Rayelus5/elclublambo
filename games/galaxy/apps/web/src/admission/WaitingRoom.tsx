@@ -6,7 +6,7 @@ import type { AdmissionClaim, AdmissionEvent, AdmissionLane } from '@galaxy/shar
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { api } from '../api/client';
+import { ApiError, api } from '../api/client';
 import { ME_KEY } from '../auth/useMe';
 import { copy } from '../copy/es';
 import { useUi } from '../state/ui';
@@ -42,6 +42,12 @@ export function WaitingRoom() {
   const [turn, setTurn] = useState(false);
   const stop = useRef<() => void>(() => undefined);
 
+  // The tab says where the player is, and says it loud at the turn (a background tab hears nothing until a gesture has
+  // woken the sound). DocumentTitle takes over again when the game comes back.
+  useEffect(() => {
+    document.title = `${turn ? T.tabTurn : T.title} | ${copy.brand}`;
+  }, [turn]);
+
   useEffect(() => {
     let stopped = false;
     let socket: WebSocket | null = null;
@@ -68,15 +74,27 @@ export function WaitingRoom() {
         void qc.invalidateQueries();
       }, ENTER_DELAY_MS);
     };
-    const claim = async (): Promise<boolean> => {
-      if (stopped) return false;
+    // No session any more (expired, revoked): the way in is Entrar, with nothing of the old session cached.
+    const toEntrar = () => {
+      halt();
+      qc.clear();
+      qc.setQueryData(ME_KEY, null);
+      navigate('/entrar', { replace: true });
+      setQueued(false);
+    };
+    const claim = async (): Promise<'admitted' | 'queued' | 'failed'> => {
+      if (stopped) return 'failed';
       try {
         const r = await api<AdmissionClaim>('/admission/claim', { method: 'POST' });
         if (r.admitted) enter();
-        return r.admitted;
-      } catch {
-        return false;
+        return r.admitted ? 'admitted' : 'queued';
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) toEntrar();
+        return e instanceof ApiError && e.status === 409 ? 'queued' : 'failed';
       }
+    };
+    const redial = () => {
+      retry = window.setTimeout(connect, BACKOFF_MS[Math.min(attempt++, BACKOFF_MS.length - 1)]);
     };
     const connect = () => {
       if (stopped) return;
@@ -101,22 +119,17 @@ export function WaitingRoom() {
       s.onclose = (c: CloseEvent) => {
         if (stopped || socket !== s) return;
         socket = null;
-        // No session any more: the way in is Entrar.
-        if (c.code === 4401) {
-          halt();
-          qc.setQueryData(ME_KEY, null);
-          navigate('/entrar', { replace: true });
-          setQueued(false);
-          return;
-        }
-        // No place left (a long sleep): the claim enters if there is room, or gives a new place to listen to.
+        if (c.code === 4401) return toEntrar();
+        // No place left (a long sleep): the claim enters if there is room, or gives a new place to listen to at once;
+        // a failed claim waits like any other drop, so a struggling server is not hammered.
         if (c.code === 4409) {
-          void claim().then((admitted) => {
-            if (!admitted) connect();
+          void claim().then((r) => {
+            if (r === 'queued') connect();
+            else if (r === 'failed') redial();
           });
           return;
         }
-        retry = window.setTimeout(connect, BACKOFF_MS[Math.min(attempt++, BACKOFF_MS.length - 1)]);
+        redial();
       };
     };
     const beat = window.setInterval(() => void claim(), CLAIM_EVERY_MS);

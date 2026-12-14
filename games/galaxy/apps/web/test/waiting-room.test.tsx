@@ -133,3 +133,29 @@ test('salir de la cola cierra la sesión y lleva a Entrar', async () => {
   expect(useUi.getState().queued).toBe(false);
   expect(ws.readyState).toBe(3);
 });
+
+test('la pestaña dice la sala de espera y, al tocarte, que te toca', async () => {
+  const { ws } = await open({ [CLAIM]: () => jsonResponse(200, { admitted: true }) });
+  expect(document.title).toBe('Sala de espera | Galaxy Survivor');
+  send(ws, { type: 'admit' });
+  await flush();
+  expect(document.title).toBe('¡Te toca! | Galaxy Survivor');
+});
+
+test('si la sesión caduca al reclamar, lleva a Entrar', async () => {
+  const { view } = await open({ [CLAIM]: () => jsonResponse(401, { error: 'unauthenticated' }) });
+  view.client.setQueryData(['station'], { stale: true });
+  await act(async () => void (await vi.advanceTimersByTimeAsync(CLAIM_EVERY_MS)));
+  expect(locationOf(screen.getByTestId('location')).pathname).toBe('/entrar');
+  expect(useUi.getState().queued).toBe(false);
+  expect(view.client.getQueryData(['station'])).toBeUndefined();
+});
+
+test('con 4409 y la reclamación fallida espera antes de volver a conectar', async () => {
+  const { ws } = await open({ [CLAIM]: () => jsonResponse(500, { error: 'internal' }) });
+  act(() => ws.onclose?.({ code: 4409 }));
+  await flush();
+  expect(FakeSocket.last).toBe(ws);
+  await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+  expect(FakeSocket.last).not.toBe(ws);
+});

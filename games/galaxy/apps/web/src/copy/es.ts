@@ -4570,6 +4570,8 @@ export const copy = {
     turn: ['¡TE', 'TOCA!'],
     entering: 'Entrando en la estación',
     announce: '¡Te toca! Entrando en la estación',
+    // The tab's title at the turn, for a player with the tab in the background.
+    tabTurn: '¡Te toca!',
     tipsTitle: 'Consejos',
     // Shown between straight double quotes (the owner, 2026-12-14), one at a time.
     tips: [

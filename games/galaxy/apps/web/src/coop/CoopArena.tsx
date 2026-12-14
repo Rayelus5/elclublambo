@@ -1,4 +1,5 @@
 import { COOP_SUM_EVERY, type CoopGate, type CoopRunStart, type CoopServerMessage, coopSimOptions, type RunResult } from '@galaxy/shared';
+import { useInRun } from '../admission/inRun';
 import { CoopFeed, createSim, decodeLog, fallProgress, fromBase64, hudSnapshot, type HudSnapshot, relicVision, type Sim, type SimEvent, stateHash, step } from '@galaxy/sim';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddFriendButton } from '../social/AddFriendButton';
@@ -79,6 +80,8 @@ export function CoopArena({
   /** The simulation once the run arrived (tests). */
   onSim?: (sim: Sim) => void;
 }) {
+  // A run in progress is never thrown away for the waiting room (scaling spec, step 3).
+  useInRun();
   /**
    * The run once the hello arrived: its start, my simulation and the feed of sealed events (made once, and again from
    * the whole log if the referee says my world went its own way: `gen` counts the rebuilds).
