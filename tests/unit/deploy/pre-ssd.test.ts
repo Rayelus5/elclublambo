@@ -291,4 +291,87 @@ describe.skipIf(!hasBash)("pre-ssd.sh comprobar", { timeout: 60_000 }, () => {
   });
 });
 
-export { calls, conf, existsSync };
+
+/** The clone's root (what `pct mount 9103` would show) and the snapshot's, each with the same files. */
+function arbolesDelEnsayo(extraEnSnapshot = 0) {
+  const clon = join(dir, "lxc-root", "9103", "rootfs");
+  const snap = join(fake, "zfs", "subvol-103-disk-0", ".zfs", "snapshot", "ensayo-ssd");
+  for (const root of [clon, snap]) {
+    mkdirSync(join(root, "etc"), { recursive: true });
+    mkdirSync(join(root, "var", "lib", "docker"), { recursive: true });
+    writeFileSync(join(root, "etc", "hostname"), "elclub-pre\n");
+    writeFileSync(join(root, "var", "lib", "docker", "capa"), "x");
+  }
+  // mkfs.ext4 makes lost+found in the new image; the count leaves it out.
+  mkdirSync(join(clon, "lost+found"));
+  for (let i = 0; i < extraEnSnapshot; i++) writeFileSync(join(snap, `extra-${i}`), "y");
+}
+const pctCalls = () => calls("pct ").map((l) => l.replace(/^pct /, ""));
+const indexOfCall = (re: RegExp) => pctCalls().findIndex((l) => re.test(l));
+
+describe.skipIf(!hasBash)("pre-ssd.sh ensayo", { timeout: 60_000 }, () => {
+  test("el ensayo copia con Proxmox a un clon que nunca arranca y lo borra", () => {
+    arbolesDelEnsayo();
+    const r = run("ensayo");
+    expect(r.all).toContain("pre-ssd: ensayo bien");
+    expect(r.code).toBe(0);
+    const order = [
+      /^snapshot 103 ensayo-ssd\b/,
+      /^clone 103 9103 --snapname ensayo-ssd --full 1 --storage local --hostname ensayo-ssd$/,
+      /^set 9103 --onboot 0 --delete net0$/,
+      /^mount 9103$/,
+      /^unmount 9103$/,
+      /^destroy 9103$/,
+      /^delsnapshot 103 ensayo-ssd$/,
+    ].map(indexOfCall);
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(pctCalls().some((l) => /^start 9103/.test(l))).toBe(false);
+    const informe = readFileSync(join(estado, "ensayo.txt"), "utf8");
+    expect(informe).toMatch(/^segundos=\d+$/m);
+    expect(informe).toMatch(/^archivos_origen=7$/m);
+    expect(informe).toMatch(/^archivos_copia=7$/m);
+  });
+
+  test("el ensayo falla si la copia no tiene los mismos archivos", () => {
+    arbolesDelEnsayo(2);
+    const r = run("ensayo");
+    expect(r.code).toBe(1);
+    expect(r.all).toContain("distinta");
+    expect(indexOfCall(/^destroy 9103$/)).toBeGreaterThan(-1);
+    expect(indexOfCall(/^delsnapshot 103 ensayo-ssd$/)).toBeGreaterThan(-1);
+  });
+
+  test("si el clon falla, el ensayo borra la instantánea y sale con error", () => {
+    arbolesDelEnsayo();
+    touch("clone-fails");
+    const r = run("ensayo");
+    expect(r.code).toBe(1);
+    expect(indexOfCall(/^delsnapshot 103 ensayo-ssd$/)).toBeGreaterThan(-1);
+    expect(indexOfCall(/^destroy/)).toBe(-1);
+  });
+
+  test("el ensayo no toca un 9103 que ya existe", () => {
+    writeFileSync(join(confDir, "9103.conf"), "hostname: otra-cosa\n");
+    const r = run("ensayo");
+    expect(r.code).toBe(1);
+    expect(r.all).toContain("9103");
+    expect(indexOfCall(/^snapshot/)).toBe(-1);
+    expect(indexOfCall(/^destroy/)).toBe(-1);
+  });
+
+  test("el ensayo no borra un clon que no se llame ensayo-ssd", () => {
+    arbolesDelEnsayo();
+    touch("clone-hostname", "otra-cosa");
+    const r = run("ensayo");
+    expect(r.code).toBe(1);
+    expect(indexOfCall(/^destroy/)).toBe(-1);
+  });
+
+  test("el ensayo no empieza si comprobar no da el visto bueno", () => {
+    touch("wear", "80");
+    const r = run("ensayo");
+    expect(r.code).toBe(1);
+    expect(indexOfCall(/^snapshot/)).toBe(-1);
+  });
+});

@@ -103,6 +103,56 @@ comprobar() {
   say "todo listo: $volid ($((logico / GIB)) GB sin comprimir) cabe en $DESTINO, que se quedaría con $((despues / GIB)) GB libres"
 }
 
+# Files under ROOT on its own filesystem, leaving out ext4's lost+found (only the new image has it).
+cuenta() { find "$1" -xdev -path "$1/lost+found" -prune -o -print | wc -l | tr -d ' '; }
+
+ENSAYO_SNAP=0
+limpiar_ensayo() {
+  local h
+  if pct status "$CLON" > /dev/null 2>&1; then
+    h=$(conf_valor hostname "$CLON")
+    if [ "$h" = "$SNAP" ]; then
+      pct unmount "$CLON" > /dev/null 2>&1 || true
+      pct destroy "$CLON" || printf 'pre-ssd: no pude borrar el clon %s; bórralo con: pct destroy %s\n' "$CLON" "$CLON" >&2
+    else
+      printf 'pre-ssd: el CT %s se llama %s, no %s: no lo borro\n' "$CLON" "$h" "$SNAP" >&2
+    fi
+  fi
+  if [ "$ENSAYO_SNAP" = 1 ]; then
+    pct delsnapshot "$CT" "$SNAP" || printf 'pre-ssd: no pude borrar la instantánea; bórrala con: pct delsnapshot %s %s\n' "$CT" "$SNAP" >&2
+  fi
+}
+
+# A real copy by Proxmox (the same rsync as pct move-volume) from a snapshot into CT $CLON, which never starts:
+# no network and onboot 0 as soon as it exists. Times it, counts the files on both sides, removes both. No downtime.
+ensayo() {
+  local r=0 volid snapdir ini fin seg origen copia
+  comprobar || r=$?
+  [ "$r" -ne 3 ] || die "el CT ya está en la SSD: no hay nada que ensayar"
+  [ "$r" -eq 0 ] || die "no se ensaya: comprobar no da el visto bueno"
+  if pct status "$CLON" > /dev/null 2>&1; then die "ya existe un CT $CLON: no lo toco (si es de un ensayo viejo, bórralo a mano)"; fi
+  volid=$(volid_de "$(conf_valor rootfs)")
+  snapdir="$(pvesm path "$volid")/.zfs/snapshot/$SNAP"
+  trap limpiar_ensayo EXIT
+  pct snapshot "$CT" "$SNAP" --description "Ensayo de la mudanza a la SSD (pre-ssd.sh)" || die "no pude hacer la instantánea"
+  ENSAYO_SNAP=1
+  say "copiando con Proxmox a un clon que no arranca; tarda lo mismo que la mudanza"
+  ini=$(date +%s)
+  pct clone "$CT" "$CLON" --snapname "$SNAP" --full 1 --storage "$DESTINO" --hostname "$SNAP" || die "la copia de Proxmox falló"
+  fin=$(date +%s)
+  [ "$(conf_valor hostname "$CLON")" = "$SNAP" ] || die "el clon $CLON no se llama $SNAP"
+  pct set "$CLON" --onboot 0 --delete net0
+  seg=$((fin - ini))
+  pct mount "$CLON" > /dev/null
+  copia=$(cuenta "$LXC_ROOT/$CLON/rootfs")
+  pct unmount "$CLON"
+  origen=$(cuenta "$snapdir")
+  printf 'segundos=%s\narchivos_origen=%s\narchivos_copia=%s\ncorte_estimado_min=%s\n' \
+    "$seg" "$origen" "$copia" $(((seg + 300 + 59) / 60)) > "$ESTADO/ensayo.txt"
+  [ "$origen" = "$copia" ] || die "la copia es distinta: $origen archivos en la instantánea y $copia en el clon"
+  say "ensayo bien: $copia archivos copiados en $((seg / 60)) min $((seg % 60)) s; el corte de la mudanza sería de unos $(((seg + 300 + 59) / 60)) minutos"
+}
+
 uso() {
   echo "Uso: pre-ssd.sh estado | comprobar | ensayo | migrar | volver [--perdiendo-lo-jugado | --copiando] | limpiar [--auto] | copias" >&2
   exit 2
@@ -118,6 +168,7 @@ main() {
       [ "$r" -eq 3 ] && r=0
       exit "$r"
       ;;
+    ensayo) ensayo ;;
     *) uso ;;
   esac
 }
