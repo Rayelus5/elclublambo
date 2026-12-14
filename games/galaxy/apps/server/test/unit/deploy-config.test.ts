@@ -200,7 +200,8 @@ describe('la monitorización de PRE', () => {
       expect(s.restart, name).toBe('unless-stopped');
     }
     expect(services.prometheus.mem_limit).toBe('512m');
-    expect(services.grafana.mem_limit).toBe('256m');
+    // Grafana 13 uses ~180 MB of its own on PRE; at 256 MB it hit its limit thousands of times while starting (2026-12-14).
+    expect(services.grafana.mem_limit).toBe('512m');
     expect(services.prometheus.command).toEqual(expect.arrayContaining(['--storage.tsdb.retention.time=30d']));
   });
 
