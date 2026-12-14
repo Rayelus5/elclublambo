@@ -131,13 +131,15 @@ export async function testApp(
     configOverrides?: Partial<Record<ConfigKey, Record<string, unknown>>>;
     /** Seasons as records (plan «temporadas como fichas»): on, the live season comes from galaxy.seasons. */
     seasons?: boolean;
+    /** Referee threads (scaling step 4a: test/referee-bundle.ts); none by default (the main thread). */
+    referees?: { workers: number; url: URL };
   } = {},
 ): Promise<{ app: FastifyInstance; db: Kysely<DB>; close: () => Promise<void> }> {
   const env = testEnv(opts.env);
   const db = createDb(env.DATABASE_URL, opts.pool ? { max: opts.pool.max, connectionTimeoutMillis: opts.pool.timeoutMs } : {});
   const base = opts.config ?? (opts.configTtlMs === undefined && !opts.configOverrides ? undefined : createConfigService(db, { ttlMs: opts.configTtlMs }));
   const config = base && opts.configOverrides ? overridden(base, opts.configOverrides) : base;
-  const app = await buildApp({ env, db, now: opts.now, config, shopGateway: opts.shopGateway ?? null, disk: opts.disk, seasons: opts.seasons });
+  const app = await buildApp({ env, db, now: opts.now, config, shopGateway: opts.shopGateway ?? null, disk: opts.disk, seasons: opts.seasons, referees: opts.referees });
   opts.beforeReady?.(app);
   await app.ready();
   return {

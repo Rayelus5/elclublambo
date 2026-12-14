@@ -87,6 +87,8 @@ import { registerHostRedirects } from './security/host';
 import { registerOriginGuard } from './security/origin';
 import { registerPwa } from './pwa';
 import { registerDesktopDownloads } from './desktop';
+import { RefereePool } from './referee/pool';
+import { threadCoopReplayer } from './referee/replay-thread';
 import { registerStatic, wantsSpaShell } from './static';
 
 export type AppDeps = {
@@ -106,6 +108,11 @@ export type AppDeps = {
    * check it turn it on (the rest keep reading the old keys, so their seasons never meet another file's records).
    */
   seasons?: boolean;
+  /**
+   * The group runs' referee threads (scaling step 4a): how many and the worker's bundle. None, or 0 workers, keeps the
+   * referees on the main thread (tests, and the plan B).
+   */
+  referees?: { workers: number; url: URL };
 };
 
 /**
@@ -194,9 +201,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     app.addHook('onClose', async () => stopImport());
   }
   // Plan phase 6: the co-op runs (their clock, logs and pay); tests reach it as app.galaxyCoop.
-  const coop = new CoopService({ db: deps.db, config, now, log: app.log, autoRecover: process.env.NODE_ENV !== 'test' });
+  // With referee threads, the replays that pay lost runs get a thread of their own too (REFEREE_WORKERS=0: all inline).
+  const referees = deps.referees && deps.referees.workers > 0 ? new RefereePool({ size: deps.referees.workers, url: deps.referees.url, log: app.log }) : null;
+  const replayer = referees && deps.referees ? threadCoopReplayer({ url: deps.referees.url }) : undefined;
+  const coop = new CoopService({ db: deps.db, config, now, log: app.log, autoRecover: process.env.NODE_ENV !== 'test', referees, ...(replayer ? { replayer } : {}) });
   app.decorate('galaxyCoop', coop);
-  app.addHook('onClose', async () => coop.close());
+  // The runs' logs are asked of their threads before the threads stop.
+  app.addHook('onClose', async () => {
+    await coop.close();
+    await referees?.close();
+    await replayer?.close();
+  });
   // Scaling step 2: the numbers Prometheus reads on the internal port (main.ts serves them when METRICS_PORT is set).
   const metrics = createMetrics();
   app.decorate('galaxyMetrics', metrics);
@@ -233,6 +248,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         const r = rooms.manager.roomOf(id);
         return r && r.state === 'lobby' ? { size: r.members.length, max: 4, ...(r.kind !== 'private' ? { code: r.code } : {}) } : null;
       },
+      log: app.log,
     });
     api.addHook('onClose', async () => live.close());
     onlineIds = () => live.onlineIds();

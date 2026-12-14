@@ -1,5 +1,4 @@
 import { type CoopOutcome, type RunClaim, type RunResult } from '@galaxy/shared';
-import { runSummary, type Sim } from '@galaxy/sim';
 import { type Kysely } from 'kysely';
 import type { ConfigReader } from '../config/reader';
 import type { DB } from '../db/schema';
@@ -11,6 +10,7 @@ import { settleRun } from '../runs/service';
 import { invalidateLeaderboard } from '../social/leaderboard';
 import { invalidateTournamentRankings } from '../tournaments/scoring';
 import type { CoopSlot, Gone } from './relay';
+import type { RefereeView } from './view';
 
 // Paying a co-op run (multiplayer plan, phase 6), from what the referee saw. Each player is paid on its own row, in
 // its own operation (key `coop:<run>`), so paying twice (a restart, a retry) pays nothing more:
@@ -26,7 +26,8 @@ import type { CoopSlot, Gone } from './relay';
 export interface CoopSettlement {
   coopRunId: string;
   slots: CoopSlot[];
-  referee: Sim;
+  /** The referee as it ended (scaling step 4a: plain, from the main thread, a worker or recover()'s replay). */
+  view: RefereeView;
   gone: (Gone | null)[];
   playersByLayer: number[];
   outcome: CoopOutcome;
@@ -63,8 +64,7 @@ export async function settleCoop(deps: SettleDeps, s: CoopSettlement): Promise<(
   ]);
   const missions = await missionConfigs(deps.config);
   const now = deps.now();
-  const sim = s.referee;
-  const summary = runSummary(sim);
+  const summary = s.view.summary;
   const n = s.slots.length;
   const lootFactor = (layer: number) => {
     const players = s.playersByLayer[layer] ?? s.playersByLayer[s.playersByLayer.length - 1] ?? n;
@@ -75,7 +75,7 @@ export async function settleCoop(deps: SettleDeps, s: CoopSettlement): Promise<(
   for (let slot = 0; slot < n; slot++) {
     const who = s.slots[slot]!;
     const gone = s.gone[slot];
-    const probe = sim.probes[slot]!;
+    const probe = s.view.probes[slot]!;
     const outcome: RunClaim['outcome'] = gone ? 'abandoned' : s.outcome === 'died' ? 'died' : 'extracted';
     const claim: RunClaim = {
       outcome,
