@@ -20,13 +20,13 @@ Desde el 2026-11-10 es una **beta abierta en PRE**, con jugadores reales. Desde 
 | `packages/engine` | Port en TypeScript del generador de galaxias (Python `galaxy-nft`): RNG PCG64, rasgos (`config/traits.yaml`), dibujo braille y posproceso WebGL. `ENGINE_VERSION` congelado |
 | `packages/sim` | Simulación determinista de la incursión a 60 Hz: `createSim`/`step`, contenido (`src/content`), sistemas, bot, registro de entradas y repeticiones. Sin DOM ni relojes |
 | `packages/shared` | Esquemas Zod y reglas puras que comparten servidor y web: tipos de la API, **registro de configuración viva** (`src/config/registry.ts`), gacha, economía, misiones, temporada |
-| `apps/server` | Fastify 5 + Kysely (Postgres de Supabase, esquema `galaxy`). Una carpeta por dominio en `src/`. Sirve la API en `/galaxy/api/*` y la web compilada. CLI en `src/cli.ts` |
+| `apps/server` | Fastify 5 + Kysely (Postgres de Supabase, esquema `galaxy`). Una carpeta por dominio en `src/`. Sirve la API en `/galaxy/api/*` y la web compilada. CLI en `src/cli.ts`, y el generador de la prueba de carga en `load/` |
 | `apps/web` | React 19, React Router 7, TanStack Query, Zustand y Tailwind v4. La arena se pinta con PixiJS 8 (`src/arena`) y el inspector 3D con three.js. Textos en `src/copy/es.ts` |
 | `apps/landing` | La portada de galaxysurvivor.es y sus páginas legales: HTML generado al compilar desde un diccionario (`src/i18n/es.ts`), con Vite. El servidor la sirve en la raíz (`apps/server/src/landing.ts`). Comprobación en Chromium: `node scripts/check.mjs` (DEPLOY_PRE, «La portada») |
 | `apps/desktop` | La app de Windows: un programa de Tauri (Rust) que abre el juego en WebView2, con su página de inicio local (`start/`) y su puente con el juego (`src-tauri/bridge.js`). Sin `package.json`: Rust se compila y se prueba en CI (`galaxy-desktop.yml`), y el puente y la página, con Vitest. Ver DEPLOY_PRE, «App de Windows» |
 | `art/` | Fuentes de Aseprite, scripts `paint-*.lua` y los iconos de la marca (`brand/brand.py`) |
 | `ops/` | Configuración publicada o por publicar (`launch/`), plantillas (`plantillas/`) y el borrado de la beta (`reset-beta.sql`, que solo usa el propietario) |
-| `tools/` | Goldens del motor y prueba de carga |
+| `tools/` | Goldens del motor |
 | `docs/` | Ver la tabla de documentos |
 
 **Fuera de esta carpeta:**
@@ -142,6 +142,7 @@ pnpm viene de corepack y se usa Node 22. Desde la raíz del repo, con `-C games/
 | `docs/ENGINE_PORT.md` | Referencia del motor de galaxias (RNG, rasgos, dibujo) |
 | `docs/BRIEF.md` | Encargo original; donde choque con el GDD, manda el GDD |
 | `docs/PRODUCCION.md` | Lo pendiente para producción |
+| `docs/PRUEBA_DE_CARGA.md` | Cuántos jugadores aguanta un proceso del juego, qué se acaba primero y el tope de la sala de espera |
 | `../../docs/superpowers/plans/` | Planes de cada hito, con su ledger |
 
 ## Skills para crear contenido

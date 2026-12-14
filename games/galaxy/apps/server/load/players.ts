@@ -421,15 +421,22 @@ async function main(): Promise<void> {
     await sleep(30_000);
   }
 
-  const results: StageResult[] = [];
+  const results: (StageResult & { loginFailures: number })[] = [];
   let next = 0;
   let menusN = 0;
   let soloN = 0;
   console.log('\njugad. grupo  pet/s    p50    p95    p99 srv-p95  errores    cpu    lag  salas   rss');
   for (const target of STAGES) {
     const add = target - next;
+    let loginFailures = 0;
     for (let i = 0; i < add; i++) {
-      const bot = await start(list[next++]!);
+      // An overloaded server refuses some logins: that is a result of the stage, not the end of the test.
+      const bot = await start(list[next++]!).catch(() => null);
+      if (!bot) {
+        loginFailures++;
+        await sleep((RAMP * 1000) / Math.max(1, add));
+        continue;
+      }
       if (rng() < SOLO) {
         soloN++;
         void soloPlayer(bot);
@@ -439,12 +446,14 @@ async function main(): Promise<void> {
       }
       await sleep((RAMP * 1000) / Math.max(1, add));
     }
-    const r = await holdStage(target, menusN, soloN, ROOMS * 4);
+    const r = { ...(await holdStage(target, menusN, soloN, ROOMS * 4)), loginFailures };
     results.push(r);
     console.log(row(r));
     if (OUT) writeFileSync(OUT, JSON.stringify({ base: BASE, rooms: ROOMS, hold: HOLD, solo: SOLO, results }, null, 2));
-    if (r.client.p95 > MAX_P95 || r.errorRate > 0.01) {
-      console.log(`\nParo: p95 ${r.client.p95.toFixed(0)} ms, errores ${(r.errorRate * 100).toFixed(2)} %. Las rutas más lentas:`);
+    if (r.client.p95 > MAX_P95 || r.errorRate > 0.01 || loginFailures > add * 0.01) {
+      console.log(
+        `\nParo: p95 ${r.client.p95.toFixed(0)} ms, errores ${(r.errorRate * 100).toFixed(2)} %, ${loginFailures} de ${add} entradas fallidas. Las rutas más lentas:`,
+      );
       for (const w of r.worst) console.log(`  ${w.route.padEnd(40)} ${String(w.n).padStart(6)} p95 ${w.p95.toFixed(0)} ms, ${w.errors} errores ${JSON.stringify(w.codes)}`);
       break;
     }

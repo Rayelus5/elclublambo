@@ -36,27 +36,14 @@ Este documento recoge lo que falta para llevar la beta a producción (GDD §18 y
    - el túnel o el proxy con HTTPS.
 4. En Vercel: el rewrite de `/galaxy/:path*` al servidor del juego.
 5. Crear los admins por SSH (`node dist/cli.js create-admin`), nunca desde aquí.
-6. Pasar la prueba de carga contra producción antes de abrirla.
+6. Pasar la prueba de carga en la propia máquina de producción, contra `localhost`, antes de abrirla.
 
 ## Pruebas de carga
 
-`tools/load/load.mjs` simula jugadores que leen lo que el juego lee más:
-- **Rutas:** sesión, escáner, misiones, temporada, clasificación, multiplicadores, primeros pasos, Catálogo y hangar.
-- **Resultados:** las latencias p50, p95 y p99 por ruta, los errores y las peticiones por segundo.
-- **Dependencias:** ninguna, solo Node 22 o más.
-- **Cuentas:** el registro está limitado a 5 por IP y hora, así que usa pocas sesiones y las comparte. Puede usar cuentas tuyas con `LOAD_USERS`.
+El generador de `apps/server/load/` pone bots que juegan como jugadores: en los menús, en solitario y en salas de 4.
+Sube en escalones de cada vez más gente y mide la latencia, los errores y lo que gasta el servidor. Solo se lanza contra
+`localhost`. Su `README.md` explica cómo montar el entorno.
 
-```bash
-# Contra un servidor local (el del e2e en el puerto 8090):
-node tools/load/load.mjs --base http://localhost:8090/galaxy --users 2 --concurrency 20 --seconds 20
-# Contra PRE, solo cuando no lo esté usando nadie:
-node tools/load/load.mjs --base https://galaxysurvivor.es/galaxy --users 3 --concurrency 40 --seconds 60
-```
-
-El script termina con error si más del 1 % de las peticiones fallan.
-
-**Medida de referencia local** (Windows, Postgres local de Supabase, 20 a la vez, 2026-11-08):
-- **Total:** 670 peticiones por segundo, sin errores.
-- **p95:** entre 23 ms (multiplicadores) y 91 ms (hangar, que lee la colección).
-
-Falta medir PRE y el servidor de producción. No se ha lanzado contra PRE porque es tu servidor de casa.
+La medida del 2026-12-14 está en `docs/PRUEBA_DE_CARGA.md`:
+- Un proceso como el de PRE aguanta unos 700 jugadores con las 10 salas llenas.
+- Lo que se acaba primero es su núcleo, y las partidas en grupo son lo que más pesa.
