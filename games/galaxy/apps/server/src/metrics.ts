@@ -1,9 +1,17 @@
+import type { FastifyInstance } from 'fastify';
 import { Counter, Gauge, Histogram, Registry } from 'prom-client';
 import type { LoadSources } from './admin/load';
 
 // The game's numbers for Prometheus (scaling step 2, 2026-12-14). They come from the same places as the admin's load
 // panel; each app has its own registry (the tests build many apps). Prometheus reads them on an internal port only
 // (metrics-server.ts), never through Fastify or the tunnel.
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** The game's metrics registry (scaling step 2). */
+    galaxyMetrics: GalaxyMetrics;
+  }
+}
 
 export interface MetricsSources {
   live: () => { sockets: number; online: number };
@@ -127,4 +135,11 @@ export function createMetrics(): GalaxyMetrics {
     },
     render: () => registry.metrics(),
   };
+}
+
+/** Times every request of the API plugin by its route pattern (never its raw URL). */
+export function registerRequestMetrics(api: FastifyInstance, metrics: GalaxyMetrics): void {
+  api.addHook('onResponse', async (req, reply) => {
+    metrics.observeRequest(req.routeOptions.url, req.method, reply.statusCode, reply.elapsedTime / 1000);
+  });
 }
