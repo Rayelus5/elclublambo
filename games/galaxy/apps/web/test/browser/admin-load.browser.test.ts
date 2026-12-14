@@ -26,6 +26,7 @@ const sample = (i: number): AdminLoadSample => ({
   coop: { runs: 2, connected: 7 },
   solo: 4,
   sockets: 31,
+  admission: { inside: 420, cap: 500, queued: { vip: 2, normal: 30 }, perMinute: 12.5 },
   referee: { core: 0.012, p99: 0.8 },
   loop: { p50: 11, p99: 18 + (i % 9) * 3, max: 61 },
   cpu: 0.02 + 0.015 * Math.abs(Math.sin(i / 11)),
@@ -48,7 +49,7 @@ for (const [w, h] of [
     root = createRoot(host);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     root.render(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, null, createElement(ServerLoad))));
-    await vi.waitFor(() => expect(document.querySelectorAll('.load-tile')).toHaveLength(10), { timeout: 20_000, interval: 100 });
+    await vi.waitFor(() => expect(document.querySelectorAll('.load-tile')).toHaveLength(12), { timeout: 20_000, interval: 100 });
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(w);
     for (const tile of document.querySelectorAll<HTMLElement>('.load-tile')) expect(tile.scrollWidth, tile.textContent ?? '').toBeLessThanOrEqual(tile.clientWidth + 1);
     const svg = document.querySelector<SVGSVGElement>('.load-spark svg')!;

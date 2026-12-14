@@ -217,6 +217,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       now: () => now().getTime(),
       online: () => onlineIds(),
       isVip: (id) => isVip(deps.db, id),
+      onAdmitted: (lane) => metrics.countAdmitted(lane),
     });
     registerAdmissionGate(api, admission);
     registerHealth(api, deps.db);
@@ -273,6 +274,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         coop: () => coop.liveStats(),
         solo: () => soloFeeds.list().length,
         sockets: () => live.size(),
+        admission: () => admission.counts(),
       },
       { readers: processReaders() },
     );
@@ -284,6 +286,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       coop: () => coop.liveStats(),
       solo: () => soloFeeds.list().length,
       pool: () => dbPoolStats(deps.db),
+      admission: () => admission.counts(),
     });
     registerLoadRoutes(api, load);
     registerPlayerReportRoutes(api, { db: deps.db, trustCfIp: deps.env.TRUST_CF_IP });

@@ -151,6 +151,7 @@ describe('la monitorización de PRE', () => {
         'El juego va a tirones',
         'Las respuestas van lentas',
         'Salas llenas',
+        'Sala de espera activa',
         'La base de datos no da abasto',
         'Poca memoria',
         'Disco casi lleno',

@@ -46,6 +46,7 @@ const sample = (i: number, over: Partial<AdminLoadSample> = {}): AdminLoadSample
   coop: { runs: 2, connected: 7 },
   solo: 4,
   sockets: 31,
+  admission: { inside: 420, cap: 500, queued: { vip: 2, normal: 30 }, perMinute: 12.5 },
   referee: { core: 0.012, p99: 0.8 },
   loop: { p50: 11, p99: 24, max: 61 },
   cpu: 0.021,
@@ -70,6 +71,9 @@ test('la carga del servidor: salas, jugadores, partidas, CPU, bucle y memoria ah
   expect(tile(L.tiles.coop)).toHaveTextContent(L.coopHint(7));
   expect(tile(L.tiles.solo)).toHaveTextContent('4');
   expect(tile(L.tiles.sockets)).toHaveTextContent('31');
+  expect(tile(L.tiles.inside)).toHaveTextContent('420/500');
+  expect(tile(L.tiles.queue)).toHaveTextContent('32');
+  expect(tile(L.tiles.queue)).toHaveTextContent(L.queueHint(2, 30, '12,5'));
   expect(tile(L.tiles.cpu)).toHaveTextContent('2,1 %');
   expect(tile(L.tiles.loop)).toHaveTextContent('24 ms');
   expect(tile(L.tiles.memory)).toHaveTextContent('210 MB');

@@ -19,6 +19,8 @@ export interface MetricsSources {
   coop: LoadSources['coop'];
   solo: () => number;
   pool: () => { total: number; idle: number; waiting: number } | null;
+  /** The waiting room (scaling step 3): accounts inside, the cap, and who waits in each lane. */
+  admission: () => { inside: number; cap: number; queued: { vip: number; normal: number } };
 }
 
 export interface GalaxyMetrics {
@@ -26,12 +28,15 @@ export interface GalaxyMetrics {
   setSources(s: MetricsSources): void;
   /** One API request: its route pattern (undefined when none matched), method, status and time in seconds. */
   observeRequest(route: string | undefined, method: string, status: number, seconds: number): void;
+  /** A turn of the waiting room was claimed, from this lane. */
+  countAdmitted(lane: 'vip' | 'normal'): void;
   render(): Promise<string>;
 }
 
 const BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5];
 const ROOM_STATES = ['lobby', 'starting', 'running'] as const;
 const POOL_STATES = ['total', 'idle', 'waiting'] as const;
+const LANES = ['vip', 'normal'] as const;
 
 export function createMetrics(): GalaxyMetrics {
   const registry = new Registry();
@@ -129,6 +134,28 @@ export function createMetrics(): GalaxyMetrics {
     ['state'],
   );
 
+  gauge('galaxy_admission_inside', 'Accounts inside the game (a signal in the last 2 min, or a turn not claimed yet)', 'admission', (g) => {
+    const v = read('admission');
+    if (v) g.set(v.inside);
+  });
+  gauge('galaxy_admission_cap', 'The live cap of accounts inside (admission.maxOnline)', 'admission', (g) => {
+    const v = read('admission');
+    if (v) g.set(v.cap);
+  });
+  gauge(
+    'galaxy_admission_queued',
+    'Accounts waiting their turn, by lane',
+    'admission',
+    (g) => {
+      const v = read('admission');
+      if (v) for (const lane of LANES) g.set({ lane }, v.queued[lane]);
+    },
+    ['lane'],
+  );
+  const admitted = new Counter({ name: 'galaxy_admission_admitted_total', help: 'Waiting room turns claimed, by lane', labelNames: ['lane'], registers });
+  // Both lanes exist from the start, so rate() and the dashboard see a 0 instead of nothing.
+  for (const lane of LANES) admitted.inc({ lane }, 0);
+
   registry.registerMetric(sourceErrors);
 
   return {
@@ -140,6 +167,9 @@ export function createMetrics(): GalaxyMetrics {
       const r = route ?? 'other';
       requests.inc({ route: r, method, status: `${Math.floor(status / 100)}xx` });
       durations.observe({ route: r, method }, seconds);
+    },
+    countAdmitted(lane) {
+      admitted.inc({ lane });
     },
     render: () => registry.metrics(),
   };

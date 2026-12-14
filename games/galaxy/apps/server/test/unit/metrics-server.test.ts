@@ -18,6 +18,7 @@ test('el puerto de métricas da las métricas en /metrics y nada más', async ()
     coop: () => ({ runs: 0, connected: 0, coreShare: 0, p99: 0 }),
     solo: () => 0,
     pool: () => null,
+    admission: () => ({ inside: 1, cap: 500, queued: { vip: 0, normal: 0 } }),
   });
   server = await startMetricsServer(metrics, 0, '127.0.0.1');
   const ok = await fetch(`http://127.0.0.1:${server.port}/metrics`);

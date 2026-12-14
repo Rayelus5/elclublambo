@@ -50,6 +50,15 @@ groups:
           summary: Salas llenas
           description: Las salas en grupo llevan 15 minutos en el tope
 
+      # Someone waiting means the game is at its cap (admission.maxOnline). Nobody inside is sent out, so a warning.
+      - alert: GalaxySalaDeEspera
+        expr: sum(galaxy_admission_queued{job="galaxy"}) > 0
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: Sala de espera activa
+          description: Hay {{ $value }} jugadores esperando su turno para entrar
+
       - alert: GalaxyBaseDatos
         expr: galaxy_db_pool_connections{job="galaxy",state="waiting"} > 0
         for: 5m

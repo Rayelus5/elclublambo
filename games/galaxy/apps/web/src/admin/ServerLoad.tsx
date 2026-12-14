@@ -100,6 +100,8 @@ export function ServerLoad() {
         <Tile label={t.coop} value={num.format(n.coop.runs)} hint={L.coopHint(n.coop.connected)} />
         <Tile label={t.solo} value={num.format(n.solo)} />
         <Tile label={t.sockets} value={num.format(n.sockets)} />
+        <Tile label={t.inside} value={`${num.format(n.admission.inside)}/${num.format(n.admission.cap)}`} hint={L.insideHint} />
+        <Tile label={t.queue} value={num.format(n.admission.queued.vip + n.admission.queued.normal)} hint={L.queueHint(n.admission.queued.vip, n.admission.queued.normal, dec.format(n.admission.perMinute))} />
         <Tile label={t.cpu} value={pct.format(n.cpu)} hint={L.cpuHint} trend={{ values: h.map((s) => s.cpu), at, format: (x) => pct.format(x) }} />
         <Tile label={t.referee} value={pct.format(n.referee.core)} hint={L.refereeHint(ms(n.referee.p99))} />
         <Tile label={t.loop} value={ms(n.loop.p99)} hint={L.loopHint(ms(n.loop.p50), ms(n.loop.max))} trend={{ values: h.map((s) => s.loop.p99), at, format: ms }} />
