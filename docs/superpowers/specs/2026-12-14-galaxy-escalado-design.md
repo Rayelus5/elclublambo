@@ -166,7 +166,7 @@ castellano:
 
 ### 2c. Prueba de carga con bots
 
-- **El generador.** `tools/load/` gana un generador de partidas en grupo.
+- **El generador.** `apps/server/load/` tiene un generador con partidas en grupo (sustituye a `tools/load/load.mjs`).
   - Unos bots crean y llenan salas, las empiezan y mandan entradas a 60 Hz por el socket de juego.
   - A la vez, otros bots navegan por los menús con la mezcla de peticiones de `load.mjs`.
 - **Dónde corre.** En el ordenador del propietario, nunca contra PRE.
