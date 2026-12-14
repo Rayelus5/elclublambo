@@ -3,11 +3,16 @@ name: monitoring-check
 # The monitoring of PRE (scaling step 2, 2026-12-14): Prometheus' config, the alert rules and their unit tests, and
 # Alertmanager's config, checked with the same pinned images docker-compose.yml runs. GitHub-hosted only: never on the
 # self-hosted PRE runner.
+# It also runs the deploy tests (the site's tests/unit/deploy and the game's deploy-config and ct-stats) on any PR that
+# touches the deploy: galaxy-ci only runs on games/**, and the site's tests only run on main, before production.
 on:
   pull_request:
     paths:
-      - deploy/preprod/monitoring/**
-      - deploy/preprod/docker-compose.yml
+      - deploy/**
+      - docs/deploy/**
+      - games/galaxy/docs/DEPLOY_PRE.md
+      - .github/workflows/preproduction.yml
+      - .github/workflows/production.yml
       - .github/workflows/monitoring-check.yml
   push:
     branches: [develop]
@@ -38,3 +43,26 @@ jobs:
 
       - name: El tablero es JSON válido
         run: python3 -m json.tool deploy/preprod/monitoring/grafana/dashboards/galaxy.json > /dev/null
+
+  deploy-tests:
+    name: Pruebas del despliegue
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm -C games/galaxy install --frozen-lockfile
+
+      - name: Web
+        run: pnpm exec vitest run tests/unit/deploy
+
+      - name: Juego
+        run: pnpm -C games/galaxy exec vitest run --project unit apps/server/test/unit/deploy-config.test.ts apps/server/test/unit/ct-stats.test.ts

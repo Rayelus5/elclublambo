@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { Counter, Gauge, Histogram, Registry } from 'prom-client';
+import { Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
 import type { LoadSources } from './admin/load';
 
 // The game's numbers for Prometheus (scaling step 2, 2026-12-14). They come from the same places as the admin's load
@@ -55,10 +55,10 @@ export function createMetrics(): GalaxyMetrics {
       return undefined;
     }
   }
-  // A value that is not a number makes prom-client throw in set(): counted like a source that threw, never a 500
+  // A value that is not a number makes the Prometheus client throw in set(): counted like a source that threw, never a 500
   // (Prometheus would read the game as down and «El juego no responde» would ring for nothing).
-  function gauge(name: string, help: string, source: keyof MetricsSources, collect: (g: Gauge) => void, labelNames: readonly string[] = []) {
-    return new Gauge({
+  function gauge(name: string, help: string, source: keyof MetricsSources, collect: (g: Gauge<string>) => void, labelNames: readonly string[] = []) {
+    return new Gauge<string>({
       name,
       help,
       labelNames,
