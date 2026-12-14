@@ -127,10 +127,10 @@ test('el hilo principal puede pedir el registro', () => {
 
 test('al olvidar una partida deja de avanzar', () => {
   const x = twoIn();
-  let t = x.pump(T0, T0 + 200);
+  const t = x.pump(T0, T0 + 200);
   x.send({ t: 'forget', run: 'r1' });
   const before = x.out().length;
-  t = x.pump(t, t + 500);
+  x.pump(t, t + 500);
   expect(x.out().length).toBe(before);
 });
 
