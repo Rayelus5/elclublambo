@@ -1,0 +1,28 @@
+# Prometheus of PRE (scaling step 2, 2026-12-14): reads the game, the container and itself every 15 s and keeps 30
+# days. Nothing here is published: Grafana reads it inside Docker's network.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  # The game's internal metrics port (METRICS_PORT in docker-compose.yml).
+  - job_name: galaxy
+    static_configs:
+      - targets: ['galaxy:9464']
+  - job_name: node
+    static_configs:
+      - targets: ['node-exporter:9100']
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+  - job_name: alertmanager
+    static_configs:
+      - targets: ['alertmanager:9093']

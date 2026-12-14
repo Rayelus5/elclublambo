@@ -137,3 +137,20 @@ test('GALAXY_PWA: encendido por defecto, y solo «off» lo apaga', () => {
   // A typo never takes the container down: it stays on.
   expect(loadEnv({ ...base, GALAXY_PWA: 'apagado' }).GALAXY_PWA).toBe(true);
 });
+
+describe('el puerto de las métricas (escalado, paso 2)', () => {
+  test('sin METRICS_PORT, o vacío, las métricas no se sirven', () => {
+    expect(loadEnv(base).METRICS_PORT).toBeUndefined();
+    expect(loadEnv({ ...base, METRICS_PORT: '' }).METRICS_PORT).toBeUndefined();
+    expect(loadEnv({ ...base, METRICS_PORT: '  ' }).METRICS_PORT).toBeUndefined();
+  });
+
+  test('con un puerto, se sirven en él', () => {
+    expect(loadEnv({ ...base, METRICS_PORT: '9464' }).METRICS_PORT).toBe(9464);
+  });
+
+  test('un puerto que no es un número es un error del entorno', () => {
+    expect(() => loadEnv({ ...base, METRICS_PORT: 'abc' })).toThrow();
+    expect(() => loadEnv({ ...base, METRICS_PORT: '70000' })).toThrow();
+  });
+});

@@ -21,6 +21,8 @@ const schema = z.object({
     .transform((s) => Buffer.from(s, 'base64'))
     .refine((b) => b.length === 32, 'GALAXY_TOTP_KEY must be 32 bytes in base64'),
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
+  // Scaling step 2: an empty value (tests, dev) leaves the metrics port off.
+  METRICS_PORT: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.coerce.number().int().min(1).max(65535).optional()),
   WEB_DIST: z.string().min(1).default('/app/web-dist'),
   LANDING_DIST: z.string().min(1).default('/app/landing-dist'),
   TRUST_CF_IP: z
@@ -130,6 +132,8 @@ export type Env = {
   /** AES-256-GCM key for TOTP secrets at rest. */
   GALAXY_TOTP_KEY: Buffer;
   PORT: number;
+  /** The internal port Prometheus reads the metrics on (scaling step 2); absent: no metrics server. */
+  METRICS_PORT?: number;
   /** Directory with the Vite build, served under /galaxy/. */
   WEB_DIST: string;
   /** Directory with the landing's build (apps/landing), served at the site root (plan «galaxysurvivor.es», PR 4). */

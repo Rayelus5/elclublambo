@@ -1,0 +1,164 @@
+# Unit tests of the alert rules (scaling step 2, 2026-12-14): promtool test rules rules.test.yml
+rule_files:
+  - rules.yml
+evaluation_interval: 1m
+
+tests:
+  # A deploy restarts the game for under a minute: no alert. Two minutes without answering: alert.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="galaxy",instance="galaxy:9464"}'
+        values: '1 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: GalaxyCaido
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: GalaxyCaido
+        exp_alerts:
+          - exp_labels: { severity: critical, job: galaxy, instance: 'galaxy:9464' }
+            exp_annotations:
+              summary: El juego no responde
+              description: Prometheus lleva 2 minutos sin poder leer el juego
+
+  # Queries waiting for a database connection for 5 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'galaxy_db_pool_connections{job="galaxy",instance="galaxy:9464",state="waiting"}'
+        values: '0 3x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: GalaxyBaseDatos
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: GalaxyBaseDatos
+        exp_alerts:
+          - exp_labels: { severity: warning, job: galaxy, instance: 'galaxy:9464', state: waiting }
+            exp_annotations:
+              summary: La base de datos no da abasto
+              description: Hay peticiones esperando una conexión a la base de datos desde hace 5 minutos
+
+  # 9 of 10 rooms is not full; 10 of 10 for 15 minutes is.
+  - interval: 1m
+    input_series:
+      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy:9464",state="lobby"}'
+        values: '4x20'
+      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy:9464",state="running"}'
+        values: '5x20'
+      - series: 'galaxy_coop_rooms_max{job="galaxy",instance="galaxy:9464"}'
+        values: '10x20'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: GalaxySalasLlenas
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy:9464",state="lobby"}'
+        values: '5x20'
+      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy:9464",state="running"}'
+        values: '5x20'
+      - series: 'galaxy_coop_rooms_max{job="galaxy",instance="galaxy:9464"}'
+        values: '10x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: GalaxySalasLlenas
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: GalaxySalasLlenas
+        exp_alerts:
+          - exp_labels: { severity: warning, job: galaxy, instance: 'galaxy:9464' }
+            exp_annotations:
+              summary: Salas llenas
+              description: Las salas en grupo llevan 15 minutos en el tope
+
+  # A cap of 0 (a source that never answered) never counts as full.
+  - interval: 1m
+    input_series:
+      - series: 'galaxy_coop_rooms{job="galaxy",instance="galaxy:9464",state="lobby"}'
+        values: '0x20'
+      - series: 'galaxy_coop_rooms_max{job="galaxy",instance="galaxy:9464"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: GalaxySalasLlenas
+        exp_alerts: []
+
+  # Slow answers with real traffic (1 per second, all between 1 and 2.5 s) alert after 10 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="1"}'
+        values: '0+0x30'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="2.5"}'
+        values: '0+60x30'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="+Inf"}'
+        values: '0+60x30'
+      - series: 'galaxy_http_requests_total{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",status="2xx"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: GalaxyLento
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: Las respuestas van lentas
+              description: El 5 % más lento de las respuestas tarda más de 1 segundo desde hace 10 minutos
+
+  # The same slow answers with almost no traffic (one every 10 s, an admin export) never alert.
+  - interval: 1m
+    input_series:
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="1"}'
+        values: '0+0x30'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="2.5"}'
+        values: '0+6x30'
+      - series: 'galaxy_http_request_duration_seconds_bucket{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",le="+Inf"}'
+        values: '0+6x30'
+      - series: 'galaxy_http_requests_total{job="galaxy",instance="galaxy:9464",route="/galaxy/api/x",method="GET",status="2xx"}'
+        values: '0+6x30'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: GalaxyLento
+        exp_alerts: []
+
+  # The container's memory (its cgroup, written by ct-stats.sh): 80 % for 12 minutes never alerts; 87.5 % for 10 does.
+  - interval: 1m
+    input_series:
+      - series: 'ct_memory_limit_bytes{job="node",instance="node-exporter:9100"}'
+        values: '8000x30'
+      - series: 'ct_memory_working_set_bytes{job="node",instance="node-exporter:9100"}'
+        values: '6400x12 7000x17'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: ContenedorMemoria
+        exp_alerts: []
+      - eval_time: 24m
+        alertname: ContenedorMemoria
+        exp_alerts:
+          - exp_labels: { severity: warning, job: node, instance: 'node-exporter:9100' }
+            exp_annotations:
+              summary: Poca memoria
+              description: El contenedor de PRE pasa del 85 % de su memoria desde hace 10 minutos
+
+  # ct-stats writes every 15 s: a file that keeps its age is a broken ct-stats, and «Poca memoria» would never ring.
+  - interval: 1m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{job="node",instance="node-exporter:9100",file="/textfile/ct.prom"}'
+        values: '0+60x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ContenedorCifrasParadas
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{job="node",instance="node-exporter:9100",file="/textfile/ct.prom"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ContenedorCifrasParadas
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ContenedorCifrasParadas
+        exp_alerts:
+          - exp_labels: { severity: warning, job: node, instance: 'node-exporter:9100', file: /textfile/ct.prom }
+            exp_annotations:
+              summary: Las cifras del contenedor no se actualizan
+              description: La memoria y la CPU del contenedor de PRE llevan más de 2 minutos sin actualizarse

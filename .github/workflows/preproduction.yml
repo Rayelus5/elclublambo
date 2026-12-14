@@ -73,3 +73,13 @@ jobs:
 
       - name: Prune dangling images
         run: docker image prune -f
+
+      # The monitoring (scaling step 2, games/galaxy/docs/DEPLOY_PRE.md «Monitorización») comes last: the game is already
+      # deployed and checked, so a pull limit or a missing secret only turns this step red. Its secrets live on the host.
+      - name: Monitoring
+        run: |
+          test -s /opt/elclub/pre/monitoring.env
+          test -s /opt/elclub/pre/alertmanager/discord-webhook
+          $COMPOSE up -d --no-build prometheus alertmanager node-exporter ct-stats grafana
+          # Single bind-mounted files again (Prometheus and Alertmanager configs, ct-stats.sh): always recreated.
+          $COMPOSE up -d --no-build --force-recreate prometheus alertmanager ct-stats

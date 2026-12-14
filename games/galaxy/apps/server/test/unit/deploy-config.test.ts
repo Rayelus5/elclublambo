@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 
 // PRE wiring of the game (GDD §18.1): the tunnel must route /galaxy to the game container BEFORE the catch-all
@@ -37,7 +37,7 @@ test('el dominio propio va en el environment de compose, con la mudanza hecha, y
   const g = load('deploy/preprod/docker-compose.yml').services.galaxy;
   // Public values only (never a secret: those live in galaxy.env).
   // The move is on (the owner, 2026-11-17): pre.elclub.party's page loads show the notice and send to the new domain.
-  expect(g.environment).toEqual({ GALAXY_CANONICAL_ORIGIN: 'https://galaxysurvivor.es', GALAXY_LEGACY_REDIRECT_FROM: 'pre.elclub.party' });
+  expect(g.environment).toEqual({ GALAXY_CANONICAL_ORIGIN: 'https://galaxysurvivor.es', GALAXY_LEGACY_REDIRECT_FROM: 'pre.elclub.party', METRICS_PORT: '9464' });
   const guide = readFileSync(root + 'games/galaxy/docs/DEPLOY_PRE.md', 'utf8');
   for (const key of Object.keys(g.environment)) expect(guide, key).toContain(`\`${key}\``);
   expect(guide).toContain('## Dominio propio');
@@ -114,4 +114,152 @@ test('el pipeline de PRE construye, reinicia y comprueba galaxy', () => {
   expect(run('Restart')).not.toMatch(/--force-recreate[^\n]*galaxy/);
   expect(run('Smoke')).toContain('http://127.0.0.1:8080/galaxy/api/health');
   expect(run('Smoke')).toContain('"ok":true');
+});
+
+// Scaling step 2 (2026-12-14): Prometheus, Alertmanager, node-exporter and Grafana watch the game in PRE. Only Grafana
+// is published, on the home network (3030: the web has 3000); the tunnel never reaches any of them.
+const MONITORING = ['prometheus', 'alertmanager', 'node-exporter', 'grafana'];
+const monitoring = (rel: string) => load('deploy/preprod/monitoring/' + rel);
+
+describe('la monitorización de PRE', () => {
+  test('no publica nada salvo Grafana en el 3030', () => {
+    const services = load('deploy/preprod/docker-compose.yml').services;
+    for (const name of ['prometheus', 'alertmanager', 'node-exporter', 'ct-stats']) expect(services[name]?.ports, name).toBeUndefined();
+    // Bound to the CT's home-network address (GRAFANA_BIND_IP in web.env, never in the repo); 127.0.0.1 when unset.
+    expect(services.grafana.ports).toEqual(['${GRAFANA_BIND_IP:-127.0.0.1}:3030:3000']);
+    expect(services.galaxy.ports).toEqual(['127.0.0.1:8080:8080']);
+  });
+
+  test('el túnel nunca lleva a la monitorización', () => {
+    const ingress = load('deploy/preprod/cloudflared/config.yml').ingress as Rule[];
+    for (const rule of ingress) expect(JSON.stringify(rule)).not.toMatch(/9464|9090|9093|9100|3030|grafana|prometheus|alertmanager/);
+  });
+
+  test('Prometheus lee el juego en su puerto interno', () => {
+    const jobs = monitoring('prometheus.yml').scrape_configs as Array<{ job_name: string; static_configs: Array<{ targets: string[] }> }>;
+    expect(jobs.find((j) => j.job_name === 'galaxy')?.static_configs[0]?.targets).toEqual(['galaxy:9464']);
+    expect(load('deploy/preprod/docker-compose.yml').services.galaxy.environment.METRICS_PORT).toBe('9464');
+  });
+
+  test('cada alerta tiene su resumen en castellano', () => {
+    const rules = (monitoring('rules.yml').groups as Array<{ rules: Array<{ annotations: { summary: string; description: string } }> }>).flatMap((g) => g.rules);
+    expect(rules.map((r) => r.annotations.summary).sort()).toEqual(
+      [
+        'El juego no responde',
+        'El juego va justo de CPU',
+        'El juego va a tirones',
+        'Las respuestas van lentas',
+        'Salas llenas',
+        'La base de datos no da abasto',
+        'Poca memoria',
+        'Disco casi lleno',
+        'Las cifras del contenedor no se actualizan',
+      ].sort(),
+    );
+    for (const r of rules) expect(r.annotations.description, r.annotations.summary).toMatch(/^[^.]+[^.\s]$/);
+  });
+
+  test('el tablero y las alertas solo usan métricas del juego que existen', () => {
+    const source = readFileSync(root + 'games/galaxy/apps/server/src/metrics.ts', 'utf8');
+    const used = [readFileSync(root + 'deploy/preprod/monitoring/rules.yml', 'utf8'), readFileSync(root + 'deploy/preprod/monitoring/grafana/dashboards/galaxy.json', 'utf8')]
+      .join('\n')
+      .match(/galaxy_[a-z0-9_]+/g)!
+      .map((m) => m.replace(/_(bucket|count|sum)$/, ''));
+    expect(used.length).toBeGreaterThan(10);
+    for (const name of new Set(used)) expect(source, name).toContain(`'${name}'`);
+  });
+
+  test('el tablero apunta a la fuente de datos de Prometheus', () => {
+    const uid = (monitoring('grafana/provisioning/datasources/prometheus.yml').datasources as Array<{ uid: string }>)[0]!.uid;
+    const dash = JSON.parse(readFileSync(root + 'deploy/preprod/monitoring/grafana/dashboards/galaxy.json', 'utf8')) as { title: string; panels: Array<{ title: string; datasource: { uid: string } }> };
+    expect(dash.title).toBe('Galaxy Survivor');
+    // The referee's step is milliseconds, never a share drawn as a percent.
+    const referee = dash.panels.find((p) => JSON.stringify(p).includes('galaxy_referee_step_p99_ms')) as unknown as {
+      targets: Array<{ refId: string; expr: string }>;
+      fieldConfig: { defaults: { unit: string }; overrides: Array<{ matcher: { id: string; options: string }; properties: Array<{ id: string; value: unknown }> }> };
+    };
+    const step = referee.targets.find((t) => t.expr.includes('galaxy_referee_step_p99_ms'))!;
+    expect(step.expr).not.toContain('/ 1000');
+    const unit = referee.fieldConfig.overrides.find((o) => o.matcher.options === step.refId)?.properties.find((p) => p.id === 'unit')?.value ?? referee.fieldConfig.defaults.unit;
+    expect(unit).toBe('ms');
+    for (const p of dash.panels) {
+      expect(p.datasource.uid, p.title).toBe(uid);
+      expect(p.title, p.title).not.toMatch(/[.:·—→]|\/\//);
+    }
+  });
+
+  test('las imágenes van fijadas, con memoria limitada y sin privilegios', () => {
+    const services = load('deploy/preprod/docker-compose.yml').services;
+    for (const name of MONITORING) {
+      const s = services[name];
+      expect(s, name).toBeDefined();
+      expect(s.image, name).toMatch(/:v?\d+\.\d+\.\d+$/);
+      expect(s.mem_limit, name).toBeDefined();
+      expect(s.cap_drop, name).toEqual(['ALL']);
+      expect(s.security_opt, name).toEqual(expect.arrayContaining(['no-new-privileges:true']));
+      expect(s.restart, name).toBe('unless-stopped');
+    }
+    expect(services.prometheus.mem_limit).toBe('512m');
+    expect(services.grafana.mem_limit).toBe('256m');
+    expect(services.prometheus.command).toEqual(expect.arrayContaining(['--storage.tsdb.retention.time=30d']));
+  });
+
+  test('los secretos viven en el servidor y nunca en el repo', () => {
+    const services = load('deploy/preprod/docker-compose.yml').services;
+    // Not required by compose (a missing file must never stop the game's deploy); the Monitoring step checks it.
+    expect(services.grafana.env_file).toEqual([{ path: '/opt/elclub/pre/monitoring.env', required: false }]);
+    expect(services.grafana.environment).toMatchObject({ GF_USERS_ALLOW_SIGN_UP: 'false', GF_AUTH_ANONYMOUS_ENABLED: 'false' });
+    expect(services.alertmanager.volumes).toEqual(expect.arrayContaining(['/opt/elclub/pre/alertmanager/discord-webhook:/etc/alertmanager/discord-webhook:ro']));
+    // The runner (gh-runner) only checks the webhook exists: the folder lets it through (710) but never list or read it.
+    const guide = readFileSync(root + 'games/galaxy/docs/DEPLOY_PRE.md', 'utf8');
+    expect(guide).toContain('install -d -m 710 -o root -g gh-runner /opt/elclub/pre/alertmanager');
+    expect(guide).not.toContain('mkdir -p /opt/elclub/pre/alertmanager');
+    expect(guide).toContain('runuser -u gh-runner -- test -s /opt/elclub/pre/alertmanager/discord-webhook');
+    for (const f of ['alertmanager.yml', 'prometheus.yml', 'rules.yml']) {
+      expect(readFileSync(root + 'deploy/preprod/monitoring/' + f, 'utf8'), f).not.toMatch(/discord(app)?\.com\/api\/webhooks|192\.168\./);
+    }
+  });
+
+  test('CI comprueba la configuración con las mismas imágenes que corren en PRE', () => {
+    const services = load('deploy/preprod/docker-compose.yml').services;
+    const ci = readFileSync(root + '.github/workflows/monitoring-check.yml', 'utf8');
+    expect(ci).toContain(`${services.prometheus.image} check config`);
+    expect(ci).toContain(`${services.prometheus.image} test rules rules.test.yml`);
+    expect(ci).toContain(`${services.alertmanager.image} check-config`);
+  });
+
+  test('el despliegue levanta la monitorización después de comprobar el juego, sin que pueda frenarlo', () => {
+    const steps = load('.github/workflows/preproduction.yml').jobs.deploy.steps as Array<{ name?: string; run?: string }>;
+    const names = steps.map((s) => s.name);
+    const restart = steps.find((s) => s.name === 'Restart')?.run ?? '';
+    const mon = steps.find((s) => s.name === 'Monitoring')?.run ?? '';
+    expect(restart).not.toMatch(/prometheus|alertmanager|node-exporter|ct-stats|grafana/);
+    expect(names.indexOf('Monitoring')).toBeGreaterThan(names.indexOf('Smoke'));
+    expect(mon).toContain('test -s /opt/elclub/pre/monitoring.env');
+    expect(mon).toContain('test -s /opt/elclub/pre/alertmanager/discord-webhook');
+    expect(mon).toMatch(/up -d --no-build prometheus alertmanager node-exporter ct-stats grafana/);
+    expect(mon).toMatch(/--force-recreate prometheus alertmanager ct-stats/);
+  });
+
+  test('la memoria y la CPU del contenedor salen de su cgroup, no de lxcfs', () => {
+    // lxcfs answers /proc for the reader's cgroup: node-exporter (64 MB limit) would see its own memory.
+    const services = load('deploy/preprod/docker-compose.yml').services;
+    const ct = services['ct-stats'];
+    expect(ct.image).toBe(services['node-exporter'].image);
+    expect(ct.volumes).toEqual(
+      expect.arrayContaining(['./monitoring/ct-stats.sh:/ct-stats.sh:ro', '/proc/meminfo:/ct/meminfo:ro', '/sys/fs/cgroup:/ct/cgroup:ro', 'node-textfile:/textfile']),
+    );
+    // Only an unlimited reader sees the container's own limit in lxcfs' MemTotal.
+    expect(ct.mem_limit).toBeUndefined();
+    expect(ct.pids_limit).toBeGreaterThan(0);
+    expect(ct.read_only).toBe(true);
+    expect(ct.cap_drop).toEqual(['ALL']);
+    const ne = services['node-exporter'];
+    expect(ne.volumes).toEqual(expect.arrayContaining(['node-textfile:/textfile:ro']));
+    expect(ne.command).toEqual(expect.arrayContaining(['--path.procfs=/host/proc', '--collector.textfile.directory=/textfile', '--no-collector.meminfo']));
+    const rules = (monitoring('rules.yml').groups as Array<{ rules: Array<{ alert: string; expr: string }> }>).flatMap((g) => g.rules);
+    expect(rules.find((r) => r.alert === 'ContenedorMemoria')?.expr).toMatch(/ct_memory_working_set_bytes.*\/.*ct_memory_limit_bytes/);
+    expect(JSON.stringify(rules)).not.toContain('node_memory_');
+    expect(readFileSync(root + 'deploy/preprod/monitoring/grafana/dashboards/galaxy.json', 'utf8')).not.toMatch(/node_memory_|node_cpu_/);
+  });
 });

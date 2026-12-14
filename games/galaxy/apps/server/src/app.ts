@@ -72,6 +72,8 @@ import type { DB } from './db/schema';
 import type { Env } from './env';
 import { HttpError } from './errors';
 import { registerHealth, registerPing } from './health';
+import { createMetrics, registerRequestMetrics } from './metrics';
+import { dbPoolStats } from './db';
 import { createLoadMonitor, processReaders, registerLoadRoutes } from './admin/load';
 import { registerMaintenanceGate } from './maintenance';
 import { RateLimitedError } from './ratelimit';
@@ -190,10 +192,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const coop = new CoopService({ db: deps.db, config, now, log: app.log, autoRecover: process.env.NODE_ENV !== 'test' });
   app.decorate('galaxyCoop', coop);
   app.addHook('onClose', async () => coop.close());
+  // Scaling step 2: the numbers Prometheus reads on the internal port (main.ts serves them when METRICS_PORT is set).
+  const metrics = createMetrics();
+  app.decorate('galaxyMetrics', metrics);
   registerPing(app);
   // The API lives in its own encapsulated plugin: its hooks (session, maintenance) run only for MATCHED API routes,
   // whatever the raw URL spelling (%-encoded paths included), and static files never touch the database.
   await app.register(async (api) => {
+    registerRequestMetrics(api, metrics);
     // Hook order matters: the session must be known before the maintenance gate decides.
     registerSessionReader(api, deps.db, now);
     registerMaintenanceGate(api, config);
@@ -252,6 +258,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     );
     load.start();
     api.addHook('onClose', async () => load.stop());
+    metrics.setSources({
+      live: () => ({ sockets: live.size(), online: live.online() }),
+      rooms: () => ({ ...rooms.manager.counts(), max: rooms.limits().maxRooms, players: rooms.manager.all().reduce((n, r) => n + r.members.length, 0) }),
+      coop: () => coop.liveStats(),
+      solo: () => soloFeeds.list().length,
+      pool: () => dbPoolStats(deps.db),
+    });
     registerLoadRoutes(api, load);
     registerPlayerReportRoutes(api, { db: deps.db, trustCfIp: deps.env.TRUST_CF_IP });
     // A ban or closed sessions drop the live socket (the chats arrive on it); the statistics count its sockets.

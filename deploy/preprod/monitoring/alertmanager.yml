@@ -1,0 +1,16 @@
+# Alertmanager of PRE (scaling step 2, 2026-12-14): every alert goes to the owner's private Discord channel, in
+# Spanish. The webhook lives on the host (/opt/elclub/pre/alertmanager/discord-webhook), never in the repo.
+route:
+  receiver: discord
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: discord
+    discord_configs:
+      - webhook_url_file: /etc/alertmanager/discord-webhook
+        send_resolved: true
+        title: '{{ if eq .Status "firing" }}[ALERTA]{{ else }}[RESUELTO]{{ end }} {{ .CommonAnnotations.summary }}'
+        message: '{{ range .Alerts }}{{ .Annotations.description }}{{ "\n" }}{{ end }}'

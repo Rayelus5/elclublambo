@@ -1,7 +1,9 @@
+import { collectDefaultMetrics } from 'prom-client';
 import { buildApp } from './app';
 import { createDb } from './db';
 import { loadEnv } from './env';
 import { startMarketJobs } from './market/jobs';
+import { tryStartMetricsServer } from './metrics-server';
 import { startRetention } from './retention';
 
 // Production entry (`node dist/main.js`): env from the container, listen on 0.0.0.0:PORT, close cleanly on SIGTERM
@@ -20,6 +22,13 @@ else app.log.info({ issue: env.stripeIssue ?? 'stripe_off' }, env.stripeIssue ??
 app.log.info({ canonical: env.GALAXY_CANONICAL_ORIGIN, legacy: env.GALAXY_LEGACY_REDIRECT_FROM }, 'domain');
 for (const issue of env.domainIssues) app.log.warn({ issue }, issue);
 
+// Scaling step 2: the process' own numbers (CPU, memory, GC, event loop) join the game's, on the internal port only.
+let metricsServer: Awaited<ReturnType<typeof tryStartMetricsServer>> = null;
+if (env.METRICS_PORT) {
+  collectDefaultMetrics({ register: app.galaxyMetrics.registry });
+  metricsServer = await tryStartMetricsServer(app.galaxyMetrics, env.METRICS_PORT, app.log);
+}
+
 let closing = false;
 async function shutdown(signal: string) {
   if (closing) return;
@@ -27,6 +36,7 @@ async function shutdown(signal: string) {
   stopRetention();
   stopMarket();
   app.log.info({ signal }, 'shutting down');
+  await metricsServer?.close();
   await app.close();
   await db.destroy();
   process.exit(0);

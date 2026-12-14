@@ -738,6 +738,7 @@ Usa la función `setkv` del paso 3.3 (si abriste otra shell, vuelve a definirla)
 | `X402_ENABLED` | vacía (x402 apagado). `true` solo para probar el pago por consulta en Base Sepolia | nada |
 | `X402_NETWORK`, `X402_PRICE`, `X402_PAY_TO`, `X402_FACILITATOR_URL` | vacías (= Base Sepolia, `$0.01`, la Safe del club, el facilitador público) | nada |
 | `CDP_API_KEY_ID`, `CDP_API_KEY_SECRET` | vacías (solo mainnet) | nada |
+| `GRAFANA_BIND_IP` | la IP de casa del CT (las gráficas del juego, puerto 3030); vacía, solo 127.0.0.1. Ver «Monitorización» en `games/galaxy/docs/DEPLOY_PRE.md` | tú |
 
 Todas las `NEXT_PUBLIC_*` quedan **fijadas en la imagen al construir** (son build args del compose) y las URLs tienen
 que ser `https://`: el `Dockerfile` rechaza construir si `NEXT_PUBLIC_SUPABASE_URL` o `NEXT_PUBLIC_SITE_URL` no lo

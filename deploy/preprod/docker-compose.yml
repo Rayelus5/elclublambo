@@ -1,6 +1,7 @@
 # Preproduction on the homelab (F5-R7/R8): pre.elclub.party, deployed from develop by .github/workflows/preproduction.yml.
 # Self-hosted Supabase is a separate compose project (/opt/supabase/docker, project "supabase"); this one only joins its
-# default network so the tunnel can reach Kong. Every published host port binds 127.0.0.1.
+# default network so the tunnel can reach Kong. Every published host port binds 127.0.0.1, except Grafana's (3030), which
+# binds the CT's home-network address (GRAFANA_BIND_IP in web.env; 127.0.0.1 when unset); the tunnel never reaches it.
 # Run from the repo root:
 #   docker compose --env-file /opt/elclub/pre/web.env -f deploy/preprod/docker-compose.yml up -d
 # The --env-file feeds the NEXT_PUBLIC_* build args below; env_file feeds the runtime env (secrets included).
@@ -53,6 +54,8 @@ services:
     environment:
       GALAXY_CANONICAL_ORIGIN: https://galaxysurvivor.es
       GALAXY_LEGACY_REDIRECT_FROM: pre.elclub.party
+      # Scaling step 2: Prometheus reads the metrics here, inside Docker's network only (never published or tunnelled).
+      METRICS_PORT: "9464"
     ports:
       - "127.0.0.1:8080:8080"
     networks:
@@ -114,6 +117,126 @@ services:
       - default
       - supabase_default
     restart: unless-stopped
+
+  # Monitoring (scaling step 2, games/galaxy/docs/DEPLOY_PRE.md «Monitorización»): Prometheus reads the game and the
+  # container every 15 s, Alertmanager sends the alerts to the owner's Discord, Grafana draws them. Only Grafana is
+  # published, on the home network; its admin password and the Discord webhook live on the host, never in the repo.
+  # Prometheus and Alertmanager read single bind-mounted files: the deploy recreates them (like cron and cloudflared).
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/rules.yml:/etc/prometheus/rules.yml:ro
+      - prometheus-data:/prometheus
+    mem_limit: 512m
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      # Owned by the image's user (65534) with mode 400; deploy/preprod docs say how it is made.
+      - /opt/elclub/pre/alertmanager/discord-webhook:/etc/alertmanager/discord-webhook:ro
+      - alertmanager-data:/alertmanager
+    mem_limit: 64m
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+  # The container's disks. CT 103 is an LXC: node-exporter reads the CT's own /proc and /sys through the recursive bind
+  # of / (so it sees its own mounts). Its memory and CPU come from ct-stats; its network and load are not the CT's (its
+  # own network namespace, lxcfs per reader), and nothing reads them.
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --path.rootfs=/host
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --collector.textfile.directory=/textfile
+      # lxcfs answers /proc/meminfo for the reader's cgroup: here, node-exporter's own 64 MB.
+      - --no-collector.meminfo
+    volumes:
+      - /:/host:ro
+      - node-textfile:/textfile:ro
+    mem_limit: 64m
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+  # The container's own memory and CPU, from its cgroup (deploy/preprod/monitoring/ct-stats.sh), for node-exporter's
+  # textfile collector. No memory limit on purpose: lxcfs shows the CT's 8 GB in MemTotal only to an unlimited reader
+  # (a busybox loop, a few hundred KB). Root only to write into the shared volume Docker creates as root; no capability.
+  ct-stats:
+    image: prom/node-exporter:v1.13.1
+    entrypoint: ["sh", "/ct-stats.sh"]
+    user: "0"
+    volumes:
+      - ./monitoring/ct-stats.sh:/ct-stats.sh:ro
+      - /proc/meminfo:/ct/meminfo:ro
+      - /sys/fs/cgroup:/ct/cgroup:ro
+      - node-textfile:/textfile
+    pids_limit: 16
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    # Not required here, so a missing file never stops the game's deploy: the workflow's Monitoring step checks it.
+    env_file:
+      - path: /opt/elclub/pre/monitoring.env
+        required: false
+    environment:
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_USERS_DEFAULT_LANGUAGE: es-ES
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/galaxy.json
+    ports:
+      - "${GRAFANA_BIND_IP:-127.0.0.1}:3030:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:
+  node-textfile:
 
 networks:
   supabase_default:
