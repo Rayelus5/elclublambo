@@ -65,6 +65,12 @@ export interface FriendsView {
 /** Between me and someone else (a profile's buttons). */
 export type FriendRelation = 'none' | 'friends' | 'incoming' | 'outgoing' | 'blocked' | 'blocked_by';
 
+/**
+ * Close code for «reconnect now» (scaling step 4b, blue/green deploys): the server is handing its sockets to the new
+ * process, so the client opens a new one at once, with no back-off. The live socket and the queue socket use it.
+ */
+export const RECONNECT_NOW = 4012;
+
 /** The live socket, server → client. */
 export type LiveEvent =
   | { type: 'hello'; friends: FriendsView }
@@ -72,8 +78,11 @@ export type LiveEvent =
   | { type: 'presence'; username: string; presence: Presence }
   /** Something in my friends changed (a request, an answer, a removal, a block): read the list again. */
   | { type: 'friends'; reason: 'request' | 'accepted' | 'removed' | 'declined' | 'blocked'; username: string }
-  /** My room as it is now (plan phase 5), or null when I am out of it (left, kicked, closed: `why`). */
-  | { type: 'room'; room: RoomView | null; why?: 'kicked' | 'closed' }
+  /**
+   * My room as it is now (plan phase 5), or null when I am out of it (left, kicked, closed: `why`). `updated`: the
+   * server was updated and the room had not started (scaling step 4b).
+   */
+  | { type: 'room'; room: RoomView | null; why?: 'kicked' | 'closed' | 'updated' }
   /** Someone invites me to their room. */
   | { type: 'invite'; invite: RoomInvite }
   /** A group run I had left (or lost) ended: what it paid me (phase 6c). */

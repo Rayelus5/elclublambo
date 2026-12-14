@@ -40,7 +40,7 @@ function lifeOf(toast: LiveToast): number {
 
 function toneOf(toast: LiveToast): NoticeTone {
   // A refusal sounds like the game's other refusals (a clan's, a cancelled trade): the owner, 2026-12-12.
-  if (toast.kind === 'kicked' || toast.kind === 'closed' || toast.kind === 'declined') return 'alert';
+  if (toast.kind === 'kicked' || toast.kind === 'closed' || toast.kind === 'updated' || toast.kind === 'declined') return 'alert';
   if (toast.kind === 'coopResult') return 'result';
   if (toast.kind !== 'notice') return 'social';
   const x = toast.notice;
@@ -222,8 +222,8 @@ function Toast({ toast }: { toast: LiveToast }) {
       />
     );
   }
-  if (toast.kind === 'kicked' || toast.kind === 'closed') {
-    return <Shell toast={toast} face={<IconFace name="alert" />} title={toast.kind === 'kicked' ? copy.coop.kicked : copy.coop.closed} />;
+  if (toast.kind === 'kicked' || toast.kind === 'closed' || toast.kind === 'updated') {
+    return <Shell toast={toast} face={<IconFace name="alert" />} title={copy.coop[toast.kind]} />;
   }
   if (toast.kind === 'invite') {
     return (

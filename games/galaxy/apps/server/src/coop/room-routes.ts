@@ -13,13 +13,14 @@ import {
   sectorStatus,
   TEST_FLAG,
 } from '@galaxy/shared';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { type Kysely, sql } from 'kysely';
 import { type AuditActor, writeAudit } from '../audit';
 import { isAdminSession, requireSession, requireStaff } from '../auth/guards';
 import type { SessionInfo } from '../auth/sessions';
 import type { ConfigReader } from '../config/reader';
 import type { DB } from '../db/schema';
+import type { ServerColor } from '../env';
 import { inTransaction } from '../db/tx';
 import { HttpError } from '../errors';
 import type { LiveHub } from '../realtime/live-hub';
@@ -30,7 +31,9 @@ import { clientIp } from '../security/client-ip';
 import { areFriends, blockedBetween, prefsOf } from '../social/friends';
 import { accountLevel } from '../social/progress';
 import { type MemberInit, type Room, RoomManager } from './rooms';
+import type { Jobs } from '../jobs';
 import type { CoopService } from './service';
+import { healSticky, STICKY_COOKIE, stick, unstick } from './sticky';
 
 // Rooms' routes (multiplayer plan, phase 5). Every action is HTTP and answers with my room as it is now; every member
 // learns the change through its live socket, and so do the friends watching their presence («in a room, 2/4»). Who
@@ -38,7 +41,8 @@ import type { CoopService } from './service';
 // rooms, blocks both ways with anyone in the room, and the invitee's privacy. Launching starts the room's co-op run
 // (phase 6, coop/service.ts); when it ends the room waits again, nobody ready.
 
-export type RoomDeps = { db: Kysely<DB>; config: ConfigReader; live: LiveHub; rooms: Rooms; coop: CoopService; trustCfIp: boolean };
+/** `color`: this process' color in a blue/green deploy (scaling step 4b), or null; it names the room cookie (sticky.ts). */
+export type RoomDeps = { db: Kysely<DB>; config: ConfigReader; live: LiveHub; rooms: Rooms; coop: CoopService; trustCfIp: boolean; color?: ServerColor | null; jobs?: Jobs };
 
 /**
  * The rooms and how their limits follow the live config (read again on every sweep, every 30 s). `memberChanged` is
@@ -50,6 +54,11 @@ export type Rooms = {
   memberChanged: (accountId: string, patch: Partial<Pick<MemberInit, 'probe' | 'skin' | 'level'>>) => Promise<void>;
   /** How many rooms fit at once and how long an idle lobby lives, as the last refresh read them. */
   limits: () => { maxRooms: number; idleMs: number };
+  /**
+   * The drain (scaling step 4b, drain.ts): the lobbies that never started close (their members hear `updated`), and
+   * from then on no room opens or starts here and a run that ends closes its room. Set by registerRoomRoutes.
+   */
+  drain: () => Promise<void>;
 };
 
 export function createRooms(config: ConfigReader): Rooms {
@@ -63,12 +72,21 @@ export function createRooms(config: ConfigReader): Rooms {
   };
   void refresh().catch(() => {});
   // Nobody to tell until the routes are registered (registerRoomRoutes sets it).
-  return { manager: new RoomManager({ maxRooms: () => cfg.maxRooms, idleMs: () => cfg.idleMs }), refresh, memberChanged: async () => {}, limits: () => ({ ...cfg }) };
+  return { manager: new RoomManager({ maxRooms: () => cfg.maxRooms, idleMs: () => cfg.idleMs }), refresh, memberChanged: async () => {}, limits: () => ({ ...cfg }), drain: async () => {} };
 }
 
 export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
   const { db, live } = deps;
   const rooms = deps.rooms.manager;
+  const color = deps.color ?? null;
+  // The drain (scaling step 4b): this process is handing over to the new color.
+  let draining = false;
+  /** Nobody opens or joins a room on a draining process: the cookie goes, so the next try reaches the new color. */
+  function refuseWhileDraining(reply: FastifyReply): void {
+    if (!draining) return;
+    unstick(reply, color);
+    throw new HttpError(503, 'server_updating');
+  }
   const buckets = new Buckets();
   const online = (id: string) => live.isOnline(id);
 
@@ -148,7 +166,7 @@ export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
   }
 
   /** Everyone in the room sees it as it is now; friends see their presence change. */
-  async function tell(room: Room, extra: { accountId: string; why?: 'kicked' | 'closed' }[] = []): Promise<void> {
+  async function tell(room: Room, extra: { accountId: string; why?: 'kicked' | 'closed' | 'updated' }[] = []): Promise<void> {
     const open = await coopOpen();
     // A closed room only reaches its members through `extra` (with why it closed).
     if (room.state !== 'ended') {
@@ -170,8 +188,20 @@ export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
     const room = rooms.byId(roomId);
     // Only the room's own run sends it back to waiting (an older one ending late changes nothing).
     if (!room || room.runId !== runId) return;
+    // Draining: no new run starts here, so the room closes (its players make a new one on the new color).
+    if (draining) return closeUpdated(room);
     rooms.backToLobby(room);
     await tell(room);
+  };
+
+  async function closeUpdated(room: Room): Promise<void> {
+    rooms.close(room);
+    await tell(room, room.members.map((m) => ({ accountId: m.accountId, why: 'updated' as const })));
+  }
+
+  deps.rooms.drain = async () => {
+    draining = true;
+    for (const room of rooms.all()) if (room.state === 'lobby') await closeUpdated(room);
   };
 
   const mine = async (accountId: string): Promise<RoomView | null> => {
@@ -195,11 +225,16 @@ export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
     })().catch(() => {});
   }, 30_000);
   sweep.unref();
-  api.addHook('onClose', async () => clearInterval(sweep));
+  if (deps.jobs) deps.jobs.add('room-sweep', () => clearInterval(sweep));
+  else api.addHook('onClose', async () => clearInterval(sweep));
 
-  api.get('/galaxy/api/rooms', async (req): Promise<RoomsView> => {
+  api.get('/galaxy/api/rooms', async (req, reply): Promise<RoomsView> => {
     const s = requireSession(req);
     const [a, me] = await Promise.all([allowance(s.accountId), mine(s.accountId)]);
+    // The room list is polled every 20 s: it keeps the porter's cookie right for rooms that changed with no request.
+    const heal = healSticky(color, me !== null, req.cookies[STICKY_COOKIE]);
+    if (heal === 'set') stick(reply, color);
+    else if (heal === 'clear') unstick(reply, color);
     const open: RoomsView['open'] = [];
     for (const room of rooms.open()) {
       if (open.length >= 30) break;
@@ -210,19 +245,22 @@ export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
     return { mine: me, rooms: { count: rooms.all().length, max: deps.rooms.limits().maxRooms }, open, allowed: a.allowed, reason: a.reason, minLevel: a.minLevel, waitUntil: a.waitUntil };
   });
 
-  api.post('/galaxy/api/rooms', async (req): Promise<RoomView> => {
+  api.post('/galaxy/api/rooms', async (req, reply): Promise<RoomView> => {
     const s = requireSession(req);
+    refuseWhileDraining(reply);
     pace(req, s.accountId);
     const { kind, sector } = roomCreateSchema.parse(req.body);
     await mustPlay(s.accountId);
     if (!(await sectorOpenTo(s.accountId, sector))) throw new HttpError(409, 'sector_locked');
     const room = rooms.create(await memberOf(s), kind, sector);
+    stick(reply, color);
     await tell(room);
     return (await mine(s.accountId))!;
   });
 
-  api.post('/galaxy/api/rooms/join', async (req): Promise<RoomView> => {
+  api.post('/galaxy/api/rooms/join', async (req, reply): Promise<RoomView> => {
     const s = requireSession(req);
+    refuseWhileDraining(reply);
     pace(req, s.accountId);
     const { code } = roomCodeSchema.parse(req.body);
     await mustPlay(s.accountId);
@@ -232,13 +270,15 @@ export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
     if (room.kind === 'friends' && !(await areFriends(db, s.accountId, room.leader))) throw new HttpError(403, 'room_forbidden');
     if (await blockedWithRoom(s.accountId, room)) throw new HttpError(403, 'room_forbidden');
     rooms.join(room, await memberOf(s));
+    stick(reply, color);
     await tell(room);
     return (await mine(s.accountId))!;
   });
 
   // Entrar rápido: the fullest public lobby I may join, or a new public room with my hangar's sector.
-  api.post('/galaxy/api/rooms/quick', async (req): Promise<RoomView> => {
+  api.post('/galaxy/api/rooms/quick', async (req, reply): Promise<RoomView> => {
     const s = requireSession(req);
+    refuseWhileDraining(reply);
     pace(req, s.accountId);
     await mustPlay(s.accountId);
     if (rooms.roomOf(s.accountId)) throw new HttpError(409, 'room_already');
@@ -246,6 +286,7 @@ export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
     for (const room of rooms.open()) {
       if (await blockedWithRoom(s.accountId, room)) continue;
       rooms.join(room, me);
+      stick(reply, color);
       await tell(room);
       return (await mine(s.accountId))!;
     }
@@ -253,14 +294,16 @@ export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
     const content = await deps.config.get('content');
     const sector = (await sectorOpenTo(s.accountId, hangar.sector)) ? hangar.sector : content.sectors[0]!.id;
     const room = rooms.create(me, 'public', sector);
+    stick(reply, color);
     await tell(room);
     return (await mine(s.accountId))!;
   });
 
-  api.post('/galaxy/api/rooms/leave', async (req): Promise<{ left: true }> => {
+  api.post('/galaxy/api/rooms/leave', async (req, reply): Promise<{ left: true }> => {
     const s = requireSession(req);
     const runId = rooms.roomOf(s.accountId)?.runId;
     const r = rooms.leave(s.accountId);
+    unstick(reply, color);
     // Out of the room while its run plays: out of the run for good.
     if (runId) deps.coop.leaveRun(runId, s.accountId);
     if (r) await tell(r.room, [{ accountId: s.accountId }]);
@@ -349,8 +392,9 @@ export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
 
   // Launching (phase 6): the leader, everyone ready, the sector still open to the leader; the room plays its run.
   // The room is marked at once, so a second press (or a second tab) never launches twice.
-  api.post('/galaxy/api/rooms/start', async (req): Promise<RoomView> => {
+  api.post('/galaxy/api/rooms/start', async (req, reply): Promise<RoomView> => {
     const s = requireSession(req);
+    if (draining) throw new HttpError(503, 'server_updating');
     pace(req, s.accountId);
     const room = rooms.roomOf(s.accountId);
     if (!room) throw new HttpError(404, 'room_not_found');
@@ -370,6 +414,7 @@ export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
       if (room.state === 'starting') room.state = 'lobby';
       throw err;
     }
+    stick(reply, color);
     await tell(room);
     return (await mine(s.accountId))!;
   });

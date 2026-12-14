@@ -1,4 +1,4 @@
-import type { Activity, ChatChannel, LiveEvent, Presence } from '@galaxy/shared';
+import { type Activity, type ChatChannel, type LiveEvent, type Presence, RECONNECT_NOW } from '@galaxy/shared';
 import type { WebSocket } from 'ws';
 
 // The live socket's side on the server (multiplayer plan, phase 3): who is connected right now, what each account is
@@ -77,6 +77,8 @@ export class LiveHub {
   private readonly modOpen = new Set<string>();
   private readonly names = new Map<string, string>();
   private readonly leaving = new Map<string, NodeJS.Timeout>();
+  /** The drain handed every socket to the other color (scaling step 4b): nobody is told anyone left. */
+  private moved = false;
   private readonly ping: NodeJS.Timeout;
   private readonly now: () => number;
 
@@ -99,6 +101,10 @@ export class LiveHub {
 
   /** A new socket of a signed-in account. `onMessage` receives its messages once the rate allows them. */
   add(socket: WebSocket, who: { accountId: string; username: string; sessionId: string }, onMessage: (raw: string) => void): void {
+    if (this.moved) {
+      socket.close(RECONNECT_NOW, 'moved');
+      return;
+    }
     if (this.clients.size >= SOCKETS_TOTAL) {
       socket.close(1013, 'busy');
       return;
@@ -147,6 +153,7 @@ export class LiveHub {
 
   private remove(client: Client): void {
     if (!this.clients.delete(client)) return;
+    if (this.moved) return;
     const id = client.accountId;
     if (this.isOnline(id) || this.leaving.has(id)) return;
     const timer = setTimeout(() => {
@@ -273,6 +280,20 @@ export class LiveHub {
       if (c.sessionId !== sessionId) continue;
       this.remove(c);
       c.socket.close(4401, 'session');
+    }
+  }
+
+  /**
+   * The drain (scaling step 4b): every socket closes with «reconnect now» and reopens on the new color, which tells the
+   * friends anything that changed. Here nobody goes offline: the grace timers stop and nothing is announced.
+   */
+  moveAll(): void {
+    this.moved = true;
+    for (const t of this.leaving.values()) clearTimeout(t);
+    this.leaving.clear();
+    for (const c of [...this.clients]) {
+      this.clients.delete(c);
+      c.socket.close(RECONNECT_NOW, 'moved');
     }
   }
 

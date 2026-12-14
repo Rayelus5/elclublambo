@@ -1,6 +1,6 @@
 // The waiting room's own routes (scaling spec, step 3): the queue socket, which tells a queued player their position
 // and when it is their turn, and the claim that turns a turn into a pass.
-import type { AdmissionClaim, AdmissionEvent } from '@galaxy/shared';
+import { type AdmissionClaim, type AdmissionEvent, RECONNECT_NOW } from '@galaxy/shared';
 import type { FastifyInstance } from 'fastify';
 import { requireSession } from '../auth/guards';
 import { HttpError } from '../errors';
@@ -8,9 +8,16 @@ import { isAllowedOrigin } from '../security/origin';
 import { readPass } from './pass';
 import { ADMISSION_COOKIE, type Admission, TICKET_COOKIE } from './service';
 
-/** Registers GET /galaxy/api/admission/ws and POST /galaxy/api/admission/claim on the API plugin. */
-export function registerAdmissionRoutes(api: FastifyInstance, admission: Admission, origins: string[]): void {
+/**
+ * Registers GET /galaxy/api/admission/ws and POST /galaxy/api/admission/claim on the API plugin. The handle moves the
+ * queue sockets to the new color when this one drains (scaling step 4b): a queued player's ticket is signed, so the
+ * new color keeps their place.
+ */
+export function registerAdmissionRoutes(api: FastifyInstance, admission: Admission, origins: string[]): { moveAll(): void } {
+  const open = new Set<{ close(code: number, reason: string): void }>();
+  let moved = false;
   api.get('/galaxy/api/admission/ws', { websocket: true }, (socket, req) => {
+    if (moved) return socket.close(RECONNECT_NOW, 'moved');
     if (!isAllowedOrigin(req.headers.origin, origins)) return socket.close(4403, 'origin');
     const s = req.session;
     if (!s) return socket.close(4401, 'session');
@@ -29,7 +36,9 @@ export function registerAdmissionRoutes(api: FastifyInstance, admission: Admissi
     admission.store.enqueue({ accountId: s.accountId, ...place, touchedAt: at }, at);
     admission.store.connected(s.accountId, at);
     const unsubscribe = admission.subscribe(s.accountId, send);
+    open.add(socket);
     socket.on('close', () => {
+      open.delete(socket);
       unsubscribe();
       admission.store.disconnected(s.accountId, admission.now());
     });
@@ -53,4 +62,11 @@ export function registerAdmissionRoutes(api: FastifyInstance, admission: Admissi
     if (await admission.enterOrQueue(reply, s, rawTicket, at)) return { admitted: true };
     throw new HttpError(409, 'queue');
   });
+  return {
+    moveAll() {
+      moved = true;
+      for (const socket of [...open]) socket.close(RECONNECT_NOW, 'moved');
+      open.clear();
+    },
+  };
 }

@@ -1,4 +1,4 @@
-import type { AdmissionEvent } from '@galaxy/shared';
+import { RECONNECT_NOW, type AdmissionEvent } from '@galaxy/shared';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { playTurn } from '../src/admission/sfx';
@@ -158,4 +158,14 @@ test('con 4409 y la reclamación fallida espera antes de volver a conectar', asy
   expect(FakeSocket.last).toBe(ws);
   await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
   expect(FakeSocket.last).not.toBe(ws);
+});
+
+// Blue/green deploys (scaling step 4b): the old server hands its queue sockets to the new one; the signed ticket keeps
+// the place, so the screen just listens again at once.
+test('si el servidor dice reconecta ya, la cola vuelve a conectar al momento sin reclamar', async () => {
+  const { ws, claims } = await open();
+  act(() => ws.onclose?.({ code: RECONNECT_NOW }));
+  await flush();
+  expect(FakeSocket.last).not.toBe(ws);
+  expect(claims()).toBe(0);
 });

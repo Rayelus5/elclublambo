@@ -26,9 +26,9 @@ const down = {
   },
 } as unknown as Kysely<DB>;
 
-async function ask(db: Kysely<DB>) {
+async function ask(db: Kysely<DB>, color: 'blue' | 'green' | null = null) {
   const app = Fastify();
-  registerHealth(app, db);
+  registerHealth(app, db, color);
   const res = await app.inject({ method: 'GET', url: '/galaxy/api/health', headers: { origin: DESKTOP_APP_ORIGIN } });
   await app.close();
   return res;
@@ -53,5 +53,13 @@ describe('la salud del servidor para la app de Windows', () => {
     expect(res.json()).toEqual({ ok: false, db: 'down' });
     expect(res.headers['access-control-allow-origin']).toBe('http://tauri.localhost');
     expect(res.headers['cache-control']).toBe('no-store');
+  });
+
+  // Blue/green deploys (scaling step 4b): the deploy checks the new process answers as the color it started.
+  test('la salud dice el color del proceso cuando lo tiene', async () => {
+    expect((await ask(up, 'green')).json()).toEqual({ ok: true, db: 'up', color: 'green' });
+    const res = await ask(down, 'blue');
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ ok: false, db: 'down', color: 'blue' });
   });
 });

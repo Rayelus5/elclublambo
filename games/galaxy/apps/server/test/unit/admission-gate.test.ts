@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import websocket from '@fastify/websocket';
-import type { AdmissionEvent, ConfigValue } from '@galaxy/shared';
+import { type AdmissionEvent, type ConfigValue, RECONNECT_NOW } from '@galaxy/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import type WebSocket from 'ws';
@@ -37,6 +37,8 @@ interface Harness {
   online: Set<string>;
   admittedLanes: Lane[];
   jars: Map<string, Map<string, string>>;
+  /** The queue sockets' handle (scaling step 4b: the drain moves them). */
+  queue: { moveAll(): void };
   call(who: string, url: string, opts?: { method?: 'GET' | 'HEAD' | 'POST'; jarOf?: string; staff?: boolean }): Promise<{ status: number; body: unknown; set: Set<string> }>;
 }
 
@@ -55,6 +57,7 @@ async function harness(opts: { maxOnline?: number; warm?: boolean } = {}): Promi
   const vipFails = { on: false };
   const online = new Set<string>();
   const admittedLanes: Lane[] = [];
+  let queue: { moveAll(): void } = { moveAll: () => {} };
   const admission = createAdmission({
     config,
     key: randomBytes(32),
@@ -84,7 +87,7 @@ async function harness(opts: { maxOnline?: number; warm?: boolean } = {}): Promi
       req.session = { sessionId: `s-${who}`, accountId: who, username: 'u', roles: staff ? ['admin'] : [], mfa: staff };
     });
     registerAdmissionGate(api, admission);
-    registerAdmissionRoutes(api, admission, [ORIGIN]);
+    queue = registerAdmissionRoutes(api, admission, [ORIGIN]);
     api.get('/galaxy/api/station', async () => ({ ok: true }));
     // A gated socket, like the live one: its upgrade goes through the gate without cookies back.
     api.get('/galaxy/api/live/ws', { websocket: true }, (socket) => socket.close(1000, 'ok'));
@@ -112,7 +115,7 @@ async function harness(opts: { maxOnline?: number; warm?: boolean } = {}): Promi
     }
     return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null, set };
   };
-  return { app, admission, cfg, clock, vipCalls, vips, vipFails, online, admittedLanes, jars, call };
+  return { app, admission, cfg, clock, vipCalls, vips, vipFails, online, admittedLanes, jars, call, queue };
 }
 
 async function openQueue(h: Harness, who: string, origin = ORIGIN) {
@@ -487,5 +490,21 @@ describe('el socket de la cola y el turno', () => {
     const q = await openQueue(h, A);
     expect(await q.closed).toBe(1000);
     expect(q.events).toEqual([{ type: 'admit' }]);
+  });
+});
+
+// Blue/green deploys (scaling step 4b): the draining color sends its queue sockets to the new one with «reconnect now»;
+// the queued player's ticket is signed, so the new color keeps their place.
+describe('al drenar', () => {
+  it('mover los sockets de la cola los cierra con el código de reconectar ya, también los que llegan después', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    await h.call(C, '/galaxy/api/station');
+    const q = await openQueue(h, C);
+    await settle();
+    h.queue.moveAll();
+    expect(await q.closed).toBe(RECONNECT_NOW);
+    const late = await openQueue(h, C);
+    expect(await late.closed).toBe(RECONNECT_NOW);
   });
 });

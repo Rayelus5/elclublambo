@@ -77,6 +77,8 @@ import type { DB } from './db/schema';
 import type { Env } from './env';
 import { HttpError } from './errors';
 import { registerHealth, registerPing } from './health';
+import { createDrain } from './drain';
+import { createJobs } from './jobs';
 import { createMetrics, registerRequestMetrics } from './metrics';
 import { dbPoolStats } from './db';
 import { createLoadMonitor, processReaders, registerLoadRoutes } from './admin/load';
@@ -126,6 +128,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         : { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["stripe-signature"]', 'res.headers["set-cookie"]'] },
     bodyLimit: 64 * 1024,
   });
+  // The background jobs (jobs.ts): the drain and the shutdown stop the same list, each job once.
+  app.decorate('jobs', createJobs(app.log));
 
   await app.register(cookie);
   // The chats' socket (M5b-2): small frames only (it pushes; clients send nothing but pongs).
@@ -196,16 +200,27 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   // The first deploy turns what was live into records; tried until it works, never fatal.
-  if (seasons && deps.jobs?.seasons) {
-    const stopImport = startSeasonImport(deps.db, baseConfig, seasons, app.log);
-    app.addHook('onClose', async () => stopImport());
-  }
+  if (seasons && deps.jobs?.seasons) app.jobs.add('season-import', startSeasonImport(deps.db, baseConfig, seasons, app.log));
   // Plan phase 6: the co-op runs (their clock, logs and pay); tests reach it as app.galaxyCoop.
   // With referee threads, the replays that pay lost runs get a thread of their own too (REFEREE_WORKERS=0: all inline).
   const referees = deps.referees && deps.referees.workers > 0 ? new RefereePool({ size: deps.referees.workers, url: deps.referees.url, log: app.log }) : null;
   const replayer = referees && deps.referees ? threadCoopReplayer({ url: deps.referees.url }) : undefined;
   const coop = new CoopService({ db: deps.db, config, now, log: app.log, autoRecover: process.env.NODE_ENV !== 'test', referees, ...(replayer ? { replayer } : {}) });
   app.decorate('galaxyCoop', coop);
+  app.jobs.add('coop-recover', () => coop.stopRecovery());
+  // Blue/green deploys (scaling step 4b): what the drain moves and closes is made inside the API plugin below.
+  const draining = { rooms: async () => {}, live: () => {}, queue: () => {} };
+  app.decorate(
+    'drain',
+    createDrain({
+      jobs: app.jobs,
+      rooms: { drain: () => draining.rooms() },
+      live: { moveAll: () => draining.live() },
+      queue: { moveAll: () => draining.queue() },
+      coop,
+      log: app.log,
+    }),
+  );
   // The runs' logs are asked of their threads before the threads stop.
   app.addHook('onClose', async () => {
     await coop.close();
@@ -235,7 +250,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       onAdmitted: (lane) => metrics.countAdmitted(lane),
     });
     registerAdmissionGate(api, admission);
-    registerHealth(api, deps.db);
+    registerHealth(api, deps.db, deps.env.color);
     // Plan phase 5: the rooms, which the presence reads («in a room, 2/4», and its code when friends may join), and
     // (phase 6c) the room chat, which reaches who is in the room now. A probe chosen in the hangar shows in the room.
     const rooms = createRooms(config);
@@ -252,7 +267,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     });
     api.addHook('onClose', async () => live.close());
     onlineIds = () => live.onlineIds();
-    registerAdmissionRoutes(api, admission, deps.env.GALAXY_PUBLIC_ORIGINS);
+    const queue = registerAdmissionRoutes(api, admission, deps.env.GALAXY_PUBLIC_ORIGINS);
+    draining.queue = () => queue.moveAll();
+    draining.live = () => live.moveAll();
+    draining.rooms = () => rooms.drain();
     admission.start();
     api.addHook('onClose', async () => admission.stop());
     registerAuthRoutes(api, { env: deps.env, db: deps.db, config, now, onLogout: (id) => live.dropSession(id) });
@@ -267,6 +285,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // Plan «escáner pro», part G: the solo runs' live feeds, ended when a run is saved.
     const soloFeeds = new SoloFeeds({ now: () => now().getTime() });
     soloFeeds.start();
+    app.jobs.add('solo-sweep', () => soloFeeds.stopSweep());
     api.addHook('onClose', async () => soloFeeds.close());
     registerRunRoutes(api, { db: deps.db, config, now, live, feeds: soloFeeds, drafts, trustCfIp: deps.env.TRUST_CF_IP, onProbeChosen: (id, probe, skin) => rooms.memberChanged(id, { probe, skin }) });
     registerSoloStreamRoutes(api, { db: deps.db, feeds: soloFeeds, origins: deps.env.GALAXY_PUBLIC_ORIGINS });
@@ -281,7 +300,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // Phase 6c: who left a group run hears its result on the live socket when it ends.
     coop.notify = (id, event) => live.send(id, event);
     registerFriendRoutes(api, { db: deps.db, config, live, now, origins: deps.env.GALAXY_PUBLIC_ORIGINS });
-    registerRoomRoutes(api, { db: deps.db, config, live, rooms, coop, trustCfIp: deps.env.TRUST_CF_IP });
+    registerRoomRoutes(api, { db: deps.db, config, live, rooms, coop, trustCfIp: deps.env.TRUST_CF_IP, color: deps.env.color, jobs: app.jobs });
     registerCoopPlayRoutes(api, { coop, origins: deps.env.GALAXY_PUBLIC_ORIGINS });
     // The server's load for Moderación › Salas en vivo (2026-11-17): a sample every 15 s, the last hour in memory.
     const load = createLoadMonitor(
@@ -330,22 +349,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // The panel's «Temporadas» (plan «temporadas como fichas»).
     registerSeasonAdminRoutes(api, { db: deps.db, config, env: deps.env, now, seasons });
     registerCommunicationRoutes(api, { db: deps.db, config, env: deps.env, now, live });
-    if (deps.jobs?.mail) {
-      const stopMail = startMailJobs({ db: deps.db, config, now, live }, app.log);
-      api.addHook('onClose', async () => stopMail());
-    }
+    if (deps.jobs?.mail) app.jobs.add('mail', startMailJobs({ db: deps.db, config, now, live }, app.log));
     // Seasons close and start on their own (plan «temporadas como fichas», PR 2).
-    if (deps.jobs?.seasons && seasons) {
-      const stopSeasons = startSeasonJobs({ db: deps.db, config, store: seasons, now, live }, app.log);
-      api.addHook('onClose', async () => stopSeasons());
-    }
+    if (deps.jobs?.seasons && seasons) app.jobs.add('seasons', startSeasonJobs({ db: deps.db, config, store: seasons, now, live }, app.log));
     // Tournaments (plan «temporadas como fichas», part 5): their routes, and their job with the review's replays in a
     // worker thread (only the production entry).
     registerTournamentRoutes(api, { db: deps.db, config, now, live, trustCfIp: deps.env.TRUST_CF_IP });
     if (deps.jobs?.tournaments) {
       const replayer = workerReplayer({ url: REPLAY_WORKER_URL(), onError: (err) => app.log.error({ err: { name: (err as Error).name } }, 'replay_worker_failed') });
-      const stopTournaments = startTournamentJobs({ db: deps.db, config, now, live, replayer }, app.log);
-      api.addHook('onClose', async () => stopTournaments());
+      app.jobs.add('tournaments', startTournamentJobs({ db: deps.db, config, now, live, replayer }, app.log));
     }
     // «Encuestas y avisos» (plan 2026-11-22, part A): the popups shown when a player opens the game.
     registerPopupRoutes(api, { db: deps.db, config, now, trustCfIp: deps.env.TRUST_CF_IP });
@@ -360,5 +372,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerShopRoutes(api, shop);
     registerShopAdminRoutes(api, { ...shop, trustCfIp: deps.env.TRUST_CF_IP });
   });
+  // Registered last, so it runs first on close: no job starts a pass while the rest shuts down.
+  app.addHook('onClose', async () => app.jobs.stopAll());
   return app;
 }

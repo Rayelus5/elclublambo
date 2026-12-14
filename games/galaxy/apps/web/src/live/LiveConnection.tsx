@@ -1,4 +1,4 @@
-import type { Activity, ChatMessage, FriendsView, LiveEvent, LiveNotice, NoticeMode, RoomInvite, RunResult } from '@galaxy/shared';
+import { type Activity, type ChatMessage, type FriendsView, type LiveEvent, type LiveNotice, type NoticeMode, RECONNECT_NOW, type RoomInvite, type RunResult } from '@galaxy/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -49,7 +49,7 @@ export const LIVE_ANSWER_MS = 10_000;
 export type LiveToast =
   | { id: number; kind: 'request' | 'accepted' | 'declined'; username: string }
   | { id: number; kind: 'invite'; username: string; invite: RoomInvite }
-  | { id: number; kind: 'kicked' | 'closed'; username: string }
+  | { id: number; kind: 'kicked' | 'closed' | 'updated'; username: string }
   /** A group run I had left ended (phase 6c): what it paid me. */
   | { id: number; kind: 'coopResult'; username: string; result: RunResult }
   /** Something happened to me elsewhere (real-time notices plan): a trade, a sale, a mail, my clan, an achievement. */
@@ -298,9 +298,17 @@ function LiveSocket() {
         socket.current = null;
         clearInterval(beat);
         heard();
-        useLive.setState({ connected: false, dropped: !stopped && !FINAL.has(e.code) });
+        // «Reconnect now» (scaling step 4b): the server handed its sockets to its new version, so the next one opens at
+        // once, with no back-off and no «reconnecting» shown.
+        const moved = e.code === RECONNECT_NOW;
+        useLive.setState({ connected: false, dropped: !stopped && !moved && !FINAL.has(e.code) });
         replaced = e.code === REPLACED;
         if (stopped || FINAL.has(e.code)) return;
+        if (moved) {
+          attempt = 0;
+          connect();
+          return;
+        }
         retry();
       };
     };

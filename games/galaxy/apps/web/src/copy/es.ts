@@ -3504,6 +3504,8 @@ export const copy = {
     accept: 'Unirse',
     kicked: 'El líder te ha sacado de la sala',
     closed: 'La sala se ha cerrado',
+    // Blue/green deploys (scaling step 4b): the lobby closed because the server was updated.
+    updated: 'El servidor se ha actualizado. Vuelve a crear la sala',
     // The short loading screen before a group run (the owner, 2026-11-14).
     loading: {
       label: 'Preparando la incursión en grupo',
@@ -7084,6 +7086,7 @@ export const copy = {
     room_not_ready: 'Faltan jugadores por estar listos',
     room_alone: 'Necesitas al menos un compañero conectado. Si vas solo, juega en solitario',
     room_limit: 'Todas las salas están ocupadas ahora mismo. Únete a una con hueco o juega en solitario',
+    server_updating: 'El servidor se está actualizando. Vuelve a intentarlo',
     invite_refused: 'Esa persona no acepta invitaciones tuyas',
     invite_offline: 'Esa persona no está conectada',
     coop_soon: 'Las partidas en grupo llegan muy pronto. La sala se queda abierta',
