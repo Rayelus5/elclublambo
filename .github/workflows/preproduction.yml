@@ -47,10 +47,10 @@ jobs:
 
       - name: Restart
         run: |
-          $COMPOSE up -d --no-build web galaxy cron cloudflared prometheus alertmanager node-exporter grafana
-          # Bind-mounted single files (crontab, tunnel config, Prometheus and Alertmanager configs) keep the old
-          # inode/content: always recreate these.
-          $COMPOSE up -d --no-build --force-recreate cron cloudflared prometheus alertmanager
+          $COMPOSE up -d --no-build web galaxy cron cloudflared prometheus alertmanager node-exporter ct-stats grafana
+          # Bind-mounted single files (crontab, tunnel config, Prometheus and Alertmanager configs, ct-stats.sh) keep the
+          # old inode/content: always recreate these.
+          $COMPOSE up -d --no-build --force-recreate cron cloudflared prometheus alertmanager ct-stats
 
       - name: Smoke
         run: |

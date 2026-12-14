@@ -57,8 +57,9 @@ groups:
           summary: La base de datos no da abasto
           description: Hay peticiones esperando una conexión a la base de datos desde hace 5 minutos
 
+      # The container's own cgroup (ct-stats.sh): lxcfs would show node-exporter its own 64 MB instead.
       - alert: ContenedorMemoria
-        expr: 1 - node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"} > 0.85
+        expr: ct_memory_working_set_bytes{job="node"} / ct_memory_limit_bytes{job="node"} > 0.85
         for: 10m
         labels: { severity: warning }
         annotations:

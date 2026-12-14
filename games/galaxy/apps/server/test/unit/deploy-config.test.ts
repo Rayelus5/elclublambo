@@ -124,7 +124,7 @@ const monitoring = (rel: string) => load('deploy/preprod/monitoring/' + rel);
 describe('la monitorización de PRE', () => {
   test('no publica nada salvo Grafana en el 3030', () => {
     const services = load('deploy/preprod/docker-compose.yml').services;
-    for (const name of ['prometheus', 'alertmanager', 'node-exporter']) expect(services[name]?.ports, name).toBeUndefined();
+    for (const name of ['prometheus', 'alertmanager', 'node-exporter', 'ct-stats']) expect(services[name]?.ports, name).toBeUndefined();
     expect(services.grafana.ports).toEqual(['3030:3000']);
     expect(services.galaxy.ports).toEqual(['127.0.0.1:8080:8080']);
   });
@@ -214,7 +214,29 @@ describe('la monitorización de PRE', () => {
   test('el despliegue levanta la monitorización y recarga su configuración', () => {
     const steps = load('.github/workflows/preproduction.yml').jobs.deploy.steps as Array<{ name?: string; run?: string }>;
     const restart = steps.find((s) => s.name === 'Restart')?.run ?? '';
-    expect(restart).toMatch(/up -d --no-build web galaxy cron cloudflared prometheus alertmanager node-exporter grafana/);
-    expect(restart).toMatch(/--force-recreate cron cloudflared prometheus alertmanager/);
+    expect(restart).toMatch(/up -d --no-build web galaxy cron cloudflared prometheus alertmanager node-exporter ct-stats grafana/);
+    expect(restart).toMatch(/--force-recreate cron cloudflared prometheus alertmanager ct-stats/);
+  });
+
+  test('la memoria y la CPU del contenedor salen de su cgroup, no de lxcfs', () => {
+    // lxcfs answers /proc for the reader's cgroup: node-exporter (64 MB limit) would see its own memory.
+    const services = load('deploy/preprod/docker-compose.yml').services;
+    const ct = services['ct-stats'];
+    expect(ct.image).toBe(services['node-exporter'].image);
+    expect(ct.volumes).toEqual(
+      expect.arrayContaining(['./monitoring/ct-stats.sh:/ct-stats.sh:ro', '/proc/meminfo:/ct/meminfo:ro', '/sys/fs/cgroup:/ct/cgroup:ro', 'node-textfile:/textfile']),
+    );
+    // Only an unlimited reader sees the container's own limit in lxcfs' MemTotal.
+    expect(ct.mem_limit).toBeUndefined();
+    expect(ct.pids_limit).toBeGreaterThan(0);
+    expect(ct.read_only).toBe(true);
+    expect(ct.cap_drop).toEqual(['ALL']);
+    const ne = services['node-exporter'];
+    expect(ne.volumes).toEqual(expect.arrayContaining(['node-textfile:/textfile:ro']));
+    expect(ne.command).toEqual(expect.arrayContaining(['--path.procfs=/host/proc', '--collector.textfile.directory=/textfile', '--no-collector.meminfo']));
+    const rules = (monitoring('rules.yml').groups as Array<{ rules: Array<{ alert: string; expr: string }> }>).flatMap((g) => g.rules);
+    expect(rules.find((r) => r.alert === 'ContenedorMemoria')?.expr).toMatch(/ct_memory_working_set_bytes.*\/.*ct_memory_limit_bytes/);
+    expect(JSON.stringify(rules)).not.toContain('node_memory_');
+    expect(readFileSync(root + 'deploy/preprod/monitoring/grafana/dashboards/galaxy.json', 'utf8')).not.toMatch(/node_memory_|node_cpu_/);
   });
 });

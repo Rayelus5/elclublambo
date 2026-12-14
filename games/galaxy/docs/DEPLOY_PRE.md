@@ -1253,11 +1253,11 @@ curl -sI https://galaxysurvivor.es/descargar/windows/latest.json   # 302 a su ma
 Desde el paso 2 del escalado (2026-12-14), PRE se vigila solo. Diseño en `docs/superpowers/specs/2026-12-14-galaxy-escalado-design.md`.
 
 - **El juego publica sus números** en `METRICS_PORT` (9464), un puerto que solo existe dentro de la red de Docker: no se publica en el contenedor y el túnel no lo enruta. Vacío o sin poner (pruebas, desarrollo), no se sirve.
-- **Prometheus** los lee cada 15 s, junto con los de node-exporter (CPU, memoria y disco del CT 103), y guarda 30 días con un máximo de 2 GB.
+- **Prometheus** los lee cada 15 s, junto con los del CT 103, y guarda 30 días con un máximo de 2 GB. Los discos, la red y la carga vienen de node-exporter. La memoria y la CPU vienen de `ct-stats`, un bucle pequeño (`deploy/preprod/monitoring/ct-stats.sh`) que las lee del cgroup del CT: lxcfs contesta `/proc` según el cgroup de quien pregunta, y node-exporter, en el suyo propio, solo vería sus 64 MB.
 - **Alertmanager** manda las alertas al canal privado de Discord del propietario, en castellano. Las reglas están en `deploy/preprod/monitoring/rules.yml`, con su prueba en `rules.test.yml`. CI las comprueba con `monitoring-check.yml`.
 - **Grafana** enseña el tablero «Galaxy Survivor» en el puerto 3030 del CT 103, solo desde la red de casa. El usuario es `admin`. El tablero es un archivo del repo (`grafana/dashboards/galaxy.json`): lo que se cambie en Grafana no se guarda.
 
-Ninguno de los cuatro hace falta para jugar: si alguno falla, el juego sigue.
+Ninguno hace falta para jugar: si alguno falla, el juego sigue.
 
 ### Los secretos (una sola vez, antes del primer despliegue)
 
@@ -1285,7 +1285,7 @@ Sin `monitoring.env`, `docker compose up` falla entero, juego incluido: créalo 
 ```sh
 cd /home/gh-runner/actions-runner/_work/elclublambo/elclublambo   # la copia del repo del runner
 C="docker compose --env-file /opt/elclub/pre/web.env -f deploy/preprod/docker-compose.yml"
-$C ps prometheus alertmanager node-exporter grafana
+$C ps prometheus alertmanager node-exporter ct-stats grafana
 $C exec prometheus wget -qO- 'http://localhost:9090/api/v1/query?query=up'     # los 4 trabajos con valor 1
 $C exec alertmanager amtool alert add PruebaDeAlertas --annotation=summary='Prueba de alertas' --annotation=description='Si ves esto, las alertas llegan' --alertmanager.url=http://localhost:9093
 ```
@@ -1294,7 +1294,7 @@ La alerta de prueba llega a Discord en unos 30 s y se resuelve sola a los 5 minu
 
 ### Apagarla
 
-`$C stop prometheus alertmanager node-exporter grafana`. El siguiente despliegue la vuelve a levantar.
+`$C stop prometheus alertmanager node-exporter ct-stats grafana`. El siguiente despliegue la vuelve a levantar.
 
 ## Un espacio vivo: satélites abandonados (SIM 1.10.0)
 

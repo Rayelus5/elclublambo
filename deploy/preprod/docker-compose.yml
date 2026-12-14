@@ -159,15 +159,41 @@ services:
       - ALL
     restart: unless-stopped
 
-  # The container's CPU, memory and disk. CT 103 is an LXC: its /proc (and lxcfs' view of 4 cores and 8 GB) reaches
-  # node-exporter through the recursive bind of /.
+  # The container's disks, network and load. CT 103 is an LXC: node-exporter reads the CT's own /proc and /sys through
+  # the recursive bind of / (so it sees its 4 cores and its own mounts). Its memory and CPU come from ct-stats.
   node-exporter:
     image: prom/node-exporter:v1.13.1
     command:
       - --path.rootfs=/host
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --collector.textfile.directory=/textfile
+      # lxcfs answers /proc/meminfo for the reader's cgroup: here, node-exporter's own 64 MB.
+      - --no-collector.meminfo
     volumes:
       - /:/host:ro
+      - node-textfile:/textfile:ro
     mem_limit: 64m
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+  # The container's own memory and CPU, from its cgroup (deploy/preprod/monitoring/ct-stats.sh), for node-exporter's
+  # textfile collector. No memory limit on purpose: lxcfs shows the CT's 8 GB in MemTotal only to an unlimited reader
+  # (a busybox loop, a few hundred KB). Root only to write into the shared volume Docker creates as root; no capability.
+  ct-stats:
+    image: prom/node-exporter:v1.13.1
+    entrypoint: ["sh", "/ct-stats.sh"]
+    user: "0"
+    volumes:
+      - ./monitoring/ct-stats.sh:/ct-stats.sh:ro
+      - /proc/meminfo:/ct/meminfo:ro
+      - /sys/fs/cgroup:/ct/cgroup:ro
+      - node-textfile:/textfile
+    pids_limit: 16
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -206,6 +232,7 @@ volumes:
   prometheus-data:
   alertmanager-data:
   grafana-data:
+  node-textfile:
 
 networks:
   supabase_default:

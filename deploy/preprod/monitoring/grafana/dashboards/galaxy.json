@@ -847,7 +847,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "1 - avg(rate(node_cpu_seconds_total{job=\"node\",mode=\"idle\"}[5m]))",
+          "expr": "rate(ct_cpu_usage_seconds_total{job=\"node\"}[5m]) / ct_cpus{job=\"node\"}",
           "legendFormat": "En uso",
           "datasource": {
             "type": "prometheus",
@@ -900,7 +900,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "1 - node_memory_MemAvailable_bytes{job=\"node\"} / node_memory_MemTotal_bytes{job=\"node\"}",
+          "expr": "ct_memory_working_set_bytes{job=\"node\"} / ct_memory_limit_bytes{job=\"node\"}",
           "legendFormat": "En uso",
           "datasource": {
             "type": "prometheus",

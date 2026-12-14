@@ -119,15 +119,18 @@ tests:
         alertname: GalaxyLento
         exp_alerts: []
 
-  # The container's memory above 85 % for 10 minutes.
+  # The container's memory (its cgroup, written by ct-stats.sh) above 85 % for 10 minutes; 80 % never alerts.
   - interval: 1m
     input_series:
-      - series: 'node_memory_MemTotal_bytes{job="node",instance="node-exporter:9100"}'
+      - series: 'ct_memory_limit_bytes{job="node",instance="node-exporter:9100"}'
         values: '8000x20'
-      - series: 'node_memory_MemAvailable_bytes{job="node",instance="node-exporter:9100"}'
-        values: '1000x20'
+      - series: 'ct_memory_working_set_bytes{job="node",instance="node-exporter:9100"}'
+        values: '6400x5 7000x15'
     alert_rule_test:
-      - eval_time: 12m
+      - eval_time: 8m
+        alertname: ContenedorMemoria
+        exp_alerts: []
+      - eval_time: 16m
         alertname: ContenedorMemoria
         exp_alerts:
           - exp_labels: { severity: warning, job: node, instance: 'node-exporter:9100' }
