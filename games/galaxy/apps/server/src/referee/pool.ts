@@ -71,6 +71,10 @@ export class RefereePool {
     },
     unregister: (sock) => void this.sockets.delete(sock),
     snapshot: (run) => this.snapshot(run),
+    release: (run) => {
+      const at = this.finish(run);
+      if (at) this.post(at.thread, { t: 'forget', run });
+    },
   };
 
   constructor(private readonly opts: RefereePoolOptions) {

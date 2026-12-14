@@ -8,14 +8,17 @@ import { HttpError } from '../errors';
 import { labSeasonId } from '../lab/levels';
 import { ensureHangar, testedProbe } from '../runs/hangar';
 import { loadoutSnapshot, newRunSeed } from '../runs/service';
-import { CoopRun, type CoopRunBase, type CoopSlot, type Gone, type PlaySocket, START_GATE, type StartGate } from './relay';
+import type { RefereePool } from '../referee/pool';
+import type { LiveRun } from './live-run';
+import { CoopRun, type CoopRunBase, type CoopSlot, type Gone, type PlaySocket, type RunEnding, type RunSnapshot, START_GATE, type StartGate } from './relay';
 import type { Room } from './rooms';
 import { settleCoop } from './settle';
 import { refereeView } from './view';
 
 // The co-op runs of this server (multiplayer plan, phase 6): launching a room's run (every player's probe snapshotted
 // like a solo run's, one row each), the clock that closes their ticks, saving their logs every few seconds, paying
-// them when they end, and paying the ones a restart left behind (from their last saved log).
+// them when they end, and paying the ones a restart left behind (from their last saved log). With referee threads
+// (scaling step 4a) a run's referee plays in a worker (RemoteRun) and this clock only saves; without, here (CoopRun).
 
 const CLOCK_MS = 16;
 const SAVE_EVERY_MS = 5_000;
@@ -32,10 +35,12 @@ export interface CoopDeps {
   autoRecover?: boolean;
   /** How a run's start waits for its players and counts down (relay.ts START_GATE; shorter in tests). */
   startGate?: StartGate;
+  /** The referee threads (scaling step 4a); none: every referee plays on the main thread. */
+  referees?: RefereePool | null;
 }
 
 export class CoopService {
-  private readonly runs = new Map<string, CoopRun>();
+  private readonly runs = new Map<string, LiveRun>();
   private readonly ends = new Map<string, { promise: Promise<void>; resolve: () => void }>();
   private readonly savedAt = new Map<string, number>();
   private readonly saving = new Set<string>();
@@ -57,7 +62,7 @@ export class CoopService {
     }
   }
 
-  get(runId: string): CoopRun | null {
+  get(runId: string): LiveRun | null {
     return this.runs.get(runId) ?? null;
   }
 
@@ -67,9 +72,9 @@ export class CoopService {
 
   /**
    * The group runs playing now, for the admin's server load (2026-11-17): how many, their players with the run open, the
-   * share of a CPU core their referees take together and the worst step's p99 (ms).
+   * share of a CPU core their referees take together, the worst step's p99 (ms) and the referee threads (0: the main).
    */
-  liveStats(): { runs: number; connected: number; coreShare: number; p99: number } {
+  liveStats(): { runs: number; connected: number; coreShare: number; p99: number; workers: number } {
     let runs = 0;
     let connected = 0;
     let coreShare = 0;
@@ -82,7 +87,7 @@ export class CoopService {
       coreShare += cpu.coreShare;
       p99 = Math.max(p99, cpu.p99);
     }
-    return { runs, connected, coreShare, p99 };
+    return { runs, connected, coreShare, p99, workers: this.deps.referees?.size() ?? 0 };
   }
 
   /**
@@ -174,7 +179,22 @@ export class CoopService {
     });
     const base: CoopRunBase = { id, seed, sector: room.sector, anomaly, content, contentVersion, rules, players, startedAt: now.toISOString() };
     // The clock waits for every player's socket, then counts down (the start gate): no fixed lead any more.
-    const run = new CoopRun(id, room.id, base, slots, Date.now(), this.deps.startGate ?? START_GATE);
+    const t0 = Date.now();
+    const gate = this.deps.startGate ?? START_GATE;
+    const pool = this.deps.referees;
+    const run: LiveRun = pool
+      ? pool.start(
+          { id, roomId: room.id, base, slots, t0, gate },
+          {
+            ended: (ending) => void this.finish(run, ending),
+            dropped: (snap) => {
+              this.deps.log?.error({ run: id }, 'coop_pump_failed');
+              void this.drop(run, snap);
+            },
+            desync: (slot, tick) => this.desync(id, slot, tick),
+          },
+        )
+      : new CoopRun(id, room.id, base, slots, t0, gate);
     this.runs.set(id, run);
     let resolve!: () => void;
     const promise = new Promise<void>((r) => (resolve = r));
@@ -188,7 +208,7 @@ export class CoopService {
    * A player's play socket: it plays its slot and gets the run (its hello goes out on the next turn, once the socket's
    * own listeners are in place); closing it starts the grace.
    */
-  connect(runId: string, accountId: string, socket: PlaySocket): { run: CoopRun; slot: number } | null {
+  connect(runId: string, accountId: string, socket: PlaySocket): { run: LiveRun; slot: number } | null {
     const run = this.runs.get(runId);
     if (!run || run.ended) return null;
     const slot = run.slotOf(accountId);
@@ -200,7 +220,7 @@ export class CoopService {
   }
 
   /** A staff socket watching a run live (phase 7); null when the run is not playing here. */
-  watch(runId: string, socket: PlaySocket): CoopRun | null {
+  watch(runId: string, socket: PlaySocket): LiveRun | null {
     const run = this.runs.get(runId);
     if (!run || run.ended) return null;
     setImmediate(() => {
@@ -209,11 +229,11 @@ export class CoopService {
     return run;
   }
 
-  disconnect(run: CoopRun, slot: number, socket: PlaySocket): void {
+  disconnect(run: LiveRun, slot: number, socket: PlaySocket): void {
     run.detach(slot, socket, Date.now());
   }
 
-  message(run: CoopRun, slot: number, msg: CoopClientMessage, socket: PlaySocket): void {
+  message(run: LiveRun, slot: number, msg: CoopClientMessage, socket: PlaySocket): void {
     if (msg.t === 'in') run.input(slot, msg.mx, msg.my, msg.aim);
     else if (msg.t === 'pick') run.pick(slot, msg.i, msg.seq);
     else if (msg.t === 'dash') run.dash(slot, msg.a);
@@ -221,9 +241,14 @@ export class CoopService {
     else if (msg.t === 'ping') socket.send(JSON.stringify({ t: 'pong', at: msg.at }));
     else if (msg.t === 'mark') run.mark(slot, msg.kind, msg.x, msg.y, Date.now());
     else if (msg.t === 'sum') {
-      // A world that went its own way: the client rebuilds it; the log says so (a determinism bug to look into).
-      if (run.sum(slot, msg.tick, msg.h) === 'desync') this.deps.log?.info({ run: run.id, slot, tick: msg.tick }, 'coop_desync');
+      // A thread answers later, through its handlers.
+      if (run.sum(slot, msg.tick, msg.h) === 'desync') this.desync(run.id, slot, msg.tick);
     }
+  }
+
+  /** A world that went its own way: the client rebuilds it; the log says so (a determinism bug to look into). */
+  private desync(run: string, slot: number, tick: number): void {
+    this.deps.log?.info({ run, slot, tick }, 'coop_desync');
   }
 
   /** A member left the room while its run plays: it leaves the run for good. */
@@ -237,7 +262,7 @@ export class CoopService {
    * A player leaves the run on purpose (phase 6c): out of it for good, and their row keeps when, for the wait of whoever
    * leaves group runs often (rooms: coop.abandon*). Losing the connection, or a room closed for everyone, is not this.
    */
-  private leaveOnPurpose(run: CoopRun, slot: number): void {
+  private leaveOnPurpose(run: LiveRun, slot: number): void {
     const first = !run.ended && !run.hasLeft(slot);
     run.leave(slot);
     if (!first) return;
@@ -267,18 +292,24 @@ export class CoopService {
     const now = Date.now();
     for (const run of this.runs.values()) {
       if (run.ended) continue;
-      let ended = false;
-      try {
-        ended = run.pump(now);
-      } catch (err) {
-        // A run that cannot go on is taken out of the clock (its players are told); the next recovery pays it from
-        // its saved log, like one a restart left behind.
-        this.deps.log?.error({ err: (err as Error).name, run: run.id }, 'coop_pump_failed');
-        void this.drop(run);
-        continue;
+      // A referee in a thread runs on its own clock; this one only saves its log.
+      if (run instanceof CoopRun) {
+        let ended = false;
+        try {
+          ended = run.pump(now);
+        } catch (err) {
+          // A run that cannot go on is taken out of the clock (its players are told); the next recovery pays it from
+          // its saved log, like one a restart left behind.
+          this.deps.log?.error({ err: (err as Error).name, run: run.id }, 'coop_pump_failed');
+          void this.drop(run, snapshotOf(run));
+          continue;
+        }
+        if (ended) {
+          void this.finish(run, run.ending());
+          continue;
+        }
       }
-      if (ended) void this.finish(run);
-      else if (now - (this.savedAt.get(run.id) ?? 0) >= SAVE_EVERY_MS) void this.save(run);
+      if (now - (this.savedAt.get(run.id) ?? 0) >= SAVE_EVERY_MS) void this.save(run);
     }
     if (this.runs.size === 0 && this.clock) {
       clearInterval(this.clock);
@@ -286,35 +317,38 @@ export class CoopService {
     }
   }
 
-  private async save(run: CoopRun): Promise<void> {
+  /** Saves a run's log: the one given, or the run's now (asked of its thread, which may no longer have it). */
+  private async save(run: LiveRun, given?: RunSnapshot): Promise<void> {
     if (this.saving.has(run.id)) return;
     this.saving.add(run.id);
     this.savedAt.set(run.id, Date.now());
     try {
+      const snap = given ?? (await run.snapshot());
       await this.deps.db
         .updateTable('galaxy.coop_run_inputs')
-        .set({ inputs: Buffer.from(run.log()), ticks: run.closed, updated_at: this.now() })
+        .set({ inputs: Buffer.from(snap.log), ticks: snap.closed, updated_at: this.now() })
         .where('coop_run_id', '=', run.id)
         .execute();
     } catch (err) {
-      this.deps.log?.error({ err: (err as Error).name, run: run.id }, 'coop_save_failed');
+      // A run that ended meanwhile is saved by its end.
+      if (given || !run.ended) this.deps.log?.error({ err: (err as Error).name, run: run.id }, 'coop_save_failed');
     } finally {
       this.saving.delete(run.id);
     }
   }
 
-  /** Waits for a save in flight, then saves the log as it is now (the last write is always the fullest log). */
-  private async saveLast(run: CoopRun): Promise<void> {
+  /** Waits for a save in flight, then saves the last log (the last write is always the fullest log). */
+  private async saveLast(run: LiveRun, snap: RunSnapshot): Promise<void> {
     while (this.saving.has(run.id)) await new Promise((r) => setTimeout(r, 10));
-    await this.save(run);
+    await this.save(run, snap);
   }
 
-  /** Takes a broken run out of the clock without paying it (recover() will). */
-  private async drop(run: CoopRun): Promise<void> {
+  /** Takes a broken run out of the clock without paying it (recover() will), saving its log when it could be read. */
+  private async drop(run: LiveRun, snap: RunSnapshot | null): Promise<void> {
     this.runs.delete(run.id);
     run.ended = true;
     try {
-      await this.saveLast(run);
+      if (snap) await this.saveLast(run, snap);
     } finally {
       run.closeAll(1011, 'error');
       this.savedAt.delete(run.id);
@@ -324,11 +358,10 @@ export class CoopService {
     }
   }
 
-  private async finish(run: CoopRun): Promise<void> {
-    const ending = run.ending();
+  private async finish(run: LiveRun, ending: RunEnding): Promise<void> {
     const outcome: CoopOutcome = ending.view.status === 'extracted' ? 'extracted' : 'died';
     try {
-      await this.saveLast(run);
+      await this.saveLast(run, ending);
       const results = await settleCoop(
         { db: this.deps.db, config: this.deps.config, now: this.now, log: this.deps.log, live: { send: (id, e) => this.notify(id, e) } },
         { coopRunId: run.id, slots: run.slots, view: ending.view, gone: ending.gone, playersByLayer: ending.playersByLayer, outcome, idle: ending.idle },
@@ -397,6 +430,7 @@ export class CoopService {
     if (!run) return;
     this.runs.delete(runId);
     await this.save(run);
+    run.release?.();
     this.savedAt.delete(runId);
     run.ended = true;
   }
@@ -447,12 +481,24 @@ export class CoopService {
     return (await this.deps.config.get('content')) as Content;
   }
 
-  /** On shutdown: the clock stops and every live run's log is saved (the next start pays them as interrupted). */
+  /**
+   * On shutdown: the clock stops and every live run's log is saved (the next start pays them as interrupted); a
+   * thread that does not answer in 2 s leaves the last saved log (under 5 s old).
+   */
   async close(): Promise<void> {
     if (this.clock) clearInterval(this.clock);
     if (this.recovery) clearInterval(this.recovery);
     this.clock = null;
     await Promise.all([...this.runs.values()].map((run) => (this.saving.delete(run.id), this.save(run))));
     for (const run of this.runs.values()) run.closeAll(4503, 'restart');
+  }
+}
+
+/** A main-thread run's log now, or null when it cannot be read (a broken run keeps its saved one). */
+function snapshotOf(run: CoopRun): RunSnapshot | null {
+  try {
+    return run.snapshot();
+  } catch {
+    return null;
   }
 }

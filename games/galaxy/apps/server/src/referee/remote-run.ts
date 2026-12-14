@@ -11,10 +11,12 @@ const OPEN = 1;
 
 /** What a remote run needs of its pool. */
 export interface RefereeLink {
-  post(msg: Exclude<RefereeIn, { t: 'pump' | 'start' | 'snapshot' }>): void;
+  post(msg: Exclude<RefereeIn, { t: 'pump' | 'start' | 'snapshot' | 'forget' }>): void;
   register(socket: PlaySocket): number;
   unregister(sock: number): void;
   snapshot(run: string): Promise<RunSnapshot>;
+  /** Takes the run out of its thread without ending it. */
+  release(run: string): void;
 }
 
 export class RemoteRun implements LiveRun {
@@ -127,7 +129,8 @@ export class RemoteRun implements LiveRun {
   }
 
   release(): void {
-    this.link.post({ t: 'forget', run: this.id });
+    this.ended = true;
+    this.link.release(this.id);
   }
 
   private forgetSocket(socket: PlaySocket): number | null {

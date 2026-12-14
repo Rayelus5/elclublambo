@@ -119,6 +119,10 @@ export function createMetrics(): GalaxyMetrics {
     const v = read('coop');
     if (v) g.set(v.p99);
   });
+  gauge('galaxy_referee_workers', 'Referee threads (0: on the main thread)', 'coop', (g) => {
+    const v = read('coop');
+    if (v) g.set(v.workers);
+  });
   gauge('galaxy_solo_feeds', 'Solo runs streaming to spectators', 'solo', (g) => {
     const v = read('solo');
     if (v !== undefined) g.set(v);

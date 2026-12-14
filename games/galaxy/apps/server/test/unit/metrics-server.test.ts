@@ -15,7 +15,7 @@ test('el puerto de métricas da las métricas en /metrics y nada más', async ()
   metrics.setSources({
     live: () => ({ sockets: 2, online: 1 }),
     rooms: () => ({ lobby: 0, starting: 0, running: 0, max: 10, players: 0 }),
-    coop: () => ({ runs: 0, connected: 0, coreShare: 0, p99: 0 }),
+    coop: () => ({ runs: 0, connected: 0, coreShare: 0, p99: 0, workers: 0 }),
     solo: () => 0,
     pool: () => null,
     admission: () => ({ inside: 1, cap: 500, queued: { vip: 0, normal: 0 } }),

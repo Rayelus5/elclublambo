@@ -7,7 +7,7 @@ import { createMetrics, type MetricsSources } from '../../src/metrics';
 const sources = (over: Partial<MetricsSources> = {}): MetricsSources => ({
   live: () => ({ sockets: 5, online: 3 }),
   rooms: () => ({ lobby: 1, starting: 0, running: 2, max: 10, players: 7 }),
-  coop: () => ({ runs: 2, connected: 6, coreShare: 0.14, p99: 1.4 }),
+  coop: () => ({ runs: 2, connected: 6, coreShare: 0.14, p99: 1.4, workers: 2 }),
   solo: () => 4,
   pool: () => ({ total: 3, idle: 2, waiting: 1 }),
   admission: () => ({ inside: 420, cap: 500, queued: { vip: 2, normal: 30 } }),
@@ -28,6 +28,8 @@ describe('las métricas del juego', () => {
     expect(text).toContain('galaxy_coop_runs 2');
     expect(text).toContain('galaxy_referee_core_share 0.14');
     expect(text).toContain('galaxy_referee_step_p99_ms 1.4');
+    // Scaling step 4a: the referee threads (0: on the main thread).
+    expect(text).toContain('galaxy_referee_workers 2');
     expect(text).toContain('galaxy_solo_feeds 4');
     expect(text).toContain('galaxy_db_pool_connections{state="waiting"} 1');
     expect(text).toContain('galaxy_db_pool_connections{state="total"} 3');

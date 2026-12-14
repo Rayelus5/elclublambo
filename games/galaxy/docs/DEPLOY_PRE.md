@@ -1248,6 +1248,14 @@ curl -sI https://galaxysurvivor.es/descargar/windows/latest.json   # 302 a su ma
 | Torneos (22/11/2026) | `tournament-list` (todos, con su estado, fechas e inscritos), `tournament-show <slug>` y `tournament-draft - --reason <motivo>` (el `torneo.json` de una carpeta, por la entrada estándar con `ops-bundle`; queda como **borrador**, nuevo o sustituyendo el borrador de su slug). Siempre con el OK del propietario. Programar, revisar, publicar y pagar se hace en Administración › Torneos (skill `galaxy-torneo`). La salida de emergencia de la revisión es `tournament-decide <slug> <id de la partida> accept\|discard --reason <motivo>`: decide una partida que no se pudo comprobar y que nadie puede decidir en el panel (la del único superadmin), auditada como «cli» |
 | Publicar contenido, temporadas y eventos preparados en `ops/launch/` | Con las skills del repo (`.claude/skills/galaxy-*`, ver `games/galaxy/AGENTS.md`): siempre `show-config` y `--dry-run` antes, y solo con el OK del propietario |
 
+## Árbitros en hilos
+
+Desde el paso 4a del escalado (2026-12-14), el árbitro de cada partida en grupo corre en un hilo de trabajo, no en el que atiende a todos los jugadores. Cada partida nueva va al hilo con menos partidas.
+
+- **Cuántos hilos.** `REFEREE_WORKERS` en el entorno del juego. Sin ponerla, son los núcleos que ve el contenedor menos dos, y al menos uno: en PRE, 2. El arranque lo dice en el log (`referee_threads`) y Grafana en `galaxy_referee_workers`.
+- **El plan B.** `REFEREE_WORKERS=0` vuelve a poner los árbitros en el hilo principal, como antes.
+- **Si un hilo muere,** sus partidas se cortan como en un reinicio: la sala vuelve a esperar, `recover()` las paga en el minuto siguiente con lo guardado, y el hilo se vuelve a crear (`referee_thread_died` en el log).
+
 ## Monitorización
 
 Desde el paso 2 del escalado (2026-12-14), PRE se vigila solo. Diseño en `docs/superpowers/specs/2026-12-14-galaxy-escalado-design.md`.

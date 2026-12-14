@@ -1,9 +1,11 @@
+import { availableParallelism } from 'node:os';
 import { collectDefaultMetrics } from '@prometheus-io/client';
 import { buildApp } from './app';
 import { createDb } from './db';
 import { loadEnv } from './env';
 import { startMarketJobs } from './market/jobs';
 import { tryStartMetricsServer } from './metrics-server';
+import { REFEREE_WORKER_URL, refereeWorkers } from './referee/pool';
 import { startRetention } from './retention';
 
 // Production entry (`node dist/main.js`): env from the container, listen on 0.0.0.0:PORT, close cleanly on SIGTERM
@@ -11,7 +13,10 @@ import { startRetention } from './retention';
 const env = loadEnv();
 const db = createDb(env.DATABASE_URL);
 // The scheduled mail's job runs inside the app (it needs the live config and socket; mail v2, P5).
-const app = await buildApp({ env, db, jobs: { mail: true, seasons: true, tournaments: true }, seasons: true });
+// Scaling step 4a: the group runs' referees in worker threads, the cores but two (REFEREE_WORKERS; 0: the main thread).
+const workers = refereeWorkers(process.env.REFEREE_WORKERS, availableParallelism());
+const app = await buildApp({ env, db, jobs: { mail: true, seasons: true, tournaments: true }, seasons: true, referees: { workers, url: REFEREE_WORKER_URL() } });
+app.log.info({ workers }, 'referee_threads');
 const stopRetention = startRetention(db, app.log);
 // The market's job (2026-11-14): expired listings and the public numbers.
 const stopMarket = startMarketJobs(db, app.log);

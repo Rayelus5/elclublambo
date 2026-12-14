@@ -10,7 +10,7 @@ import { requireStaff } from '../auth/guards';
 
 export interface LoadSources {
   rooms: () => { lobby: number; starting: number; running: number; max: number; players: number };
-  coop: () => { runs: number; connected: number; coreShare: number; p99: number };
+  coop: () => { runs: number; connected: number; coreShare: number; p99: number; workers: number };
   solo: () => number;
   sockets: () => number;
   /** The waiting room (scaling step 3). */
@@ -84,7 +84,7 @@ export function createLoadMonitor(sources: LoadSources, opts: { everyMs?: number
       lastAt = at;
     }
     const rooms = safe(sources.rooms, { lobby: 0, starting: 0, running: 0, max: 0, players: 0 });
-    const coop = safe(sources.coop, { runs: 0, connected: 0, coreShare: 0, p99: 0 });
+    const coop = safe(sources.coop, { runs: 0, connected: 0, coreShare: 0, p99: 0, workers: 0 });
     const memory = safe(r.memory, { rss: 0, heapUsed: 0 });
     return {
       at: new Date(at).toISOString(),
