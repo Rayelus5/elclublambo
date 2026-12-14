@@ -7162,3 +7162,81 @@
 
   :where(:root[data-motion='reduced']) { .apop-kind-card, .apop-template { transition: none; } .apop-kind-card:hover { transform: none; } }
 }
+
+/* The waiting room (scaling spec, step 3; the owner's mock-up B of 2026-12-14, the radar). One centered column: title,
+   the radar with the player's place, the wait and the VIP pill, and the tips at the foot. --r is the radar's size, from
+   the room the screen leaves it; --k scales the type on large screens, like the hub's 1.25 zoom (zoom would scale vh). */
+@layer components {
+  .wr { --k: 1; --r: clamp(220px, calc(100vh - 430px), 540px); position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; background: radial-gradient(760px 620px at 50% 44%, #12283a 0%, var(--color-void) 72%); color: var(--color-ink); font-family: var(--font-sans); }
+  @media (min-width: 2560px) and (min-height: 1200px) { .wr { --k: 1.25; --r: clamp(220px, calc(100vh - 540px), 680px); } }
+  .wr-sky { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(1px 1px at 12% 18%, #fff 60%, transparent), radial-gradient(1px 1px at 38% 72%, var(--color-ice) 60%, transparent), radial-gradient(2px 2px at 64% 14%, #fff 50%, transparent), radial-gradient(1px 1px at 82% 66%, #fff 60%, transparent), radial-gradient(1px 1px at 52% 44%, #fff 60%, transparent), radial-gradient(1px 1px at 27% 91%, var(--color-uv-soft) 60%, transparent); background-size: 420px 300px; animation: wr-twinkle 5s ease-in-out infinite alternate; }
+
+  .wr-top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: calc(28px * var(--k)) calc(48px * var(--k)) 0; }
+  .wr-brand { font-family: var(--font-display); font-size: calc(26px * var(--k)); line-height: 1; text-transform: uppercase; text-shadow: 0 3px 0 var(--color-sky-lip); }
+  .wr-leave { display: inline-flex; align-items: center; gap: 10px; block-size: calc(48px * var(--k)); padding: 0 calc(20px * var(--k)); border: 0; border-radius: 999px; background: var(--color-panel-2); color: var(--color-ink); font: 600 calc(16px * var(--k)) / 1 var(--font-sans); cursor: pointer; box-shadow: inset 0 2px 0 rgb(255 255 255 / .08), 0 4px 0 var(--color-panel-lip); transition: background-color .15s ease, transform .15s ease; }
+  .wr-leave .ico { font-size: calc(20px * var(--k)); color: var(--color-ink-soft); }
+  .wr-leave:hover { background: #2a2e63; }
+  .wr-leave:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgb(255 255 255 / .08), 0 2px 0 var(--color-panel-lip); }
+  .wr-leave:disabled { opacity: .6; cursor: default; }
+
+  .wr-main { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(10px * var(--k)); min-block-size: 0; text-align: center; }
+  .wr-title { margin: 0; font-size: calc(40px * var(--k)); font-weight: 700; line-height: 1.1; }
+  .wr-lead { margin: 0 0 calc(14px * var(--k)); font-size: calc(19px * var(--k)); line-height: 1.4; color: var(--color-ink-soft); }
+
+  .wr-radar { position: relative; flex: none; inline-size: var(--r); block-size: var(--r); border-radius: 50%; background: radial-gradient(circle, #0f2a2c 0%, #0a1426 72%); border: 3px solid #1d5e57; box-shadow: 0 0 0 10px var(--color-panel-lip), 0 0 90px rgb(69 227 166 / .16); }
+  .wr-ring { position: absolute; border-radius: 50%; border: 2px solid rgb(69 227 166 / .26); }
+  .wr-ring-1 { inset: 16.67%; }
+  .wr-ring-2 { inset: 33.33%; }
+  .wr-cross { position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(rgb(69 227 166 / .14), rgb(69 227 166 / .14)) center / 100% 2px no-repeat, linear-gradient(rgb(69 227 166 / .14), rgb(69 227 166 / .14)) center / 2px 100% no-repeat; }
+  .wr-sweep { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, rgb(69 227 166 / .45), rgb(69 227 166 / 0) 70deg, transparent 360deg); animation: wr-spin 4s linear infinite; }
+  .wr-blip { position: absolute; inline-size: 10px; block-size: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--color-terminal); animation: wr-blip 4s ease-out infinite; }
+  .wr-blip-1 { left: 18.7%; top: 26.8%; }
+  .wr-blip-2 { left: 73.1%; top: 18.7%; animation-delay: -1s; }
+  .wr-blip-3 { left: 83.5%; top: 65.7%; animation-delay: -2.2s; }
+  .wr-blip-4 { left: 28.7%; top: 76.9%; animation-delay: -3s; }
+  .wr-blip-5 { left: 59.8%; top: 86.5%; animation-delay: -1.6s; }
+  /* The player: on a fixed bearing, at a distance that shrinks with the position (--wr-d, set by the screen). */
+  .wr-me { position: absolute; left: 50%; top: 50%; inline-size: 0; block-size: 0; transform: rotate(187deg) translateX(calc(var(--r) * .5 * var(--wr-d, .86))) rotate(-187deg); transition: transform 2s ease; }
+  .wr-me-dot { position: absolute; inline-size: 18px; block-size: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--color-solar); animation: wr-me 1.6s ease-in-out infinite; }
+  .wr-me-tag { position: absolute; bottom: 14px; left: 0; translate: -50% 0; padding: 3px 10px; border-radius: 999px; background: var(--color-solar); color: var(--color-on-solar); font-size: calc(14px * var(--k)); font-weight: 700; white-space: nowrap; }
+  .wr-core { position: absolute; inset: 27.78%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 50%; background: rgb(11 12 36 / .94); border: 3px solid #1d5e57; transition: border-color .4s ease; }
+  .wr-core-label { font-size: max(calc(13px * var(--k)), calc(var(--r) * .0315)); font-weight: 600; color: var(--color-ink-mute); }
+  .wr-core-num { min-block-size: 1em; font-family: var(--font-display); font-size: calc(var(--r) * .14); line-height: 1; color: var(--color-solar); text-shadow: 0 6px 0 var(--color-solar-lip); font-variant-numeric: tabular-nums; }
+  .wr-core-turn { font-family: var(--font-display); font-size: calc(var(--r) * .074); line-height: 1.05; color: var(--color-terminal); text-shadow: 0 5px 0 var(--color-terminal-lip); text-align: center; }
+  .wr-turn .wr-core { border-color: var(--color-terminal); }
+
+  .wr-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; min-block-size: calc(52px * var(--k)); margin-block-start: calc(22px * var(--k)); }
+  .wr-pill { display: inline-flex; align-items: center; gap: 10px; block-size: calc(52px * var(--k)); padding: 0 calc(22px * var(--k)); border-radius: 999px; background: var(--color-panel-2); font-size: calc(21px * var(--k)); font-weight: 600; box-shadow: inset 0 2px 0 rgb(255 255 255 / .08), 0 4px 0 var(--color-panel-lip); }
+  .wr-pill .ico { font-size: calc(24px * var(--k)); color: var(--color-ice); }
+  .wr-pill-vip { background: var(--color-solar); color: var(--color-on-solar); font-weight: 700; box-shadow: inset 0 2px 0 rgb(255 255 255 / .3), 0 4px 0 var(--color-solar-lip); }
+  .wr-pill-vip .ico { color: var(--color-on-solar); }
+  .wr-pill-go { gap: 14px; background: var(--color-terminal); color: var(--color-on-terminal); font-weight: 700; box-shadow: inset 0 2px 0 rgb(255 255 255 / .3), 0 4px 0 var(--color-terminal-lip); }
+  .wr-spin { inline-size: 20px; block-size: 20px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--color-on-terminal); border-top-color: transparent; animation: wr-spin 1.4s linear infinite; }
+  .wr-bell { display: flex; align-items: center; gap: 10px; margin: calc(6px * var(--k)) 0 0; font-size: calc(17px * var(--k)); color: var(--color-ink-soft); }
+  .wr-bell .ico { font-size: calc(20px * var(--k)); }
+  /* At the turn the bell line keeps its room, so the radar does not jump. */
+  .wr-bell.wr-gone { visibility: hidden; }
+
+  .wr-tips { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 24px calc(40px * var(--k)); text-align: center; }
+  .wr-tips-title { font-size: calc(15px * var(--k)); font-weight: 600; color: var(--color-ink-mute); }
+  .wr-tips-row { position: relative; inline-size: min(1000px * var(--k), 100%); block-size: calc(30px * var(--k)); font-size: calc(22px * var(--k)); font-weight: 500; line-height: calc(30px * var(--k)); color: #dfe3ff; }
+  /* One tip at a time: a 30 s cycle, 6 s each, fading in and out. */
+  .wr-tip { position: absolute; inset: 0; opacity: 0; animation: wr-tip 30s infinite both; }
+  .wr-tip:nth-child(2) { animation-delay: 6s; }
+  .wr-tip:nth-child(3) { animation-delay: 12s; }
+  .wr-tip:nth-child(4) { animation-delay: 18s; }
+  .wr-tip:nth-child(5) { animation-delay: 24s; }
+
+  @keyframes wr-twinkle { from { opacity: .55; } to { opacity: 1; } }
+  @keyframes wr-spin { to { transform: rotate(360deg); } }
+  @keyframes wr-blip { 0%, 8% { opacity: 1; transform: scale(1.5); } 60%, 100% { opacity: .25; transform: scale(1); } }
+  @keyframes wr-me { 50% { box-shadow: 0 0 0 12px rgb(255 201 74 / 0), 0 0 22px 6px rgb(255 201 74 / .75); } }
+  @keyframes wr-tip { 0% { opacity: 0; transform: translateY(6px); } 3%, 17% { opacity: 1; transform: none; } 20%, 100% { opacity: 0; transform: translateY(-6px); } }
+
+  /* Still: nothing turns or pulses, the player's blip jumps, and the first tip stays. */
+  :where(:root[data-motion='reduced']) {
+    .wr-sky, .wr-sweep, .wr-blip, .wr-me-dot, .wr-spin, .wr-tip { animation: none; }
+    .wr-me, .wr-leave, .wr-core { transition: none; }
+    .wr-tip:first-child { opacity: 1; }
+  }
+}

@@ -1,4 +1,5 @@
 import { simOptions } from './sim-options';
+import { useInRun } from '../admission/inRun';
 import type { RunStart } from '@galaxy/shared';
 import {
   createSim,
@@ -123,6 +124,8 @@ export function ArenaScreen({
   /** The admin debug mode (2026-11-15); absent for everyone else. */
   debug?: ArenaDebug;
 }) {
+  // A run in progress is never thrown away for the waiting room (scaling spec, step 3).
+  useInRun();
   const [sim] = useState(() => createSim(simOptions(run)));
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<Stage | null>(null);

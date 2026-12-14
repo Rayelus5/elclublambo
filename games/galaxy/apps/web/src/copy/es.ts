@@ -4557,6 +4557,31 @@ export const copy = {
     },
   },
   maintenance: 'El juego está en mantenimiento. Vuelve en un rato',
+  // The waiting room (scaling spec, step 3; the owner's mock-up B of 2026-12-14, copy as they approved it).
+  waitingRoom: {
+    title: 'Sala de espera',
+    lead: 'El juego está lleno. Entras en cuanto haya hueco',
+    leave: 'Salir de la cola',
+    position: 'Tu puesto',
+    you: 'Tú',
+    eta: (minutes: number) => (minutes <= 1 ? 'Un minuto o menos' : minutes >= 60 ? 'Más de una hora' : `Unos ${minutes} minutos`),
+    vip: 'VIP, tienes prioridad',
+    bell: 'Te avisamos con un sonido cuando te toque',
+    turn: ['¡TE', 'TOCA!'],
+    entering: 'Entrando en la estación',
+    announce: '¡Te toca! Entrando en la estación',
+    // The tab's title at the turn, for a player with the tab in the background.
+    tabTurn: '¡Te toca!',
+    tipsTitle: 'Consejos',
+    // Shown between straight double quotes (the owner, 2026-12-14), one at a time.
+    tips: [
+      'Muévete y deja que tu sonda dispare',
+      'Purga el Núcleo y decide si extraes',
+      'Tu estación trabaja mientras no juegas',
+      'Cada sector aprieta más y paga más',
+      'Cada sonda tiene su arma y su rasgo',
+    ],
+  },
   loading: 'Cargando',
   // Condiciones de hoy (open beta): the day's yield, the season's anomaly and the multipliers, behind a button over Lanzar.
   today: {

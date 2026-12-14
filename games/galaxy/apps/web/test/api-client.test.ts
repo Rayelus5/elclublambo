@@ -3,7 +3,7 @@ import { ApiError, api } from '../src/api/client';
 import { useUi } from '../src/state/ui';
 import { jsonResponse } from './render';
 
-beforeEach(() => useUi.setState({ maintenance: false }));
+beforeEach(() => useUi.setState({ maintenance: false, queued: false }));
 afterEach(() => vi.unstubAllGlobals());
 
 test('GET contra /galaxy/api con credenciales del mismo origen y devuelve el JSON', async () => {
@@ -34,6 +34,18 @@ test('un 503 maintenance activa el modo mantenimiento del store', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(503, { error: 'maintenance' })));
   await expect(api('/auth/register', { method: 'POST', body: {} })).rejects.toMatchObject({ code: 'maintenance' });
   expect(useUi.getState().maintenance).toBe(true);
+});
+
+test('un 503 queue abre la sala de espera', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(503, { error: 'queue' })));
+  await expect(api('/station')).rejects.toMatchObject({ code: 'queue', status: 503 });
+  expect(useUi.getState().queued).toBe(true);
+});
+
+test('un 409 queue no la abre', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(409, { error: 'queue' })));
+  await expect(api('/admission/claim', { method: 'POST' })).rejects.toMatchObject({ code: 'queue', status: 409 });
+  expect(useUi.getState().queued).toBe(false);
 });
 
 test('un 204 devuelve undefined', async () => {

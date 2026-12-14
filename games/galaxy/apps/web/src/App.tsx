@@ -51,6 +51,9 @@ import { ProfileScreen } from './social/ProfileScreen';
 import { PublicCollectionScreen } from './social/PublicCollectionScreen';
 import { ScannerScreen } from './scanner/ScannerScreen';
 import { ChatHost } from './chat/ChatPanel';
+import { startHeartbeat } from './admission/heartbeat';
+import { useWaitingRoomShown } from './admission/inRun';
+import { WaitingRoom } from './admission/WaitingRoom';
 import { LiveConnection } from './live/LiveConnection';
 import { SettingsSync } from './settings/SettingsSync';
 import { NotesScreen } from './notes/NotesScreen';
@@ -133,6 +136,19 @@ function MusicStarter() {
 }
 
 export function App() {
+  // The waiting room's heartbeat: keeps an idle tab's pass alive (scaling spec, step 3).
+  useEffect(() => startHeartbeat(), []);
+  // The game is full (a 503 queue): the waiting room replaces everything, so no screen, query or socket keeps knocking.
+  // A run in progress plays on first (admission/inRun).
+  if (useWaitingRoomShown())
+    return (
+      <>
+        <MusicStarter />
+        <ReadySignal />
+        <UiSounds />
+        <WaitingRoom />
+      </>
+    );
   // The chat sheet sits above every screen (M5b-2).
   return (
     <>

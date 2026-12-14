@@ -26,6 +26,18 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'nuevo', text: 'La Crónica del Códice estrena capítulo, El Gran Frío' },
     ],
   },
+  // The waiting room (scaling spec, step 3, 2026-12-14).
+  {
+    id: 'v1-8-sala-de-espera',
+    version: '1.8',
+    date: '2026-12-14',
+    title: 'Sala de espera',
+    summary: 'Si el juego se llena, esperas tu turno en la sala de espera',
+    items: [
+      { kind: 'nuevo', text: 'Si el juego se llena, esperas tu turno en la sala de espera: ves tu puesto y cuánto falta, y suena un aviso cuando te toca' },
+      { kind: 'mejora', text: 'Si ya estás dentro, el juego lleno no te saca' },
+    ],
+  },
   // The Windows app (plan «Galaxy Survivor para Windows», 2026-12-13).
   {
     id: 'v1-7-windows',
