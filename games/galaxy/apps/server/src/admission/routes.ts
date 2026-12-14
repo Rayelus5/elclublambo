@@ -44,18 +44,13 @@ export function registerAdmissionRoutes(api: FastifyInstance, admission: Admissi
     if (admission.claimTurn(reply, s.accountId, at)) return { admitted: true };
     const rawTicket = req.cookies[TICKET_COOKIE];
     const pass = readPass(admission.key, req.cookies[ADMISSION_COOKIE]);
-    // Inside already (a valid pass, or counted with the cookies lost): the pass again.
-    if ((pass && pass.accountId === s.accountId && pass.exp > at) || admission.store.present(s.accountId)) {
+    if (pass && pass.accountId === s.accountId && pass.exp > at) {
       admission.grant(reply, s.accountId, at, rawTicket !== undefined);
       return { admitted: true };
     }
-    // Still waiting: the claim refreshes the place, so the screen's periodic claim keeps the ticket fresh.
-    const place = admission.placeFor(s.accountId, rawTicket, at);
-    if (place) {
-      const ticket = { accountId: s.accountId, ...place, touchedAt: at };
-      admission.setTicket(reply, ticket);
-      admission.store.enqueue(ticket, at);
-    }
+    // The claim is also a way in: room enters, a full game keeps or gives a place and refreshes its ticket, so the
+    // screen's periodic claim keeps the ticket fresh and a place lost (a long sleep) comes back as a new arrival.
+    if (await admission.enterOrQueue(reply, s, rawTicket, at)) return { admitted: true };
     throw new HttpError(409, 'queue');
   });
 }

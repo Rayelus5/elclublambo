@@ -373,6 +373,23 @@ describe('lo que arregló la revisión final', () => {
     expect(h.jars.get(C)!.has(TICKET_COOKIE)).toBe(false);
   });
 
+  it('reclamar sin puesto entra si hay hueco', async () => {
+    const h = await harness({ maxOnline: 2 });
+    const claim = await h.call(C, '/galaxy/api/admission/claim', { method: 'POST' });
+    expect(claim.status).toBe(200);
+    expect(claim.body).toEqual({ admitted: true });
+    expect(claim.set.has(ADMISSION_COOKIE)).toBe(true);
+  });
+
+  it('reclamar sin puesto con el juego lleno da puesto nuevo', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    const claim = await h.call(C, '/galaxy/api/admission/claim', { method: 'POST' });
+    expect(claim.status).toBe(409);
+    expect(ticketOf(h, C)).toMatchObject({ arrivedAt: h.clock.at, touchedAt: h.clock.at, lane: 'normal' });
+    expect(h.admission.store.position(C)).toEqual({ position: 1, lane: 'normal' });
+  });
+
   it('si falla la consulta de VIP espera en la fila normal', async () => {
     const h = await harness({ maxOnline: 1 });
     h.vipFails.on = true;
@@ -442,8 +459,9 @@ describe('el socket de la cola y el turno', () => {
     q.ws.close();
   });
 
-  it('reclamar sin turno da 409', async () => {
-    const h = await harness();
+  it('reclamar sin turno con el juego lleno da 409', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
     const r = await h.call(D, '/galaxy/api/admission/claim', { method: 'POST' });
     expect(r.status).toBe(409);
     expect(r.body).toEqual({ error: 'queue' });

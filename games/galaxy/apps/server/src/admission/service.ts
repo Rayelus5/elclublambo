@@ -4,6 +4,8 @@
 // tells each queued socket its position and a rough wait.
 import { type AdmissionEvent, type ConfigValue, configSchemas } from '@galaxy/shared';
 import type { FastifyReply } from 'fastify';
+import { isStaff } from '../auth/guards';
+import type { SessionInfo } from '../auth/sessions';
 import type { ConfigReader } from '../config/reader';
 import { type Lane, readTicket, signPass, signTicket, type Ticket } from './pass';
 import { type AdmissionStore, MemoryAdmissionStore } from './store';
@@ -65,6 +67,11 @@ export interface Admission {
    * place in memory wins, keeping the oldest arrival and the VIP lane if either says so.
    */
   placeFor(accountId: string, rawTicket: string | undefined, at: number): { lane: Lane; arrivedAt: number } | null;
+  /**
+   * The way in for someone without a pass or a turn: staff, an account already counted inside, a disabled room or room
+   * under the cap enter (true, pass set); anyone else keeps or gets a place and a refreshed ticket (false).
+   */
+  enterOrQueue(reply: FastifyReply | null, s: SessionInfo, rawTicket: string | undefined, at: number): Promise<boolean>;
   /** A queue socket for this account; returns its unsubscribe. */
   subscribe(accountId: string, send: (e: AdmissionEvent) => void): () => void;
   /** The 1 s clock. */
@@ -124,6 +131,25 @@ export function createAdmission(deps: AdmissionDeps): Admission {
       if (!place) return fresh ? { lane: fresh.lane, arrivedAt: fresh.arrivedAt } : null;
       if (!fresh) return place;
       return { lane: place.lane === 'vip' || fresh.lane === 'vip' ? 'vip' : 'normal', arrivedAt: Math.min(place.arrivedAt, fresh.arrivedAt) };
+    },
+    async enterOrQueue(reply, s, rawTicket, at) {
+      const enter = () => {
+        admission.grant(reply, s.accountId, at, rawTicket !== undefined);
+        return true;
+      };
+      // Already counted inside (another device, or a pass lost with the cookies): no queue for the same account.
+      if (isStaff(s) || store.present(s.accountId)) return enter();
+      const cfg = await deps.config.get('admission');
+      if (!cfg.enabled || admission.hasRoom(cfg, at)) return enter();
+      // The database is asked about VIP only for a new arrival, and a failure queues them in the normal lane.
+      const place = admission.placeFor(s.accountId, rawTicket, at) ?? {
+        lane: (await deps.isVip(s.accountId).catch(() => false)) ? 'vip' : 'normal',
+        arrivedAt: at,
+      };
+      const ticket = { accountId: s.accountId, ...place, touchedAt: at };
+      if (reply) admission.setTicket(reply, ticket);
+      store.enqueue(ticket, at);
+      return false;
     },
     subscribe(accountId, fn) {
       const set = sockets.get(accountId) ?? new Set();
