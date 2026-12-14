@@ -63,6 +63,7 @@ export interface LiveHubDeps {
   /** The room an account is in (plan phase 5): its size, and its code when friends may join it. */
   roomOf?: (accountId: string) => { size: number; max: number; code?: string } | null;
   now?: () => number;
+  log?: { error: (obj: object, msg: string) => void };
 }
 
 type Doing = { activity: Activity; layer?: number; room?: { size: number; max: number } };
@@ -209,13 +210,21 @@ export class LiveHub {
     return [...this.modOpen];
   }
 
-  /** Tells an account's friends its presence (offline when it hides its status). */
+  /**
+   * Tells an account's friends its presence (offline when it hides its status). Never rejects: it runs from timers
+   * and sockets with nobody waiting, and a database that cannot answer (a pool out of connections, load test
+   * 2026-12-14) must cost a presence dot, not the whole server.
+   */
   async announce(accountId: string): Promise<void> {
     const username = this.names.get(accountId);
     if (!username) return;
-    const [friends, shows] = await Promise.all([this.deps.friendsOf(accountId), this.deps.showsStatus(accountId)]);
-    const presence: Presence = shows ? this.presenceOf(accountId) : { status: 'offline' };
-    for (const f of friends) this.send(f, { type: 'presence', username, presence });
+    try {
+      const [friends, shows] = await Promise.all([this.deps.friendsOf(accountId), this.deps.showsStatus(accountId)]);
+      const presence: Presence = shows ? this.presenceOf(accountId) : { status: 'offline' };
+      for (const f of friends) this.send(f, { type: 'presence', username, presence });
+    } catch (err) {
+      this.deps.log?.error({ err: (err as Error)?.name ?? 'Error' }, 'presence_failed');
+    }
   }
 
   /** Pushes an event to every socket of an account. */

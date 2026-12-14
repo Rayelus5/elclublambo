@@ -244,6 +244,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         const r = rooms.manager.roomOf(id);
         return r && r.state === 'lobby' ? { size: r.members.length, max: 4, ...(r.kind !== 'private' ? { code: r.code } : {}) } : null;
       },
+      log: app.log,
     });
     api.addHook('onClose', async () => live.close());
     onlineIds = () => live.onlineIds();

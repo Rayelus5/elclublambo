@@ -17,6 +17,9 @@ const db = createDb(env.DATABASE_URL);
 const workers = refereeWorkers(process.env.REFEREE_WORKERS, availableParallelism());
 const app = await buildApp({ env, db, jobs: { mail: true, seasons: true, tournaments: true }, seasons: true, referees: { workers, url: REFEREE_WORKER_URL() } });
 app.log.info({ workers }, 'referee_threads');
+// A promise nobody waited on that failed (a database out of connections under load, 2026-12-14) is a bug to log, not a
+// reason to throw every live group run out: the process stays up. Thrown errors still stop it.
+process.on('unhandledRejection', (err) => app.log.error({ err: (err as Error)?.name ?? 'Error', reason: (err as Error)?.message }, 'unhandled_rejection'));
 const stopRetention = startRetention(db, app.log);
 // The market's job (2026-11-14): expired listings and the public numbers.
 const stopMarket = startMarketJobs(db, app.log);

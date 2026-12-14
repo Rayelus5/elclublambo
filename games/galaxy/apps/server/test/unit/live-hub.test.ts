@@ -178,3 +178,27 @@ test('una pestaña que estuvo oculta y vuelve deja de ser la que se cierra', () 
   expect(socks[1]!.closed).toBe(4008);
   expect(socks[0]!.closed).toBeNull();
 });
+
+test('si la base de datos falla al avisar a los amigos de que alguien se va, el servidor sigue en pie', async () => {
+  const errors: string[] = [];
+  hub = new LiveHub({
+    friendsOf: async () => ['b'],
+    showsStatus: () => Promise.reject(new Error('timeout exceeded when trying to connect')),
+    log: { error: (_o, m) => errors.push(m) },
+  });
+  const unhandled: unknown[] = [];
+  const onUnhandled = (e: unknown) => unhandled.push(e);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const a = sock();
+    join(a, 'a');
+    a.emit('close');
+    await vi.advanceTimersByTimeAsync(10_000);
+    vi.useRealTimers();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(unhandled).toEqual([]);
+    expect(errors).toContain('presence_failed');
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
+});
