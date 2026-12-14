@@ -10,7 +10,7 @@ import { constants, setPriority } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { SIM_VERSION } from '@galaxy/sim';
 import WebSocket from 'ws';
-import { assertLocalBase, counterDelta, histogramQuantile, MENU_MIX, parseProm, soloTemplate, walkInput } from './lib';
+import { assertLocalBase, counterDelta, histogramQuantile, MENU_MIX, parseProm, resumeIndex, soloTemplate, walkInput } from './lib';
 
 const args = new Map<string, string>();
 process.argv.slice(2).forEach((a, i, all) => {
@@ -55,7 +55,14 @@ interface RouteStats {
   errors: number;
   codes: Map<number, number>;
 }
-const stats: { active: boolean; routes: Map<string, RouteStats>; socketErrors: number; coopRuns: number[] } = { active: false, routes: new Map(), socketErrors: 0, coopRuns: [] };
+const stats: { active: boolean; routes: Map<string, RouteStats>; socketErrors: number; coopRuns: number[]; streamResyncs: number; streamFailures: number } = {
+  active: false,
+  routes: new Map(),
+  socketErrors: 0,
+  coopRuns: [],
+  streamResyncs: 0,
+  streamFailures: 0,
+};
 function record(route: string, ms: number, status: number, ok: boolean): void {
   if (!stats.active) return;
   const s: RouteStats = stats.routes.get(route) ?? { times: [], errors: 0, codes: new Map<number, number>() };
@@ -208,15 +215,29 @@ async function solo(bot: Bot): Promise<void> {
   const id = (start.data as { id: string }).id;
   const ws = bot.socket(`/api/runs/stream/ws?run=${id}`);
   ws.on('error', () => undefined);
-  await new Promise<void>((ok) => {
-    ws.on('open', ok);
-    ws.on('close', ok);
+  // As the client's run-stream: nothing goes out before the server's hello (it drops what arrives while it looks the
+  // run up), and every hello moves the cursor to the piece that starts at the events the server holds.
+  let cursor: number | null = null;
+  let hellos = 0;
+  ws.on('message', (data: Buffer) => {
+    const text = data.toString();
+    if (!text.startsWith('{"t":"hello"')) return;
+    if (hellos++ > 0 && stats.active) stats.streamResyncs++;
+    cursor = resumeIndex(tpl.chunks, (JSON.parse(text) as { have: number }).have);
   });
-  for (const chunk of tpl.chunks) {
-    if (bot.stopped) break;
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(chunk));
-    if (chunk.t === 'f') await sleep(2000);
+  const opened = Date.now();
+  while (cursor === null && ws.readyState <= WebSocket.OPEN && Date.now() - opened < 10_000 && !bot.stopped) await sleep(50);
+  if (cursor === null && stats.active) stats.streamFailures++;
+  const end = tpl.chunks.length - 1;
+  while (cursor !== null && cursor >= 0 && cursor < end && !bot.stopped && ws.readyState === WebSocket.OPEN) {
+    // One piece per 2 s of play, sent when those 2 s are over.
+    await sleep(2000);
+    const at: number = cursor ?? -1;
+    if (at < 0 || ws.readyState !== WebSocket.OPEN) break;
+    ws.send(JSON.stringify(tpl.chunks[at]));
+    if (cursor === at) cursor = at + 1;
   }
+  if (ws.readyState === WebSocket.OPEN && !bot.stopped) ws.send(JSON.stringify(tpl.chunks[end]));
   ws.close();
   if (bot.stopped) return;
   await bot.http('POST', `/api/runs/${id}/finish`, tpl.finish, { 'idempotency-key': randomUUID() });
@@ -321,8 +342,11 @@ interface StageResult {
   /** Group runs that ended while the stage held, and their average length in seconds. */
   coopEnded: number;
   coopRunSeconds: number | null;
+  /** Solo streams the server asked to resume (a hello after the first), and streams that never got their hello. */
+  streamResyncs: number;
+  streamFailures: number;
   client: { p50: number; p95: number; p99: number };
-  server: { p95Ms: number | null; p99Ms: number | null; cpuCores: number; lagP99MaxMs: number; rssMaxMb: number; coopRunsAvg: number; refereeShareAvg: number; dbWaitingMax: number; liveSockets: number };
+  server: { p95Ms: number | null; p99Ms: number | null; cpuCores: number; lagP99MaxMs: number; rssMaxMb: number; coopRunsAvg: number; soloFeedsAvg: number; refereeShareAvg: number; dbWaitingMax: number; liveSockets: number };
   worst: Array<{ route: string; n: number; p95: number; errors: number; codes: Record<string, number> }>;
 }
 
@@ -330,6 +354,8 @@ async function holdStage(players: number, menusN: number, soloN: number, coopBot
   stats.routes.clear();
   stats.socketErrors = 0;
   stats.coopRuns = [];
+  stats.streamResyncs = 0;
+  stats.streamFailures = 0;
   stats.active = true;
   const before = await scrape();
   const t0 = performance.now();
@@ -356,6 +382,8 @@ async function holdStage(players: number, menusN: number, soloN: number, coopBot
     errorRate: errors / Math.max(1, all.length),
     socketErrors: stats.socketErrors,
     coopEnded: stats.coopRuns.length,
+    streamResyncs: stats.streamResyncs,
+    streamFailures: stats.streamFailures,
     coopRunSeconds: stats.coopRuns.length ? stats.coopRuns.reduce((a, b) => a + b, 0) / stats.coopRuns.length : null,
     client: { p50: pct(all, 50), p95: pct(all, 95), p99: pct(all, 99) },
     server: {
@@ -365,6 +393,7 @@ async function holdStage(players: number, menusN: number, soloN: number, coopBot
       lagP99MaxMs: max('nodejs_eventloop_lag_p99_seconds') * 1000,
       rssMaxMb: max('process_resident_memory_bytes') / 1048576,
       coopRunsAvg: avg('galaxy_coop_runs'),
+      soloFeedsAvg: avg('galaxy_solo_feeds'),
       refereeShareAvg: avg('galaxy_referee_core_share'),
       dbWaitingMax: samples.reduce((s, m) => Math.max(s, m.get('galaxy_db_pool_connections{state="waiting"}') ?? 0), 0),
       liveSockets: gaugeOf(after, 'galaxy_live_sockets'),
@@ -400,6 +429,8 @@ async function main(): Promise<void> {
   const list = await accounts(most + ROOMS * 4);
   console.log('Preparando partidas en solitario de plantilla…');
   for (const [i, m] of SOLO_MINUTES.entries()) TEMPLATES.push(soloTemplate(Math.round(m * 60), String(20261214 + i)));
+  // A template ends early when its probe falls: say how long each one really plays.
+  console.log(`Partidas en solitario de ${TEMPLATES.map((t) => (t.finish.ticks / 3600).toFixed(1)).join(', ')} min`);
 
   const bots: Bot[] = [];
   const start = async (account: Account) => {

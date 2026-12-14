@@ -36,7 +36,9 @@ Este documento recoge lo que falta para llevar la beta a producción (GDD §18 y
    - el túnel o el proxy con HTTPS.
 4. En Vercel: el rewrite de `/galaxy/:path*` al servidor del juego.
 5. Crear los admins por SSH (`node dist/cli.js create-admin`), nunca desde aquí.
-6. Pasar la prueba de carga en la propia máquina de producción, contra `localhost`, antes de abrirla.
+6. Pasar la prueba de carga en una máquina igual a la de producción, con su propio contenedor del juego y la base de
+   datos de usar y tirar del `README.md` del generador. Nunca con el `DATABASE_URL` ni la configuración de producción:
+   la prueba crea cientos de cuentas y publica configuración de prueba.
 
 ## Pruebas de carga
 

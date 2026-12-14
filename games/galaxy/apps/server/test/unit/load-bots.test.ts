@@ -1,6 +1,6 @@
 import { coopClientMessageSchema, finishRunRequestSchema, soloStreamMessageSchema } from '@galaxy/shared';
 import { describe, expect, test } from 'vitest';
-import { assertLocalBase, histogramQuantile, MENU_MIX, parseProm, soloTemplate, walkInput } from '../../load/lib';
+import { assertLocalBase, histogramQuantile, MENU_MIX, parseProm, resumeIndex, soloTemplate, walkInput } from '../../load/lib';
 
 // The load test's bots (scaling step 2c, 2026-12-14): what they send must be what a real client sends, they never
 // point anywhere but this computer, and the server's numbers are read like Prometheus reads them.
@@ -85,5 +85,22 @@ describe('el generador de carga', () => {
     // With the admin route the p50 is past the last finite bucket (Prometheus answers that bucket's bound).
     expect(histogramQuantile(before, after, 'd', 0.5)).toBe(1);
     expect(histogramQuantile(before, after, 'd', 0.5, (labels) => !labels.includes('/admin/'))).toBeCloseTo(0.5, 6);
+  });
+
+  test('la partida en solitario sigue desde el trozo que el servidor dice tener', () => {
+    const { chunks } = soloTemplate(60, '20261214');
+    const pieces = chunks.filter((c) => c.t === 'f');
+    const end = chunks.length - 1;
+    // The first hello says 0: from the start.
+    expect(resumeIndex(chunks, 0)).toBe(0);
+    // A later hello names the events the server holds: the first piece that starts there.
+    const mid = pieces.find((c) => c.at > 0)!;
+    expect(resumeIndex(chunks, mid.at)).toBe(chunks.indexOf(mid));
+    // Everything in: only the end is left.
+    const total = Math.max(...pieces.map((c) => c.at)) + 1;
+    expect(resumeIndex(chunks, total + 10_000)).toBe(-1);
+    expect(chunks[end]).toEqual({ t: 'end' });
+    // A count that is no piece's start cannot be resumed.
+    expect(resumeIndex(chunks, -1)).toBe(-1);
   });
 });

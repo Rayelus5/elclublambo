@@ -168,3 +168,11 @@ export function soloTemplate(seconds: number, seed: string): { finish: FinishRun
   chunks.push({ t: 'end' });
   return { finish, chunks };
 }
+
+/**
+ * Where a solo stream goes on after the server's hello: the first piece that starts at the events it holds (`have`),
+ * as the client's run-stream does. -1 when no piece starts there (all sent, or a count no piece has).
+ */
+export function resumeIndex(chunks: readonly SoloStreamMessage[], have: number): number {
+  return chunks.findIndex((c) => c.t === 'f' && c.at === have);
+}
