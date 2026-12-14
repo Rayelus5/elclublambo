@@ -1,7 +1,7 @@
 # Preproduction on the homelab (F5-R7/R8): pre.elclub.party, deployed from develop by .github/workflows/preproduction.yml.
 # Self-hosted Supabase is a separate compose project (/opt/supabase/docker, project "supabase"); this one only joins its
 # default network so the tunnel can reach Kong. Every published host port binds 127.0.0.1, except Grafana's (3030), which
-# the owner opens from the home network; the tunnel never reaches it.
+# binds the CT's home-network address (GRAFANA_BIND_IP in web.env; 127.0.0.1 when unset); the tunnel never reaches it.
 # Run from the repo root:
 #   docker compose --env-file /opt/elclub/pre/web.env -f deploy/preprod/docker-compose.yml up -d
 # The --env-file feeds the NEXT_PUBLIC_* build args below; env_file feeds the runtime env (secrets included).
@@ -203,7 +203,10 @@ services:
 
   grafana:
     image: grafana/grafana:13.4.0
-    env_file: /opt/elclub/pre/monitoring.env
+    # Not required here, so a missing file never stops the game's deploy: the workflow's Monitoring step checks it.
+    env_file:
+      - path: /opt/elclub/pre/monitoring.env
+        required: false
     environment:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
@@ -214,7 +217,7 @@ services:
       GF_USERS_DEFAULT_LANGUAGE: es-ES
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/galaxy.json
     ports:
-      - "3030:3000"
+      - "${GRAFANA_BIND_IP:-127.0.0.1}:3030:3000"
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro

@@ -62,6 +62,14 @@ describe('las métricas del juego', () => {
     expect(text).toMatch(/galaxy_metrics_source_errors_total\{source="rooms"\} [1-9]/);
   });
 
+  test('una fuente que devuelve algo que no es un número tampoco rompe las métricas', async () => {
+    const m = createMetrics();
+    m.setSources(sources({ live: () => ({ sockets: undefined as unknown as number, online: 3 }) }));
+    const text = await m.render();
+    expect(text).toContain('galaxy_online_players 3');
+    expect(text).toMatch(/galaxy_metrics_source_errors_total\{source="live"\} [1-9]/);
+  });
+
   test('sin fuentes también se pueden pedir', async () => {
     await expect(createMetrics().render()).resolves.toContain('galaxy_http_requests_total');
   });

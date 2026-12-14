@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { createMetrics } from '../../src/metrics';
-import { startMetricsServer } from '../../src/metrics-server';
+import { startMetricsServer, tryStartMetricsServer } from '../../src/metrics-server';
 
 // Scaling step 2 (2026-12-14): Prometheus reads the numbers on their own port, inside Docker's network only.
 
@@ -28,4 +28,13 @@ test('el puerto de métricas da las métricas en /metrics y nada más', async ()
   expect(other.status).toBe(404);
   const post = await fetch(`http://127.0.0.1:${server.port}/metrics`, { method: 'POST' });
   expect(post.status).toBe(404);
+});
+
+test('si el puerto de métricas está ocupado, el juego arranca igual y lo avisa', async () => {
+  const metrics = createMetrics();
+  server = await startMetricsServer(metrics, 0, '127.0.0.1');
+  const warnings: string[] = [];
+  const log = { info: () => {}, warn: (_obj: unknown, msg: string) => warnings.push(msg) };
+  await expect(tryStartMetricsServer(metrics, server.port, log, '127.0.0.1')).resolves.toBeNull();
+  expect(warnings).toEqual(['metrics_unavailable']);
 });

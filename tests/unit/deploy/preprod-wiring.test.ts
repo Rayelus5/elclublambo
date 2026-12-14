@@ -132,6 +132,14 @@ describe("preproduction compose", () => {
     const ports = [...compose.matchAll(/^\s+-\s+"?([\d.:]+)"?\s*$/gm)].map((m) => m[1]!).filter((p) => p.includes(":"));
     // web (Next) and galaxy (Galaxy Survivor, games/galaxy): both bound to 127.0.0.1 only.
     expect(ports).toEqual(["127.0.0.1:3000:3000", "127.0.0.1:8080:8080"]);
+    // Galaxy's Grafana (scaling step 2) is the only other one: the CT's home-network address from web.env, 127.0.0.1 if unset.
+    expect(compose.match(/^\s+-\s+"?\S+:\d+:\d+"?\s*$/gm)?.map((l) => l.trim())).toEqual([
+      '- "127.0.0.1:3000:3000"',
+      '- "127.0.0.1:8080:8080"',
+      '- "${GRAFANA_BIND_IP:-127.0.0.1}:3030:3000"',
+    ]);
+    expect(service("grafana")).toContain('- "${GRAFANA_BIND_IP:-127.0.0.1}:3030:3000"');
+    expect(envOf(preEnv).get("GRAFANA_BIND_IP")).toBe("");
     for (const p of ["8000", "5432", "54323", "6543"]) expect(compose).not.toMatch(new RegExp(`:${p}\\b`));
     expect(service("cron")).not.toContain("ports:");
     expect(service("cloudflared")).not.toContain("ports:");

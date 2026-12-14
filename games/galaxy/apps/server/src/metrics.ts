@@ -55,14 +55,20 @@ export function createMetrics(): GalaxyMetrics {
       return undefined;
     }
   }
-  function gauge(name: string, help: string, collect: (g: Gauge) => void, labelNames: readonly string[] = []) {
+  // A value that is not a number makes prom-client throw in set(): counted like a source that threw, never a 500
+  // (Prometheus would read the game as down and «El juego no responde» would ring for nothing).
+  function gauge(name: string, help: string, source: keyof MetricsSources, collect: (g: Gauge) => void, labelNames: readonly string[] = []) {
     return new Gauge({
       name,
       help,
       labelNames,
       registers,
       collect() {
-        collect(this);
+        try {
+          collect(this);
+        } catch {
+          sourceErrors.inc({ source });
+        }
       },
     });
   }
@@ -70,50 +76,52 @@ export function createMetrics(): GalaxyMetrics {
   const requests = new Counter({ name: 'galaxy_http_requests_total', help: 'API requests by route pattern, method and status class', labelNames: ['route', 'method', 'status'], registers });
   const durations = new Histogram({ name: 'galaxy_http_request_duration_seconds', help: 'API request time by route pattern and method', labelNames: ['route', 'method'], buckets: BUCKETS, registers });
 
-  gauge('galaxy_live_sockets', 'Open live sockets', (g) => {
+  gauge('galaxy_live_sockets', 'Open live sockets', 'live', (g) => {
     const v = read('live');
     if (v) g.set(v.sockets);
   });
-  gauge('galaxy_online_players', 'Accounts connected to the live socket', (g) => {
+  gauge('galaxy_online_players', 'Accounts connected to the live socket', 'live', (g) => {
     const v = read('live');
     if (v) g.set(v.online);
   });
   gauge(
     'galaxy_coop_rooms',
     'Group rooms by state',
+    'rooms',
     (g) => {
       const v = read('rooms');
       if (v) for (const state of ROOM_STATES) g.set({ state }, v[state]);
     },
     ['state'],
   );
-  gauge('galaxy_coop_rooms_max', 'The live cap of open group rooms', (g) => {
+  gauge('galaxy_coop_rooms_max', 'The live cap of open group rooms', 'rooms', (g) => {
     const v = read('rooms');
     if (v) g.set(v.max);
   });
-  gauge('galaxy_coop_players', 'Players in group rooms', (g) => {
+  gauge('galaxy_coop_players', 'Players in group rooms', 'rooms', (g) => {
     const v = read('rooms');
     if (v) g.set(v.players);
   });
-  gauge('galaxy_coop_runs', 'Group runs being refereed', (g) => {
+  gauge('galaxy_coop_runs', 'Group runs being refereed', 'coop', (g) => {
     const v = read('coop');
     if (v) g.set(v.runs);
   });
-  gauge('galaxy_referee_core_share', 'Share of one core the referees use', (g) => {
+  gauge('galaxy_referee_core_share', 'Share of one core the referees use', 'coop', (g) => {
     const v = read('coop');
     if (v) g.set(v.coreShare);
   });
-  gauge('galaxy_referee_step_p99_ms', 'p99 of one referee step (ms)', (g) => {
+  gauge('galaxy_referee_step_p99_ms', 'p99 of one referee step (ms)', 'coop', (g) => {
     const v = read('coop');
     if (v) g.set(v.p99);
   });
-  gauge('galaxy_solo_feeds', 'Solo runs streaming to spectators', (g) => {
+  gauge('galaxy_solo_feeds', 'Solo runs streaming to spectators', 'solo', (g) => {
     const v = read('solo');
     if (v !== undefined) g.set(v);
   });
   gauge(
     'galaxy_db_pool_connections',
     'Database pool connections (total, idle) and queries waiting for one',
+    'pool',
     (g) => {
       const v = read('pool');
       if (v) for (const state of POOL_STATES) g.set({ state }, v[state]);

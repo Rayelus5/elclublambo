@@ -3,7 +3,7 @@ import { buildApp } from './app';
 import { createDb } from './db';
 import { loadEnv } from './env';
 import { startMarketJobs } from './market/jobs';
-import { startMetricsServer } from './metrics-server';
+import { tryStartMetricsServer } from './metrics-server';
 import { startRetention } from './retention';
 
 // Production entry (`node dist/main.js`): env from the container, listen on 0.0.0.0:PORT, close cleanly on SIGTERM
@@ -23,11 +23,10 @@ app.log.info({ canonical: env.GALAXY_CANONICAL_ORIGIN, legacy: env.GALAXY_LEGACY
 for (const issue of env.domainIssues) app.log.warn({ issue }, issue);
 
 // Scaling step 2: the process' own numbers (CPU, memory, GC, event loop) join the game's, on the internal port only.
-let metricsServer: Awaited<ReturnType<typeof startMetricsServer>> | null = null;
+let metricsServer: Awaited<ReturnType<typeof tryStartMetricsServer>> = null;
 if (env.METRICS_PORT) {
   collectDefaultMetrics({ register: app.galaxyMetrics.registry });
-  metricsServer = await startMetricsServer(app.galaxyMetrics, env.METRICS_PORT);
-  app.log.info({ port: metricsServer.port }, 'metrics_ready');
+  metricsServer = await tryStartMetricsServer(app.galaxyMetrics, env.METRICS_PORT, app.log);
 }
 
 let closing = false;

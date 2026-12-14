@@ -1255,9 +1255,9 @@ Desde el paso 2 del escalado (2026-12-14), PRE se vigila solo. Diseño en `docs/
 - **El juego publica sus números** en `METRICS_PORT` (9464), un puerto que solo existe dentro de la red de Docker: no se publica en el contenedor y el túnel no lo enruta. Vacío o sin poner (pruebas, desarrollo), no se sirve.
 - **Prometheus** los lee cada 15 s, junto con los del CT 103, y guarda 30 días con un máximo de 2 GB. Los discos, la red y la carga vienen de node-exporter. La memoria y la CPU vienen de `ct-stats`, un bucle pequeño (`deploy/preprod/monitoring/ct-stats.sh`) que las lee del cgroup del CT: lxcfs contesta `/proc` según el cgroup de quien pregunta, y node-exporter, en el suyo propio, solo vería sus 64 MB.
 - **Alertmanager** manda las alertas al canal privado de Discord del propietario, en castellano. Las reglas están en `deploy/preprod/monitoring/rules.yml`, con su prueba en `rules.test.yml`. CI las comprueba con `monitoring-check.yml`.
-- **Grafana** enseña el tablero «Galaxy Survivor» en el puerto 3030 del CT 103, solo desde la red de casa. El usuario es `admin`. El tablero es un archivo del repo (`grafana/dashboards/galaxy.json`): lo que se cambie en Grafana no se guarda.
+- **Grafana** enseña el tablero «Galaxy Survivor» en el puerto 3030 del CT 103, solo desde la red de casa: escucha en la dirección de casa del CT, `GRAFANA_BIND_IP` en `/opt/elclub/pre/web.env` (sin ella, solo en 127.0.0.1). El usuario es `admin`. El tablero es un archivo del repo (`grafana/dashboards/galaxy.json`): lo que se cambie en Grafana no se guarda.
 
-Ninguno hace falta para jugar: si alguno falla, el juego sigue.
+Ninguno hace falta para jugar: si alguno falla, el juego sigue. El despliegue los levanta en su último paso, «Monitoring», con el juego ya desplegado y comprobado: si ese paso falla (un secreto que falta, un límite de descargas de Docker Hub), solo él sale en rojo.
 
 ### Los secretos (una sola vez, antes del primer despliegue)
 
@@ -1278,7 +1278,7 @@ chown gh-runner:gh-runner /opt/elclub/pre/monitoring.env
 install -m 400 -o 65534 -g 65534 /root/.config/elclub/discord-webhook /opt/elclub/pre/alertmanager/discord-webhook
 ```
 
-Sin `monitoring.env`, `docker compose up` falla entero, juego incluido: créalo antes de fusionar. Grafana solo lee la contraseña la primera vez que arranca. Para cambiarla después: `docker compose … exec grafana grafana cli admin reset-admin-password '<nueva>'`, y guarda la nueva en los dos archivos.
+Sin ellos, el paso «Monitoring» del despliegue falla y no levanta nada; el juego no se entera. Añade también `GRAFANA_BIND_IP=<IP de casa del CT 103>` a `/opt/elclub/pre/web.env`. Grafana solo lee la contraseña la primera vez que arranca. Para cambiarla después: `docker compose … exec grafana grafana cli admin reset-admin-password '<nueva>'`, y guarda la nueva en los dos archivos.
 
 ### Comprobar que todo funciona
 

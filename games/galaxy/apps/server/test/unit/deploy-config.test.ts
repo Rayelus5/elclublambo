@@ -125,7 +125,8 @@ describe('la monitorización de PRE', () => {
   test('no publica nada salvo Grafana en el 3030', () => {
     const services = load('deploy/preprod/docker-compose.yml').services;
     for (const name of ['prometheus', 'alertmanager', 'node-exporter', 'ct-stats']) expect(services[name]?.ports, name).toBeUndefined();
-    expect(services.grafana.ports).toEqual(['3030:3000']);
+    // Bound to the CT's home-network address (GRAFANA_BIND_IP in web.env, never in the repo); 127.0.0.1 when unset.
+    expect(services.grafana.ports).toEqual(['${GRAFANA_BIND_IP:-127.0.0.1}:3030:3000']);
     expect(services.galaxy.ports).toEqual(['127.0.0.1:8080:8080']);
   });
 
@@ -171,6 +172,15 @@ describe('la monitorización de PRE', () => {
     const uid = (monitoring('grafana/provisioning/datasources/prometheus.yml').datasources as Array<{ uid: string }>)[0]!.uid;
     const dash = JSON.parse(readFileSync(root + 'deploy/preprod/monitoring/grafana/dashboards/galaxy.json', 'utf8')) as { title: string; panels: Array<{ title: string; datasource: { uid: string } }> };
     expect(dash.title).toBe('Galaxy Survivor');
+    // The referee's step is milliseconds, never a share drawn as a percent.
+    const referee = dash.panels.find((p) => JSON.stringify(p).includes('galaxy_referee_step_p99_ms')) as unknown as {
+      targets: Array<{ refId: string; expr: string }>;
+      fieldConfig: { defaults: { unit: string }; overrides: Array<{ matcher: { id: string; options: string }; properties: Array<{ id: string; value: unknown }> }> };
+    };
+    const step = referee.targets.find((t) => t.expr.includes('galaxy_referee_step_p99_ms'))!;
+    expect(step.expr).not.toContain('/ 1000');
+    const unit = referee.fieldConfig.overrides.find((o) => o.matcher.options === step.refId)?.properties.find((p) => p.id === 'unit')?.value ?? referee.fieldConfig.defaults.unit;
+    expect(unit).toBe('ms');
     for (const p of dash.panels) {
       expect(p.datasource.uid, p.title).toBe(uid);
       expect(p.title, p.title).not.toMatch(/[.:·—→]|\/\//);
@@ -195,7 +205,8 @@ describe('la monitorización de PRE', () => {
 
   test('los secretos viven en el servidor y nunca en el repo', () => {
     const services = load('deploy/preprod/docker-compose.yml').services;
-    expect(services.grafana.env_file).toBe('/opt/elclub/pre/monitoring.env');
+    // Not required by compose (a missing file must never stop the game's deploy); the Monitoring step checks it.
+    expect(services.grafana.env_file).toEqual([{ path: '/opt/elclub/pre/monitoring.env', required: false }]);
     expect(services.grafana.environment).toMatchObject({ GF_USERS_ALLOW_SIGN_UP: 'false', GF_AUTH_ANONYMOUS_ENABLED: 'false' });
     expect(services.alertmanager.volumes).toEqual(expect.arrayContaining(['/opt/elclub/pre/alertmanager/discord-webhook:/etc/alertmanager/discord-webhook:ro']));
     for (const f of ['alertmanager.yml', 'prometheus.yml', 'rules.yml']) {
@@ -211,11 +222,17 @@ describe('la monitorización de PRE', () => {
     expect(ci).toContain(`${services.alertmanager.image} check-config`);
   });
 
-  test('el despliegue levanta la monitorización y recarga su configuración', () => {
+  test('el despliegue levanta la monitorización después de comprobar el juego, sin que pueda frenarlo', () => {
     const steps = load('.github/workflows/preproduction.yml').jobs.deploy.steps as Array<{ name?: string; run?: string }>;
+    const names = steps.map((s) => s.name);
     const restart = steps.find((s) => s.name === 'Restart')?.run ?? '';
-    expect(restart).toMatch(/up -d --no-build web galaxy cron cloudflared prometheus alertmanager node-exporter ct-stats grafana/);
-    expect(restart).toMatch(/--force-recreate cron cloudflared prometheus alertmanager ct-stats/);
+    const mon = steps.find((s) => s.name === 'Monitoring')?.run ?? '';
+    expect(restart).not.toMatch(/prometheus|alertmanager|node-exporter|ct-stats|grafana/);
+    expect(names.indexOf('Monitoring')).toBeGreaterThan(names.indexOf('Smoke'));
+    expect(mon).toContain('test -s /opt/elclub/pre/monitoring.env');
+    expect(mon).toContain('test -s /opt/elclub/pre/alertmanager/discord-webhook');
+    expect(mon).toMatch(/up -d --no-build prometheus alertmanager node-exporter ct-stats grafana/);
+    expect(mon).toMatch(/--force-recreate prometheus alertmanager ct-stats/);
   });
 
   test('la memoria y la CPU del contenedor salen de su cgroup, no de lxcfs', () => {
