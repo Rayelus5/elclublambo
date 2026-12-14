@@ -132,7 +132,7 @@ Todo va en `deploy/preprod/monitoring/` y en el compose de PRE, con límites de 
 - **node-exporter.** Mide CPU, memoria y disco del contenedor.
   - Monta el `/proc` del contenedor, que lxcfs ya ajusta a sus 4 núcleos y 8 GB.
   - El plan comprueba que las cifras coinciden con `free` y `df`.
-- **Grafana** (256 MB).
+- **Grafana** (512 MB: con 256 MB se quedaba sin memoria al arrancar en PRE).
   - Solo se ve desde la red de casa, en el puerto **3030** del contenedor. El 3000 ya es de la web.
   - El usuario es `admin`, con la contraseña generada en `/root/.config/elclub/grafana-admin-password`.
   - Todo se carga desde archivos del repo: la fuente de datos, un tablero «Galaxy Survivor» y las alertas.
