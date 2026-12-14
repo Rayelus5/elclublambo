@@ -252,6 +252,13 @@ const PATHS = {
       <path d="M7.6 10.2h8.8M12 10.2v4M12 14.2l-2.4 3.8M12 14.2l2.4 3.8" />
     </>
   ),
+  // The waiting room's wait (scaling spec, step 3): a clock face with its two hands.
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
   bell: (
     <>
       <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" />
