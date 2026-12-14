@@ -1,0 +1,40 @@
+name: monitoring-check
+
+# The monitoring of PRE (scaling step 2, 2026-12-14): Prometheus' config, the alert rules and their unit tests, and
+# Alertmanager's config, checked with the same pinned images docker-compose.yml runs. GitHub-hosted only: never on the
+# self-hosted PRE runner.
+on:
+  pull_request:
+    paths:
+      - deploy/preprod/monitoring/**
+      - deploy/preprod/docker-compose.yml
+      - .github/workflows/monitoring-check.yml
+  push:
+    branches: [develop]
+    paths:
+      - deploy/preprod/monitoring/**
+      - .github/workflows/monitoring-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prometheus y reglas
+        run: |
+          M="$PWD/deploy/preprod/monitoring"
+          docker run --rm -v "$M:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.17.0 check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$M:/etc/prometheus:ro" -w /etc/prometheus --entrypoint promtool prom/prometheus:v3.17.0 test rules rules.test.yml
+
+      - name: Alertmanager
+        run: |
+          docker run --rm -v "$PWD/deploy/preprod/monitoring:/m:ro" --entrypoint amtool prom/alertmanager:v0.35.1 check-config /m/alertmanager.yml
+
+      - name: El tablero es JSON válido
+        run: python3 -m json.tool deploy/preprod/monitoring/grafana/dashboards/galaxy.json > /dev/null

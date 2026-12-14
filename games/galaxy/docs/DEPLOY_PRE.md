@@ -1248,6 +1248,54 @@ curl -sI https://galaxysurvivor.es/descargar/windows/latest.json   # 302 a su ma
 | Torneos (22/11/2026) | `tournament-list` (todos, con su estado, fechas e inscritos), `tournament-show <slug>` y `tournament-draft - --reason <motivo>` (el `torneo.json` de una carpeta, por la entrada estándar con `ops-bundle`; queda como **borrador**, nuevo o sustituyendo el borrador de su slug). Siempre con el OK del propietario. Programar, revisar, publicar y pagar se hace en Administración › Torneos (skill `galaxy-torneo`). La salida de emergencia de la revisión es `tournament-decide <slug> <id de la partida> accept\|discard --reason <motivo>`: decide una partida que no se pudo comprobar y que nadie puede decidir en el panel (la del único superadmin), auditada como «cli» |
 | Publicar contenido, temporadas y eventos preparados en `ops/launch/` | Con las skills del repo (`.claude/skills/galaxy-*`, ver `games/galaxy/AGENTS.md`): siempre `show-config` y `--dry-run` antes, y solo con el OK del propietario |
 
+## Monitorización
+
+Desde el paso 2 del escalado (2026-12-14), PRE se vigila solo. Diseño en `docs/superpowers/specs/2026-12-14-galaxy-escalado-design.md`.
+
+- **El juego publica sus números** en `METRICS_PORT` (9464), un puerto que solo existe dentro de la red de Docker: no se publica en el contenedor y el túnel no lo enruta. Vacío o sin poner (pruebas, desarrollo), no se sirve.
+- **Prometheus** los lee cada 15 s, junto con los de node-exporter (CPU, memoria y disco del CT 103), y guarda 30 días con un máximo de 2 GB.
+- **Alertmanager** manda las alertas al canal privado de Discord del propietario, en castellano. Las reglas están en `deploy/preprod/monitoring/rules.yml`, con su prueba en `rules.test.yml`. CI las comprueba con `monitoring-check.yml`.
+- **Grafana** enseña el tablero «Galaxy Survivor» en el puerto 3030 del CT 103, solo desde la red de casa. El usuario es `admin`. El tablero es un archivo del repo (`grafana/dashboards/galaxy.json`): lo que se cambie en Grafana no se guarda.
+
+Ninguno de los cuatro hace falta para jugar: si alguno falla, el juego sigue.
+
+### Los secretos (una sola vez, antes del primer despliegue)
+
+Viven en el CT 103 y nunca en el repo:
+
+| Archivo | Qué es | Dueño y permisos |
+|---|---|---|
+| `/root/.config/elclub/grafana-admin-password` | La contraseña de `admin` de Grafana, para el propietario | root, 600 |
+| `/opt/elclub/pre/monitoring.env` | `GF_SECURITY_ADMIN_PASSWORD` con esa misma contraseña | gh-runner, 600 |
+| `/opt/elclub/pre/alertmanager/discord-webhook` | Copia del webhook de `/root/.config/elclub/discord-webhook` | 65534 (el usuario de Alertmanager), 400 |
+
+```sh
+umask 077
+mkdir -p /opt/elclub/pre/alertmanager
+[ -s /root/.config/elclub/grafana-admin-password ] || tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32 > /root/.config/elclub/grafana-admin-password
+printf 'GF_SECURITY_ADMIN_PASSWORD=%s\n' "$(cat /root/.config/elclub/grafana-admin-password)" > /opt/elclub/pre/monitoring.env
+chown gh-runner:gh-runner /opt/elclub/pre/monitoring.env
+install -m 400 -o 65534 -g 65534 /root/.config/elclub/discord-webhook /opt/elclub/pre/alertmanager/discord-webhook
+```
+
+Sin `monitoring.env`, `docker compose up` falla entero, juego incluido: créalo antes de fusionar. Grafana solo lee la contraseña la primera vez que arranca. Para cambiarla después: `docker compose … exec grafana grafana cli admin reset-admin-password '<nueva>'`, y guarda la nueva en los dos archivos.
+
+### Comprobar que todo funciona
+
+```sh
+cd /home/gh-runner/actions-runner/_work/elclublambo/elclublambo   # la copia del repo del runner
+C="docker compose --env-file /opt/elclub/pre/web.env -f deploy/preprod/docker-compose.yml"
+$C ps prometheus alertmanager node-exporter grafana
+$C exec prometheus wget -qO- 'http://localhost:9090/api/v1/query?query=up'     # los 4 trabajos con valor 1
+$C exec alertmanager amtool alert add PruebaDeAlertas --annotation=summary='Prueba de alertas' --annotation=description='Si ves esto, las alertas llegan' --alertmanager.url=http://localhost:9093
+```
+
+La alerta de prueba llega a Discord en unos 30 s y se resuelve sola a los 5 minutos.
+
+### Apagarla
+
+`$C stop prometheus alertmanager node-exporter grafana`. El siguiente despliegue la vuelve a levantar.
+
 ## Un espacio vivo: satélites abandonados (SIM 1.10.0)
 
 **Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.10.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca.

@@ -1,0 +1,11 @@
+# The dashboards are files of the repo (grafana/dashboards); Grafana reads them again every 30 s, so a deploy updates
+# them without a restart. Changes made in Grafana itself are not kept: edit the JSON.
+apiVersion: 1
+providers:
+  - name: galaxy
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
