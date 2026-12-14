@@ -1,32 +1,30 @@
 # Prueba de carga
 
 Cuántos jugadores a la vez aguanta un proceso del juego como el de PRE, qué se acaba primero y qué topes deben poner la
-sala de espera y las salas en grupo. Medido el 2026-12-14 con el generador de `apps/server/load/`. Su `README.md`
-explica cómo repetirlo.
+sala de espera y las salas en grupo. Medido el 2026-12-14 con el generador de `apps/server/load/`, primero con el juego
+en 1 núcleo y después antes y después de los árbitros en hilos (paso 4a del escalado), con los 4 núcleos de PRE. Su
+`README.md` explica cómo repetirlo.
 
 ## Lo que sale
 
-- **Lo que se acaba primero es el núcleo del proceso del juego.** El servidor es un solo hilo de Node, así que usa
-  un núcleo como mucho, por muchos que tenga la máquina.
-- **Las partidas en grupo son lo que más pesa.** Con el campo lleno, cada sala gasta un 7–10 % de un núcleo de PRE.
-  - Los jugadores en los menús y en solitario apenas pesan: 1.080 a la vez ocupan menos de un tercio del núcleo.
-- **Con las 10 salas que permite hoy PRE llenas a la vez, el núcleo se llena por sí solo.** Con solo 200 jugadores, el
-  p95 del servidor pasa de 380 ms y el bucle de eventos va con 180 ms de retraso. Es el peor caso, porque las salas de
-  la prueba siempre tienen el campo lleno, pero puede pasar.
-- **Con 6 salas, PRE va bien hasta unos 800 jugadores.** A 1.000 empieza a ir lento, aunque sin errores.
-- **Sin partidas en grupo, pasa de 1.000 con margen.** No se ha buscado su límite.
-- **Lo que propongo hasta tener los árbitros en hilos aparte:**
-  - `admission.maxOnline` en 500;
-  - `coop.maxRooms` en 6, en lugar de 10.
+- **Con los árbitros en hilos, las salas en grupo ya no frenan al resto del servidor.** Con 25 salas llenas en PRE el
+  servidor contesta en 19 ms y el bucle no espera nada. Antes, con 10 tardaba 191 ms y con 20 se caía.
+- **Una sala llena gasta un 6,3 % de un núcleo de la prueba** en su hilo de árbitros, un 7,6 % en PRE. Los dos hilos de
+  PRE dan para unas 26 salas llenas.
+- **Con 20 salas llenas, el juego aguanta unos 2.080 jugadores** contestando en 37 ms. Con 2.500, lo que se acaba son las 10
+  conexiones a la base de datos (238 consultas esperando), no el juego.
+- **En PRE, lo que se acaba antes son los 4 núcleos del contenedor,** que comparten el juego, Postgres, Supabase, la web y
+  la monitorización. Postgres usó 0,2 núcleos con 1.000 jugadores y 0,4 con 1.670.
+- **Los topes que propongo** (publicarlos necesita el OK del propietario; hasta entonces siguen en 10 y 500):
+  - `coop.maxRooms` en 20: los hilos de árbitros van al 76 % en el peor caso;
+  - `admission.maxOnline` en 1.200: con las 20 salas llenas, el juego y Postgres usan unos 2,6 núcleos de PRE de 4.
 
-  El margen hasta 800 cubre lo que esta prueba no mide (ver abajo).
-- **Con los árbitros en hilos aparte** (el paso siguiente del plan), las salas dejan el hilo principal. Se repite esta
-  prueba antes y después, en las mismas condiciones, y de ahí salen los topes nuevos.
+  Con margen en Grafana, `admission.maxOnline` puede subir a 1.500 desde el panel.
 
 ## Cómo se pasa a PRE
 
-Las medidas son de un ordenador de casa con el juego limitado a 1 núcleo y la base de datos a 2. PRE es 1,2 veces más
-lento, según `bench-referee` con 4 sondas y 3.600 pasos:
+Las medidas son de un ordenador de casa con la base de datos limitada a 2 núcleos. PRE es 1,2 veces más lento, según
+`bench-referee` con 4 sondas y 3.600 pasos:
 
 | Máquina | Media por paso | Una partida |
 |---|---|---|
@@ -34,10 +32,66 @@ lento, según `bench-referee` con 4 sondas y 3.600 pasos:
 | PRE | 0,98 ms | 5,9 % de un núcleo |
 
 Cada fila se pasa a PRE dividiendo **los jugadores y las salas** entre 1,2: esa carga cuesta en PRE lo mismo que costó
-la del ordenador, así que las columnas medidas valen tal cual. Por eso las 12 salas del ordenador son las 10 de PRE y
-las 7 son 6. La proporción sale de los árbitros, así que para lo demás es una aproximación.
+la del ordenador, así que las columnas medidas valen tal cual. La proporción sale de los árbitros, así que para lo demás
+es una aproximación.
 
-## Las cifras
+## Antes y después de los árbitros en hilos
+
+Las mismas condiciones para los dos: el mismo generador, la misma base de datos de usar y tirar y el juego en 4 núcleos.
+El juego de antes lleva el arreglo del aviso a los amigos (ver abajo), para que la diferencia sea solo por los hilos.
+"Árbitros" es la parte de núcleo que se llevan los hilos de árbitros; "Retraso", el p99 del retraso del bucle del hilo
+principal (11 ms es no esperar nada).
+
+**Serie H, 400 jugadores y cada vez más salas llenas:**
+
+| Salas en PRE | En la prueba | p95 servidor antes | p95 servidor después | Retraso antes | Retraso después | Núcleos antes | Núcleos después | Árbitros después |
+|---|---|---|---|---|---|---|---|---|
+| 5 | 6 | 24 ms | 19 ms | 22 ms | 11 ms | 0,54 | 0,55 | 0,36 |
+| 10 | 12 | 191 ms | 19 ms | 81 ms | 11 ms | 0,95 | 0,94 | 0,74 |
+| 15 | 18 | 206 ms | 19 ms | 106 ms | 11 ms | 0,99 | 1,30 | 1,05 |
+| 20 | 24 | se cae | 19 ms | 800 ms | 12 ms | - | 1,76 | 1,47 |
+| 25 | 30 | no se probó | 19 ms | - | 12 ms | - | 2,24 | 1,90 |
+
+- Antes, con 20 salas, tras 10 minutos solo habían entrado 155 de 496 jugadores; el bucle iba con 800 ms de retraso y la
+  base de datos tenía las 10 conexiones ocupadas y 17 consultas esperando. En un primer intento con 15 salas el proceso
+  se paró del todo (el primer fallo de abajo).
+- Después, el p95 no se mueve de 19 ms. El trabajo se reparte: con 25 salas, 1,9 núcleos en los hilos de árbitros y unos
+  0,34 en el principal.
+- Las partidas siguen a su ritmo: con 25 salas, cada una jugó tantos pasos por segundo como con 5.
+
+**Serie J, salas fijas y cada vez más jugadores** (6 salas antes, su tope de la primera prueba, y 20 después):
+
+| Jugadores en PRE | En la prueba | p95 servidor antes (6 salas) | p95 servidor después (20 salas) | Retraso antes | Retraso después | Núcleos antes | Núcleos después | Cola de la base de datos después |
+|---|---|---|---|---|---|---|---|---|
+| 330 | 400 | 25 ms | 19 ms | 29 ms | 12 ms | 0,63 | 1,77 | 0 |
+| 670 | 800 | 36 ms | 20 ms | 34 ms | 11 ms | 0,68 | 1,87 | 0 |
+| 1.000 | 1.200 | 35 ms | 23 ms | 20 ms | 12 ms | 0,68 | 1,63 | 0 |
+| 1.330 | 1.600 | 82 ms | 24 ms | 29 ms | 14 ms | 0,86 | 2,08 | 0 |
+| 1.670 | 2.000 | 1.648 ms | 29 ms | 56 ms | 16 ms | 1,04 | 2,50 | 0 |
+| 2.080 | 2.500 | - | 37 ms | - | 18 ms | - | 2,72 | 0 |
+| 2.500 | 3.000 | - | 851 ms | - | 31 ms | - | 2,64 | 238 |
+
+- Antes, con solo 6 salas, aguantó hasta unos 1.330 jugadores y con 1.670 se cayó con su núcleo lleno.
+- Después, con 20 salas, llegó a 2.080 con 37 ms. Con 2.500 la cola estaba en las conexiones a la base de datos, con el
+  bucle del juego casi libre.
+
+## Lo que encontró la prueba
+
+Tres fallos que ya estaban antes del paso 4a, arreglados en la misma rama:
+
+- **Un fallo de la base de datos al avisar a los amigos tumbaba el servidor.** `LiveHub.announce` corría sin nadie que
+  recogiera su error; con la base de datos sin conexiones libres, el rechazo paraba el proceso. Ahora se apunta como
+  `presence_failed`, y cualquier rechazo que quede sin recoger se apunta como `unhandled_rejection` en vez de parar.
+- **Pagar una partida en grupo perdida congelaba el servidor.** `recover()` repetía el registro entero en el hilo
+  principal: segundos por partida, en cada reinicio o despliegue con partidas en marcha. Ahora se repite en el hilo de
+  repeticiones (`referee/replay-thread.ts`), una partida detrás de otra.
+- **Un hilo de árbitros colgado, uno que no arranca y una partida que no puede empezar** (de la revisión del código): ver
+  "Árbitros en hilos" en `DEPLOY_PRE.md`.
+
+## La primera prueba, con un núcleo
+
+Antes de los árbitros en hilos, con el juego limitado a 1 núcleo. Se queda como referencia: con 4 núcleos el juego de antes
+salió algo mejor (ver arriba), porque la recogida de basura y argon2 usan otros núcleos.
 
 **Columnas:**
 
@@ -119,13 +173,16 @@ tiene muy poco tráfico para sacarlo de ahí.
 - Las partidas en grupo de verdad casi nunca están todo el rato así, de modo que el coste de las salas es un máximo.
 
 **El entorno:**
-- La imagen del juego compilada, como la de PRE.
+- La imagen del juego compilada, como la de PRE, limitada a 4 núcleos (`--cpuset-cpus 0-3`) en la prueba de los hilos y a 1
+  en la primera.
+- Antes de cada escalón no quedaba ninguna partida en grupo por pagar: las repeticiones de `recover()` no se cuelan en la
+  medida.
 - Una base de datos de usar y tirar con todas las migraciones, aparte de la de siempre.
 - Nada de esto se ha lanzado contra PRE.
 
 ## Lo que la prueba no mide
 
-Son las razones del margen entre 500 y 800:
+Son las razones del margen de los topes:
 
 - **PRE no está solo.** El contenedor reparte sus 4 núcleos entre el juego, Postgres, los servicios de Supabase, la web
   de elclub.party y la monitorización. En la prueba, la base de datos tenía 2 núcleos para ella sola.
@@ -140,14 +197,9 @@ Son las razones del margen entre 500 y 800:
 
 ## Qué hacer con esto
 
-1. **Sala de espera** con `admission.maxOnline` en 500. Se ajusta desde el panel mirando Grafana: el p95, el núcleo y
-   el retraso del bucle.
-2. **`coop.maxRooms` en 6** hasta tener los árbitros en hilos aparte. Hoy está en 10, y 10 salas llenas a la vez
-   bastan para llenar el núcleo.
-3. **Árbitros en hilos aparte.** Es lo que más capacidad da:
-   - el retraso del bucle vuelve a 11 ms;
-   - el hilo principal solo carga con unos 0,3 núcleos por cada 1.000 jugadores;
-   - las salas pasan a repartirse entre los otros núcleos.
-4. **Repetir esta prueba antes y después de los árbitros en hilos,** con el mismo generador, la misma base de datos de
-   usar y tirar y los 4 núcleos que tiene PRE. De ahí salen los topes nuevos de `admission.maxOnline` y
-   `coop.maxRooms`.
+1. **Publicar `coop.maxRooms` en 20 y `admission.maxOnline` en 1.200** con el OK del propietario, una vez desplegados los
+   árbitros en hilos. Antes no: con el código de antes, 20 salas llenas tumban el servidor.
+2. **Vigilar Grafana** las primeras semanas: el p95, el retraso del bucle, `galaxy_referee_core_share` y la CPU del
+   contenedor. `admission.maxOnline` puede subir a 1.500 si hay margen.
+3. **En una máquina propia,** los topes suben con los núcleos: `REFEREE_WORKERS` sigue a los núcleos que ve el
+   contenedor. Lo siguiente que se acabaría son las 10 conexiones a la base de datos.
