@@ -142,7 +142,7 @@ pnpm viene de corepack y se usa Node 22. Desde la raíz del repo, con `-C games/
 | `docs/ENGINE_PORT.md` | Referencia del motor de galaxias (RNG, rasgos, dibujo) |
 | `docs/BRIEF.md` | Encargo original; donde choque con el GDD, manda el GDD |
 | `docs/PRODUCCION.md` | Lo pendiente para producción |
-| `docs/PRUEBA_DE_CARGA.md` | Cuántos jugadores aguanta un proceso del juego, qué se acaba primero y el tope de la sala de espera |
+| `docs/PRUEBA_DE_CARGA.md` | Cuántos jugadores aguanta un proceso del juego, qué se acaba primero y los topes de la sala de espera y de las salas en grupo |
 | `../../docs/superpowers/plans/` | Planes de cada hito, con su ledger |
 
 ## Skills para crear contenido

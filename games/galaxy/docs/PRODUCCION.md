@@ -47,5 +47,6 @@ Sube en escalones de cada vez más gente y mide la latencia, los errores y lo qu
 `localhost`. Su `README.md` explica cómo montar el entorno.
 
 La medida del 2026-12-14 está en `docs/PRUEBA_DE_CARGA.md`:
-- Un proceso como el de PRE aguanta unos 700 jugadores con las 10 salas llenas.
-- Lo que se acaba primero es su núcleo, y las partidas en grupo son lo que más pesa.
+- Lo que se acaba primero es el núcleo del proceso, y las partidas en grupo son lo que más pesa.
+- En PRE, 10 salas llenas a la vez bastan para llenarlo. Con 6, aguanta unos 800 jugadores.
+- Hasta tener los árbitros en hilos aparte: `admission.maxOnline` en 500 y `coop.maxRooms` en 6.
