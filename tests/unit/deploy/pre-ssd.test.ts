@@ -43,7 +43,8 @@ case "$cmd" in
     esac ;;
   shutdown) [ -e "$FAKE/shutdown-fails" ] && { echo "shutdown timed out" >&2; exit 1; }; echo stopped > "$FAKE/status-$1" ;;
   stop) echo stopped > "$FAKE/status-$1" ;;
-  start) echo running > "$FAKE/status-$1"; [ -e "$FAKE/down-after-start" ] && touch "$FAKE/down-$1"; true ;;
+  start) echo running > "$FAKE/status-$1"
+    if [ -e "$FAKE/down-after-start" ] && grep -q '^rootfs: local:' "$(conf "$1")"; then touch "$FAKE/down-$1"; else rm -f "$FAKE/down-$1"; fi ;;
   reboot) ;;
   move-volume)
     id=$1; st=$3; f=$(conf "$id")
@@ -185,6 +186,9 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const slash = (p: string) => p.replace(/\\/g, "/");
 function run(...args: string[]) {
+  return runEnv({}, ...args);
+}
+function runEnv(extra: Record<string, string>, ...args: string[]) {
   const res = spawnSync("bash", ["-c", 'PATH="$(cd "$STUBS" && pwd):$PATH"; exec bash "$SCRIPT" "$@"', "_", ...args], {
     encoding: "utf8",
     env: {
@@ -199,6 +203,7 @@ function run(...args: string[]) {
       PRE_LXC_ROOT: slash(join(dir, "lxc-root")),
       PRE_COPIAS_DIR: slash(join(dir, "copias-ct")),
       PRE_SSD_DESATADO: "",
+      ...extra,
     },
   });
   return { code: res.status, out: res.stdout ?? "", err: res.stderr ?? "", all: (res.stdout ?? "") + (res.stderr ?? "") };
@@ -373,5 +378,128 @@ describe.skipIf(!hasBash)("pre-ssd.sh ensayo", { timeout: 60_000 }, () => {
     const r = run("ensayo");
     expect(r.code).toBe(1);
     expect(indexOfCall(/^snapshot/)).toBe(-1);
+  });
+});
+
+const desatado = (...args: string[]) => runEnv({ PRE_SSD_DESATADO: "1" }, ...args);
+const migrado = () => readFileSync(join(estado, "migrado"), "utf8");
+
+describe.skipIf(!hasBash)("pre-ssd.sh migrar y volver", { timeout: 120_000 }, () => {
+  test("migrar se desata con systemd-run para que cerrar la terminal no lo pare", () => {
+    const r = run("migrar");
+    expect(r.code).toBe(0);
+    const sd = calls("systemd-run ");
+    expect(sd).toHaveLength(1);
+    expect(sd[0]).toContain("--unit=pre-ssd-migrar --collect --setenv=PRE_SSD_DESATADO=1");
+    expect(sd[0]).toContain("migrar.log");
+    expect(indexOfCall(/^shutdown/)).toBe(-1);
+  });
+
+  test("migrar no se desata si comprobar no da el visto bueno", () => {
+    touch("wear", "80");
+    const r = run("migrar");
+    expect(r.code).toBe(1);
+    expect(calls("systemd-run ")).toHaveLength(0);
+  });
+
+  test("migrar no apaga nada si hay alguien jugando", () => {
+    touch("online", "1");
+    const r = desatado("migrar");
+    expect(r.code).toBe(1);
+    expect(r.all).toContain("jugadores");
+    expect(indexOfCall(/^shutdown/)).toBe(-1);
+    expect(indexOfCall(/^move-volume/)).toBe(-1);
+  });
+
+  test("migrar no apaga nada si Prometheus no contesta", () => {
+    touch("prom-fails");
+    const r = desatado("migrar");
+    expect(r.code).toBe(1);
+    expect(indexOfCall(/^shutdown/)).toBe(-1);
+  });
+
+  test("migrar no apaga nada si la copia de antes falla", () => {
+    touch("backup-fails");
+    const r = desatado("migrar");
+    expect(r.code).toBe(1);
+    expect(indexOfCall(/^shutdown/)).toBe(-1);
+  });
+
+  test("migrar copia, apaga, mueve el disco a la SSD y arranca", () => {
+    const r = desatado("migrar");
+    expect(r.all).toContain("pre-ssd: hecho");
+    expect(r.code).toBe(0);
+    const order = [
+      /^exec 103 -- \/usr\/local\/sbin\/elclub-pre-backup$/,
+      /^exec 103 -- \/usr\/local\/sbin\/elclub-pre-offsite backup$/,
+      /^exec 103 -- docker builder prune -af$/,
+      /^shutdown 103 --timeout 300$/,
+      /^move-volume 103 rootfs local$/,
+      /^start 103$/,
+    ].map(indexOfCall);
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(pctCalls().some((l) => /^move-volume .*--delete/.test(l))).toBe(false);
+    expect(migrado()).toMatch(/^viejo=data-pool:subvol-103-disk-0$/m);
+    expect(migrado()).toMatch(/^nuevo=local:103\/vm-103-disk-0\.raw$/m);
+    expect(migrado()).toMatch(/^fecha=\d+$/m);
+    expect(conf()).toMatch(/^rootfs: local:103\/vm-103-disk-0\.raw,size=80G$/m);
+    expect(readFileSync(join(estado, "103.conf.antes"), "utf8")).toBe(CONF_103);
+    expect(readFileSync(join(cron, "pre-ssd-limpiar"), "utf8")).toMatch(/^0 10 \* \* \* root .*pre-ssd\.sh limpiar --auto/m);
+  });
+
+  test("si mover el disco falla, PRE arranca otra vez en el disco de antes", () => {
+    touch("move-fails");
+    const r = desatado("migrar");
+    expect(r.code).toBe(1);
+    expect(conf()).toBe(CONF_103);
+    expect(indexOfCall(/^start 103$/)).toBeGreaterThan(indexOfCall(/^move-volume/));
+    expect(existsSync(join(estado, "migrado"))).toBe(false);
+  });
+
+  test("si PRE no responde en la SSD, vuelve solo al disco de antes y deja el nuevo sin usar", () => {
+    touch("down-after-start");
+    const r = desatado("migrar");
+    expect(r.code).toBe(1);
+    expect(r.all).toContain("disco de antes");
+    expect(conf()).toBe(CONF_103 + "unused0: local:103/vm-103-disk-0.raw\n");
+    expect(pctCalls().filter((l) => l === "start 103")).toHaveLength(2);
+    expect(existsSync(join(estado, "migrado"))).toBe(false);
+    expect(existsSync(join(cron, "pre-ssd-limpiar"))).toBe(false);
+  });
+
+  test("si PRE no se apaga, migrar para sin forzar nada", () => {
+    touch("shutdown-fails");
+    const r = desatado("migrar");
+    expect(r.code).toBe(1);
+    expect(indexOfCall(/^move-volume/)).toBe(-1);
+    expect(indexOfCall(/^stop/)).toBe(-1);
+  });
+
+  test("volver sin confirmar no hace nada", () => {
+    desatado("migrar");
+    const antes = conf();
+    const r = run("volver");
+    expect(r.code).toBe(1);
+    expect(conf()).toBe(antes);
+    expect(pctCalls().filter((l) => l.startsWith("shutdown"))).toHaveLength(1);
+  });
+
+  test("volver con --perdiendo-lo-jugado pone el disco de antes y guarda el nuevo", () => {
+    desatado("migrar");
+    const r = run("volver", "--perdiendo-lo-jugado");
+    expect(r.code).toBe(0);
+    expect(conf()).toBe(CONF_103 + "unused0: local:103/vm-103-disk-0.raw\n");
+    expect(existsSync(join(estado, "migrado"))).toBe(false);
+    expect(existsSync(join(cron, "pre-ssd-limpiar"))).toBe(false);
+  });
+
+  test("volver --copiando mueve el disco de vuelta sin perder nada", () => {
+    desatado("migrar");
+    const r = run("volver", "--copiando");
+    expect(r.code).toBe(0);
+    expect(indexOfCall(/^move-volume 103 rootfs data-pool$/)).toBeGreaterThan(-1);
+    expect(conf()).toMatch(/^rootfs: data-pool:subvol-103-disk-2,size=80G$/m);
+    expect(existsSync(join(estado, "migrado"))).toBe(false);
   });
 });

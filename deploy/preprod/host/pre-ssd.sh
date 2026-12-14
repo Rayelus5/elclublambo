@@ -153,6 +153,135 @@ ensayo() {
   say "ensayo bien: $copia archivos copiados en $((seg / 60)) min $((seg % 60)) s; el corte de la mudanza sería de unos $(((seg + 300 + 59) / 60)) minutos"
 }
 
+# Whether the game (through its porter), the website and the landing answer inside the CT, and the game from the
+# internet (the tunnel is up again).
+salud() {
+  pct exec "$CT" -- curl -fsS -m 5 http://127.0.0.1:8080/galaxy/api/health 2> /dev/null | grep -q '"ok":true' || return 1
+  pct exec "$CT" -- curl -fsS -m 5 -o /dev/null http://127.0.0.1:3000/ > /dev/null 2>&1 || return 1
+  pct exec "$CT" -- curl -fsS -m 5 -o /dev/null http://127.0.0.1:8080/ > /dev/null 2>&1 || return 1
+  curl -fsS -m 10 "$PUBLICO/galaxy/api/health" 2> /dev/null | grep -q '"ok":true'
+}
+# Up to 6 minutes for everything to answer after a start.
+esperar_salud() {
+  local i
+  for i in $(seq 1 36); do
+    salud && return 0
+    [ "$i" -lt 36 ] && sleep 10
+  done
+  return 1
+}
+# "online coop" from PRE's Prometheus; fails when it cannot tell (then nothing is shut down).
+jugadores() {
+  local q v out=""
+  for q in galaxy_online_players galaxy_coop_runs; do
+    v=$(pct exec "$CT" -- docker exec elclub-pre-prometheus-1 wget -qO- "http://localhost:9090/api/v1/query?query=sum($q)" |
+      grep -oE '"value":\[[^]]*\]' | grep -oE '"[0-9.]+"' | tr -d '"') || return 1
+    [ -n "$v" ] || return 1
+    out="$out${v%%.*} "
+  done
+  printf '%s\n' "${out% }"
+}
+apagar() { pct shutdown "$CT" --timeout 300 || true; }
+esta() { pct status "$CT" | grep -q "status: $1"; }
+
+# The config saved before the move, pointing at the untouched old disk, plus the new disk as an unused volume (so it
+# is not orphaned). Written with cat: pmxcfs does not take sed -i's rename.
+volver_al_viejo() {
+  local nuevo=$1 n=0
+  esta stopped || apagar
+  esta stopped || pct stop "$CT"
+  while grep -q "^unused$n:" "$ESTADO/$CT.conf.antes"; do n=$((n + 1)); done
+  {
+    cat "$ESTADO/$CT.conf.antes"
+    printf 'unused%s: %s\n' "$n" "$nuevo"
+  } > "$ESTADO/$CT.conf.vuelta"
+  cat "$ESTADO/$CT.conf.vuelta" > "$CONF_DIR/$CT.conf"
+  pct start "$CT"
+  esperar_salud
+}
+
+migrar() {
+  local r=0 jug online coop viejo nuevo ini fin yo
+  comprobar || r=$?
+  if [ "$r" -eq 3 ]; then return 0; fi
+  [ "$r" -eq 0 ] || die "no se muda: comprobar no da el visto bueno"
+  if [ -z "${PRE_SSD_DESATADO:-}" ]; then
+    yo=$(readlink -f "$0")
+    systemd-run --unit=pre-ssd-migrar --collect --setenv=PRE_SSD_DESATADO=1 \
+      /bin/bash -c "exec /bin/bash '$yo' migrar >> '$ESTADO/migrar.log' 2>&1"
+    say "la mudanza va sola, aunque cierres la terminal (unidad pre-ssd-migrar); su registro: tail -f $ESTADO/migrar.log"
+    return 0
+  fi
+  say "empieza la mudanza ($(date -u '+%F %T') UTC)"
+  jug=$(jugadores) || die "no sé si hay alguien jugando (Prometheus no contesta): no apago nada"
+  read -r online coop <<< "$jug"
+  [ "$online" = 0 ] && [ "$coop" = 0 ] || die "hay $online jugadores conectados y $coop partidas en grupo: no apago nada"
+  say "copia de la base de datos antes de apagar"
+  pct exec "$CT" -- /usr/local/sbin/elclub-pre-backup || die "la copia local falló: no apago nada"
+  pct exec "$CT" -- /usr/local/sbin/elclub-pre-offsite backup || die "la copia fuera de casa falló: no apago nada"
+  pct exec "$CT" -- docker builder prune -af || say "no pude vaciar la caché de construcción; sigo (solo hay más que copiar)"
+  cp "$CONF_DIR/$CT.conf" "$ESTADO/$CT.conf.antes"
+  viejo=$(volid_de "$(conf_valor rootfs)")
+  say "apagando el CT $CT"
+  apagar
+  esta stopped || die "el CT no se apagó: sigue en marcha como antes y no fuerzo nada"
+  say "copiando el disco a $DESTINO; el disco viejo ($viejo) no se toca"
+  ini=$(date +%s)
+  if ! pct move-volume "$CT" rootfs "$DESTINO"; then
+    if [ "$(volid_de "$(conf_valor rootfs)")" = "$viejo" ]; then
+      pct start "$CT"
+      esperar_salud && die "la copia falló; PRE ha vuelto a arrancar en el disco de antes y responde"
+      die "la copia falló y PRE no responde tras arrancar en el disco de antes: mira 'pre-ssd.sh estado'"
+    fi
+    volver_al_viejo "$(volid_de "$(conf_valor rootfs)")" && die "la copia falló a medias; PRE ha vuelto al disco de antes y responde"
+    die "la copia falló a medias y PRE no responde en el disco de antes: mira 'pre-ssd.sh estado'"
+  fi
+  fin=$(date +%s)
+  nuevo=$(volid_de "$(conf_valor rootfs)")
+  say "copia hecha en $(((fin - ini) / 60)) min $(((fin - ini) % 60)) s; arrancando"
+  pct start "$CT"
+  if esperar_salud && [ "$(pct exec "$CT" -- findmnt -no FSTYPE /)" = ext4 ]; then
+    printf 'fecha=%s\nviejo=%s\nnuevo=%s\n' "$(date +%s)" "$viejo" "$nuevo" > "$ESTADO/migrado"
+    yo=$(readlink -f "$0")
+    printf '# pre-ssd.sh: removes the old disk of CT %s once it is 7 days old, then this file (spec 2026-12-15).\n0 10 * * * root /bin/bash %s limpiar --auto >> %s/limpiar.log 2>&1\n' \
+      "$CT" "$yo" "$ESTADO" > "$CRON_DIR/pre-ssd-limpiar"
+    say "hecho: PRE corre desde $nuevo; el disco viejo ($viejo) se guarda 7 días y después se borra solo"
+  else
+    say "PRE no responde desde la SSD: vuelvo al disco de antes"
+    volver_al_viejo "$nuevo" && die "PRE ha vuelto al disco de antes y responde; la imagen nueva queda sin usar ($nuevo)"
+    die "PRE no responde ni en el disco de antes: mira 'pre-ssd.sh estado'"
+  fi
+}
+
+volver() {
+  local modo=${1:-} viejo nuevo
+  [ -f "$ESTADO/migrado" ] || die "no hay ninguna mudanza anotada en $ESTADO/migrado"
+  viejo=$(sed -n 's/^viejo=//p' "$ESTADO/migrado")
+  nuevo=$(sed -n 's/^nuevo=//p' "$ESTADO/migrado")
+  [ "$(volid_de "$(conf_valor rootfs)")" = "$nuevo" ] || die "el CT no corre desde $nuevo: no vuelvo"
+  case "$modo" in
+    --perdiendo-lo-jugado)
+      pvesm list "$ORIGEN" | awk '{ print $1 }' | grep -qx "$viejo" || die "el disco viejo ($viejo) ya no existe: usa --copiando"
+      apagar
+      volver_al_viejo "$nuevo" || die "PRE no responde en el disco de antes: mira 'pre-ssd.sh estado'"
+      ;;
+    --copiando)
+      apagar
+      esta stopped || die "el CT no se apagó: no vuelvo"
+      pct move-volume "$CT" rootfs "$ORIGEN" || {
+        pct start "$CT"
+        die "la copia de vuelta falló; PRE sigue en la SSD"
+      }
+      pct start "$CT"
+      esperar_salud || die "PRE no responde tras volver a $ORIGEN: mira 'pre-ssd.sh estado'"
+      ;;
+    *) die "volver necesita --perdiendo-lo-jugado (al momento; se pierde lo jugado desde la mudanza) o --copiando (sin perder nada, con un corte como el de la mudanza)" ;;
+  esac
+  mv "$ESTADO/migrado" "$ESTADO/migrado.vuelto-$(date +%s)"
+  rm -f "$CRON_DIR/pre-ssd-limpiar"
+  say "PRE ha vuelto a $ORIGEN y responde"
+}
+
 uso() {
   echo "Uso: pre-ssd.sh estado | comprobar | ensayo | migrar | volver [--perdiendo-lo-jugado | --copiando] | limpiar [--auto] | copias" >&2
   exit 2
@@ -169,6 +298,8 @@ main() {
       exit "$r"
       ;;
     ensayo) ensayo ;;
+    migrar) migrar ;;
+    volver) volver "${2:-}" ;;
     *) uso ;;
   esac
 }
