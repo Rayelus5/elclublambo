@@ -15,12 +15,14 @@ const hasBash = spawnSync('bash', ['-c', 'exit 0']).status === 0;
 const C = (x: string) => `elclub-pre-galaxy-${x}-1`;
 
 // The fake docker: `inspect -f '{{.State.Running}}' NAME` reads $FAKE/running/NAME (a number of «still running»
-// answers left, or `forever`); `exec <proxy> caddy reload` fails while $FAKE/reload-fails exists. Every call is logged.
+// answers left, or `forever`), and its restart policy $FAKE/restart/NAME (`no` without it); `exec <proxy> caddy reload`
+// fails while $FAKE/reload-fails exists; `logs` prints a few lines of every level. Every call is logged.
 const DOCKER = `#!/usr/bin/env bash
 printf 'docker %s\\n' "$*" >> "$FAKE/log"
 case "$1" in
   inspect)
     name="\${@: -1}"
+    case "$*" in *RestartPolicy*) cat "$FAKE/restart/$name" 2>/dev/null || echo no; exit 0 ;; esac
     f="$FAKE/running/$name"
     [ -e "$f" ] || [ -e "$FAKE/exists/$name" ] || exit 1
     if [ -e "$f" ]; then
@@ -37,6 +39,7 @@ case "$1" in
   rm)
     for a in "$@"; do case "$a" in elclub-*) rm -f "$FAKE/running/$a" "$FAKE/exists/$a" ;; esac; done ;;
   images) cat "$FAKE/images" 2>/dev/null ;;
+  logs) printf '%s\\n' '{"level":30,"msg":"mail_sent","account":"a-1"}' '{"level":50,"msg":"db_unreachable"}' 'Error: GALAXY_TOTP_KEY missing' ;;
 esac
 exit 0
 `;
@@ -64,7 +67,7 @@ beforeEach(() => {
   estado = join(dir, 'estado');
   bin = join(dir, 'bin');
   const stubs = join(dir, 'stubs');
-  for (const d of [fake, join(fake, 'running'), join(fake, 'exists'), stubs]) mkdirSync(d, { recursive: true });
+  for (const d of [fake, join(fake, 'running'), join(fake, 'exists'), join(fake, 'restart'), stubs]) mkdirSync(d, { recursive: true });
   for (const [name, body] of Object.entries({ docker: DOCKER, curl: CURL, sleep: SLEEP })) {
     writeFileSync(join(stubs, name), body.replace(/\r\n/g, '\n'));
     chmodSync(join(stubs, name), 0o755);
@@ -141,6 +144,9 @@ describe.skipIf(!hasBash)('desplegar.sh', () => {
     expect(i('docker stop -t 60 elclub-pre-galaxy-1')).toBeGreaterThan(i('localhost:8081/galaxy/api/health'));
     expect(i('docker rm elclub-pre-galaxy-1')).toBeGreaterThan(i('docker stop -t 60 elclub-pre-galaxy-1'));
     expect(i('up -d --no-build galaxy-proxy')).toBeGreaterThan(i('docker rm elclub-pre-galaxy-1'));
+    // The porter's image is fetched before the cut, so a failed pull leaves the old container serving.
+    expect(i('pull --policy missing galaxy-proxy')).toBeGreaterThanOrEqual(0);
+    expect(i('pull --policy missing galaxy-proxy')).toBeLessThan(i('docker stop -t 60 elclub-pre-galaxy-1'));
     expect(log.some((l) => l.includes('docker kill'))).toBe(false);
     for (const f of ['galaxy-cli', 'galaxy-activo']) expect(existsSync(join(bin, f)), f).toBe(true);
   });
@@ -162,6 +168,7 @@ describe.skipIf(!hasBash)('desplegar.sh', () => {
     expect(i(`docker kill -s TERM ${C('blue')}`)).toBeGreaterThan(i('docker update'));
     expect(log.some((l) => /docker (stop|rm)\b/.test(l))).toBe(false);
     expect(log.some((l) => l.includes('up -d --no-build galaxy-proxy'))).toBe(false);
+    expect(log.some((l) => l.includes('pull'))).toBe(false);
   });
 
   test('si el color nuevo no responde, lo para, no cambia el portero y falla', () => {
@@ -170,14 +177,18 @@ describe.skipIf(!hasBash)('desplegar.sh', () => {
     running(C('proxy'));
     // Green answers, but as another color (an old image): never switched to.
     writeFileSync(join(fake, 'health-8082'), '{"ok":true,"db":"up","color":"blue"}');
-    const { code, log } = run('desplegar.sh', 'bad789');
+    const { code, log, out } = run('desplegar.sh', 'bad789');
     expect(code).not.toBe(0);
     expect(state('activo')).toBe('blue');
     expect(state('rutas.caddy')).toBe('# old routes');
     expect(log.some((l) => l.includes('caddy reload'))).toBe(false);
     expect(log.some((l) => l.includes(`docker kill -s TERM ${C('blue')}`))).toBe(false);
     expect(log.some((l) => l.includes(`docker stop ${C('green')}`))).toBe(true);
-    expect(log.some((l) => l.includes(`docker logs --tail 80 ${C('green')}`))).toBe(true);
+    // The run's log is public (the repo is): only warnings, errors and what is not a log line, never the info lines.
+    expect(log.some((l) => l.includes(`docker logs --tail 200 ${C('green')}`))).toBe(true);
+    expect(out).toContain('db_unreachable');
+    expect(out).toContain('GALAXY_TOTP_KEY missing');
+    expect(out).not.toContain('mail_sent');
   });
 
   test('si el portero no acepta las rutas nuevas, vuelve a las de antes y no toca el color viejo', () => {
@@ -192,6 +203,27 @@ describe.skipIf(!hasBash)('desplegar.sh', () => {
     expect(state('rutas.caddy')).toBe('# old routes');
     expect(state('Caddyfile')).toBe('# old Caddyfile');
     expect(log.some((l) => l.includes(`docker kill -s TERM ${C('blue')}`))).toBe(false);
+    // The new color never served anyone: it stops, so no second server keeps its jobs running until the next deploy.
+    expect(log.some((l) => l.includes(`docker stop ${C('green')}`))).toBe(true);
+  });
+
+  // A deploy that failed after starting its color (before the porter switched) leaves it running with its restart
+  // policy: it never served, so it is told to drain at once instead of being waited for as if it held group runs.
+  test('si el color libre corre sin haber servido nunca, le pide que salga sin esperar', () => {
+    activeIs('green');
+    running(C('green'));
+    running(C('proxy'));
+    running(C('blue'), 1);
+    writeFileSync(join(fake, 'restart', C('blue')), 'unless-stopped');
+    healthy('blue');
+    const { code, out, log } = run('desplegar.sh', 'ccc333');
+    expect(code, out).toBe(0);
+    const i = (s: string) => log.findIndex((l) => l.includes(s));
+    expect(i(`docker update --restart=no ${C('blue')}`)).toBeGreaterThanOrEqual(0);
+    expect(i(`docker kill -s TERM ${C('blue')}`)).toBeGreaterThan(i(`docker update --restart=no ${C('blue')}`));
+    expect(i('docker tag elclub-galaxy:ccc333 elclub-galaxy:blue')).toBeGreaterThan(i(`docker kill -s TERM ${C('blue')}`));
+    expect(log.filter((l) => l.startsWith('sleep')).length).toBe(0);
+    expect(state('activo')).toBe('blue');
   });
 
   test('si el color libre aún drena, espera a que salga', () => {

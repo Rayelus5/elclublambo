@@ -54,7 +54,7 @@ done
 # hardened like docker-compose.yml.
 bash "$DIR/activar.sh" green
 docker run -d --name "$PROXY" --network "$NET" -p "127.0.0.1:$PORT:8080" \
-  -v "$ESTADO:/etc/caddy/estado:ro" --read-only --tmpfs /data --tmpfs /config --memory 256m \
+  -v "$ESTADO:/etc/caddy/estado:ro" --read-only --tmpfs /data --tmpfs /config --memory 512m \
   --cap-drop ALL --cap-add NET_BIND_SERVICE --security-opt no-new-privileges:true \
   "$IMAGE" caddy run --config /etc/caddy/estado/Caddyfile --adapter caddyfile > /dev/null
 espera green /galaxy/api/station || falla "no responde"

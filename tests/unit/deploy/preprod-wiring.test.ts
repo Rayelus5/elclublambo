@@ -292,8 +292,10 @@ describe("preproduction workflow", () => {
     // The game deploys on its own (blue/green, deploy/preprod/galaxy/desplegar.sh), right before the rest restarts.
     const game = s.indexOf('bash deploy/preprod/galaxy/desplegar.sh "$GITHUB_SHA"');
     const up = s.indexOf("$COMPOSE up -d --no-build web cron cloudflared");
-    // Bind-mounted single files (crontab, tunnel config) can stay stale after `up -d`: cron and cloudflared are always recreated.
-    const recreate = s.indexOf("$COMPOSE up -d --no-build --force-recreate cron cloudflared");
+    // Bind-mounted single files (crontab, tunnel config) can stay stale after `up -d`: cron is always recreated, and the
+    // tunnel (which carries every player's sockets) only when its config changed.
+    const recreate = s.indexOf("$COMPOSE up -d --no-build --force-recreate cron\n");
+    expect(s.indexOf("$COMPOSE up -d --no-build --force-recreate cloudflared")).toBeGreaterThan(up);
     const smoke = s.indexOf("http://127.0.0.1:3000/foro/login");
     expect(build).toBeGreaterThan(-1);
     expect(build).toBeLessThan(push);

@@ -57,7 +57,7 @@ grep -E '^PGRST_DB_SCHEMAS=' /opt/supabase/docker/.env
 
 ## Después de fusionar
 
-1. El pipeline construye `elclub-galaxy:pre`, aplica las migraciones, levanta `galaxy` y comprueba `http://127.0.0.1:8080/galaxy/api/health` → `{"ok":true,"db":"up"}`.
+1. El pipeline construye la imagen del commit, aplica las migraciones, la despliega en un color (ver «Despliegues sin cortes») y comprueba `http://127.0.0.1:8080/galaxy/api/health` → `{"ok":true,"db":"up","color":…}`.
 2. Comprueba desde fuera:
    - `curl https://pre.elclub.party/galaxy/api/health` → `{"ok":true,"db":"up"}`;
    - `https://pre.elclub.party/galaxy/` muestra «Vuelve a tu estación» con la CSP propia del juego;
@@ -833,7 +833,7 @@ grep -E '^PGRST_DB_SCHEMAS=' /opt/supabase/docker/.env
    - **Cómo va:** cada 5 s (300 ticks) cada navegador manda la huella de su mundo y el servidor la compara con la de su árbitro (guarda las últimas 8, 40 s).
    - **Si no coincide:** el servidor avisa a ese jugador y su navegador rehace el mundo desde el principio con todo el registro sellado («Poniéndote al día»). Como mucho 2 veces por jugador y partida, para no entrar en bucle.
    - **Rastro:** cada diferencia queda en el log como `coop_desync` (partida, hueco y tick). Indica un fallo de determinismo que hay que mirar.
-   - **Comprobar:** tras una partida en grupo, `docker compose … logs galaxy | grep coop_desync` no debe devolver nada.
+   - **Comprobar:** tras una partida en grupo, `docker logs "$(/opt/elclub/pre/bin/galaxy-activo)" 2>&1 | grep coop_desync` no debe devolver nada.
 58. **Marca `coop_idle` (fase 6c):** sin migraciones.
    - **Qué marca:** quien pasa al menos 60 s en pie en una partida en grupo sin moverse durante el 80 % de ese tiempo. Su fila queda con la marca «Inactivo en grupo» en Admin › Partidas.
    - **Efecto:** es una partida sospechosa. Cobra el botín igual que los demás, pero, como toda partida sospechosa, no da experiencia, puntos de temporada ni progreso de misiones.
@@ -1041,10 +1041,9 @@ STRIPE_WEBHOOK_SECRET=whsec_…
 STRIPE_PUBLISHABLE_KEY=pk_live_…
 ```
 
-Guarda y vuelve a crear el contenedor del juego para que lea el archivo (reiniciar no basta). Hazlo desde la copia del repo que usa el despliegue: la de `/opt/elclub/src` es antigua y no tiene el servicio `galaxy`.
+Guarda y vuelve a desplegar (ver «Despliegues sin cortes», «Aplicar un cambio de `galaxy.env`»): el juego lee el archivo al arrancar, así que reiniciar no basta. Después, comprueba:
 
 ```bash
-cd /home/gh-runner/actions-runner/_work/elclublambo/elclublambo && docker compose --env-file /opt/elclub/pre/web.env -f deploy/preprod/docker-compose.yml up -d --no-build --force-recreate galaxy
 docker logs "$(/opt/elclub/pre/bin/galaxy-activo)" 2>&1 | grep -m1 stripe_
 ```
 
@@ -1085,7 +1084,7 @@ Sin claves, la tienda sale cerrada («La tienda está cerrada ahora mismo») y t
 
 ## Dominio propio
 
-El juego también responde en `galaxysurvivor.es`, siempre bajo `/galaxy`: `https://galaxysurvivor.es/galaxy/`, con la API en `/galaxy/api`. La cookie, las rutas y la CSP no cambian. Lo deciden dos variables públicas, sin secretos, en el `environment:` del servicio `galaxy` de `deploy/preprod/docker-compose.yml` (no en `galaxy.env`), para que cada cambio se revise y se revierta con un PR:
+El juego también responde en `galaxysurvivor.es`, siempre bajo `/galaxy`: `https://galaxysurvivor.es/galaxy/`, con la API en `/galaxy/api`. La cookie, las rutas y la CSP no cambian. Lo deciden dos variables públicas, sin secretos, en `x-galaxy-env` de `deploy/preprod/docker-compose.yml`, el `environment:` común de los dos colores (no en `galaxy.env`), para que cada cambio se revise y se revierta con un PR:
 
 | Variable | Valor | Qué hace |
 |---|---|---|
@@ -1230,12 +1229,12 @@ curl -sI https://galaxysurvivor.es/descargar/windows/latest.json   # 302 a su ma
 |---|---|
 | Código de recuperación para un jugador | `/opt/elclub/pre/bin/galaxy-cli issue-reset-code <usuario>` (24 h, un uso; queda auditado). El panel de admin lo hará en M6 |
 | Dar o quitar moneda a un jugador | `/opt/elclub/pre/bin/galaxy-cli grant <usuario> <coins\|dust\|signal\|material\|components> <cantidad> --reason "<motivo>"` (una cantidad negativa la quita, nunca por debajo de 0). Queda en el libro de movimientos y auditado como `wallet.grant` |
-| Logs | `docker compose … logs -f galaxy` (JSON de pino; nunca llevan contraseñas, cookies ni tokens) |
+| Logs | `docker logs -f "$(/opt/elclub/pre/bin/galaxy-activo)"` (JSON de pino; nunca llevan contraseñas, cookies ni tokens) |
 | Ver la carga del juego | Panel › Moderación › Salas en vivo, «Carga del servidor»: salas, partidas, conexiones, CPU del proceso y del árbitro, bucle de eventos y memoria, con la última hora (se reinicia con cada despliegue). La CPU es la del proceso Node, no la del CT |
-| Reiniciar | `docker compose … up -d --no-build galaxy` |
+| Reiniciar | Volver a desplegar el mismo commit («Despliegues sin cortes», «Aplicar un cambio de `galaxy.env`»). Nunca `up -d`, `restart` ni `stop` de un color: cortaría sus partidas en grupo |
 | Un admin ha perdido su app de autenticación | `docker exec -it "$(/opt/elclub/pre/bin/galaxy-activo)" node dist/cli.js reset-totp <usuario>`: secreto nuevo, sesiones cerradas, queda auditado |
 | Rotar `GALAXY_TOTP_KEY` | Invalida todos los TOTP: solo si la clave se ha filtrado; después, `reset-totp` para cada admin |
-| Rotar la contraseña de `galaxy_api` | Paso 1 con otra contraseña, actualizar `galaxy.env` y `up -d galaxy` |
+| Rotar la contraseña de `galaxy_api` | Paso 1 con otra contraseña, actualizar `galaxy.env` y volver a desplegar («Despliegues sin cortes») |
 | Publicar una clave de configuración sin el panel | `/opt/elclub/pre/bin/galaxy-cli publish-config <clave> - --reason "<motivo>" < archivo.json` (validada como en el panel y auditada como `cli`; un id de temporada nuevo archiva la anterior) |
 | Poner un aviso en la pantalla de título | `/opt/elclub/pre/bin/galaxy-cli notice "<texto>" --tone info --days 7 --reason "<motivo>"` |
 | Ver lo publicado de una clave (solo lectura) | `/opt/elclub/pre/bin/galaxy-cli show-config <clave>` da `{ key, version, data }`; con `--data`, solo los datos, para partir de ellos en un borrador |
@@ -1323,6 +1322,8 @@ Desde el paso 4b del escalado (2026-12-14), el juego corre en dos colores, `gala
    - sus partidas en grupo terminan, como mucho en 40 minutos.
 
    Después se apaga solo y no vuelve a arrancar.
+
+   Solo el despliegue drena: manda él mismo el SIGTERM (`docker kill -s TERM`). Las paradas de Docker (`docker stop`, `compose stop` o `down`, una actualización de Docker, un reinicio del CT) mandan SIGINT (`stop_signal` del compose), que apaga al momento y guarda las partidas, como antes de los colores.
 5. Si llega otro despliegue mientras ese color aún drena, lo espera 10 minutos. Después le mete prisa (las partidas que quedan se pagan como interrumpidas) y a los 2 minutos lo quita.
 
 **La cookie de la sala.** Crear, unirse o despegar guarda `gs_srv=<color>`. El portero manda lo de la sala (`/galaxy/api/rooms*`, `/galaxy/api/coop/*` y el chat de la sala) a ese color mientras vive, y todo lo demás al activo.
@@ -1349,7 +1350,23 @@ El portero lo monta en `/etc/caddy/estado` y lo lee al recargar.
 
 **Volver atrás.** Se revierte el PR en `develop`: el despliegue lleva el código anterior al color libre. Volver a un color que drena no sirve, porque ya no abre salas.
 
-**Migraciones compatibles.** El color viejo sigue jugando hasta 40 minutos con el esquema nuevo. Una migración añade, y nunca quita ni renombra en el mismo despliegue: lo que se quita va en uno posterior.
+**Aplicar un cambio de `galaxy.env`** o del compose del juego. Cada color lee su entorno al arrancar, así que el cambio llega con un despliegue. Nunca se recrea un color en su sitio: cortaría sus partidas en grupo y el juego se quedaría sin servidor mientras arranca.
+- Lo normal: en GitHub, Actions, `preproduction`, abre el último despliegue de `develop` en verde y pulsa "Re-run all jobs".
+- A mano en el CT, desde la copia del repo que usa el despliegue (la de `/opt/elclub/src` es antigua):
+  ```bash
+  cd /home/gh-runner/actions-runner/_work/elclublambo/elclublambo
+  docker tag "elclub-galaxy:$(cat /opt/elclub/pre/galaxy/activo)" elclub-galaxy:recarga
+  bash deploy/preprod/galaxy/desplegar.sh recarga
+  ```
+  La imagen del color activo va al libre, que lee el entorno nuevo; el portero cambia y el viejo drena.
+
+**El portero** se crea una vez, en el primer despliegue, y después solo se recarga. Un cambio de su servicio en el compose (la imagen de Caddy, la memoria) no se aplica solo: a una hora tranquila, con `galaxy_coop_runs` a 0, `docker compose --env-file /opt/elclub/pre/web.env -f deploy/preprod/docker-compose.yml up -d --no-build galaxy-proxy` lo recrea, y eso corta todos los sockets unos segundos. Tiene 512 MB: cada socket de cada jugador pasa por él (unos 64–80 KB) y guarda los viejos hasta 45 minutos tras una recarga.
+
+**El túnel** también lleva todos los sockets, así que el despliegue solo lo recrea cuando cambia `deploy/preprod/cloudflared/config.yml` (su huella vive en `/opt/elclub/pre/cloudflared.sha256`). Ese despliegue corta unos segundos.
+
+**Migraciones compatibles.** El color viejo sigue jugando hasta 40 minutos con el esquema nuevo.
+- Una migración añade: columnas que admiten null o tienen valor por defecto, y ninguna restricción nueva que el código viejo rompa.
+- Nunca quita ni renombra en el mismo despliegue. Lo que se quita va en un despliegue posterior, al menos 40 minutos después del que dejó de usarlo. Renombrar es añadir lo nuevo, copiar y quitar lo viejo más tarde.
 
 **El primer despliegue** con colores retira el contenedor antiguo `elclub-pre-galaxy-1`, que tenía el puerto 8080. Es el único corte, de unos segundos, así que se fusiona a una hora tranquila, con `galaxy_coop_runs` a 0.
 
@@ -1847,11 +1864,7 @@ La raíz de galaxysurvivor.es es una portada estática que sirve el mismo conten
   - `GALAXY_LEGAL_NIF`;
   - `GALAXY_LEGAL_ADDRESS`.
 - Cada uno vacío quita su línea de las páginas, y el registro avisa con `legal_identity_missing` al arrancar.
-- Después de editarlo, recrear el contenedor, como con las claves de Stripe:
-
-  ```bash
-  cd /home/gh-runner/actions-runner/_work/elclublambo/elclublambo && docker compose --env-file /opt/elclub/pre/web.env -f deploy/preprod/docker-compose.yml up -d --no-build --force-recreate galaxy
-  ```
+- Después de editarlo, vuelve a desplegar (ver «Despliegues sin cortes», «Aplicar un cambio de `galaxy.env`»), como con las claves de Stripe.
 
 **El humo del despliegue**
 - `preproduction.yml` comprueba además que `http://127.0.0.1:8080/` responde con un `<h1`.

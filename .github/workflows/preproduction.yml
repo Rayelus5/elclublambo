@@ -54,8 +54,14 @@ jobs:
           # goes to the free color, the porter switches to it once it answers, and the old color drains and exits.
           bash deploy/preprod/galaxy/desplegar.sh "$GITHUB_SHA"
           $COMPOSE up -d --no-build web cron cloudflared
-          # Bind-mounted single files (crontab, tunnel config) keep the old inode/content: always recreate these two.
-          $COMPOSE up -d --no-build --force-recreate cron cloudflared
+          # Bind-mounted single files (crontab, tunnel config) keep the old inode/content. Cron is always recreated; the
+          # tunnel carries every player's sockets, so only when its config changed (its hash lives next to the env files).
+          $COMPOSE up -d --no-build --force-recreate cron
+          tunel=$(sha256sum deploy/preprod/cloudflared/config.yml | cut -d' ' -f1)
+          if [ ! -f /opt/elclub/pre/cloudflared.sha256 ] || [ "$tunel" != "$(cat /opt/elclub/pre/cloudflared.sha256)" ]; then
+            $COMPOSE up -d --no-build --force-recreate cloudflared
+            echo "$tunel" > /opt/elclub/pre/cloudflared.sha256
+          fi
 
       - name: Smoke
         run: |

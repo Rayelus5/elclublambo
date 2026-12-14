@@ -355,7 +355,9 @@ describe('los despliegues sin cortes', () => {
     expect(p.cap_drop).toEqual(['ALL']);
     expect(p.cap_add).toEqual(['NET_BIND_SERVICE']);
     expect(p.security_opt).toEqual(expect.arrayContaining(['no-new-privileges:true']));
-    expect(p.mem_limit).toBeDefined();
+    // Every player's sockets pass through it (live, queue and play, ~64–80 KB each in Caddy), plus the old ones kept
+    // for up to 45 min after a reload; its compose definition only applies when it is created, so it starts roomy.
+    expect(p.mem_limit).toBe('512m');
     expect(p.restart).toBe('unless-stopped');
     // Never started with a color: a compose `up` of the porter must not bring a color up.
     expect(p.depends_on).toBeUndefined();
@@ -372,6 +374,10 @@ describe('los despliegues sin cortes', () => {
       // The old color drains for up to 40 min after a SIGTERM; compose's own stop (a manual `down`) waits 2 min.
       expect(s.stop_grace_period).toBe('2m');
     }
+    // Only the deploy drains (desplegar.sh sends the SIGTERM itself): `docker stop`, a Docker upgrade or a reboot of the
+    // CT send SIGINT, which shuts down at once and saves the runs' logs, as before the colors.
+    for (const s of [blue, green]) expect(s.stop_signal).toBe('SIGINT');
+    expect(readFileSync(root + 'deploy/preprod/galaxy/desplegar.sh', 'utf8')).toContain('docker kill -s TERM "$(C "$ACTIVO")"');
     const strip = (s: Record<string, unknown>) => ({ ...s, image: null, ports: null, environment: { ...(s.environment as object), GALAXY_COLOR: null } });
     expect(strip(blue)).toEqual(strip(green));
   });
@@ -392,6 +398,24 @@ describe('los despliegues sin cortes', () => {
     const old = guide.split('\n').filter((l) => l.includes('elclub-pre-galaxy-1'));
     expect(old.length).toBeGreaterThan(0);
     for (const l of old) expect(l, l).toMatch(/primer despliegue|antiguo|viejo/i);
+  });
+
+  test('la guía ya no manda usar el servicio galaxy, que ya no existe', () => {
+    const guide = readFileSync(root + 'games/galaxy/docs/DEPLOY_PRE.md', 'utf8').split('\n');
+    const stale = guide.filter((l) => /\b(logs|up|restart|stop|recreate)\b[^`\n]* galaxy(?![-\w])|servicio `galaxy`/.test(l));
+    expect(stale).toEqual([]);
+    // A change of galaxy.env or of the compose reaches the game with a deploy, never by recreating a color in place.
+    expect(guide.join('\n')).toMatch(/desplegar\.sh recarga/);
+  });
+
+  test('el túnel solo se recrea cuando cambia su configuración', () => {
+    const steps = load('.github/workflows/preproduction.yml').jobs.deploy.steps as Array<{ name?: string; run?: string }>;
+    const restart = steps.find((s) => s.name === 'Restart')?.run ?? '';
+    // Recreating it drops every player's socket for seconds: only when its single bind-mounted file changed.
+    expect(restart).not.toContain('--force-recreate cron cloudflared');
+    expect(restart).toContain('sha256sum deploy/preprod/cloudflared/config.yml');
+    expect(restart).toMatch(/then\n\s*\$COMPOSE up -d --no-build --force-recreate cloudflared\n/);
+    expect(restart).toMatch(/^\s*\$COMPOSE up -d --no-build --force-recreate cron$/m);
   });
 
   test('el tablero suma los dos colores', () => {

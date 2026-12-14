@@ -3,10 +3,13 @@
 # «Despliegues sin cortes»): desplegar.sh <sha>, from the repo root, after `docker build -t elclub-galaxy:<sha>`.
 #   1. The free color is the one that is not active (blue the first time).
 #   2. If the free color is still draining from the previous deploy, wait for it: 10 min, then a second SIGTERM hurries
-#      it, and 2 min later it is removed (its group runs are then paid as interrupted by the active color).
-#   3. The image goes to the free color, which starts next to the active one.
+#      it, and 2 min later it is removed (its group runs are then paid as interrupted by the active color). One that
+#      never served (a deploy that failed after starting it) is told to drain at once.
+#   3. The image goes to the free color, which starts next to the active one. From here until the porter switches, any
+#      failure (or a cancelled run) stops it again, so no second server keeps its jobs running.
 #   4. It must answer its health as itself and serve the landing within 2 min; if not, it stops and nothing changes.
-#   5. The first time only, the old single container (elclub-pre-galaxy-1) leaves the porter's port: the one cut.
+#   5. The first time only, the porter's image is fetched and then the old single container (elclub-pre-galaxy-1)
+#      leaves the porter's port: the one cut.
 #   6. The porter switches to the new color (activar.sh), keeping the sockets it holds.
 #   7. The old color gets a SIGTERM and drains: no new rooms, its lobbies close, its live and queue sockets move, and it
 #      exits once its group runs end (40 min at most). It never restarts on its own.
@@ -29,9 +32,12 @@ ESPERA_PRISA=${GALAXY_ESPERA_PRISA:-120}
 ESPERA_SALUD=${GALAXY_ESPERA_SALUD:-120}
 PASO=${GALAXY_PASO:-5}
 ANTIGUO=elclub-pre-galaxy-1
+PROXY=elclub-pre-galaxy-proxy-1
 
 C() { printf 'elclub-pre-galaxy-%s-1' "$1"; }
 corre() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null || true)" = true ]; }
+# A color that drains had its restart policy set to `no` when it was sent away (step 7); any other never served.
+politica() { docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$1" 2>/dev/null || true; }
 existe() { docker inspect "$1" > /dev/null 2>&1; }
 puerto() { if [ "$1" = blue ]; then echo 8081; else echo 8082; fi; }
 # Waits up to $2 seconds for container $1 to stop running; fails if it still runs.
@@ -58,6 +64,11 @@ echo "desplegar: $SHA va a $NUEVO (activo: $ACTIVO)"
 
 # 2. The free color may still be draining.
 if corre "$(C "$NUEVO")"; then
+  if [ "$(politica "$(C "$NUEVO")")" != no ]; then
+    echo "desplegar: $NUEVO corre sin haber servido nunca; se le pide que salga"
+    docker update --restart=no "$(C "$NUEVO")"
+    docker kill -s TERM "$(C "$NUEVO")"
+  fi
   echo "desplegar: $NUEVO aún termina sus partidas en grupo; se espera"
   if ! espera_que_pare "$(C "$NUEVO")" "$ESPERA_DRENAJE"; then
     echo "desplegar: $NUEVO sigue tras la espera; se le mete prisa" >&2
@@ -68,7 +79,11 @@ if corre "$(C "$NUEVO")"; then
   fi
 fi
 
-# 3. The new color starts next to the active one.
+# 3. The new color starts next to the active one. Until the porter switches to it, leaving for any reason stops it.
+cambiado=0
+para_nuevo() { [ "$cambiado" = 1 ] || docker stop "$(C "$NUEVO")" > /dev/null 2>&1 || true; }
+trap para_nuevo EXIT
+trap 'exit 1' INT TERM
 docker tag "elclub-galaxy:$SHA" "elclub-galaxy:$NUEVO"
 $COMPOSE up -d --no-build --no-deps --force-recreate "galaxy-$NUEVO"
 
@@ -86,12 +101,16 @@ for ((i = 0; i < ESPERA_SALUD; i += PASO)); do
 done
 if [ "$listo" != 1 ]; then
   echo "desplegar: $NUEVO no responde como $NUEVO; el portero sigue en $ACTIVO" >&2
-  docker logs --tail 80 "$(C "$NUEVO")" >&2 || true
-  docker stop "$(C "$NUEVO")" || true
+  # This run's log is public (the repo is): warnings, errors and crashes only, never the info lines about players.
+  docker logs --tail 200 "$(C "$NUEVO")" 2>&1 | grep -vE '"level":(10|20|30)[,}]' | tail -40 >&2 || true
   exit 1
 fi
 
-# 5. First time only: the old single container holds 127.0.0.1:8080, which the porter takes.
+# 5. First time only: the old single container holds 127.0.0.1:8080, which the porter takes. The porter's image comes
+#    first (Docker Hub may refuse a pull), so a failure here leaves the old container serving.
+if ! corre "$PROXY"; then
+  $COMPOSE pull --policy missing galaxy-proxy
+fi
 if existe "$ANTIGUO"; then
   echo "desplegar: se retira el contenedor antiguo $ANTIGUO (el único corte)"
   docker stop -t 60 "$ANTIGUO"
@@ -100,6 +119,7 @@ fi
 
 # 6. The porter switches.
 bash "$DIR/activar.sh" "$NUEVO"
+cambiado=1
 
 # 7. The old color drains and leaves.
 if [ "$ACTIVO" != none ] && corre "$(C "$ACTIVO")"; then
