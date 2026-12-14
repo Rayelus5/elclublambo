@@ -154,3 +154,13 @@ describe('el puerto de las métricas (escalado, paso 2)', () => {
     expect(() => loadEnv({ ...base, METRICS_PORT: '70000' })).toThrow();
   });
 });
+
+// Blue/green deploys (scaling step 4b): each of the two game processes knows its color; anything else is no color.
+test('GALAXY_COLOR blue o green da el color, y cualquier otra cosa lo deja sin color', () => {
+  expect(loadEnv({ ...base, GALAXY_COLOR: 'blue' }).color).toBe('blue');
+  expect(loadEnv({ ...base, GALAXY_COLOR: ' green ' }).color).toBe('green');
+  expect(loadEnv(base).color).toBeNull();
+  expect(loadEnv({ ...base, GALAXY_COLOR: 'Blue' }).color).toBeNull();
+  expect(loadEnv({ ...base, GALAXY_COLOR: 'red' }).color).toBeNull();
+  expect(loadEnv({ ...base, GALAXY_COLOR: '' }).color).toBeNull();
+});

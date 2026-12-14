@@ -235,7 +235,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       onAdmitted: (lane) => metrics.countAdmitted(lane),
     });
     registerAdmissionGate(api, admission);
-    registerHealth(api, deps.db);
+    registerHealth(api, deps.db, deps.env.color);
     // Plan phase 5: the rooms, which the presence reads («in a room, 2/4», and its code when friends may join), and
     // (phase 6c) the room chat, which reaches who is in the room now. A probe chosen in the hangar shows in the room.
     const rooms = createRooms(config);
@@ -281,7 +281,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // Phase 6c: who left a group run hears its result on the live socket when it ends.
     coop.notify = (id, event) => live.send(id, event);
     registerFriendRoutes(api, { db: deps.db, config, live, now, origins: deps.env.GALAXY_PUBLIC_ORIGINS });
-    registerRoomRoutes(api, { db: deps.db, config, live, rooms, coop, trustCfIp: deps.env.TRUST_CF_IP });
+    registerRoomRoutes(api, { db: deps.db, config, live, rooms, coop, trustCfIp: deps.env.TRUST_CF_IP, color: deps.env.color });
     registerCoopPlayRoutes(api, { coop, origins: deps.env.GALAXY_PUBLIC_ORIGINS });
     // The server's load for Moderación › Salas en vivo (2026-11-17): a sample every 15 s, the last hour in memory.
     const load = createLoadMonitor(

@@ -313,3 +313,66 @@ describe('panel de admin', () => {
     sa.ws.terminate();
   });
 });
+
+// Blue/green deploys (scaling step 4b): the room cookie that keeps a player's room requests on the process that has
+// the room. An app with a color sets and clears it; the default test app (no color) never does (checked above: no
+// cookie test fails there, and the one below asserts it outright).
+describe('la cookie de la sala con dos colores', () => {
+  let blue: Awaited<ReturnType<typeof testApp>>;
+  beforeAll(async () => {
+    blue = await testApp({ env: { color: 'blue' }, configOverrides: { coop: { maxRooms: 500 } } });
+  });
+  afterAll(() => blue.close());
+
+  async function bluePlayer() {
+    const username = uniqueName('rcol');
+    const res = await post(blue.app, '/galaxy/api/auth/register', { username, password: 'una-clave-larga' });
+    const cookie = sessionCookie(res);
+    await put(blue.app, '/galaxy/api/tutorial', { action: 'skip' }, { cookie });
+    return { cookie, id: (res.json() as { id: string }).id, username };
+  }
+  const srv = (res: { headers: Record<string, unknown> }) => [res.headers['set-cookie']].flat().filter((c): c is string => typeof c === 'string' && c.startsWith('gs_srv='));
+  const STICK = 'gs_srv=blue; Path=/galaxy/api; HttpOnly; Secure; SameSite=Strict';
+
+  test('crear, unirse y entrar rápido dejan la cookie gs_srv con el color', async () => {
+    const [a, b, c] = [await bluePlayer(), await bluePlayer(), await bluePlayer()];
+    const made = await post(blue.app, '/galaxy/api/rooms', { kind: 'public', sector: 'outer-nebula' }, { cookie: a.cookie });
+    expect(made.statusCode, made.body).toBe(200);
+    expect(srv(made)).toEqual([STICK]);
+    const joined = await post(blue.app, '/galaxy/api/rooms/join', { code: (made.json() as RoomView).code }, { cookie: b.cookie });
+    expect(joined.statusCode, joined.body).toBe(200);
+    expect(srv(joined)).toEqual([STICK]);
+    const quick = await post(blue.app, '/galaxy/api/rooms/quick', undefined, { cookie: c.cookie });
+    expect(quick.statusCode, quick.body).toBe(200);
+    expect(srv(quick)).toEqual([STICK]);
+  });
+
+  test('salir de la sala borra gs_srv', async () => {
+    const a = await bluePlayer();
+    await post(blue.app, '/galaxy/api/rooms', { kind: 'private', sector: 'outer-nebula' }, { cookie: a.cookie });
+    const left = await post(blue.app, '/galaxy/api/rooms/leave', undefined, { cookie: a.cookie });
+    expect(srv(left)).toHaveLength(1);
+    expect(srv(left)[0]).toMatch(/^gs_srv=; .*Path=\/galaxy\/api/);
+  });
+
+  test('la lista de salas borra gs_srv si ya no estás en ninguna y la pone si estás en una y te falta', async () => {
+    const a = await bluePlayer();
+    // In no room with a stale cookie (a room that closed, or a color that is gone): cleared.
+    const none = await get(blue.app, '/galaxy/api/rooms', { cookie: a.cookie, headers: { cookie: `gs_sid=${a.cookie}; gs_srv=green` } });
+    expect(none.statusCode, none.body).toBe(200);
+    expect(srv(none)[0]).toMatch(/^gs_srv=; /);
+    await post(blue.app, '/galaxy/api/rooms', { kind: 'private', sector: 'outer-nebula' }, { cookie: a.cookie });
+    // In a room here without the cookie: set.
+    expect(srv(await get(blue.app, '/galaxy/api/rooms', { cookie: a.cookie }))).toEqual([STICK]);
+    // With it already: nothing.
+    expect(srv(await get(blue.app, '/galaxy/api/rooms', { cookie: a.cookie, headers: { cookie: `gs_sid=${a.cookie}; gs_srv=blue` } }))).toEqual([]);
+  });
+
+  test('sin color no se pone ninguna cookie de sala', async () => {
+    const p = await player();
+    const made = await act(p, '', { kind: 'private', sector: 'outer-nebula' });
+    expect(made.statusCode, made.body).toBe(200);
+    expect(srv(made)).toEqual([]);
+    expect(srv(await act(p, '/leave'))).toEqual([]);
+  });
+});

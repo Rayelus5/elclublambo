@@ -38,6 +38,7 @@ const schema = z.object({
   GALAXY_CANONICAL_ORIGIN: z.string().trim().optional(),
   GALAXY_LEGACY_REDIRECT_FROM: z.string().optional(),
   GALAXY_PWA: z.string().optional(),
+  GALAXY_COLOR: z.string().optional(),
 });
 
 /** The resource shop's Stripe keys (shop and lab plan, F4): all three, of one mode. */
@@ -145,7 +146,15 @@ export type Env = {
   /** The shop's Stripe keys, or null (closed shop); `stripeIssue` says why when they were there but do not agree. */
   stripe: StripeEnv | null;
   stripeIssue: 'stripe_env_incomplete' | null;
+  /**
+   * Blue/green deploys (scaling step 4b): which of PRE's two game processes this is, from GALAXY_COLOR. Null (dev, CI,
+   * a single process, or anything but `blue`/`green`): no room cookie, and SIGTERM shuts down at once as before.
+   */
+  color: ServerColor | null;
 };
+
+/** The two game processes of a blue/green deploy. */
+export type ServerColor = 'blue' | 'green';
 
 /** The legal pages' holder data (apps/server/src/landing.ts); a missing or empty value is absent. */
 export interface LegalIdentity {
@@ -165,6 +174,7 @@ export function loadEnv(src: Record<string, string | undefined> = process.env): 
     GALAXY_LEGAL_NIF,
     GALAXY_LEGAL_ADDRESS,
     GALAXY_PWA,
+    GALAXY_COLOR,
     ...rest
   } = schema.parse(src);
   const { stripe, issue } = stripeEnv({ STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PUBLISHABLE_KEY });
@@ -186,5 +196,7 @@ export function loadEnv(src: Record<string, string | undefined> = process.env): 
     legal,
     stripe,
     stripeIssue: issue,
+    // Exact names only: a typo leaves no color, and the deploy's health check (it wants the color) catches it.
+    color: GALAXY_COLOR?.trim() === 'blue' ? 'blue' : GALAXY_COLOR?.trim() === 'green' ? 'green' : null,
   };
 }
