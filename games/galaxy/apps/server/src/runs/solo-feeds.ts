@@ -84,10 +84,15 @@ export class SoloFeeds {
     this.timer.unref();
   }
 
-  /** The server is going away (a deploy): every socket closes as «restarting» (1012), and nobody is told a run ended. */
-  close(): void {
+  /** Stops the sweep only (a draining process keeps its feeds until it closes; jobs.ts). */
+  stopSweep(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+  }
+
+  /** The server is going away (a deploy): every socket closes as «restarting» (1012), and nobody is told a run ended. */
+  close(): void {
+    this.stopSweep();
     for (const feed of this.feeds.values()) {
       for (const w of feed.watchers) if (w.readyState === w.OPEN) w.close(1012, 'restart');
       if (feed.socket && feed.socket.readyState === feed.socket.OPEN) feed.socket.close(1012, 'restart');

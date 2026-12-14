@@ -31,6 +31,7 @@ import { clientIp } from '../security/client-ip';
 import { areFriends, blockedBetween, prefsOf } from '../social/friends';
 import { accountLevel } from '../social/progress';
 import { type MemberInit, type Room, RoomManager } from './rooms';
+import type { Jobs } from '../jobs';
 import type { CoopService } from './service';
 import { healSticky, STICKY_COOKIE, stick, unstick } from './sticky';
 
@@ -41,7 +42,7 @@ import { healSticky, STICKY_COOKIE, stick, unstick } from './sticky';
 // (phase 6, coop/service.ts); when it ends the room waits again, nobody ready.
 
 /** `color`: this process' color in a blue/green deploy (scaling step 4b), or null; it names the room cookie (sticky.ts). */
-export type RoomDeps = { db: Kysely<DB>; config: ConfigReader; live: LiveHub; rooms: Rooms; coop: CoopService; trustCfIp: boolean; color?: ServerColor | null };
+export type RoomDeps = { db: Kysely<DB>; config: ConfigReader; live: LiveHub; rooms: Rooms; coop: CoopService; trustCfIp: boolean; color?: ServerColor | null; jobs?: Jobs };
 
 /**
  * The rooms and how their limits follow the live config (read again on every sweep, every 30 s). `memberChanged` is
@@ -199,7 +200,8 @@ export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
     })().catch(() => {});
   }, 30_000);
   sweep.unref();
-  api.addHook('onClose', async () => clearInterval(sweep));
+  if (deps.jobs) deps.jobs.add('room-sweep', () => clearInterval(sweep));
+  else api.addHook('onClose', async () => clearInterval(sweep));
 
   api.get('/galaxy/api/rooms', async (req, reply): Promise<RoomsView> => {
     const s = requireSession(req);

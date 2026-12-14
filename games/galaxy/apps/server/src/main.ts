@@ -20,9 +20,10 @@ app.log.info({ workers }, 'referee_threads');
 // A promise nobody waited on that failed (a database out of connections under load, 2026-12-14) is a bug to log, not a
 // reason to throw every live group run out: the process stays up. Thrown errors still stop it.
 process.on('unhandledRejection', (err) => app.log.error({ err: (err as Error)?.name ?? 'Error', reason: (err as Error)?.message }, 'unhandled_rejection'));
-const stopRetention = startRetention(db, app.log);
+// The entry's own jobs join the app's (jobs.ts): the shutdown and the drain stop them all through one list.
+app.jobs.add('retention', startRetention(db, app.log));
 // The market's job (2026-11-14): expired listings and the public numbers.
-const stopMarket = startMarketJobs(db, app.log);
+app.jobs.add('market', startMarketJobs(db, app.log));
 // The shop's keys: a code, never the keys (shop and lab plan, F4).
 if (env.stripe) app.log.info({ mode: env.stripe.mode }, 'stripe_ready');
 else app.log.info({ issue: env.stripeIssue ?? 'stripe_off' }, env.stripeIssue ?? 'stripe_off');
@@ -41,8 +42,7 @@ let closing = false;
 async function shutdown(signal: string) {
   if (closing) return;
   closing = true;
-  stopRetention();
-  stopMarket();
+  await app.jobs.stopAll();
   app.log.info({ signal }, 'shutting down');
   await metricsServer?.close();
   await app.close();

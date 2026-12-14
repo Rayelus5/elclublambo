@@ -49,6 +49,7 @@ export class CoopService {
   private readonly saving = new Set<string>();
   private clock: NodeJS.Timeout | null = null;
   private recovery: NodeJS.Timeout | null = null;
+  private firstRecovery: NodeJS.Timeout | null = null;
   private readonly now: () => Date;
   /** Told when a run ended, with its room (the room routes wait again and tell its members). */
   onRunEnded: (roomId: string, runId: string) => Promise<void> = async () => {};
@@ -59,10 +60,19 @@ export class CoopService {
     this.now = deps.now ?? (() => new Date());
     if (deps.autoRecover) {
       const recover = () => void this.recover(this.now()).catch((err) => this.deps.log?.error({ err: (err as Error).name }, 'coop_recover_failed'));
-      setTimeout(recover, 5_000).unref();
+      this.firstRecovery = setTimeout(recover, 5_000);
+      this.firstRecovery.unref();
       this.recovery = setInterval(recover, RECOVER_EVERY_MS);
       this.recovery.unref();
     }
+  }
+
+  /** No more recovery passes, the first one included (a draining process leaves orphans to the new one; jobs.ts). */
+  stopRecovery(): void {
+    if (this.firstRecovery) clearTimeout(this.firstRecovery);
+    if (this.recovery) clearInterval(this.recovery);
+    this.firstRecovery = null;
+    this.recovery = null;
   }
 
   get(runId: string): LiveRun | null {
@@ -485,7 +495,7 @@ export class CoopService {
    */
   async close(): Promise<void> {
     if (this.clock) clearInterval(this.clock);
-    if (this.recovery) clearInterval(this.recovery);
+    this.stopRecovery();
     this.clock = null;
     await Promise.all([...this.runs.values()].map((run) => (this.saving.delete(run.id), this.save(run))));
     for (const run of this.runs.values()) run.closeAll(4503, 'restart');
