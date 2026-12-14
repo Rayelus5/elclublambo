@@ -1255,6 +1255,9 @@ Desde el paso 4a del escalado (2026-12-14), el árbitro de cada partida en grupo
 - **Cuántos hilos.** `REFEREE_WORKERS` en el entorno del juego. Sin ponerla, son los núcleos que ve el contenedor menos dos, y al menos uno: en PRE, 2. El arranque lo dice en el log (`referee_threads`) y Grafana en `galaxy_referee_workers`.
 - **El plan B.** `REFEREE_WORKERS=0` vuelve a poner los árbitros en el hilo principal, como antes.
 - **Si un hilo muere,** sus partidas se cortan como en un reinicio: la sala vuelve a esperar, `recover()` las paga en el minuto siguiente con lo guardado, y el hilo se vuelve a crear (`referee_thread_died` en el log).
+- **Si un hilo se cuelga** (un árbitro atrapado en un bucle) y pasa 10 s sin decir nada teniendo partidas, se para y se trata como uno que muere (`referee_thread_hung`).
+- **Si un hilo no llega a arrancar** (un `dist/referee-worker.js` roto o que falta), se reintenta cada vez más despacio, de 1 s a 1 min, y mientras no haya ninguno listo las partidas nuevas se arbitran en el hilo principal, como con el plan B. Un `referee_thread_died` con `fails` que sube es esto.
+- **Una partida que no puede empezar** (contenido que cambió bajo una sala) se corta sola, sin tocar las demás de su hilo.
 
 ## Monitorización
 
