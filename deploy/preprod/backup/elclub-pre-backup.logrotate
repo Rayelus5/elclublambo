@@ -1,0 +1,7 @@
+/var/log/elclub-pre-backup.log {
+    monthly
+    rotate 6
+    compress
+    missingok
+    notifempty
+}

@@ -1,0 +1,111 @@
+#!/bin/sh
+# Encrypted offsite copy of the preproduction backups to a Hetzner Storage Box (restic over SFTP).
+#
+#   elclub-pre-offsite backup        nightly, right after elclub-pre-backup
+#   elclub-pre-offsite restore-test  weekly: restores the newest offsite copy into a throwaway Postgres
+#
+# Every run reports to an Uptime Kuma push monitor: "up" when the copy and the last restore test are
+# fine, "down" with the reason otherwise. Secrets live in /root/.config/elclub (mode 600), never here:
+#   restic-password  the repository password (the owner keeps a copy; without it nothing can be restored)
+#   kuma-push        the push monitor URL (optional)
+# The Storage Box is the "storagebox" host in /root/.ssh/config (port 23, its own key).
+set -u
+
+CONF=/root/.config/elclub
+SRC=/srv/backups/elclub-pre
+STATE=/var/lib/elclub-backup
+export RESTIC_REPOSITORY="${RESTIC_REPOSITORY:-sftp:storagebox:elclub-pre}"
+export RESTIC_PASSWORD_FILE="$CONF/restic-password"
+umask 077
+mkdir -p "$STATE"
+
+# Config the stack cannot be rebuilt without. The database dumps hold the data.
+CONFIG_PATHS="/opt/elclub/pre /opt/supabase/docker/.env /opt/supabase/docker/docker-compose.override.yml \
+/root/.cloudflared /usr/local/sbin/elclub-pre-backup /usr/local/sbin/elclub-pre-offsite /etc/cron.d/elclub-pre-backup"
+
+kuma_push() { # $1 up|down, $2 message; ELCLUB_NO_PUSH=1 keeps a manual run quiet
+  [ -z "${ELCLUB_NO_PUSH:-}" ] && [ -s "$CONF/kuma-push" ] || return 0
+  base=$(sed 's/?.*//' "$CONF/kuma-push")
+  curl -fsS -m 20 -o /dev/null -G --data-urlencode "status=$1" --data-urlencode "msg=$2" "$base" ||
+    echo "aviso a Uptime Kuma fallido"
+}
+
+stamp() { date -u +%Y-%m-%dT%H:%MZ; }
+
+backup() {
+  fail() { echo "$(stamp) copia fuera de casa FALLIDA: $1"; kuma_push down "$1"; exit 1; }
+  dump=$(ls -t "$SRC"/db-*.dump 2>/dev/null | head -1)
+  [ -n "$dump" ] || fail "no hay ninguna copia local de la base de datos"
+  [ -n "$(find "$dump" -mmin -180)" ] || fail "la copia local de esta noche no se ha hecho"
+  storage=$(ls -t "$SRC"/storage-*.tar.gz 2>/dev/null | head -1)
+  restic unlock --quiet 2>/dev/null
+  # shellcheck disable=SC2086 # CONFIG_PATHS is a list of plain paths
+  nice -n 10 ionice -c3 restic backup --quiet --tag nightly "$dump" $storage $CONFIG_PATHS ||
+    fail "no se ha podido subir la copia a la Storage Box"
+  restic forget --quiet --tag nightly --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --prune >/dev/null ||
+    fail "no se han podido borrar las copias viejas de la Storage Box"
+  if [ -s "$STATE/restore-failed" ]; then
+    kuma_push down "$(cat "$STATE/restore-failed")"
+    echo "$(stamp) copia subida, pero la última prueba de recuperación falló"; exit 1
+  fi
+  if [ ! -f "$STATE/restore-ok" ] || [ -n "$(find "$STATE/restore-ok" -mtime +8)" ]; then
+    kuma_push down "copia subida, pero la prueba de recuperación lleva más de 8 días sin hacerse"
+    echo "$(stamp) copia subida, prueba de recuperación caducada"; exit 1
+  fi
+  echo "$(stamp) copia fuera de casa ok ($(basename "$dump"))"
+  kuma_push up "copia subida"
+}
+
+restore_test() {
+  name=elclub-restore-test
+  work=$(mktemp -d /srv/backups/restore-test.XXXXXX)
+  pw=$(tr -dc A-Za-z0-9 </dev/urandom | head -c 24)
+  cleanup() { docker rm -f "$name" >/dev/null 2>&1; rm -rf "$work"; }
+  trap cleanup EXIT
+  failtest() {
+    echo "$(stamp) prueba de recuperación FALLIDA: $1"
+    printf 'prueba de recuperación fallida: %s\n' "$1" >"$STATE/restore-failed"
+    kuma_push down "prueba de recuperación fallida: $1"
+    exit 1
+  }
+  sql() { docker exec -e PGPASSWORD="$pw" "$name" psql -U supabase_admin -h 127.0.0.1 -d postgres -qAtc "$1"; }
+
+  restic unlock --quiet 2>/dev/null
+  restic check --quiet >/dev/null 2>&1 || failtest "la Storage Box dice que el repositorio está dañado"
+  restic restore latest --quiet --tag nightly --target "$work" --include "$SRC" ||
+    failtest "no se ha podido bajar la última copia"
+  dump=$(find "$work" -name 'db-*.dump' | head -1)
+  [ -n "$dump" ] || failtest "la última copia no trae la base de datos"
+
+  docker rm -f "$name" >/dev/null 2>&1
+  image=$(docker inspect supabase-db --format '{{.Config.Image}}') || failtest "no encuentro la imagen de Postgres"
+  docker run -d --name "$name" --network none --cpus 1 --memory 1g -e POSTGRES_PASSWORD="$pw" "$image" >/dev/null ||
+    failtest "no arranca la base de datos de prueba"
+  i=0
+  until docker exec "$name" pg_isready -h 127.0.0.1 >/dev/null 2>&1; do
+    i=$((i + 1)); [ "$i" -gt 90 ] && failtest "la base de datos de prueba no arranca"; sleep 2
+  done
+  # What the game schema needs from the rest of the database before it can be restored on its own.
+  sql "create role galaxy_api nologin; create extension if not exists pg_trgm schema extensions; create schema galaxy" ||
+    failtest "no se puede preparar la base de datos de prueba"
+  log="$work/restore.log"
+  nice -n 10 docker exec -i -e PGPASSWORD="$pw" "$name" pg_restore -U supabase_admin -h 127.0.0.1 -d postgres \
+    --no-owner --no-privileges -n galaxy <"$dump" >"$log" 2>&1 ||
+    failtest "la base de datos del juego no se recupera entera ($(grep -c 'error' "$log") errores)"
+  counts=$(sql "select (select count(*) from information_schema.tables where table_schema='galaxy'), (select count(*) from galaxy.accounts), (select count(*) from galaxy.runs)") ||
+    failtest "no se puede leer la base de datos recuperada"
+  tables=${counts%%|*}; rest=${counts#*|}; accounts=${rest%%|*}; runs=${rest#*|}
+  [ "$tables" -ge 50 ] && [ "$accounts" -ge 1 ] && [ "$runs" -ge 1 ] ||
+    failtest "a la copia le faltan datos ($tables tablas, $accounts cuentas, $runs partidas)"
+
+  rm -f "$STATE/restore-failed"
+  touch "$STATE/restore-ok"
+  echo "$(stamp) prueba de recuperación ok: $(basename "$dump"), $tables tablas, $accounts cuentas, $runs partidas"
+  kuma_push up "prueba de recuperación correcta"
+}
+
+case "${1:-}" in
+  backup) backup ;;
+  restore-test) restore_test ;;
+  *) echo "Uso: elclub-pre-offsite backup | restore-test"; exit 2 ;;
+esac
