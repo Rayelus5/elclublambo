@@ -1222,13 +1222,61 @@ docker exec -i supabase-db pg_restore --list < "$(ls -t /srv/backups/elclub-pre/
 → un `.dump` y un `.tar.gz` de más de 0 bytes, y `pg_restore --list` muestra la cabecera del archivo (`; Archive
 created at ...`). Si `pg_dump` falla con `supabase_admin`, prueba `-U postgres`.
 
-**Necesita al humano:** que en Proxmox (Datacenter → Backup) programe una copia de la VM, idealmente a otro
-almacenamiento (Proxmox Backup Server o un NAS). Así `/srv/backups` (que está en el segundo disco de la VM) y los
-archivos secretos (`.env`, `web.env`, credenciales) quedan también fuera de la VM.
+**Opcional:** una copia de la VM en Proxmox (Datacenter → Backup) a otro almacenamiento. La copia fuera de casa de
+abajo ya guarda la base de datos y los archivos secretos, así que esta solo ahorra reinstalar el sistema.
 
 Restaurar una copia en preproducción es destructivo: hazlo solo con permiso del humano, y con
 `docker exec -i -e PGPASSWORD supabase-db pg_restore -U supabase_admin -h 127.0.0.1 -d postgres --clean --if-exists < <archivo>`.
 Después repite 10.3 y 10.4 si hace falta.
+
+#### Copia fuera de casa (Hetzner Storage Box)
+
+Cada noche, después de la copia local, `elclub-pre-offsite backup` sube cifrada con restic la última copia de la
+base de datos y de Storage, y los archivos sin los que no se puede rehacer la máquina (`/opt/elclub/pre`, el `.env`
+de Supabase, las credenciales del túnel, los scripts y el cron). Guarda 7 diarias, 5 semanales y 12 mensuales. Los
+domingos, `elclub-pre-offsite restore-test` baja la última, la recupera en un Postgres de usar y tirar (sin red) y
+comprueba que el esquema del juego tiene tablas, cuentas y partidas. Cada ejecución avisa a un monitor «Push» de
+Uptime Kuma: «up» si todo va bien, «down» con el motivo si algo falla o si la prueba lleva más de 8 días sin hacerse.
+
+**Necesita al humano:**
+
+- Una Storage Box de Hetzner con el acceso SSH y el acceso externo activados, y la llave pública de la VM
+  (`/root/.ssh/hetzner_storagebox.pub`) añadida.
+- Guardar la contraseña del repositorio (`/root/.config/elclub/restic-password`) en su gestor de contraseñas. Sin
+  ella las copias no se pueden abrir.
+- Un monitor «Push» en Uptime Kuma (intervalo 93600 s) y su URL guardada con
+  `ssh -t root@<VM> elclub-guardar-secreto kuma-push`.
+
+Instalación, desde la carpeta del repo en la VM:
+
+```
+apt-get install -y restic
+ssh-keygen -t ed25519 -N "" -C elclub-pre-backup -f /root/.ssh/hetzner_storagebox
+umask 077; mkdir -p /root/.config/elclub
+tr -dc A-Za-z0-9 </dev/urandom | head -c 40 > /root/.config/elclub/restic-password
+printf '%s\n' '' 'Host storagebox' '    HostName <USUARIO>.your-storagebox.de' '    User <USUARIO>' '    Port 23' \
+  '    IdentityFile /root/.ssh/hetzner_storagebox' '    IdentitiesOnly yes' '    BatchMode yes' \
+  '    StrictHostKeyChecking accept-new' >> /root/.ssh/config
+install -m 700 deploy/preprod/backup/elclub-pre-offsite /usr/local/sbin/elclub-pre-offsite
+install -m 700 deploy/preprod/backup/elclub-guardar-secreto /usr/local/sbin/elclub-guardar-secreto
+install -m 644 deploy/preprod/backup/elclub-pre-backup.cron /etc/cron.d/elclub-pre-backup
+install -m 644 deploy/preprod/backup/elclub-pre-backup.logrotate /etc/logrotate.d/elclub-pre-backup
+RESTIC_REPOSITORY=sftp:storagebox:elclub-pre RESTIC_PASSWORD_FILE=/root/.config/elclub/restic-password restic init
+/usr/local/sbin/elclub-pre-backup
+ELCLUB_NO_PUSH=1 /usr/local/sbin/elclub-pre-offsite backup
+/usr/local/sbin/elclub-pre-offsite restore-test
+```
+
+`<USUARIO>` sale en la ficha de la Storage Box. La primera `backup` acaba en error («la prueba de recuperación lleva
+más de 8 días sin hacerse») hasta que `restore-test` pasa una vez; es lo esperado.
+
+**Comprueba:** `restore-test` termina con «prueba de recuperación ok» y el número de tablas, cuentas y partidas, y el
+monitor de Uptime Kuma se pone en verde. `tail /var/log/elclub-pre-backup.log` enseña la historia.
+
+**Recuperar desde la Storage Box** (si la máquina se ha perdido): en una máquina nueva con restic, la misma entrada
+`storagebox` y la contraseña del repositorio,
+`restic -r sftp:storagebox:elclub-pre restore latest --target /restaurado` deja la base de datos y los archivos
+secretos en `/restaurado`; después se sigue la guía desde el principio con esos archivos y el último `.dump`.
 
 ### 11.5 Disco
 
