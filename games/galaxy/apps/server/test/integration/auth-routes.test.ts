@@ -157,6 +157,9 @@ test('logout revoca: la cookie vieja da 401 y la respuesta borra la cookie (Revi
   const out = await post(ctx.app, LOGOUT, undefined, { cookie });
   expect(out.statusCode).toBe(204);
   expect(out.cookies.find((c) => c.name === 'gs_sid')?.maxAge).toBe(0);
+  // The waiting room (2026-12-15): the pass and the queue ticket go too, and the seat is freed at once.
+  expect(out.cookies.find((c) => c.name === 'gs_adm')?.maxAge).toBe(0);
+  expect(out.cookies.find((c) => c.name === 'gs_q')?.maxAge).toBe(0);
   const me = await get(ctx.app, ME, { cookie });
   expect(me.statusCode).toBe(401);
   expect(me.json()).toEqual({ error: 'unauthenticated' });

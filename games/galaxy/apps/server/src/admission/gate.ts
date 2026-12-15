@@ -4,21 +4,13 @@
 // signed ticket that keeps their lane and arrival time. Decided by the matched route, never by the raw URL.
 import type { FastifyInstance } from 'fastify';
 import { HttpError } from '../errors';
+import { markQueued } from '../metrics';
+import { ALWAYS_OPEN } from '../open-routes';
 import { readPass } from './pass';
 import { ADMISSION_COOKIE, type Admission, RENEW_MS, TICKET_COOKIE } from './service';
 
-/** Reachable without a pass: the health probe, the way in and out, Stripe's webhook and the waiting room itself. */
-const ALWAYS_OPEN = new Set([
-  'GET /galaxy/api/health',
-  'HEAD /galaxy/api/health',
-  'POST /galaxy/api/auth/login',
-  'POST /galaxy/api/auth/totp',
-  'GET /galaxy/api/auth/me',
-  'POST /galaxy/api/auth/logout',
-  'POST /galaxy/api/shop/webhook',
-  'GET /galaxy/api/admission/ws',
-  'POST /galaxy/api/admission/claim',
-]);
+/** The waiting room's own door, open without a pass on top of what every gate lets through. */
+const QUEUE_DOOR = new Set(['GET /galaxy/api/admission/ws', 'POST /galaxy/api/admission/claim']);
 
 /** Registers the gate on the API plugin. */
 export function registerAdmissionGate(api: FastifyInstance, admission: Admission): void {
@@ -34,11 +26,14 @@ export function registerAdmissionGate(api: FastifyInstance, admission: Admission
       else admission.store.seen(s.accountId, at);
       return;
     }
-    if (ALWAYS_OPEN.has(`${req.method} ${req.routeOptions.url}`)) return;
+    const route = `${req.method} ${req.routeOptions.url}`;
+    if (ALWAYS_OPEN.has(route) || QUEUE_DOOR.has(route)) return;
     // A turn given while they were not listening on the socket: the request claims it. Never a socket upgrade, which
     // cannot set the pass: the turn waits for the claim.
     if (out && admission.claimTurn(out, s.accountId, at)) return;
     if (await admission.enterOrQueue(out, s, req.cookies[TICKET_COOKIE], at)) return;
+    // A full game is no server error: the metrics count it apart.
+    markQueued(req);
     throw new HttpError(503, 'queue');
   });
 }

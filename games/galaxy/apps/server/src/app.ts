@@ -248,6 +248,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       online: () => onlineIds(),
       isVip: (id) => isVip(deps.db, id),
       onAdmitted: (lane) => metrics.countAdmitted(lane),
+      log: app.log,
     });
     registerAdmissionGate(api, admission);
     registerHealth(api, deps.db, deps.env.color);
@@ -274,7 +275,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     draining.launching = () => rooms.manager.all().filter((r) => r.state === 'starting').length;
     admission.start();
     api.addHook('onClose', async () => admission.stop());
-    registerAuthRoutes(api, { env: deps.env, db: deps.db, config, now, onLogout: (id) => live.dropSession(id) });
+    registerAuthRoutes(api, {
+      env: deps.env,
+      db: deps.db,
+      config,
+      now,
+      onLogout: (id) => live.dropSession(id),
+      releaseAdmission: (reply, id) => admission.release(reply, id),
+    });
     registerConfigRoutes(api, { env: deps.env, config, db: deps.db });
     // The content editor (2026-11-16, P2): config drafts, also tried in a test run.
     const drafts = createDraftService({ db: deps.db, config });

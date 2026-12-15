@@ -1,17 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ConfigReader } from './config/reader';
 import { HttpError } from './errors';
-
-/** What stays reachable for everyone during maintenance: the health probe and the way in and out for admins. */
-const ALWAYS_OPEN = new Set([
-  'GET /galaxy/api/health',
-  'POST /galaxy/api/auth/login',
-  'POST /galaxy/api/auth/totp',
-  'GET /galaxy/api/auth/me',
-  'POST /galaxy/api/auth/logout',
-  // Stripe's webhook: a payment taken during maintenance is still delivered.
-  'POST /galaxy/api/shop/webhook',
-]);
+import { ALWAYS_OPEN } from './open-routes';
 
 function isAdmin(req: FastifyRequest): boolean {
   const s = req.session;

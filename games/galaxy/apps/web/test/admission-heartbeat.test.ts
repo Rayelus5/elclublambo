@@ -11,6 +11,7 @@ afterEach(() => {
   stop = null;
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 test('el latido manda un HEAD con cookies cada 5 min', () => {
@@ -37,4 +38,9 @@ test('al pararlo no manda nada más', () => {
   vi.advanceTimersByTime(10 * 60_000);
   document.dispatchEvent(new Event('visibilitychange'));
   expect(send).not.toHaveBeenCalled();
+});
+
+test('el espía de la pestaña se deshace al acabar cada prueba', () => {
+  expect(vi.isMockFunction(Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState')?.get)).toBe(false);
+  expect(vi.isMockFunction(Object.getOwnPropertyDescriptor(document, 'visibilityState')?.get)).toBe(false);
 });
