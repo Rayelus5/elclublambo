@@ -98,7 +98,7 @@ groups:
 
       # The container's own cgroup (ct-stats.sh): lxcfs would show node-exporter its own 64 MB instead.
       - alert: ContenedorMemoria
-        expr: ct_memory_working_set_bytes{job="node"} / ct_memory_limit_bytes{job="node"} > 0.85
+        expr: ct_memory_used_bytes{job="node"} / ct_memory_limit_bytes{job="node"} > 0.85
         for: 10m
         labels: { severity: warning }
         annotations:

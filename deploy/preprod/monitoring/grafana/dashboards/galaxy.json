@@ -917,7 +917,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "ct_memory_working_set_bytes{job=\"node\"} / ct_memory_limit_bytes{job=\"node\"}",
+          "expr": "ct_memory_used_bytes{job=\"node\"} / ct_memory_limit_bytes{job=\"node\"}",
           "legendFormat": "En uso",
           "datasource": {
             "type": "prometheus",

@@ -37,20 +37,23 @@ active_color() {
 round() {
   limit=$(awk '/^MemTotal:/ { printf "%.0f", $2 * 1024 }' "$SRC/meminfo") || return 1
   current=$(cat "$SRC/cgroup/memory.current") || return 1
-  inactive=$(awk '/^inactive_file / { print $2 }' "$SRC/cgroup/memory.stat") || return 1
+  # What the kernel gives back when asked: the files' pages (tmpfs, in shmem, is no cache) and its reclaimable slab. On
+  # ext4 (the SSD) they count in this cgroup, so they would fill the panel and ring «Poca memoria» with nothing wrong.
+  # Every value or none: without one of them the memory would look bigger than it is.
+  cache=$(awk '/^(file|slab_reclaimable) / { c += $2; n++ } /^shmem / { c -= $2; n++ } END { if (n == 3) printf "%.0f", c }' "$SRC/cgroup/memory.stat") || return 1
   usage=$(awk '/^usage_usec / { printf "%.6f", $2 / 1e6 }' "$SRC/cgroup/cpu.stat") || return 1
   # "0,2-3,5" -> 4
   cpus=$(awk -F, '{ n = 0; for (i = 1; i <= NF; i++) { k = split($i, r, "-"); n += (k == 2 ? r[2] - r[1] + 1 : 1) } print n }' "$SRC/cgroup/cpuset.cpus.effective") || return 1
-  for v in "$limit" "$current" "$inactive" "$usage" "$cpus"; do [ -n "$v" ] || return 1; done
-  working=$(awk -v c="$current" -v i="$inactive" 'BEGIN { printf "%.0f", c - i }')
+  for v in "$limit" "$current" "$cache" "$usage" "$cpus"; do [ -n "$v" ] || return 1; done
+  used=$(awk -v m="$current" -v c="$cache" 'BEGIN { printf "%.0f", m - c }')
   tmp="$OUT/.ct.prom.$$"
   {
     echo '# HELP ct_memory_limit_bytes Memory limit of the PRE container'
     echo '# TYPE ct_memory_limit_bytes gauge'
     echo "ct_memory_limit_bytes $limit"
-    echo '# HELP ct_memory_working_set_bytes Memory the PRE container uses, without inactive file cache'
-    echo '# TYPE ct_memory_working_set_bytes gauge'
-    echo "ct_memory_working_set_bytes $working"
+    echo '# HELP ct_memory_used_bytes Memory the PRE container uses, without the disk cache'
+    echo '# TYPE ct_memory_used_bytes gauge'
+    echo "ct_memory_used_bytes $used"
     echo '# HELP ct_cpu_usage_seconds_total CPU time the PRE container has used'
     echo '# TYPE ct_cpu_usage_seconds_total counter'
     echo "ct_cpu_usage_seconds_total $usage"
