@@ -42,6 +42,24 @@ jobs:
         run: |
           docker run --rm -v "$PWD/deploy/preprod/monitoring:/m:ro" --entrypoint amtool prom/alertmanager:v0.35.1 check-config /m/alertmanager.yml
 
+      # The docs do not say whether a disabled data source's process stops: start PRE's image with PRE's list and limit,
+      # and look. Prometheus' process must be there (they all start together), and no other.
+      - name: Grafana solo arranca el conector de Prometheus
+        run: |
+          OFF=$(sed -n 's/^ *GF_PLUGINS_DISABLE_PLUGINS: "\(.*\)"$/\1/p' deploy/preprod/docker-compose.yml)
+          test -n "$OFF"
+          docker run -d --name grafana --memory 768m --cap-drop ALL --security-opt no-new-privileges:true -p 3000:3000 \
+            -e GF_PLUGINS_DISABLE_PLUGINS="$OFF" -v "$PWD/deploy/preprod/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro" \
+            grafana/grafana:13.4.0
+          for _ in $(seq 1 60); do curl -fsS http://localhost:3000/api/health > /dev/null 2>&1 && break; sleep 2; done
+          curl -fsS http://localhost:3000/api/health
+          sleep 30
+          docker logs grafana 2>&1 | grep 'level=error' || true
+          docker stats --no-stream grafana
+          docker top grafana -eo pid,args | grep -o 'gpx_[^ ]*' | sort | tee conectores.txt
+          test "$(wc -l < conectores.txt)" = 1
+          grep -q prometheus conectores.txt
+
       - name: El tablero es JSON válido
         run: python3 -m json.tool deploy/preprod/monitoring/grafana/dashboards/galaxy.json > /dev/null
 

@@ -31,7 +31,7 @@ function fixture(files: Record<string, string>, activo?: string, before?: string
 const PRE = {
   meminfo: 'MemTotal:        8388608 kB\nMemFree:         8387464 kB\nMemAvailable:    8387563 kB\n',
   'cgroup/memory.current': '1557385216\n',
-  'cgroup/memory.stat': 'anon 892149760\nfile 517853184\nactive_file 269074432\ninactive_file 248778752\n',
+  'cgroup/memory.stat': 'anon 892149760\nfile 517853184\nshmem 20971520\nactive_file 269074432\ninactive_file 248778752\nslab_reclaimable 104857600\n',
   'cgroup/cpu.stat': 'usage_usec 380700457592\nuser_usec 283891699452\nsystem_usec 96808152859\n',
   'cgroup/cpuset.cpus.effective': '0,2-3,5\n',
 };
@@ -41,7 +41,10 @@ test('escribe la memoria, su límite, la CPU y los núcleos del contenedor', () 
   expect(run.status, run.stderr).toBe(0);
   const text = readFileSync(join(dir, 'out', 'ct.prom'), 'utf8');
   expect(text).toContain('ct_memory_limit_bytes 8589934592\n');
-  expect(text).toContain('ct_memory_working_set_bytes 1308606464\n');
+  // Without the disk cache: the files' pages (shmem is not cache, tmpfs lives there) and the kernel's reclaimable slab.
+  // On ext4 (the SSD, 2026-12-15) that cache counts in the container; on ZFS it was the host's.
+  expect(text).toContain('ct_memory_used_bytes 955645952\n');
+  expect(text).not.toContain('ct_memory_working_set_bytes');
   expect(text).toContain('ct_cpu_usage_seconds_total 380700.457592\n');
   expect(text).toContain('ct_cpus 4\n');
   expect(text).toContain('# TYPE ct_cpu_usage_seconds_total counter\n');
@@ -50,6 +53,12 @@ test('escribe la memoria, su límite, la CPU y los núcleos del contenedor', () 
 test('si falta un dato no escribe nada a medias', () => {
   const { 'cgroup/memory.current': _gone, ...rest } = PRE;
   const run = fixture(rest);
+  expect(run.status).not.toBe(0);
+  expect(existsSync(join(dir, 'out', 'ct.prom'))).toBe(false);
+});
+
+test('si falta una cifra de la caché no escribe una memoria de más', () => {
+  const run = fixture({ ...PRE, 'cgroup/memory.stat': 'anon 892149760\nfile 517853184\nshmem 20971520\n' });
   expect(run.status).not.toBe(0);
   expect(existsSync(join(dir, 'out', 'ct.prom'))).toBe(false);
 });

@@ -199,7 +199,7 @@ tests:
     input_series:
       - series: 'ct_memory_limit_bytes{job="node",instance="node-exporter:9100"}'
         values: '8000x30'
-      - series: 'ct_memory_working_set_bytes{job="node",instance="node-exporter:9100"}'
+      - series: 'ct_memory_used_bytes{job="node",instance="node-exporter:9100"}'
         values: '6400x12 7000x17'
     alert_rule_test:
       - eval_time: 12m

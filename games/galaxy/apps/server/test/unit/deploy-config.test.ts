@@ -267,9 +267,38 @@ describe('la monitorización de PRE', () => {
       expect(s.restart, name).toBe('unless-stopped');
     }
     expect(services.prometheus.mem_limit).toBe('512m');
-    // Grafana 13 uses ~180 MB of its own on PRE; at 256 MB it hit its limit thousands of times while starting (2026-12-14).
-    expect(services.grafana.mem_limit).toBe('512m');
+    // Grafana uses ~270 MB of its own on PRE. On ext4 the files it reads count in its limit too: at 512 MB the kernel
+    // killed it on both starts of 2026-12-15.
+    expect(services.grafana.mem_limit).toBe('768m');
     expect(services.prometheus.command).toEqual(expect.arrayContaining(['--storage.tsdb.retention.time=30d']));
+  });
+
+  test('Grafana solo arranca el conector de Prometheus', () => {
+    // Each bundled data source runs its own process; the only one provisioned is Prometheus.
+    const grafana = load('deploy/preprod/docker-compose.yml').services.grafana;
+    const off = String(grafana.environment.GF_PLUGINS_DISABLE_PLUGINS ?? '').split(',');
+    expect(off).toEqual([
+      'cloudwatch',
+      'elasticsearch',
+      'grafana-azure-monitor-datasource',
+      'grafana-postgresql-datasource',
+      'grafana-pyroscope-datasource',
+      'influxdb',
+      'jaeger',
+      'loki',
+      'mssql',
+      'mysql',
+      'opentsdb',
+      'stackdriver',
+      'tempo',
+      'zipkin',
+    ]);
+    const sources = monitoring('grafana/provisioning/datasources/prometheus.yml').datasources as Array<{ type: string }>;
+    for (const s of sources) expect(off).not.toContain(s.type);
+    // CI starts the real image with that list and counts the processes: the docs do not say whether they stop.
+    const ci = readFileSync(root + '.github/workflows/monitoring-check.yml', 'utf8');
+    expect(ci).toContain(grafana.image);
+    expect(ci).toContain('GF_PLUGINS_DISABLE_PLUGINS');
   });
 
   test('los secretos viven en el servidor y nunca en el repo', () => {
@@ -328,9 +357,11 @@ describe('la monitorización de PRE', () => {
     expect(ne.volumes).toEqual(expect.arrayContaining(['node-textfile:/textfile:ro']));
     expect(ne.command).toEqual(expect.arrayContaining(['--path.procfs=/host/proc', '--collector.textfile.directory=/textfile', '--no-collector.meminfo']));
     const rules = (monitoring('rules.yml').groups as Array<{ rules: Array<{ alert: string; expr: string }> }>).flatMap((g) => g.rules);
-    expect(rules.find((r) => r.alert === 'ContenedorMemoria')?.expr).toMatch(/ct_memory_working_set_bytes.*\/.*ct_memory_limit_bytes/);
-    expect(JSON.stringify(rules)).not.toContain('node_memory_');
-    expect(readFileSync(root + 'deploy/preprod/monitoring/grafana/dashboards/galaxy.json', 'utf8')).not.toMatch(/node_memory_|node_cpu_/);
+    expect(rules.find((r) => r.alert === 'ContenedorMemoria')?.expr).toMatch(/ct_memory_used_bytes.*\/.*ct_memory_limit_bytes/);
+    expect(JSON.stringify(rules)).not.toMatch(/node_memory_|ct_memory_working_set/);
+    const board = readFileSync(root + 'deploy/preprod/monitoring/grafana/dashboards/galaxy.json', 'utf8');
+    expect(board).toContain('ct_memory_used_bytes');
+    expect(board).not.toMatch(/node_memory_|node_cpu_|ct_memory_working_set/);
   });
 });
 
