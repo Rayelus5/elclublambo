@@ -71,5 +71,8 @@ jobs:
       - name: Scripts del juego
         run: shellcheck -S warning deploy/preprod/galaxy/*.sh deploy/preprod/galaxy/bin/*
 
+      - name: Scripts del host y de las copias
+        run: shellcheck -S warning deploy/preprod/host/*.sh deploy/preprod/backup/elclub-pre-backup
+
       - name: Portero
         run: bash deploy/preprod/galaxy/proxy.test.sh

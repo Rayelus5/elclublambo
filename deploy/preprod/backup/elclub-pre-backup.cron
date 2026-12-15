@@ -1,5 +1,7 @@
-# Nightly local backup and its encrypted offsite copy; weekly restore test of the offsite copy.
+# Nightly local backup and its encrypted offsite copy; weekly restore test of the offsite copy. Since PRE lives on the
+# SSD (2026-12-15), an hourly DB dump on the HDD pool too (elclub-pre-backup hora, the newest 48 kept).
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 30 3 * * * root /usr/local/sbin/elclub-pre-backup >> /var/log/elclub-pre-backup.log 2>&1; /usr/local/sbin/elclub-pre-offsite backup >> /var/log/elclub-pre-backup.log 2>&1
+17 * * * * root /usr/local/sbin/elclub-pre-backup hora >> /var/log/elclub-pre-backup.log 2>&1
 0 4 * * 0 root docker builder prune -f --filter until=168h >> /var/log/elclub-pre-backup.log 2>&1
 30 4 * * 0 root /usr/local/sbin/elclub-pre-offsite restore-test >> /var/log/elclub-pre-backup.log 2>&1

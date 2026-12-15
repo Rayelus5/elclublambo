@@ -1,0 +1,58 @@
+#!/bin/sh
+# Local backups of the preproduction DB and Storage files (docs/deploy/preproduccion-homelab.md, 11.4). Installed in
+# /usr/local/sbin and run by /etc/cron.d/elclub-pre-backup:
+#   elclub-pre-backup        nightly: a DB dump and the Storage files, 7 days kept; elclub-pre-offsite then copies the
+#                            newest of each offsite
+#   elclub-pre-backup hora   hourly: a DB dump only, in its own folder, the newest 48 kept. Since PRE lives on the SSD
+#                            (spec 2026-12-15-galaxy-pre-ssd-y-menores) these folders are on the HDD pool (mp0), so a
+#                            dead SSD loses at most an hour
+# The password never reaches argv: docker exec takes it from the environment. A dump is written under a temporary name
+# and renamed when complete, so a failed one never looks like a good one.
+set -eu
+DEST=${ELCLUB_BACKUP_DEST:-/srv/backups/elclub-pre}
+HORA=${ELCLUB_BACKUP_HORA:-/srv/backups/elclub-pre-hora}
+SUPA=${ELCLUB_SUPABASE_DIR:-/opt/supabase/docker}
+LOCK=${ELCLUB_BACKUP_LOCK:-/run/elclub-pre-backup.lock}
+STAMP=$(date -u +%Y%m%dT%H%MZ)
+umask 077
+
+case "${1:-}" in
+  "" | hora) ;;
+  *)
+    echo "Uso: elclub-pre-backup [hora]" >&2
+    exit 2
+    ;;
+esac
+
+PGPASSWORD=$(grep '^POSTGRES_PASSWORD=' "$SUPA/.env" | cut -d= -f2-)
+export PGPASSWORD
+
+dump() {
+  if docker exec -e PGPASSWORD supabase-db pg_dump -U supabase_admin -h 127.0.0.1 -d postgres -Fc > "$1.tmp"; then
+    mv "$1.tmp" "$1"
+  else
+    rm -f "$1.tmp"
+    return 1
+  fi
+}
+
+# One backup at a time: the hourly one waits for a nightly one still running.
+exec 9> "$LOCK"
+flock -w 600 9 || {
+  echo "otra copia sigue en marcha" >&2
+  exit 1
+}
+
+if [ "${1:-}" = hora ]; then
+  mkdir -p "$HORA"
+  dump "$HORA/db-$STAMP.dump"
+  # shellcheck disable=SC2012 # names are db-<timestamp>.dump, no spaces or newlines
+  ls -1t "$HORA"/db-*.dump | tail -n +49 | while IFS= read -r f; do rm -f "$f"; done
+  echo "backup hora ok $STAMP"
+else
+  mkdir -p "$DEST"
+  dump "$DEST/db-$STAMP.dump"
+  tar -C "$SUPA/volumes" -czf "$DEST/storage-$STAMP.tar.gz" storage
+  find "$DEST" -type f -mtime +7 -delete
+  echo "backup ok $STAMP"
+fi
