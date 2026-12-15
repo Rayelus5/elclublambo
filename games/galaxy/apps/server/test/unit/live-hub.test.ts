@@ -260,3 +260,46 @@ test('cerrar sesión en un dispositivo no saca a la cuenta si sigue en otro', as
   expect(hub.onlineIds().has('a')).toBe(true);
   expect(a2.closed).toBeNull();
 });
+
+// Blue/green deploys' minors (M3, 2026-12-15): once the old color has moved its sockets, what it still tells (a room's
+// chat during a handover) goes to the active color through Postgres, and the active one hands it to its sockets.
+const FRIENDS: LiveEvent = { type: 'friends', reason: 'request', username: 'c' };
+
+test('tras mover los sockets, lo que el color viejo avisa se reenvía al color activo', () => {
+  const forwarded: [string[], LiveEvent][] = [];
+  hub = new LiveHub({ friendsOf: async () => [], showsStatus: async () => true, forward: (to, e) => forwarded.push([to, e]) });
+  const a = sock();
+  join(a, 'a');
+  hub.send('a', FRIENDS);
+  expect(a.events()).toEqual([FRIENDS]);
+  expect(forwarded).toEqual([]);
+  hub.moveAll();
+  hub.sendMany(['a', 'b', 'a'], FRIENDS);
+  expect(forwarded).toEqual([[['a', 'b'], FRIENDS]]);
+});
+
+test('lo que llega del color viejo se entrega a los sockets de aquí, y un color que también se movió no lo reenvía', () => {
+  const forwarded: unknown[] = [];
+  hub = new LiveHub({ friendsOf: async () => [], showsStatus: async () => true, forward: (...x) => forwarded.push(x) });
+  const a = sock();
+  join(a, 'a');
+  hub.deliver(['a'], FRIENDS);
+  expect(a.events()).toEqual([FRIENDS]);
+  hub.moveAll();
+  hub.deliver(['a'], FRIENDS);
+  expect(forwarded).toEqual([]);
+});
+
+test('un color que ya movió sus sockets no anuncia presencia: sus jugadores siguen conectados en el activo', async () => {
+  const forwarded: [string[], LiveEvent][] = [];
+  hub = new LiveHub({ friendsOf: async (id) => friends[id] ?? [], showsStatus: async () => true, forward: (to, e) => forwarded.push([to, e]) });
+  const a = sock();
+  join(a, 'a');
+  await vi.advanceTimersByTimeAsync(0);
+  hub.moveAll();
+  a.emit('close');
+  // A room change or a run's end on this color still asks to announce its members.
+  await hub.announce('a');
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(forwarded.filter(([, e]) => e.type === 'presence')).toEqual([]);
+});

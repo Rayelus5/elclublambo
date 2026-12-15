@@ -64,6 +64,11 @@ export interface LiveHubDeps {
   roomOf?: (accountId: string) => { size: number; max: number; code?: string } | null;
   now?: () => number;
   log?: { error: (obj: object, msg: string) => void };
+  /**
+   * Once this color has moved its sockets (a drain), where what it still tells goes: to the active color through
+   * Postgres (live-bridge.ts; blue/green minors M3, 2026-12-15). Without it, those notices reach nobody.
+   */
+  forward?: (to: string[], event: LiveEvent) => void;
 }
 
 type Doing = { activity: Activity; layer?: number; room?: { size: number; max: number } };
@@ -231,6 +236,9 @@ export class LiveHub {
    * 2026-12-14) must cost a presence dot, not the whole server.
    */
   async announce(accountId: string): Promise<void> {
+    // Once moved, this color's players are connected on the active one, which owns their presence: an «offline» from
+    // here would reach their friends through the bridge (review of 2026-12-15).
+    if (this.moved) return;
     const username = this.names.get(accountId);
     if (!username) return;
     try {
@@ -247,10 +255,25 @@ export class LiveHub {
     this.sendMany([accountId], event);
   }
 
-  /** Pushes one event to every socket of these accounts (a mail to many), serialized once. */
+  /** Pushes one event to every socket of these accounts (a mail to many), serialized once; forwarded once moved. */
   sendMany(accountIds: Iterable<string>, event: LiveEvent): void {
     const to = new Set(accountIds);
     if (to.size === 0) return;
+    if (this.moved) {
+      this.deps.forward?.([...to], event);
+      return;
+    }
+    this.push(to, event);
+  }
+
+  /** What another color forwarded (live-bridge.ts): to the sockets here, never forwarded again. */
+  deliver(accountIds: Iterable<string>, event: LiveEvent): void {
+    if (this.moved) return;
+    const to = new Set(accountIds);
+    if (to.size > 0) this.push(to, event);
+  }
+
+  private push(to: Set<string>, event: LiveEvent): void {
     const data = JSON.stringify(event);
     for (const c of this.clients) {
       if (!to.has(c.accountId) || c.socket.readyState !== c.socket.OPEN) continue;

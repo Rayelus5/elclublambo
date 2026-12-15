@@ -88,3 +88,32 @@ test('la carga del servidor: salas, jugadores, partidas, CPU, bucle y memoria ah
 test('las cifras de la cola pasan por el formato de números', () => {
   expect(L.queueHint(12000, 34000, '2,5')).toBe('12.000 VIP y 34.000 en la fila normal. Entran 2,5 por minuto');
 });
+
+// Blue/green minors (M11, 2026-12-15): during a handover the runs still playing on the old color show too, marked as the
+// previous server, and watching one goes to that color (?color=).
+test('las partidas del servidor anterior salen marcadas y se ven en directo en su color', async () => {
+  const OLD = '00000000-0000-4000-8000-0000000000f1';
+  const LOST = '00000000-0000-4000-8000-0000000000f2';
+  mockApi({
+    'GET /galaxy/api/admin/rooms': () =>
+      jsonResponse(200, {
+        rooms: [],
+        elsewhere: [
+          { runId: OLD, code: 'OLD234', sector: 'outer-nebula', players: ['vega', 'orion'], startedAt: new Date(Date.now() - 125_000).toISOString(), color: 'blue' },
+          { runId: LOST, code: 'LOS567', sector: 'outer-nebula', players: ['lyra'], startedAt: new Date(Date.now() - 60_000).toISOString(), color: null },
+        ],
+      }),
+    'GET /galaxy/api/admin/solo/live': () => jsonResponse(200, { runs: [] }),
+    'GET /galaxy/api/admin/load': () => jsonResponse(200, load()),
+  });
+  renderAt('/admin/moderacion/salas', { '/admin/moderacion/salas': <LiveRooms /> });
+  const table = await screen.findByRole('table', { name: r.elsewhere.title });
+  expect(within(table).getByText('OLD234')).toBeInTheDocument();
+  expect(within(table).getAllByText(r.elsewhere.previous)).toHaveLength(2);
+  expect(within(table).getByText('vega, orion')).toBeInTheDocument();
+  const link = within(table).getByRole('link', { name: r.watchOf('OLD234') });
+  expect(link).toHaveAttribute('href', `/admin/moderacion/directo/${OLD}?color=blue`);
+  // A run whose server is gone (no color known) waits for its pay: nothing to watch.
+  expect(within(table).queryByRole('link', { name: r.watchOf('LOS567') })).not.toBeInTheDocument();
+  expect(screen.queryByText(r.none)).toBeNull();
+});

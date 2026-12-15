@@ -1,4 +1,4 @@
-import type { AdminLoadView, RoomKind, RoomsView, RoomView, SoloLiveList } from '@galaxy/shared';
+import type { AdminLoadView, AdminRunElsewhere, RoomKind, RoomsView, RoomView, SoloLiveList } from '@galaxy/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
@@ -83,5 +83,10 @@ export function useAdminLoad() {
 }
 
 export function useAdminRooms() {
-  return useQuery({ queryKey: ['admin', 'rooms'], queryFn: () => api<{ rooms: AdminRoom[] }>('/admin/rooms'), refetchInterval: 5000 });
+  return useQuery({
+    queryKey: ['admin', 'rooms'],
+    // `elsewhere`: the old color's runs during a handover (blue/green minors M11); absent from an older server.
+    queryFn: () => api<{ rooms: AdminRoom[]; elsewhere?: AdminRunElsewhere[] }>('/admin/rooms'),
+    refetchInterval: 5000,
+  });
 }

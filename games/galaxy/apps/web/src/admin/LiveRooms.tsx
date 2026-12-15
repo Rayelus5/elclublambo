@@ -1,3 +1,4 @@
+import type { AdminRunElsewhere } from '@galaxy/shared';
 import { HScroll } from '../ui/HScroll';
 import { Link } from 'react-router';
 import { useAdminRooms, useAdminSoloLive } from '../api/rooms';
@@ -21,6 +22,7 @@ export function LiveRooms() {
   const { sectorName } = useContentNames();
   const dialog = useModDialog();
   const rows = rooms.data?.rooms ?? [];
+  const elsewhere = rooms.data?.elsewhere ?? [];
   return (
     <div className="mod-pane">
       <ServerLoad />
@@ -34,7 +36,7 @@ export function LiveRooms() {
           {errorText(rooms.error, copy.errors)}
         </p>
       ) : null}
-      {rooms.data && rows.length === 0 ? <p className="panel-note">{r.none}</p> : null}
+      {rooms.data && rows.length === 0 && elsewhere.length === 0 ? <p className="panel-note">{r.none}</p> : null}
       {rows.length > 0 ? (
         <HScroll variant="table" className="admin-table-wrap">
           <table className="admin-table">
@@ -87,8 +89,56 @@ export function LiveRooms() {
           </table>
         </HScroll>
       ) : null}
+      {elsewhere.length > 0 ? <ElsewhereRuns runs={elsewhere} at={rooms.dataUpdatedAt} /> : null}
       <SoloRuns />
     </div>
+  );
+}
+
+const e = r.elsewhere;
+
+/**
+ * Blue/green minors (M11, 2026-12-15): during an update the previous server keeps playing its group runs. They are
+ * listed apart, and watching one goes to that server (?color=); one whose server is gone is about to be paid. `at`: when
+ * the list was read (the time played counts to it).
+ */
+function ElsewhereRuns({ runs, at }: { runs: AdminRunElsewhere[]; at: number }) {
+  const { sectorName } = useContentNames();
+  return (
+    <HScroll variant="table" className="admin-table-wrap">
+      <table className="admin-table">
+        <caption>{e.title}</caption>
+        <thead>
+          <tr>
+            {(['code', 'sector', 'players', 'time', 'server', 'actions'] as const).map((c) => (
+              <th key={c} scope="col">
+                {e.cols[c]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {runs.map((run) => (
+            <tr key={run.runId}>
+              <td className="lobby-code-text">{run.code}</td>
+              <td>{sectorName(run.sector)}</td>
+              <td>{run.players.join(', ')}</td>
+              <td>{r.idle(Math.max(0, Math.round((at - Date.parse(run.startedAt)) / 1000)))}</td>
+              <td>{e.previous}</td>
+              <td className="admin-room-actions">
+                {run.color ? (
+                  <Link className="lip pill small" to={`/admin/moderacion/directo/${run.runId}?color=${run.color}`} aria-label={r.watchOf(run.code)}>
+                    {r.watch}
+                  </Link>
+                ) : (
+                  e.closing
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </HScroll>
   );
 }
 

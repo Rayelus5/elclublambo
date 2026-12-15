@@ -10,6 +10,7 @@ import { ensureHangar, testedProbe } from '../runs/hangar';
 import { loadoutSnapshot, newRunSeed } from '../runs/service';
 import type { RefereePool } from '../referee/pool';
 import { type CoopReplayer, inlineCoopReplayer } from '../referee/replay-thread';
+import { SERVER_GONE_MS } from '../servers';
 import { leavesToUndo } from './leaves';
 import type { LiveRun } from './live-run';
 import { CoopRun, type CoopRunBase, type CoopSlot, type PlaySocket, type RunEnding, type RunSnapshot, START_GATE, type StartGate } from './relay';
@@ -43,6 +44,11 @@ export interface CoopDeps {
   referees?: RefereePool | null;
   /** Who replays a lost run to pay it (production: a thread of its own; by default, the calling thread). */
   replayer?: CoopReplayer;
+  /**
+   * This server's id (galaxy.servers, servers.ts): its runs carry it, and recover() leaves alone the stale runs of a
+   * server that still beats (blue/green minors M10). None: runs without an owner, paid by today's rule.
+   */
+  serverId?: string;
 }
 
 export class CoopService {
@@ -79,6 +85,11 @@ export class CoopService {
     if (this.recovery) clearInterval(this.recovery);
     this.firstRecovery = null;
     this.recovery = null;
+  }
+
+  /** This server's id in galaxy.servers (blue/green minors M10); null without one. */
+  get serverId(): string | null {
+    return this.deps.serverId ?? null;
   }
 
   get(runId: string): LiveRun | null {
@@ -161,6 +172,7 @@ export class CoopService {
           content_version: contentVersion,
           sim_version: SIM_VERSION,
           started_at: now,
+          server_id: this.deps.serverId ?? null,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -371,6 +383,21 @@ export class CoopService {
     }
   }
 
+  /**
+   * A run this server lost while it still beats (a broken referee, a failed pay; review of 2026-12-15): it no longer
+   * names this server, so whoever recovers next pays it, a draining color's included (which no longer recovers).
+   */
+  private async release(runId: string): Promise<void> {
+    if (!this.deps.serverId) return;
+    await this.deps.db
+      .updateTable('galaxy.coop_runs')
+      .set({ server_id: null })
+      .where('id', '=', runId)
+      .where('state', '=', 'running')
+      .execute()
+      .catch((err: unknown) => this.deps.log?.error({ err: (err as Error)?.name ?? 'Error', run: runId }, 'coop_release_failed'));
+  }
+
   /** Waits for a save in flight, then saves the last log (the last write is always the fullest log). */
   private async saveLast(run: LiveRun, snap: RunSnapshot): Promise<void> {
     while (this.saving.has(run.id)) await new Promise((r) => setTimeout(r, 10));
@@ -405,6 +432,7 @@ export class CoopService {
     try {
       if (snap) await this.saveLast(run, snap);
     } finally {
+      await this.release(run.id);
       run.closeAll(1011, 'error');
       this.savedAt.delete(run.id);
       await this.onRunEnded(run.roomId, run.id).catch(() => {});
@@ -434,6 +462,7 @@ export class CoopService {
     } catch (err) {
       this.deps.log?.error({ err: (err as Error).name, run: run.id }, 'coop_settle_failed');
       run.broadcast({ t: 'end', outcome, result: null });
+      await this.release(run.id);
     } finally {
       run.closeAll(1000, 'end');
       this.runs.delete(run.id);
@@ -455,6 +484,23 @@ export class CoopService {
       .select(['c.id', 'c.seed', 'c.sector', 'c.anomaly', 'c.rules', 'c.players', 'c.content_version', 'c.room_code', 'i.inputs', 'i.ticks'])
       .where('c.state', '=', 'running')
       .where(sql<boolean>`coalesce(i.updated_at, c.started_at) < ${new Date(now.getTime() - ORPHAN_MS)}`)
+      // Only a run whose server is gone (no beat for 60 s): one without an owner (before 2026-12-15), this server's own
+      // (it lost it), or one whose server stopped beating. A color stuck for a moment keeps its live runs.
+      .where((eb) =>
+        eb.or([
+          eb('c.server_id', 'is', null),
+          ...(this.deps.serverId ? [eb('c.server_id', '=', this.deps.serverId)] : []),
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('galaxy.servers as s')
+                .select(sql`1`.as('one'))
+                .whereRef('s.id', '=', 'c.server_id')
+                .where('s.beat_at', '>', new Date(now.getTime() - SERVER_GONE_MS)),
+            ),
+          ),
+        ]),
+      )
       .execute();
     const paid: string[] = [];
     for (const row of stale) {

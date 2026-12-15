@@ -1,4 +1,5 @@
 import { COOP_SUM_EVERY, type CoopGate, type CoopRunStart, type CoopServerMessage, coopSimOptions, type RunResult } from '@galaxy/shared';
+import { coopSocketPath } from './socket-path';
 import { useInRun } from '../admission/inRun';
 import { CoopFeed, createSim, decodeLog, fallProgress, fromBase64, hudSnapshot, type HudSnapshot, relicVision, type Sim, type SimEvent, stateHash, step } from '@galaxy/sim';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -70,6 +71,7 @@ export function CoopArena({
   clock = browserClock,
   onSim,
   viewer = false,
+  color = null,
 }: {
   runId: string;
   onExit: () => void;
@@ -77,6 +79,8 @@ export function CoopArena({
   clock?: Clock;
   /** Staff watching live (phase 7): the watch socket, nothing sent, a camera to choose, no menu. */
   viewer?: boolean;
+  /** Watching a run of the old color during a handover (blue/green minors M11): the porter takes it there. */
+  color?: 'blue' | 'green' | null;
   /** The simulation once the run arrived (tests). */
   onSim?: (sim: Sim) => void;
 }) {
@@ -172,8 +176,7 @@ export function CoopArena({
     let attempt = 0;
     let stopped = false;
     const connect = () => {
-      const path = viewer ? '/galaxy/api/admin/coop/watch/ws' : '/galaxy/api/coop/play/ws';
-      const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}?run=${encodeURIComponent(runId)}`);
+      const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${coopSocketPath(viewer, runId, color)}`);
       socket.current = s;
       s.onmessage = (e: MessageEvent) => {
         let msg: CoopServerMessage;

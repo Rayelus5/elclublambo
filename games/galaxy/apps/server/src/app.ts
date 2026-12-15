@@ -1,3 +1,4 @@
+import type { LiveEvent } from '@galaxy/shared';
 import cookie from '@fastify/cookie';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -26,7 +27,9 @@ import { registerPlanetariumRoutes } from './planetarium/routes';
 import { registerSocialRoutes } from './social/routes';
 import { registerClanRoutes } from './clans/routes';
 import { ChatHub } from './chat/hub';
+import { createLiveBridge } from './realtime/live-bridge';
 import { LiveHub } from './realtime/live-hub';
+import { createServerBeat } from './servers';
 import { createRooms, registerRoomRoutes } from './coop/room-routes';
 import { registerCoopPlayRoutes } from './coop/play-routes';
 import { registerPlayerReportRoutes } from './coop/reports';
@@ -205,7 +208,22 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // With referee threads, the replays that pay lost runs get a thread of their own too (REFEREE_WORKERS=0: all inline).
   const referees = deps.referees && deps.referees.workers > 0 ? new RefereePool({ size: deps.referees.workers, url: deps.referees.url, log: app.log }) : null;
   const replayer = referees && deps.referees ? threadCoopReplayer({ url: deps.referees.url }) : undefined;
-  const coop = new CoopService({ db: deps.db, config, now, log: app.log, autoRecover: process.env.NODE_ENV !== 'test', referees, ...(replayer ? { replayer } : {}) });
+  // Blue/green minors (M10, 2026-12-15): this server beats in galaxy.servers and its group runs carry its id, so the
+  // other color never pays them while it still beats. Tests beat by hand (servers.ts); the row goes on close, once the
+  // runs are saved (the coop hook below).
+  const server = createServerBeat({ db: deps.db, color: deps.env.color, now, log: app.log });
+  if (process.env.NODE_ENV !== 'test') server.start();
+  app.decorate('galaxyServer', server);
+  const coop = new CoopService({
+    db: deps.db,
+    config,
+    now,
+    log: app.log,
+    autoRecover: process.env.NODE_ENV !== 'test',
+    referees,
+    serverId: server.id,
+    ...(replayer ? { replayer } : {}),
+  });
   app.decorate('galaxyCoop', coop);
   app.jobs.add('coop-recover', () => coop.stopRecovery());
   // Blue/green deploys (scaling step 4b): what the drain moves and closes is made inside the API plugin below.
@@ -228,6 +246,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     } finally {
       await referees?.close();
       await replayer?.close();
+      // Last: without its row, the other color may pay this server's runs at once (they are saved by now).
+      await server.stop();
     }
   });
   // Scaling step 2: the numbers Prometheus reads on the internal port (main.ts serves them when METRICS_PORT is set).
@@ -260,7 +280,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const rooms = createRooms(config);
     // Plan phase 3: the live socket (friends, presence, rooms and, real-time notices plan, every notice), made before the
     // routes whose changes send notices.
+    // Blue/green minors (M3, 2026-12-15): once drained, what this color still tells goes to the active one through
+    // Postgres, and what the other color forwards reaches the sockets here. Only on a blue/green server.
+    const bridge = deps.env.color
+      ? createLiveBridge({ db: deps.db, url: deps.env.DATABASE_URL, serverId: server.id, deliver: (to, e) => live.deliver(to, e), log: app.log })
+      : null;
     const live = new LiveHub({
+      ...(bridge ? { forward: (to: string[], e: LiveEvent) => bridge.forward(to, e) } : {}),
       friendsOf: (id) => friendIdsOf(deps.db, id),
       showsStatus: async (id) => (await prefsOf(deps.db, id)).showStatus,
       roomOf: (id) => {
@@ -270,6 +296,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       log: app.log,
     });
     api.addHook('onClose', async () => live.close());
+    if (bridge) {
+      bridge.start();
+      api.addHook('onClose', async () => bridge.stop());
+    }
     onlineIds = () => live.onlineIds();
     const queue = registerAdmissionRoutes(api, admission, deps.env.GALAXY_PUBLIC_ORIGINS);
     draining.queue = () => queue.moveAll();

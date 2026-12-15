@@ -127,6 +127,17 @@ describe.skipIf(!hasBash)('rutas.sh', () => {
     expect(out.trimEnd().endsWith('handle {\n\treverse_proxy galaxy-green:8080 {\n\t\timport activo\n\t}\n}')).toBe(true);
   });
 
+  test('un moderador que mira una partida del color viejo llega a ese color con ?color=', () => {
+    const { code, out } = run('rutas.sh', 'green');
+    expect(code, out).toBe(0);
+    for (const c of ['blue', 'green']) {
+      expect(out).toContain(`@visto_${c} {\n\tpath /galaxy/api/admin/coop/watch/ws\n\tquery color=${c}\n}`);
+    }
+    expect(out).toContain('handle @visto_blue {\n\treverse_proxy galaxy-blue:8080 galaxy-green:8080 {\n\t\timport pegado\n\t}\n}');
+    // Before the catch-all: Caddy runs the first handle that matches, in the order they are written.
+    expect(out.indexOf('handle @visto_blue')).toBeLessThan(out.indexOf('handle {'));
+  });
+
   test('no acepta otro color', () => {
     expect(run('rutas.sh', 'red').code).not.toBe(0);
     expect(run('rutas.sh').code).not.toBe(0);
