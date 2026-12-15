@@ -144,6 +144,11 @@ describe("las copias en el repo y en la guía", () => {
     expect(guia).toContain("install -m 700 deploy/preprod/backup/elclub-pre-backup /usr/local/sbin/elclub-pre-backup");
   });
 
+  test("los scripts de las copias se guardan con LF aunque no tengan extensión", () => {
+    // They run on Linux (cron in the CT, the host); a CRLF shebang line fails with "bad interpreter".
+    expect(readFileSync(join(root, ".gitattributes"), "utf8")).toMatch(/^deploy\/preprod\/backup\/\* text eol=lf$/m);
+  });
+
   test("la guía explica qué hacer si se rompe la SSD", () => {
     expect(guia).toMatch(/^#{2,4} .*Si se rompe la SSD/m);
     for (const paso of ["zpool import", "pct restore", "subvol-103-disk-1", "elclub-pre-hora"]) expect(guia).toContain(paso);
