@@ -134,7 +134,8 @@ test('una suma distinta en una partida en un hilo avisa al jugador de la desincr
   const [a, b] = [await play(players[0]!, runId), await play(players[1]!, runId)];
   // Over 5 s of play before the first sum is due: more than the default wait on a busy CI runner.
   await waitFor(() => a.got.some((m) => m.t === 'f' && m.to > COOP_SUM_EVERY + 10), 20_000);
-  a.send({ t: 'sum', tick: COOP_SUM_EVERY, h: 'otro' });
+  // A hash the schema takes (hex), never the world's: a message that fails the schema is dropped before the referee.
+  a.send({ t: 'sum', tick: COOP_SUM_EVERY, h: 'deadbeef00' });
   await waitFor(() => a.got.some((m) => m.t === 'desync'));
   expect(a.got.find((m) => m.t === 'desync')).toEqual({ t: 'desync', tick: COOP_SUM_EVERY });
   expect(b.got.some((m) => m.t === 'desync')).toBe(false);
