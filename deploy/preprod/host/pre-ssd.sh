@@ -22,6 +22,7 @@ SSD_DEV=${PRE_SSD_DEV:-/dev/nvme0n1}
 PUBLICO=${PRE_PUBLICO:-https://galaxysurvivor.es}
 CRON_DIR=${PRE_CRON_DIR:-/etc/cron.d}
 COPIAS_DIR=${PRE_COPIAS_DIR:-/data-pool/copias-ct}
+COPIAS_DATASET=${PRE_COPIAS_DATASET:-data-pool/copias-ct}
 LXC_ROOT=${PRE_LXC_ROOT:-/var/lib/lxc}
 SNAP=ensayo-ssd
 GIB=$((1024 * 1024 * 1024))
@@ -282,6 +283,75 @@ volver() {
   say "PRE ha vuelto a $ORIGEN y responde"
 }
 
+# Removes the old disk once the move is 7 days old: only the volid written down in migrado, only while PRE runs from
+# the SSD and answers. --auto (its daily cron) is quiet before then, and removes the cron once done.
+limpiar() {
+  local auto=0 fecha viejo nuevo dias clave
+  [ "${1:-}" = --auto ] && auto=1
+  if [ ! -f "$ESTADO/migrado" ]; then
+    [ "$auto" = 1 ] && return 0
+    die "no hay ninguna mudanza anotada en $ESTADO/migrado"
+  fi
+  fecha=$(sed -n 's/^fecha=//p' "$ESTADO/migrado")
+  viejo=$(sed -n 's/^viejo=//p' "$ESTADO/migrado")
+  nuevo=$(sed -n 's/^nuevo=//p' "$ESTADO/migrado")
+  [ -n "$fecha" ] && [ -n "$viejo" ] && [ -n "$nuevo" ] || die "$ESTADO/migrado está incompleto: no borro nada"
+  dias=$((($(date +%s) - fecha) / 86400))
+  if [ "$dias" -lt 7 ]; then
+    if [ "$auto" = 1 ]; then
+      say "faltan $((7 - dias)) días para borrar el disco viejo"
+      return 0
+    fi
+    die "el disco viejo se guarda 7 días: faltan $((7 - dias))"
+  fi
+  [ "$(volid_de "$(conf_valor rootfs)")" = "$nuevo" ] || die "el CT no corre desde la SSD ($nuevo): no borro nada"
+  esta running || die "el CT no está en marcha: no borro nada"
+  salud || die "PRE no responde: no borro nada"
+  if pct config "$CT" | grep -E '^(rootfs|mp[0-9]+): ' | sed -E 's/^[^ ]+ //; s/,.*//' | grep -qx "$viejo"; then
+    die "el disco viejo ($viejo) sigue en uso: no lo borro"
+  fi
+  clave=$(pct config "$CT" | awk -v v="$viejo" '/^unused[0-9]+: / { sub(/:$/, "", $1); if ($2 == v) print $1 }')
+  [ -z "$clave" ] || pct set "$CT" --delete "$clave"
+  if pvesm list "$ORIGEN" | awk '{ print $1 }' | grep -qx "$viejo"; then pvesm free "$viejo"; fi
+  if pvesm list "$ORIGEN" | awk '{ print $1 }' | grep -qx "$viejo"; then die "el disco viejo sigue ahí: $viejo"; fi
+  mv "$ESTADO/migrado" "$ESTADO/migrado.limpiado-$(date +%s)"
+  rm -f "$CRON_DIR/pre-ssd-limpiar"
+  say "disco viejo borrado: $viejo"
+}
+
+b64() { printf '%s' "$1" | base64 -w0; }
+
+# The weekly copy of the whole CT on the HDD pool (4 kept), a Discord alert when it fails, the weekly fstrim of the
+# CT's image and a copy of the host config next to the backups. Running it again changes nothing.
+copias() {
+  local url
+  zfs list -H -o name "$COPIAS_DATASET" > /dev/null 2>&1 || zfs create "$COPIAS_DATASET"
+  pvesm status --storage copias-ct > /dev/null 2>&1 ||
+    pvesm add dir copias-ct --path "$COPIAS_DIR" --content backup --is_mountpoint yes
+  pvesh get /cluster/backup/pre-semanal > /dev/null 2>&1 ||
+    pvesh create /cluster/backup --id pre-semanal --vmid "$CT" --schedule 'sun 05:30' --storage copias-ct --mode stop \
+      --compress zstd --prune-backups keep-last=4 --enabled 1 --notification-mode notification-system \
+      --comment "Copia semanal de PRE (pre-ssd.sh)" > /dev/null
+  if ! pvesh get /cluster/notifications/endpoints/webhook/discord-pre > /dev/null 2>&1; then
+    url=$(pct exec "$CT" -- cat /opt/elclub/pre/alertmanager/discord-webhook | tr -d '\r\n')
+    [ -n "$url" ] || die "no encuentro el webhook de Discord de PRE"
+    pvesh create /cluster/notifications/endpoints/webhook --name discord-pre --url '{{ secrets.url }}' --method post \
+      --header "name=Content-Type,value=$(b64 application/json)" \
+      --body "$(b64 '{"content":"Copia semanal de PRE en Proxmox: {{ escape title }}"}')" \
+      --secret "name=url,value=$(b64 "$url")" --comment "Avisos de las copias de PRE (pre-ssd.sh)" > /dev/null
+  fi
+  pvesh get /cluster/notifications/matchers/pre-copias > /dev/null 2>&1 ||
+    pvesh create /cluster/notifications/matchers --name pre-copias --target discord-pre --match-field exact:type=vzdump \
+      --match-severity error --match-severity warning --mode all --comment "Copias de PRE que fallan (pre-ssd.sh)" > /dev/null
+  {
+    printf '# pre-ssd.sh copias: weekly upkeep of CT %s on the SSD (spec 2026-12-15). The weekly copy runs at 5:30.\n' "$CT"
+    printf '30 6 * * 0 root /usr/sbin/pct fstrim %s > /var/log/pre-ssd-fstrim.log 2>&1\n' "$CT"
+    printf '45 6 * * 0 root mountpoint -q %s && mkdir -p %s/host && cp /etc/network/interfaces /etc/pve/storage.cfg /etc/pve/jobs.cfg /etc/pve/lxc/%s.conf %s/host/\n' \
+      "$COPIAS_DIR" "$COPIAS_DIR" "$CT" "$COPIAS_DIR"
+  } > "$CRON_DIR/pre-ssd"
+  say "copias listas: semanal del CT $CT los domingos a las 5:30 en copias-ct (4 guardadas), aviso a Discord si falla, recorte del disco y copia de la configuración del host"
+}
+
 uso() {
   echo "Uso: pre-ssd.sh estado | comprobar | ensayo | migrar | volver [--perdiendo-lo-jugado | --copiando] | limpiar [--auto] | copias" >&2
   exit 2
@@ -300,6 +370,8 @@ main() {
     ensayo) ensayo ;;
     migrar) migrar ;;
     volver) volver "${2:-}" ;;
+    limpiar) limpiar "${2:-}" ;;
+    copias) copias ;;
     *) uso ;;
   esac
 }

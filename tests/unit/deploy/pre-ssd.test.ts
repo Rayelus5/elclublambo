@@ -503,3 +503,106 @@ describe.skipIf(!hasBash)("pre-ssd.sh migrar y volver", { timeout: 120_000 }, ()
     expect(existsSync(join(estado, "migrado"))).toBe(false);
   });
 });
+
+const DIA = 86_400;
+/** CT 103 already on the SSD, moved `dias` days ago, with the old disk in slot `hueco` (and another disk in unused0). */
+function yaMudado(dias: number, hueco = 0) {
+  const otros = hueco > 0 ? "unused0: data-pool:subvol-103-disk-9\n" : "";
+  writeFileSync(
+    join(confDir, "103.conf"),
+    CONF_103.replace("rootfs: data-pool:subvol-103-disk-0", "rootfs: local:103/vm-103-disk-0.raw") + otros + `unused${hueco}: data-pool:subvol-103-disk-0\n`,
+  );
+  writeFileSync(join(fake, "volumes"), "data-pool:subvol-103-disk-0\ndata-pool:subvol-103-disk-1\ndata-pool:subvol-103-disk-9\nlocal:103/vm-103-disk-0.raw\n");
+  mkdirSync(estado, { recursive: true });
+  const fecha = Math.floor(Date.now() / 1000) - dias * DIA;
+  writeFileSync(join(estado, "migrado"), `fecha=${fecha}\nviejo=data-pool:subvol-103-disk-0\nnuevo=local:103/vm-103-disk-0.raw\n`);
+  writeFileSync(join(cron, "pre-ssd-limpiar"), "0 10 * * * root /bin/bash /root/pre-ssd/pre-ssd.sh limpiar --auto\n");
+}
+const volumes = () => readFileSync(join(fake, "volumes"), "utf8");
+
+describe.skipIf(!hasBash)("pre-ssd.sh limpiar y copias", { timeout: 120_000 }, () => {
+  test("limpiar no borra nada antes de 7 días", () => {
+    yaMudado(2);
+    const r = run("limpiar");
+    expect(r.code).toBe(1);
+    expect(r.all).toContain("faltan 5");
+    expect(calls("pvesm free")).toHaveLength(0);
+    expect(indexOfCall(/^set/)).toBe(-1);
+  });
+
+  test("limpiar no borra nada si PRE no corre desde la SSD o no responde", () => {
+    yaMudado(8);
+    writeFileSync(join(confDir, "103.conf"), CONF_103);
+    expect(run("limpiar").code).toBe(1);
+    yaMudado(8);
+    touch("down-103");
+    expect(run("limpiar").code).toBe(1);
+    expect(calls("pvesm free")).toHaveLength(0);
+    expect(volumes()).toContain("data-pool:subvol-103-disk-0");
+  });
+
+  test("limpiar borra justo el disco viejo aunque esté en otro hueco", () => {
+    yaMudado(8, 1);
+    const r = run("limpiar");
+    expect(r.code).toBe(0);
+    expect(indexOfCall(/^set 103 --delete unused1$/)).toBeGreaterThan(-1);
+    expect(calls("pvesm free")).toEqual(["pvesm free data-pool:subvol-103-disk-0"]);
+    expect(volumes()).not.toContain("data-pool:subvol-103-disk-0\n");
+    expect(volumes()).toContain("data-pool:subvol-103-disk-9");
+    expect(conf()).toContain("unused0: data-pool:subvol-103-disk-9");
+    expect(existsSync(join(estado, "migrado"))).toBe(false);
+  });
+
+  test("limpiar --auto quita su cron después de limpiar, y no antes", () => {
+    yaMudado(2);
+    expect(run("limpiar", "--auto").code).toBe(0);
+    expect(existsSync(join(cron, "pre-ssd-limpiar"))).toBe(true);
+    expect(calls("pvesm free")).toHaveLength(0);
+    yaMudado(8);
+    expect(run("limpiar", "--auto").code).toBe(0);
+    expect(existsSync(join(cron, "pre-ssd-limpiar"))).toBe(false);
+    expect(calls("pvesm free")).toEqual(["pvesm free data-pool:subvol-103-disk-0"]);
+  });
+
+  test("limpiar --auto con PRE caído no borra nada y deja su cron", () => {
+    yaMudado(8);
+    touch("down-103");
+    expect(run("limpiar", "--auto").code).toBe(1);
+    expect(existsSync(join(cron, "pre-ssd-limpiar"))).toBe(true);
+    expect(calls("pvesm free")).toHaveLength(0);
+  });
+
+  test("copias monta el almacenamiento, el trabajo semanal y los avisos", () => {
+    const r = run("copias");
+    expect(r.code).toBe(0);
+    const all = log();
+    expect(all).toMatch(/^zfs create data-pool\/copias-ct$/m);
+    expect(all).toMatch(/^pvesm add dir copias-ct --path \S+copias-ct --content backup --is_mountpoint yes$/m);
+    expect(all).toMatch(
+      /^pvesh create \/cluster\/backup --id pre-semanal --vmid 103 --schedule sun 05:30 --storage copias-ct --mode stop --compress zstd --prune-backups keep-last=4 --enabled 1\b/m,
+    );
+    const hook = calls("pvesh create /cluster/notifications/endpoints/webhook");
+    expect(hook).toHaveLength(1);
+    expect(hook[0]).toContain("--name discord-pre");
+    expect(hook[0]).toContain("--url {{ secrets.url }}");
+    expect(hook[0]).toContain(`--secret name=url,value=${Buffer.from(WEBHOOK).toString("base64")}`);
+    expect(all).toMatch(/^pvesh create \/cluster\/notifications\/matchers --name pre-copias --target discord-pre\b.*--match-field exact:type=vzdump/m);
+    const tarea = readFileSync(join(cron, "pre-ssd"), "utf8");
+    expect(tarea).toMatch(/^30 6 \* \* 0 root \/usr\/sbin\/pct fstrim 103\b/m);
+    expect(tarea).toMatch(/mountpoint -q \S*copias-ct && .*storage\.cfg/);
+  });
+
+  test("copias dos veces no duplica nada", () => {
+    run("copias");
+    const antes = log().split("\n").filter((l) => / create | add /.test(` ${l} `)).length;
+    expect(run("copias").code).toBe(0);
+    const despues = log().split("\n").filter((l) => / create | add /.test(` ${l} `)).length;
+    expect(despues).toBe(antes);
+  });
+
+  test("copias nunca imprime el webhook", () => {
+    const r = run("copias");
+    expect(r.all).not.toContain(WEBHOOK);
+    expect(r.all).not.toContain("SECRETO");
+  });
+});
