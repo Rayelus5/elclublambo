@@ -30,6 +30,7 @@ import { wornSkin } from '../runs/levels';
 import { clientIp } from '../security/client-ip';
 import { areFriends, blockedBetween, prefsOf } from '../social/friends';
 import { accountLevel } from '../social/progress';
+import { runsElsewhere } from './elsewhere';
 import { type MemberInit, type Room, RoomManager } from './rooms';
 import type { Jobs } from '../jobs';
 import type { CoopService } from './service';
@@ -431,6 +432,8 @@ export function registerRoomRoutes(api: FastifyInstance, deps: RoomDeps): void {
         ...rooms.view(r, online, true),
         idleSeconds: Math.round((Date.now() - r.touchedAt) / 1000),
       })),
+      // Blue/green minors (M11): the group runs still playing on the other color during a handover.
+      elsewhere: await runsElsewhere(db, (id) => deps.coop.get(id) !== null, deps.coop.serverId, new Date()),
     };
   });
 

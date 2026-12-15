@@ -1164,6 +1164,16 @@ export interface CoopRunsTable {
   hash: Maybe<string>;
   started_at: Timestamp;
   ended_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  /** The server that plays the run (galaxy.servers.id); null before 2026-12-15 (blue/green minors, M10). */
+  server_id: ColumnType<string | null, string | null | undefined, never>;
+}
+
+/** A game server process and its last heartbeat (blue/green deploys' minors, M10, 2026-12-15). */
+export interface ServersTable {
+  id: string;
+  color: 'blue' | 'green' | null;
+  started_at: ColumnType<Date, Date | string | undefined, never>;
+  beat_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
 /** Open beta: event signals left over when their scanner closed, turned into star dust (shown once). */
@@ -1245,6 +1255,7 @@ export interface DB {
   'galaxy.run_inputs': RunInputsTable;
   'galaxy.coop_runs': CoopRunsTable;
   'galaxy.coop_run_inputs': CoopRunInputsTable;
+  'galaxy.servers': ServersTable;
   'galaxy.player_reports': PlayerReportsTable;
   'galaxy.event_leftovers': EventLeftoversTable;
   'galaxy.run_days': RunDaysTable;

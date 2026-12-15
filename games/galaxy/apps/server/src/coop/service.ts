@@ -10,6 +10,7 @@ import { ensureHangar, testedProbe } from '../runs/hangar';
 import { loadoutSnapshot, newRunSeed } from '../runs/service';
 import type { RefereePool } from '../referee/pool';
 import { type CoopReplayer, inlineCoopReplayer } from '../referee/replay-thread';
+import { SERVER_GONE_MS } from '../servers';
 import type { LiveRun } from './live-run';
 import { CoopRun, type CoopRunBase, type CoopSlot, type PlaySocket, type RunEnding, type RunSnapshot, START_GATE, type StartGate } from './relay';
 import type { Room } from './rooms';
@@ -40,6 +41,11 @@ export interface CoopDeps {
   referees?: RefereePool | null;
   /** Who replays a lost run to pay it (production: a thread of its own; by default, the calling thread). */
   replayer?: CoopReplayer;
+  /**
+   * This server's id (galaxy.servers, servers.ts): its runs carry it, and recover() leaves alone the stale runs of a
+   * server that still beats (blue/green minors M10). None: runs without an owner, paid by today's rule.
+   */
+  serverId?: string;
 }
 
 export class CoopService {
@@ -73,6 +79,11 @@ export class CoopService {
     if (this.recovery) clearInterval(this.recovery);
     this.firstRecovery = null;
     this.recovery = null;
+  }
+
+  /** This server's id in galaxy.servers (blue/green minors M10); null without one. */
+  get serverId(): string | null {
+    return this.deps.serverId ?? null;
   }
 
   get(runId: string): LiveRun | null {
@@ -155,6 +166,7 @@ export class CoopService {
           content_version: contentVersion,
           sim_version: SIM_VERSION,
           started_at: now,
+          server_id: this.deps.serverId ?? null,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -413,6 +425,23 @@ export class CoopService {
       .select(['c.id', 'c.seed', 'c.sector', 'c.anomaly', 'c.rules', 'c.players', 'c.content_version', 'c.room_code', 'i.inputs', 'i.ticks'])
       .where('c.state', '=', 'running')
       .where(sql<boolean>`coalesce(i.updated_at, c.started_at) < ${new Date(now.getTime() - ORPHAN_MS)}`)
+      // Only a run whose server is gone (no beat for 60 s): one without an owner (before 2026-12-15), this server's own
+      // (it lost it), or one whose server stopped beating. A color stuck for a moment keeps its live runs.
+      .where((eb) =>
+        eb.or([
+          eb('c.server_id', 'is', null),
+          ...(this.deps.serverId ? [eb('c.server_id', '=', this.deps.serverId)] : []),
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('galaxy.servers as s')
+                .select(sql`1`.as('one'))
+                .whereRef('s.id', '=', 'c.server_id')
+                .where('s.beat_at', '>', new Date(now.getTime() - SERVER_GONE_MS)),
+            ),
+          ),
+        ]),
+      )
       .execute();
     const paid: string[] = [];
     for (const row of stale) {

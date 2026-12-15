@@ -1328,6 +1328,11 @@ Desde el paso 4b del escalado (2026-12-14), el juego corre en dos colores, `gala
 
 **La cookie de la sala.** Crear, unirse o despegar guarda `gs_srv=<color>`. El portero manda lo de la sala (`/galaxy/api/rooms*`, `/galaxy/api/coop/*` y el chat de la sala) a ese color mientras vive, y todo lo demás al activo.
 
+**Mientras un color drena** (detalles del 15/12/2026):
+- **Lo que avisa llega igual.** Sus jugadores ya tienen el directo en el color nuevo, así que lo que el viejo aún les cuenta (el chat de la sala, la sala) viaja por Postgres (`pg_notify` en el canal `galaxy_live`, `src/realtime/live-bridge.ts`) y el color activo lo entrega. Un aviso para muchas cuentas se parte en notificaciones de menos de 8.000 bytes. En el log, `live_bridge_*`.
+- **Cada servidor late.** Cada proceso escribe su fila en `galaxy.servers` cada 15 segundos (`src/servers.ts`), y cada partida en grupo guarda el suyo en `coop_runs.server_id`. `recover()` solo paga una partida parada si su servidor lleva 60 segundos sin latir, o si no tiene servidor (las de antes de esto). Así un color que se atasca un momento no ve sus partidas pagadas por el otro. Al apagarse, el proceso borra su fila, y las de procesos callados desde hace un día se borran solas.
+- **El panel las ve.** Moderación, Salas en vivo, enseña aparte las partidas que juega el servidor anterior. "Ver en directo" lleva `?color=` y el portero manda ese socket (`/galaxy/api/admin/coop/watch/ws?color=<color>`) a ese color mientras vive. Si su servidor ya no late, sale "Terminando": se pagará en el minuto siguiente.
+
 **`GALAXY_COLOR`** (`blue` o `green`, en `docker-compose.yml`) dice a cada proceso su color: lo enseña en `/galaxy/api/health` y activa el drenaje. Sin ella, SIGTERM apaga al momento, como antes.
 
 **El estado** vive en `/opt/elclub/pre/galaxy/`:

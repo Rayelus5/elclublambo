@@ -782,6 +782,13 @@ export const copy = {
         watchOf: (code: string) => `Ver en directo la partida de la sala ${code}`,
         closeSubmit: 'Cerrar sala',
         count: (n: number) => (n === 1 ? '1 sala' : `${n} salas`),
+        // Blue/green minors (M11): the runs still playing on the previous server during an update.
+        elsewhere: {
+          title: 'Partidas en el servidor anterior',
+          cols: { code: 'Código', sector: 'Sector', players: 'Jugadores', time: 'Jugando', server: 'Servidor', actions: 'Acciones' },
+          previous: 'Servidor anterior',
+          closing: 'Terminando',
+        },
       },
       // Plan «escáner pro», part G: the solo runs, live.
       solo: {

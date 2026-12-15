@@ -26,6 +26,20 @@ export function coopRulesOf(cfg: CoopConfig): CoopRules {
   };
 }
 
+/**
+ * A group run that plays on another server (blue/green minors M11, 2026-12-15): during a handover, the old color's runs
+ * in the panel's live rooms. `color` is that server's while it still beats; null once it is gone (the run waits to be
+ * paid, nothing to watch).
+ */
+export interface AdminRunElsewhere {
+  runId: string;
+  code: string;
+  sector: string;
+  players: string[];
+  startedAt: string;
+  color: 'blue' | 'green' | null;
+}
+
 /** One player of a co-op run, with what the server snapshotted for its probe at launch. */
 export interface CoopPlayer {
   username: string;

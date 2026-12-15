@@ -73,6 +73,12 @@ espera green /galaxy/api/station || falla "no responde"
 [ "$(pide /galaxy/api/chat/global -H 'Cookie: gs_srv=blue')" = green ] || falla "la cookie se lleva el chat general"
 [ "$(pide /galaxy/api/rooms -H 'Cookie: gs_srv=bluegreen')" = green ] || falla "una cookie parecida cuenta"
 
+# 2b. A moderator's watch socket with ?color= goes to that color; without it, or with another value, to the active one.
+[ "$(pide '/galaxy/api/admin/coop/watch/ws?run=r1&color=blue')" = blue ] || falla "ver en directo no va al color pedido"
+[ "$(pide '/galaxy/api/admin/coop/watch/ws?run=r1')" = green ] || falla "ver en directo sin color no va al activo"
+[ "$(pide '/galaxy/api/admin/coop/watch/ws?run=r1&color=red')" = green ] || falla "un color que no existe no va al activo"
+[ "$(pide '/galaxy/api/station?color=blue')" = green ] || falla "el color se lleva lo que no es ver en directo"
+
 # 3. Host and the visitor's address reach the game unchanged.
 eco=$(curl -fsS -H 'Host: galaxysurvivor.es' -H 'CF-Connecting-IP: 203.0.113.7' "http://127.0.0.1:$PORT/galaxy/api/station")
 printf '%s' "$eco" | grep -q '"host":"galaxysurvivor.es"' || falla "cambia el Host: $eco"
