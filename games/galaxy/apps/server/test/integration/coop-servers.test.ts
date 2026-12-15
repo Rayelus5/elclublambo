@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type AdminRunElsewhere, PROBE_TEST, type RoomView } from '@galaxy/shared';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createConfigService } from '../../src/config/service';
+import type { CoopRun } from '../../src/coop/relay';
 import { CoopService } from '../../src/coop/service';
 import { createServerBeat, type ServerBeat } from '../../src/servers';
 import { createAdminViaCli, get, post, put, sessionCookie, testApp, totpNow, uniqueName } from '../helpers';
@@ -85,7 +86,7 @@ test('el panel enseña las partidas que juega el otro color, con su color mientr
   const otherId = randomUUID();
   // The run plays on the other color (blue), which beats.
   await ctx.db.insertInto('galaxy.servers').values({ id: otherId, color: 'blue' }).execute();
-  await ctx.db.updateTable('galaxy.coop_runs').set({ server_id: otherId } as never).where('id', '=', runId).execute();
+  await ctx.db.updateTable('galaxy.coop_runs').set({ server_id: otherId }).where('id', '=', runId).execute();
   const { username, password, totpSecret } = await createAdminViaCli(ctx.db, 'moderator');
   const login = await post(ctx.app, '/galaxy/api/auth/login', { username, password });
   const staff = sessionCookie(await post(ctx.app, '/galaxy/api/auth/totp', { challenge: login.json().challenge, code: totpNow(totpSecret) }));
@@ -98,5 +99,37 @@ test('el panel enseña las partidas que juega el otro color, con su color mientr
     expect(quiet.elsewhere.find((r) => r.runId === runId)?.color).toBeNull();
   } finally {
     await ctx.db.deleteFrom('galaxy.servers').where('id', '=', otherId).execute();
+  }
+});
+
+test('una partida que este servidor pierde mientras late se suelta, y el otro color la paga sin esperar', async () => {
+  const players = [await player(), await player()];
+  const room = (await act(players[0]!, '', { kind: 'private', sector: 'outer-nebula' })).json() as RoomView;
+  expect((await act(players[1]!, '/join', { code: room.code })).statusCode).toBe(200);
+  await act(players[1]!, '/ready', { ready: true });
+  const started = await act(players[0]!, '/start');
+  expect(started.statusCode, started.body).toBe(200);
+  const runId = (started.json() as RoomView).run!.id;
+  const later = new Date(Date.now() + 120_000);
+  await ctx.db.insertInto('galaxy.servers').values({ id: server.id, color: 'blue', started_at: later, beat_at: later }).execute();
+  try {
+    // Its referee breaks (a draining color no longer recovers its own runs): it is dropped, not paid.
+    (coop.get(runId) as CoopRun).pump = () => {
+      throw new Error('roto');
+    };
+    const until = Date.now() + 8000;
+    while (coop.get(runId) && Date.now() < until) await new Promise((r) => setTimeout(r, 30));
+    expect(coop.get(runId)).toBeNull();
+    let row = await ctx.db.selectFrom('galaxy.coop_runs').select(['server_id', 'state']).where('id', '=', runId).executeTakeFirstOrThrow();
+    for (let i = 0; i < 100 && row.server_id !== null; i++) {
+      await new Promise((r) => setTimeout(r, 30));
+      row = await ctx.db.selectFrom('galaxy.coop_runs').select(['server_id', 'state']).where('id', '=', runId).executeTakeFirstOrThrow();
+    }
+    expect(row).toEqual({ server_id: null, state: 'running' });
+    // This server still beats, yet the other color pays it on its next pass.
+    const other = new CoopService({ db: ctx.db, config: createConfigService(ctx.db), serverId: randomUUID() });
+    expect(await other.recover(later)).toContain(runId);
+  } finally {
+    await ctx.db.deleteFrom('galaxy.servers').where('id', '=', server.id).execute();
   }
 });

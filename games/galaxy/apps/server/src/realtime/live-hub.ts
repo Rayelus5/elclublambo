@@ -228,6 +228,9 @@ export class LiveHub {
    * 2026-12-14) must cost a presence dot, not the whole server.
    */
   async announce(accountId: string): Promise<void> {
+    // Once moved, this color's players are connected on the active one, which owns their presence: an «offline» from
+    // here would reach their friends through the bridge (review of 2026-12-15).
+    if (this.moved) return;
     const username = this.names.get(accountId);
     if (!username) return;
     try {

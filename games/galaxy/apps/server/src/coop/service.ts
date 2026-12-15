@@ -363,6 +363,21 @@ export class CoopService {
     }
   }
 
+  /**
+   * A run this server lost while it still beats (a broken referee, a failed pay; review of 2026-12-15): it no longer
+   * names this server, so whoever recovers next pays it, a draining color's included (which no longer recovers).
+   */
+  private async release(runId: string): Promise<void> {
+    if (!this.deps.serverId) return;
+    await this.deps.db
+      .updateTable('galaxy.coop_runs')
+      .set({ server_id: null })
+      .where('id', '=', runId)
+      .where('state', '=', 'running')
+      .execute()
+      .catch((err: unknown) => this.deps.log?.error({ err: (err as Error)?.name ?? 'Error', run: runId }, 'coop_release_failed'));
+  }
+
   /** Waits for a save in flight, then saves the last log (the last write is always the fullest log). */
   private async saveLast(run: LiveRun, snap: RunSnapshot): Promise<void> {
     while (this.saving.has(run.id)) await new Promise((r) => setTimeout(r, 10));
@@ -376,6 +391,7 @@ export class CoopService {
     try {
       if (snap) await this.saveLast(run, snap);
     } finally {
+      await this.release(run.id);
       run.closeAll(1011, 'error');
       this.savedAt.delete(run.id);
       await this.onRunEnded(run.roomId, run.id).catch(() => {});
@@ -404,6 +420,7 @@ export class CoopService {
     } catch (err) {
       this.deps.log?.error({ err: (err as Error).name, run: run.id }, 'coop_settle_failed');
       run.broadcast({ t: 'end', outcome, result: null });
+      await this.release(run.id);
     } finally {
       run.closeAll(1000, 'end');
       this.runs.delete(run.id);

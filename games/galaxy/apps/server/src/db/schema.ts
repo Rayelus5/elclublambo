@@ -1165,7 +1165,7 @@ export interface CoopRunsTable {
   started_at: Timestamp;
   ended_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
   /** The server that plays the run (galaxy.servers.id); null before 2026-12-15 (blue/green minors, M10). */
-  server_id: ColumnType<string | null, string | null | undefined, never>;
+  server_id: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** A game server process and its last heartbeat (blue/green deploys' minors, M10, 2026-12-15). */

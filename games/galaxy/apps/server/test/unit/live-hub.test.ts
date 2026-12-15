@@ -264,3 +264,17 @@ test('lo que llega del color viejo se entrega a los sockets de aquí, y un color
   hub.deliver(['a'], FRIENDS);
   expect(forwarded).toEqual([]);
 });
+
+test('un color que ya movió sus sockets no anuncia presencia: sus jugadores siguen conectados en el activo', async () => {
+  const forwarded: [string[], LiveEvent][] = [];
+  hub = new LiveHub({ friendsOf: async (id) => friends[id] ?? [], showsStatus: async () => true, forward: (to, e) => forwarded.push([to, e]) });
+  const a = sock();
+  join(a, 'a');
+  await vi.advanceTimersByTimeAsync(0);
+  hub.moveAll();
+  a.emit('close');
+  // A room change or a run's end on this color still asks to announce its members.
+  await hub.announce('a');
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(forwarded.filter(([, e]) => e.type === 'presence')).toEqual([]);
+});
