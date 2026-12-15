@@ -132,7 +132,8 @@ test('una suma distinta en una partida en un hilo avisa al jugador de la desincr
   const { players, room } = await launched();
   const runId = room.run!.id;
   const [a, b] = [await play(players[0]!, runId), await play(players[1]!, runId)];
-  await waitFor(() => a.got.some((m) => m.t === 'f' && m.to > COOP_SUM_EVERY + 10));
+  // Over 5 s of play before the first sum is due: more than the default wait on a busy CI runner.
+  await waitFor(() => a.got.some((m) => m.t === 'f' && m.to > COOP_SUM_EVERY + 10), 20_000);
   a.send({ t: 'sum', tick: COOP_SUM_EVERY, h: 'otro' });
   await waitFor(() => a.got.some((m) => m.t === 'desync'));
   expect(a.got.find((m) => m.t === 'desync')).toEqual({ t: 'desync', tick: COOP_SUM_EVERY });
@@ -140,7 +141,7 @@ test('una suma distinta en una partida en un hilo avisa al jugador de la desincr
   a.send({ t: 'leave' });
   b.send({ t: 'leave' });
   await waitFor(() => a.got.some((m) => m.t === 'end'));
-}, 30_000);
+}, 45_000);
 
 test('un moderador ve en directo una partida en un hilo, y lo que manda no llega', async () => {
   const { players, room } = await launched();
