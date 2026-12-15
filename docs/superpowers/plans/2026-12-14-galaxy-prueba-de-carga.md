@@ -5,7 +5,7 @@
 **Objetivo:** dar el número real de jugadores a la vez que aguanta un proceso del juego, con 0 y con 10 salas en marcha, y de ahí el tope de la sala de espera.
 
 **Arquitectura:**
-- Un generador de bots en TypeScript, en `games/galaxy/tools/load/`. tsup lo empaqueta junto a `@galaxy/sim` y `@galaxy/shared`, que hacen falta para que una partida en solitario sea válida.
+- Un generador de bots en TypeScript, en `games/galaxy/apps/server/load/`. tsup lo empaqueta junto a `@galaxy/sim` y `@galaxy/shared`, que hacen falta para que una partida en solitario sea válida.
 - Cada bot es una cuenta con su socket en vivo, y hace de uno de tres papeles:
   - en los menús;
   - en una partida en solitario;
@@ -39,7 +39,7 @@
 ### Tarea 1: piezas puras del generador, con sus pruebas
 
 **Archivos:**
-- Crear: `games/galaxy/tools/load/lib.ts`
+- Crear: `games/galaxy/apps/server/load/lib.ts`
 - Prueba: `games/galaxy/apps/server/test/unit/load-bots.test.ts`
 
 **Interfaces que da:**
@@ -65,19 +65,19 @@
 ### Tarea 2: el generador y su compilación
 
 **Archivos:**
-- Crear: `games/galaxy/tools/load/players.ts`
+- Crear: `games/galaxy/apps/server/load/players.ts`
 - Modificar: `games/galaxy/package.json`, con el script `load:build`
-- Modificar: `.gitignore` de `games/galaxy`, para ignorar `tools/load/dist`
+- Modificar: `.gitignore` de `games/galaxy`, para ignorar `apps/server/load/dist`
 
 **Interfaces:**
 - Usa todo lo de la Tarea 1.
 - Da la orden:
 
   ```
-  node tools/load/dist/players.js --base URL --metrics URL --stages "100,200,…" --rooms N --hold S --ramp S --solo 0.5 --accounts FILE --out FILE
+  node apps/server/load/dist/players.js --base URL --metrics URL --stages "100,200,…" --rooms N --hold S --ramp S --solo 0.5 --accounts FILE --out FILE
   ```
 
-- [ ] **Paso 1:** el script `load:build`, que ejecuta `tsup tools/load/players.ts --format esm --platform node --target node22 --out-dir tools/load/dist`. Lo dejo sin `config` para que no lea la del servidor. `ws` pasa a ser devDependency de la raíz de `games/galaxy`.
+- [ ] **Paso 1:** el script `load:build` de `apps/server`, que ejecuta `tsup --config load/tsup.config.ts` y deja el generador en `apps/server/load/dist`. Corrección del 15/12/2026: el plan decía `tools/load`, pero el generador se hizo en `apps/server/load`.
 - [ ] **Paso 2:** `players.ts`. Los papeles reparten cada escalón con la proporción `--solo` (por defecto la mitad en solitario y la mitad en menús), más `--rooms` × 4 bots en grupo.
   - **Cuentas.** Se reutilizan desde `--accounts`, un JSON con usuario y contraseña de cada bot. Si faltan, se registran antes de medir, de 8 en 8, cada una con su IP 10.x.y.z, con el test de sonda y saltándose el tutorial.
   - **Menús.** Socket en vivo con `{"type":"ping"}` cada 20 s y peticiones según `MENU_MIX`.
@@ -98,7 +98,7 @@
 ### Tarea 3: el entorno, la medida y el informe
 
 **Archivos:**
-- Crear: `games/galaxy/tools/load/README.md`, con la receta del entorno
+- Crear: `games/galaxy/apps/server/load/README.md`, con la receta del entorno
 - Crear: `games/galaxy/docs/PRUEBA_DE_CARGA.md`, con el informe
 - Modificar: `games/galaxy/AGENTS.md`, cuya tabla de documentos gana el informe
 

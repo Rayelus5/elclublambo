@@ -165,7 +165,9 @@ tiene muy poco tráfico para sacarlo de ahí.
   reenganche ni fallo.
 - La primera serie de la mañana se descartó: sus trozos nunca llegaban a contar y las partidas en solitario no pesaban.
 
-**Las salas** juegan sin parar durante toda la prueba, con cuatro bots moviéndose cada 50–150 ms.
+**Las salas** juegan sin parar durante toda la prueba, con cuatro bots moviéndose cada 50–150 ms. Es un límite conocido:
+un jugador de verdad manda sus movimientos unas 60 veces por segundo y estos bots unas 10, con pocas entradas, así que
+en red la prueba mide algo menos de lo real. No se cambia mientras no haya otra prueba prevista.
 
 **El peor caso a propósito:**
 - Cada sector arranca con el tope de 400 enemigos.

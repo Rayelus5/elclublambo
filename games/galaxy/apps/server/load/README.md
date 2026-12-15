@@ -4,7 +4,7 @@ Bots que juegan como jugadores contra el juego corriendo en tu ordenador, en esc
 para saber cuántos jugadores a la vez aguanta un proceso del juego. El último informe está en
 `games/galaxy/docs/PRUEBA_DE_CARGA.md`.
 
-**Nunca contra PRE.** El generador se niega a cualquier dirección que no sea `localhost` o `127.0.0.1`.
+**Nunca contra PRE.** El generador se niega a cualquier dirección que no sea `localhost`, `127.0.0.1` o `[::1]`.
 
 ## Qué hace cada bot
 
@@ -35,9 +35,20 @@ Cada escalón añade jugadores durante `--ramp` s y mide durante `--hold` s:
 
 La prueba para en el primer escalón que pasa de `--max-p95` (300 ms) o del 1 % de errores.
 
+Solo cuentan las peticiones que empiezan y acaban mientras el escalón mide. Si una lectura de `/metrics` falla, el
+escalón lo dice y sus cifras del servidor salen con un guion en vez de un número falso. Si el servidor se reinicia a
+mitad, los contadores cuentan desde cero, como en Prometheus.
+
+**Límite conocido:** los bots de las salas se mueven cada 50–150 ms (unos 10 por segundo, no 60) y mandan pocas
+entradas. Las medidas de `PRUEBA_DE_CARGA.md` ya cuentan con ello: en red, la prueba mide algo menos de lo real.
+
 ## El entorno
 
-Los comandos son de Git Bash, desde la raíz del repo, con Docker Desktop abierto.
+Los comandos son de Git Bash, desde la raíz del repo, con Docker Desktop abierto. Todo lo que la prueba escribe
+(la configuración, las cuentas y los resultados) va a `$W`, fuera del repo.
+
+Usa siempre `localhost`, también en `--base`: el juego solo acepta el origen que le das en `GALAXY_PUBLIC_ORIGINS`, y
+con `127.0.0.1` sus escrituras dan 403.
 
 **1. Una base de datos de usar y tirar.** Es una copia de `supabase/` con otro nombre de proyecto y todos los puertos
 +1000. Así nunca toca la base local de siempre, que está en el 54322.
@@ -77,7 +88,7 @@ docker run -d --name galaxy-carga --cpus 1 -p 127.0.0.1:8090:8080 -p 127.0.0.1:9
   (`density` base y máximo 60, `cap` 400, sin `swarm`):
 
   ```bash
-  docker exec galaxy-carga node dist/cli.js show-config content --data > content.json
+  docker exec galaxy-carga node dist/cli.js show-config content --data > "$W/content.json"
   node -e '
     const t = require("fs").readFileSync(process.argv[1], "utf8"); const j = JSON.parse(t.slice(t.indexOf("{")));
     const c = j.data ?? j;
@@ -86,16 +97,17 @@ docker run -d --name galaxy-carga --cpus 1 -p 127.0.0.1:8090:8080 -p 127.0.0.1:9
       s.density = { ...s.density, base: 60, max: 60, perMinute: 0, cap: c.limits.enemies, perLayer: 0 };
       s.swarm = { cap: 0, fadeFrom: 120, fadePerMinute: 0, fadeFloor: 1 };
     }
-    console.log(JSON.stringify({ probes: c.probes, sectors: c.sectors }));' content.json > campo-lleno.json
-  docker exec -i galaxy-carga node dist/cli.js publish-config content - --reason carga < campo-lleno.json
+    console.log(JSON.stringify({ probes: c.probes, sectors: c.sectors }));' "$W/content.json" > "$W/campo-lleno.json"
+  docker exec -i galaxy-carga node dist/cli.js publish-config content - --reason carga < "$W/campo-lleno.json"
   ```
 
-**4. Los bots.** Corren con prioridad baja. Las cuentas se guardan en `--accounts` y se reutilizan.
+**4. Los bots.** Corren con prioridad baja. Las cuentas se guardan en `--accounts` y se reutilizan, pero solo valen
+para la base en la que se crearon: si rehaces la base, borra ese archivo antes, o los bots no podrán entrar.
 
 ```bash
 pnpm -C games/galaxy/apps/server load:build
 node games/galaxy/apps/server/load/dist/players.js --stages 50,100,200,300,400,600,800 --rooms 0 \
-  --hold 90 --ramp 30 --solo 0.5 --solo-minutes 3,6,10,15 --accounts cuentas.json --out serie.json
+  --hold 90 --ramp 30 --solo 0.5 --solo-minutes 3,6,10,15 --accounts "$W/cuentas.json" --out "$W/serie.json"
 ```
 
 | Opción | Qué es | Por defecto |
@@ -108,6 +120,8 @@ node games/galaxy/apps/server/load/dist/players.js --stages 50,100,200,300,400,6
 | `--solo` | La parte de los jugadores que está en solitario; el resto, en los menús | `0.5` |
 | `--solo-minutes` | Lo que duran las partidas de plantilla | `2,3,4,5` |
 | `--max-p95` | El p95 en ms a partir del que para | `300` |
+| `--accounts` | El archivo donde se guardan y se reutilizan las cuentas de los bots | `load-accounts.json`, en la carpeta desde la que lo lanzas |
+| `--out` | El archivo con los resultados de cada escalón, en JSON | ninguno |
 
 **5. La proporción con PRE.** Compara la media por paso de `bench-referee` aquí y en PRE. En PRE solo gasta CPU unos
 segundos:
@@ -121,7 +135,9 @@ docker exec galaxy-carga node dist/cli.js bench-referee --ticks 3600 --players 4
 
 ```bash
 docker rm -f galaxy-carga
+docker rmi galaxy-carga:local
 pnpm exec supabase stop --no-backup --workdir "$W"
+rm -rf "$W"
 ```
 
 Si Docker Desktop estaba cerrado antes de empezar, ciérralo.
