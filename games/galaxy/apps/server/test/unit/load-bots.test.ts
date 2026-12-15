@@ -1,6 +1,6 @@
 import { coopClientMessageSchema, finishRunRequestSchema, soloStreamMessageSchema } from '@galaxy/shared';
 import { describe, expect, test } from 'vitest';
-import { assertLocalBase, histogramQuantile, MENU_MIX, parseProm, resumeIndex, soloTemplate, walkInput } from '../../load/lib';
+import { assertLocalBase, counterDelta, counterRate, createWindow, histogramQuantile, MENU_MIX, parseProm, resumeIndex, soloTemplate, walkInput } from '../../load/lib';
 
 // The load test's bots (scaling step 2c, 2026-12-14): what they send must be what a real client sends, they never
 // point anywhere but this computer, and the server's numbers are read like Prometheus reads them.
@@ -102,5 +102,56 @@ describe('el generador de carga', () => {
     expect(chunks[end]).toEqual({ t: 'end' });
     // A count that is no piece's start cannot be resumed.
     expect(resumeIndex(chunks, -1)).toBe(-1);
+  });
+});
+
+// Load test minors (2026-12-15): counters that restart, reads that fail, the window and [::1].
+describe('las cuentas de la prueba de carga', () => {
+  test('el generador acepta también [::1]', () => {
+    expect(assertLocalBase('http://[::1]:8090/galaxy').hostname).toBe('[::1]');
+  });
+
+  test('lo que crece un contador suma sus series y deja fuera lo filtrado', () => {
+    const before = parseProm('c{route="/a"} 10\nc{route="/b"} 4\nc_other 99\n');
+    const after = parseProm('c{route="/a"} 15\nc{route="/b"} 6\nc{route="/nueva"} 3\nc_other 500\n');
+    expect(counterDelta(before, after, 'c')).toBe(10);
+    expect(counterDelta(before, after, 'c', (l) => !l.includes('/b'))).toBe(8);
+    expect(counterDelta(new Map(), parseProm('cpu 7\n'), 'cpu')).toBe(7);
+  });
+
+  test('un contador que vuelve a cero (el servidor se reinició) cuenta desde cero, como Prometheus', () => {
+    const before = parseProm('c{route="/a"} 100\nc{route="/b"} 5\n');
+    const after = parseProm('c{route="/a"} 30\nc{route="/b"} 9\n');
+    expect(counterDelta(before, after, 'c')).toBe(34);
+  });
+
+  test('el cuantil aguanta un reinicio del servidor entre las dos lecturas', () => {
+    const before = parseProm('d_bucket{le="0.1"} 500\nd_bucket{le="0.5"} 800\nd_bucket{le="1"} 1000\nd_bucket{le="+Inf"} 1000\n');
+    const after = parseProm('d_bucket{le="0.1"} 10\nd_bucket{le="0.5"} 90\nd_bucket{le="1"} 100\nd_bucket{le="+Inf"} 100\n');
+    expect(histogramQuantile(before, after, 'd', 0.95)).toBeCloseTo(0.75, 6);
+  });
+
+  test('una lectura fallida de las cifras del servidor no da número, en vez de uno falso', () => {
+    const before = parseProm('cpu 10\n');
+    const after = parseProm('cpu 40\n');
+    expect(counterRate(before, after, 'cpu', 60)).toBeCloseTo(0.5, 6);
+    expect(counterRate(null, after, 'cpu', 60)).toBeNull();
+    expect(counterRate(before, null, 'cpu', 60)).toBeNull();
+  });
+
+  test('solo cuenta la petición que empieza y acaba dentro de la ventana de medida', () => {
+    const w = createWindow();
+    const early = w.mark();
+    w.open();
+    expect(w.holds(early)).toBe(false);
+    const inside = w.mark();
+    expect(w.holds(inside)).toBe(true);
+    const late = w.mark();
+    w.close();
+    expect(w.holds(late)).toBe(false);
+    w.open();
+    // Started in the last stage's window, ended in this one's.
+    expect(w.holds(inside)).toBe(false);
+    expect(w.holds(w.mark())).toBe(true);
   });
 });

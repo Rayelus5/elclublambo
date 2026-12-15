@@ -32,6 +32,12 @@ export function parseProm(text: string): Map<string, number> {
   return out;
 }
 
+/**
+ * How much one series grew between two reads. A series that went down was reset (the server restarted) and counts what
+ * it has since, like Prometheus' `increase` (load test minors, 2026-12-15).
+ */
+const grew = (before: number | undefined, after: number): number => (before === undefined || after < before ? after : after - before);
+
 const leOf = (key: string): number | null => {
   const m = /le="([^"]+)"/.exec(key);
   return m ? (m[1] === '+Inf' ? Infinity : Number(m[1])) : null;
@@ -47,7 +53,7 @@ export function histogramQuantile(before: Map<string, number>, after: Map<string
     if (!key.startsWith(`${metric}_bucket{`) || (filter && !filter(key))) continue;
     const le = leOf(key);
     if (le === null) continue;
-    byLe.set(le, (byLe.get(le) ?? 0) + value - (before.get(key) ?? 0));
+    byLe.set(le, (byLe.get(le) ?? 0) + grew(before.get(key), value));
   }
   const buckets = [...byLe].sort((a, b) => a[0] - b[0]);
   const total = buckets.at(-1)?.[1] ?? 0;
@@ -67,14 +73,46 @@ export function histogramQuantile(before: Map<string, number>, after: Map<string
   return prevLe;
 }
 
-/** How much a counter (every series `filter` keeps, summed) grew between two reads. */
+/** How much a counter (every series `filter` keeps, summed) grew between two reads; a reset series counts from zero. */
 export function counterDelta(before: Map<string, number>, after: Map<string, number>, metric: string, filter?: (labels: string) => boolean): number {
   let sum = 0;
   for (const [key, value] of after) {
     if ((key !== metric && !key.startsWith(`${metric}{`)) || (filter && !filter(key))) continue;
-    sum += value - (before.get(key) ?? 0);
+    sum += grew(before.get(key), value);
   }
   return sum;
+}
+
+/** A counter's growth per second between two reads; null when either read failed (no number rather than a false one). */
+export function counterRate(before: Map<string, number> | null, after: Map<string, number> | null, metric: string, seconds: number): number | null {
+  if (!before || !after || seconds <= 0) return null;
+  return counterDelta(before, after, metric) / seconds;
+}
+
+/** The measurement window: a request counts only when it starts and ends inside the same open window. */
+export interface MeasureWindow {
+  open(): void;
+  close(): void;
+  /** At a request's start: the window open now, or null. */
+  mark(): number | null;
+  /** At its end: whether that same window is still open. */
+  holds(mark: number | null): boolean;
+}
+
+export function createWindow(): MeasureWindow {
+  let id = 0;
+  let isOpen = false;
+  return {
+    open() {
+      id++;
+      isOpen = true;
+    },
+    close() {
+      isOpen = false;
+    },
+    mark: () => (isOpen ? id : null),
+    holds: (mark) => mark !== null && isOpen && mark === id,
+  };
 }
 
 type MoveInput = Extract<CoopClientMessage, { t: 'in' }>;

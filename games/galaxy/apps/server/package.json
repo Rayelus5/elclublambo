@@ -26,7 +26,7 @@
     "@galaxy/engine": "workspace:*",
     "@galaxy/sim": "workspace:*",
     "@types/pg": "^8.23.1",
-    "@types/ws": "^8.18.1",
+    "@types/ws": "8.18.1",
     "tsup": "^9.0.0",
     "ws": "^8.22.1",
     "yaml": "^2.9.1"

@@ -10,7 +10,7 @@ import { constants, setPriority } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { SIM_VERSION } from '@galaxy/sim';
 import WebSocket from 'ws';
-import { assertLocalBase, counterDelta, histogramQuantile, MENU_MIX, parseProm, resumeIndex, soloTemplate, walkInput } from './lib';
+import { assertLocalBase, counterRate, createWindow, histogramQuantile, MENU_MIX, parseProm, resumeIndex, soloTemplate, walkInput } from './lib';
 
 const args = new Map<string, string>();
 process.argv.slice(2).forEach((a, i, all) => {
@@ -48,7 +48,9 @@ const between = (a: number, b: number) => a + rng() * (b - a);
 const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
 // ---------------------------------------------------------------------------------------------------------------
-// What the bots measure: each request's time by route, only while a stage holds.
+// What the bots measure: each request's time by route, only the requests that start and end while a stage holds
+// (load test minors, 2026-12-15: one that started before the window no longer counts).
+const win = createWindow();
 
 interface RouteStats {
   times: number[];
@@ -63,8 +65,8 @@ const stats: { active: boolean; routes: Map<string, RouteStats>; socketErrors: n
   streamResyncs: 0,
   streamFailures: 0,
 };
-function record(route: string, ms: number, status: number, ok: boolean): void {
-  if (!stats.active) return;
+function record(route: string, ms: number, status: number, ok: boolean, mark: number | null): void {
+  if (!win.holds(mark)) return;
   const s: RouteStats = stats.routes.get(route) ?? { times: [], errors: 0, codes: new Map<number, number>() };
   s.times.push(ms);
   if (!ok) {
@@ -103,6 +105,7 @@ class Bot {
     const etag = method === 'GET' ? this.etags.get(path) : undefined;
     if (etag) h['if-none-match'] = etag;
     const t0 = performance.now();
+    const mark = win.mark();
     let status = 0;
     let data: unknown = null;
     try {
@@ -122,7 +125,7 @@ class Bot {
       status = 0;
     }
     const ok = (status >= 200 && status < 300) || status === 304;
-    record(`${method} ${routeOf(path)}`, performance.now() - t0, status, ok);
+    record(`${method} ${routeOf(path)}`, performance.now() - t0, status, ok, mark);
     return { status, data };
   }
 
@@ -320,11 +323,13 @@ async function group(bots: Bot[]): Promise<void> {
 // ---------------------------------------------------------------------------------------------------------------
 // The server's own numbers, read from its /metrics page.
 
-async function scrape(): Promise<Map<string, number>> {
+/** The server's numbers now; null when the read fails (an empty read would pass for a counter back at zero). */
+async function scrape(): Promise<Map<string, number> | null> {
   try {
-    return parseProm(await (await fetch(METRICS)).text());
+    const res = await fetch(METRICS);
+    return res.ok ? parseProm(await res.text()) : null;
   } catch {
-    return new Map();
+    return null;
   }
 }
 const gaugeOf = (m: Map<string, number>, name: string) => [...m].filter(([k]) => k === name || k.startsWith(`${name}{`)).reduce((s, [, v]) => s + v, 0);
@@ -346,7 +351,9 @@ interface StageResult {
   streamResyncs: number;
   streamFailures: number;
   client: { p50: number; p95: number; p99: number };
-  server: { p95Ms: number | null; p99Ms: number | null; cpuCores: number; lagP99MaxMs: number; rssMaxMb: number; coopRunsAvg: number; soloFeedsAvg: number; refereeShareAvg: number; dbWaitingMax: number; liveSockets: number };
+  server: { p95Ms: number | null; p99Ms: number | null; cpuCores: number | null; lagP99MaxMs: number; rssMaxMb: number; coopRunsAvg: number; soloFeedsAvg: number; refereeShareAvg: number; dbWaitingMax: number; liveSockets: number | null };
+  /** Reads of the server's numbers that failed while the stage held (its averages and maxima leave them out). */
+  metricsMisses: number;
   worst: Array<{ route: string; n: number; p95: number; errors: number; codes: Record<string, number> }>;
 }
 
@@ -357,21 +364,27 @@ async function holdStage(players: number, menusN: number, soloN: number, coopBot
   stats.streamResyncs = 0;
   stats.streamFailures = 0;
   stats.active = true;
+  win.open();
   const before = await scrape();
   const t0 = performance.now();
   const samples: Map<string, number>[] = [];
+  let misses = before ? 0 : 1;
   while (performance.now() - t0 < HOLD * 1000) {
     await sleep(5000);
-    samples.push(await scrape());
+    const m = await scrape();
+    if (m) samples.push(m);
+    else misses++;
   }
   const after = await scrape();
+  if (!after) misses++;
   const elapsed = (performance.now() - t0) / 1000;
   stats.active = false;
+  win.close();
   const all = [...stats.routes.values()].flatMap((s) => s.times).sort((a, b) => a - b);
   const errors = [...stats.routes.values()].reduce((s, r) => s + r.errors, 0);
   const avg = (name: string) => samples.reduce((s, m) => s + gaugeOf(m, name), 0) / Math.max(1, samples.length);
   const max = (name: string) => samples.reduce((s, m) => Math.max(s, gaugeOf(m, name)), 0);
-  const q = (x: number) => histogramQuantile(before, after, 'galaxy_http_request_duration_seconds', x, notAdmin);
+  const q = (x: number) => (before && after ? histogramQuantile(before, after, 'galaxy_http_request_duration_seconds', x, notAdmin) : null);
   return {
     players,
     menus: menusN,
@@ -389,15 +402,16 @@ async function holdStage(players: number, menusN: number, soloN: number, coopBot
     server: {
       p95Ms: q(0.95) === null ? null : q(0.95)! * 1000,
       p99Ms: q(0.99) === null ? null : q(0.99)! * 1000,
-      cpuCores: counterDelta(before, after, 'process_cpu_seconds_total') / elapsed,
+      cpuCores: counterRate(before, after, 'process_cpu_seconds_total', elapsed),
       lagP99MaxMs: max('nodejs_eventloop_lag_p99_seconds') * 1000,
       rssMaxMb: max('process_resident_memory_bytes') / 1048576,
       coopRunsAvg: avg('galaxy_coop_runs'),
       soloFeedsAvg: avg('galaxy_solo_feeds'),
       refereeShareAvg: avg('galaxy_referee_core_share'),
       dbWaitingMax: samples.reduce((s, m) => Math.max(s, m.get('galaxy_db_pool_connections{state="waiting"}') ?? 0), 0),
-      liveSockets: gaugeOf(after, 'galaxy_live_sockets'),
+      liveSockets: after ? gaugeOf(after, 'galaxy_live_sockets') : null,
     },
+    metricsMisses: misses,
     worst: [...stats.routes]
       .map(([route, s]) => ({ route, n: s.times.length, p95: pct([...s.times].sort((a, b) => a - b), 95), errors: s.errors, codes: Object.fromEntries(s.codes) }))
       .sort((a, b) => b.p95 - a.p95)
@@ -413,9 +427,9 @@ const row = (r: StageResult) =>
     r.client.p50.toFixed(0).padStart(6),
     r.client.p95.toFixed(0).padStart(6),
     r.client.p99.toFixed(0).padStart(6),
-    (r.server.p95Ms ?? 0).toFixed(0).padStart(7),
+    (r.server.p95Ms === null ? '-' : r.server.p95Ms.toFixed(0)).padStart(7),
     `${(r.errorRate * 100).toFixed(2)} %`.padStart(8),
-    r.server.cpuCores.toFixed(2).padStart(6),
+    (r.server.cpuCores === null ? '-' : r.server.cpuCores.toFixed(2)).padStart(6),
     r.server.lagP99MaxMs.toFixed(0).padStart(6),
     r.server.coopRunsAvg.toFixed(1).padStart(6),
     r.server.rssMaxMb.toFixed(0).padStart(6),
@@ -480,6 +494,7 @@ async function main(): Promise<void> {
     const r = { ...(await holdStage(target, menusN, soloN, ROOMS * 4)), loginFailures };
     results.push(r);
     console.log(row(r));
+    if (r.metricsMisses > 0) console.log(`  ${r.metricsMisses} lecturas de las cifras del servidor fallaron en este escalón`);
     if (OUT) writeFileSync(OUT, JSON.stringify({ base: BASE, rooms: ROOMS, hold: HOLD, solo: SOLO, results }, null, 2));
     if (r.client.p95 > MAX_P95 || r.errorRate > 0.01 || loginFailures > add * 0.01) {
       console.log(
