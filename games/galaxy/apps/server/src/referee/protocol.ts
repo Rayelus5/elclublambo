@@ -24,7 +24,8 @@ export type RefereeIn =
   /** A player's message the referee plays: in, pick, dash, mark and sum (the rest stay on the main thread). */
   | { t: 'msg'; run: string; slot: number; m: CoopClientMessage; now: number }
   | { t: 'leave'; run: string; slot: number }
-  | { t: 'snapshot'; id: number; run: string }
+  /** `stop`: the last log, on shutdown; the run stops playing in the thread. */
+  | { t: 'snapshot'; id: number; run: string; stop?: boolean }
   /** Drops a run without ending it (a test's crash). */
   | { t: 'forget'; run: string }
   /** The manual clock's turn (tests only). */

@@ -80,6 +80,8 @@ export interface RunSnapshot {
 export interface RunEnding extends RunSnapshot {
   view: RefereeView;
   gone: (Gone | null)[];
+  /** Who left the run for good before it ended, as the referee saw it (scaling step 4a minors). */
+  left: boolean[];
   playersByLayer: number[];
   idle: boolean[];
   cpu: StepSummary;
@@ -449,6 +451,7 @@ export class CoopRun {
       ...this.snapshot(),
       view: refereeView(this.referee),
       gone: this.gone.map((g) => (g ? { ...g, loot: g.loot.map((l) => ({ ...l })) } : null)),
+      left: this.slots.map((_, i) => this.hasLeft(i)),
       playersByLayer: [...this.playersByLayer],
       idle: this.slots.map((_, i) => this.idle(i)),
       cpu: this.cpu(),

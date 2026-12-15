@@ -221,11 +221,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       log: app.log,
     }),
   );
-  // The runs' logs are asked of their threads before the threads stop.
+  // The runs' logs are asked of their threads before the threads stop; the threads stop even if that fails.
   app.addHook('onClose', async () => {
-    await coop.close();
-    await referees?.close();
-    await replayer?.close();
+    try {
+      await coop.close();
+    } finally {
+      await referees?.close();
+      await replayer?.close();
+    }
   });
   // Scaling step 2: the numbers Prometheus reads on the internal port (main.ts serves them when METRICS_PORT is set).
   const metrics = createMetrics();

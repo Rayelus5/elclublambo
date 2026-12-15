@@ -13,11 +13,11 @@ const CLOSED = 3;
 
 interface Hosted {
   run: CoopRun;
-  socks: Map<number, Proxy>;
+  socks: Map<number, ProxySocket>;
 }
 
-/** A main-thread socket by its number: what is sent to it joins the turn's batch. */
-class Proxy implements PlaySocket {
+/** A main-thread socket by its number: what is sent to it joins the turn's batch (not `Proxy`: that is a global). */
+class ProxySocket implements PlaySocket {
   readyState = OPEN;
   constructor(
     private readonly sock: number,
@@ -81,6 +81,8 @@ export class RefereeHost {
     const hosted = this.runs.get(m.run);
     if (m.t === 'snapshot') {
       this.outbox.push({ t: 'snapshot', id: m.id, snap: hosted ? this.snapOf(hosted.run) : null });
+      // On shutdown the log just taken is the last: the run stops here, so nobody sees play the next start won't pay.
+      if (m.stop && hosted) this.runs.delete(m.run);
       return;
     }
     if (!hosted) return;
@@ -88,7 +90,7 @@ export class RefereeHost {
     try {
       switch (m.t) {
         case 'attach': {
-          const proxy = new Proxy(m.sock, this.emit);
+          const proxy = new ProxySocket(m.sock, this.emit);
           socks.set(m.sock, proxy);
           run.attach(m.slot, proxy, m.now);
           return;
@@ -104,7 +106,7 @@ export class RefereeHost {
           return;
         }
         case 'watch': {
-          const proxy = new Proxy(m.sock, this.emit);
+          const proxy = new ProxySocket(m.sock, this.emit);
           socks.set(m.sock, proxy);
           run.watch(proxy, m.now);
           return;

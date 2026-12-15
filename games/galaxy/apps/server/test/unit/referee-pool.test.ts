@@ -35,8 +35,15 @@ const socket = () => ({ readyState: 1, sent: [] as string[], send(d: string) { t
 function listen() {
   let done!: (e: RunEnding) => void;
   const ended = new Promise<RunEnding>((r) => (done = r));
-  const heard = { dropped: [] as (RunSnapshot | null)[], desync: [] as [number, number][] };
-  const h: RunHandlers = { ended: (e) => done(e), dropped: (s) => heard.dropped.push(s), desync: (slot, tick) => heard.desync.push([slot, tick]) };
+  const heard = { dropped: [] as (RunSnapshot | null)[], errs: [] as (string | null)[], desync: [] as [number, number][] };
+  const h: RunHandlers = {
+    ended: (e) => done(e),
+    dropped: (s, err) => {
+      heard.dropped.push(s);
+      heard.errs.push(err);
+    },
+    desync: (slot, tick) => heard.desync.push([slot, tick]),
+  };
   return { h, ended, heard };
 }
 
@@ -240,4 +247,65 @@ test('un hilo que no arranca se reintenta cada vez más despacio', { timeout: 30
   expect(died).toBeGreaterThanOrEqual(1);
   expect(died).toBeLessThanOrEqual(3);
   expect(p.up()).toBe(false);
+});
+
+test('un mensaje que no se puede pasar al hilo aparta solo su partida, con su log', { timeout: 30_000 }, async () => {
+  const errors: { o: object; m: string }[] = [];
+  const p = new RefereePool({ size: 1, url: await buildRefereeWorker(), manual: true, log: { error: (o, m) => errors.push({ o, m }) } });
+  pools.push(p);
+  await until(() => p.up());
+  const one = listen();
+  const two = listen();
+  const bad = p.start(init('uno'), one.h);
+  const good = p.start(init('dos'), two.h);
+  const s = socket();
+  // A function cannot cross to a thread (DataCloneError); it travels in the same batch as the good run's message.
+  bad.input(0, (() => 1) as never, 0, 0);
+  good.attach(0, s, T0);
+  await until(() => one.heard.dropped.length === 1);
+  expect(one.heard.errs).toEqual(['DataCloneError']);
+  expect(errors.map((e) => e.m)).toContain('referee_post_failed');
+  await until(() => s.sent.length > 0);
+  expect(JSON.parse(s.sent[0]!)).toMatchObject({ t: 'hello' });
+  expect(two.heard.dropped).toEqual([]);
+  expect(p.size()).toBe(1);
+});
+
+test('si un hilo muere deja un solo log con su error, y sus partidas caen sin el suyo', { timeout: 30_000 }, async () => {
+  const errors: { o: Record<string, unknown>; m: string }[] = [];
+  const p = new RefereePool({ size: 1, url: await buildRefereeWorker(), manual: true, log: { error: (o, m) => errors.push({ o: o as Record<string, unknown>, m }) } });
+  pools.push(p);
+  const one = listen();
+  const two = listen();
+  const runs = [p.start(init('uno'), one.h), p.start(init('dos'), two.h)];
+  await Promise.all(runs.map((r) => r.snapshot()));
+  p.kill(0);
+  await until(() => one.heard.dropped.length === 1 && two.heard.dropped.length === 1);
+  expect([...one.heard.errs, ...two.heard.errs]).toEqual([null, null]);
+  const died = errors.filter((e) => e.m === 'referee_thread_died');
+  expect(died).toHaveLength(1);
+  expect(died[0]!.o).toMatchObject({ thread: 0, runs: 2, err: 'exit 1' });
+});
+
+test('una partida que falla en su hilo pasa su error', { timeout: 30_000 }, async () => {
+  const p = await pool(1);
+  const one = listen();
+  const broken = init('mala');
+  p.start({ ...broken, base: { ...broken.base, content: undefined as never } }, one.h);
+  await until(() => one.heard.dropped.length === 1);
+  expect(one.heard.errs).toEqual(['TypeError']);
+});
+
+test('la foto al apagar deja la partida quieta en su hilo', { timeout: 30_000 }, async () => {
+  const p = await pool(1);
+  const run = p.start(init('r'), listen().h);
+  const s = socket();
+  run.attach(0, s, T0);
+  for (let k = 0; k < 60; k++) p.tick(T0 + k * STEP);
+  const snap = await run.snapshot(true);
+  expect(snap.closed).toBeGreaterThan(30);
+  const sent = s.sent.length;
+  for (let k = 60; k < 120; k++) p.tick(T0 + k * STEP);
+  await new Promise((r) => setTimeout(r, 200));
+  expect(s.sent.length).toBe(sent);
 });
