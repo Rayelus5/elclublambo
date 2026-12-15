@@ -1217,7 +1217,8 @@ created at ...`). Si `pg_dump` falla con `supabase_admin`, prueba `-U postgres`.
 
 **La copia del CT entero.** Proxmox la hace cada domingo a las 5:30, con el trabajo `pre-semanal`:
 - Va al almacenamiento `copias-ct` (`data-pool/copias-ct`, en los discos duros) y guarda las 4 últimas.
-- Usa el modo `stop`, que deja PRE apagado unos minutos a una hora sin partidas.
+- Usa el modo `stop`, que deja PRE apagado mientras copia. Medido el 15/12/2026, ya en la SSD: 2 min 32 s de corte para
+  19 GB, que quedan en un archivo de 8,3 GB.
 - Si falla, avisa en Discord.
 
 La monta `deploy/preprod/host/pre-ssd.sh copias` en el host (ver 11.5). No guarda `/srv/backups`, porque `mp0` no
@@ -1281,6 +1282,10 @@ secretos en `/restaurado`; después se sigue la guía desde el principio con eso
 **Desde el 15/12/2026, PRE vive en la SSD del servidor** (`local`, un archivo `raw` con ext4), no en los discos duros
 de `data-pool`.
 - Lo mudó `deploy/preprod/host/pre-ssd.sh` en el host de Proxmox, con la orden de Proxmox `pct move-volume`.
+- **La mudanza, medida.** El ensayo copió 1.209.720 archivos en 57 min con PRE en marcha, así que el script estimó 63
+  min de corte. Con PRE apagado la copia fue mucho más rápida: el corte real fue de unos 19 min (apagado a las 02:19:57
+  UTC, 17 min 39 s de copia, de vuelta a las 02:38:40). Antes de apagar, la copia de la base de datos tardó unos 18 min
+  con PRE en marcha.
 - Ese script se copia al host desde el commit integrado en `develop`, comprobando su SHA-256, a `/root/pre-ssd/`.
   Nunca desde dentro del CT.
 

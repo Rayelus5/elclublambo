@@ -1383,8 +1383,9 @@ El portero lo monta en `/etc/caddy/estado` y lo lee al recargar.
 - **`/srv/backups` sigue en los discos duros**, a propósito. Dentro:
   - el volcado de cada hora (los 48 últimos);
   - los de cada noche, que además van fuera de casa.
-- **Cada domingo a las 5:30,** Proxmox copia el CT entero a los discos duros, con unos minutos de corte, y avisa en
-  Discord si falla.
+- **Cada domingo a las 5:30,** Proxmox copia el CT entero a los discos duros, con unos 3 minutos de corte (2 min 32 s
+  medidos el 15/12/2026), y avisa en Discord si falla.
+- **La mudanza** cortó PRE unos 19 minutos, el 15/12/2026 de 03:20 a 03:39 hora de España, sin nadie conectado.
 - **El script y la recuperación** están en `docs/deploy/preproduccion-homelab.md` 11.5, con "Si se rompe la SSD", y
   en `deploy/preprod/host/pre-ssd.sh`.
 
