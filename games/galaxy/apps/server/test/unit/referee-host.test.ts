@@ -160,3 +160,27 @@ test('un mensaje que no se entiende no tira el hilo', () => {
   x.pump(T0, T0 + 300);
   expect(x.to(1).length).toBeGreaterThan(before);
 });
+
+test('el final dice quién se fue de la partida según el árbitro', () => {
+  const x = twoIn();
+  const t = x.pump(T0, T0 + 300);
+  x.send({ t: 'leave', run: 'r1', slot: 1 }, { t: 'leave', run: 'r1', slot: 0 });
+  x.pump(t, t + 2000);
+  const end = x.out().find((m) => m.t === 'end');
+  if (end?.t !== 'end') throw new Error('no end');
+  expect(end.ending.left).toEqual([true, true]);
+});
+
+test('al apagar, la foto deja la partida quieta en su hilo', () => {
+  const x = twoIn();
+  const t = x.pump(T0, T0 + 500);
+  x.send({ t: 'snapshot', id: 9, run: 'r1', stop: true });
+  const snap = x.out().find((m) => m.t === 'snapshot');
+  if (snap?.t !== 'snapshot') throw new Error('no snapshot');
+  expect(snap.snap?.closed).toBeGreaterThan(20);
+  const frames = x.to(1).length;
+  x.pump(t, t + 500);
+  expect(x.to(1).length).toBe(frames);
+  x.send({ t: 'snapshot', id: 10, run: 'r1' });
+  expect(x.out().filter((m) => m.t === 'snapshot')[1]).toEqual({ t: 'snapshot', id: 10, snap: null });
+});

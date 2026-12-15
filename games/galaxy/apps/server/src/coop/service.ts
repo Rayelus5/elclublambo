@@ -10,6 +10,7 @@ import { ensureHangar, testedProbe } from '../runs/hangar';
 import { loadoutSnapshot, newRunSeed } from '../runs/service';
 import type { RefereePool } from '../referee/pool';
 import { type CoopReplayer, inlineCoopReplayer } from '../referee/replay-thread';
+import { leavesToUndo } from './leaves';
 import type { LiveRun } from './live-run';
 import { CoopRun, type CoopRunBase, type CoopSlot, type PlaySocket, type RunEnding, type RunSnapshot, START_GATE, type StartGate } from './relay';
 import type { Room } from './rooms';
@@ -21,6 +22,8 @@ import { settleCoop } from './settle';
 // (scaling step 4a) a run's referee plays in a worker (RemoteRun) and this clock only saves; without, here (CoopRun).
 
 const CLOCK_MS = 16;
+/** With only runs in threads, the clock here just saves their logs (scaling step 4a minors): no need for 60 turns a second. */
+const SAVE_CLOCK_MS = 1_000;
 const SAVE_EVERY_MS = 5_000;
 /** A run whose log was not saved for this long belongs to no live server: it is paid as interrupted. */
 const ORPHAN_MS = 30_000;
@@ -48,6 +51,9 @@ export class CoopService {
   private readonly savedAt = new Map<string, number>();
   private readonly saving = new Set<string>();
   private clock: NodeJS.Timeout | null = null;
+  private clockMs = 0;
+  /** The left_at written for each run's on-purpose leaves (slot → when), undone at the end if the referee never saw them. */
+  private readonly leaves = new Map<string, Map<number, Date>>();
   private recovery: NodeJS.Timeout | null = null;
   private firstRecovery: NodeJS.Timeout | null = null;
   private readonly now: () => Date;
@@ -201,8 +207,9 @@ export class CoopService {
           { id, roomId: room.id, base, slots, t0, gate },
           {
             ended: (ending) => void this.finish(run, ending),
-            dropped: (snap) => {
-              this.deps.log?.error({ run: id }, 'coop_pump_failed');
+            dropped: (snap, err) => {
+              // A thread that died was logged once by the pool, with its own error; a run that failed, here.
+              if (err) this.deps.log?.error({ err, run: id }, 'coop_pump_failed');
               void this.drop(run, snap);
             },
             desync: (slot, tick) => this.desync(id, slot, tick),
@@ -280,9 +287,13 @@ export class CoopService {
     const first = !run.ended && !run.hasLeft(slot);
     run.leave(slot);
     if (!first) return;
+    const at = this.now();
+    const marked = this.leaves.get(run.id) ?? new Map<number, Date>();
+    marked.set(slot, at);
+    this.leaves.set(run.id, marked);
     void this.deps.db
       .updateTable('galaxy.runs')
-      .set({ left_at: this.now() })
+      .set({ left_at: at })
       .where('id', '=', run.slots[slot]!.runRowId)
       .where('left_at', 'is', null)
       .execute()
@@ -297,9 +308,15 @@ export class CoopService {
     await this.ends.get(runId)?.promise;
   }
 
+  /** 16 ms while some run plays on the main thread; otherwise a slow one that only saves the threads' logs. */
   private startClock(): void {
-    if (this.clock) return;
-    this.clock = setInterval(() => this.pump(), CLOCK_MS);
+    let inline = false;
+    for (const run of this.runs.values()) if (run instanceof CoopRun && !run.ended) inline = true;
+    const want = inline ? CLOCK_MS : SAVE_CLOCK_MS;
+    if (this.clock && this.clockMs === want) return;
+    if (this.clock) clearInterval(this.clock);
+    this.clockMs = want;
+    this.clock = setInterval(() => this.pump(), want);
   }
 
   private pump(): void {
@@ -308,26 +325,29 @@ export class CoopService {
       if (run.ended) continue;
       // A referee in a thread runs on its own clock; this one only saves its log.
       if (run instanceof CoopRun) {
-        let ended = false;
+        let ending: RunEnding | null = null;
         try {
-          ended = run.pump(now);
+          if (run.pump(now)) ending = run.ending();
         } catch (err) {
-          // A run that cannot go on is taken out of the clock (its players are told); the next recovery pays it from
-          // its saved log, like one a restart left behind.
+          // A run that cannot go on (or end) is taken out of the clock (its players are told); the next recovery pays it
+          // from its saved log, like one a restart left behind.
           this.deps.log?.error({ err: (err as Error).name, run: run.id }, 'coop_pump_failed');
           void this.drop(run, snapshotOf(run));
           continue;
         }
-        if (ended) {
-          void this.finish(run, run.ending());
+        if (ending) {
+          void this.finish(run, ending);
           continue;
         }
       }
       if (now - (this.savedAt.get(run.id) ?? 0) >= SAVE_EVERY_MS) void this.save(run);
     }
-    if (this.runs.size === 0 && this.clock) {
-      clearInterval(this.clock);
+    if (this.runs.size === 0) {
+      if (this.clock) clearInterval(this.clock);
       this.clock = null;
+    } else if (this.clockMs === CLOCK_MS) {
+      // The last run on the main thread ended: the slow clock is enough for the threads'.
+      this.startClock();
     }
   }
 
@@ -357,8 +377,29 @@ export class CoopService {
     await this.save(run, snap);
   }
 
+  /**
+   * The leaves the referee never saw (they reached its thread after the end) were no abandon: their left_at goes, before
+   * the pay closes the rows. Only a left_at this process wrote, still the same.
+   */
+  private async undoLateLeaves(run: LiveRun, ending: RunEnding): Promise<void> {
+    const marked = this.leaves.get(run.id);
+    this.leaves.delete(run.id);
+    if (!marked) return;
+    for (const [slot, at] of leavesToUndo(marked, ending.left)) {
+      await this.deps.db
+        .updateTable('galaxy.runs')
+        .set({ left_at: null })
+        .where('id', '=', run.slots[slot]!.runRowId)
+        .where('left_at', '=', at)
+        .where('finished_at', 'is', null)
+        .execute()
+        .catch((err: unknown) => this.deps.log?.error({ err: (err as Error).name, run: run.id, slot }, 'coop_left_undo_failed'));
+    }
+  }
+
   /** Takes a broken run out of the clock without paying it (recover() will), saving its log when it could be read. */
   private async drop(run: LiveRun, snap: RunSnapshot | null): Promise<void> {
+    this.leaves.delete(run.id);
     this.runs.delete(run.id);
     run.ended = true;
     try {
@@ -376,6 +417,7 @@ export class CoopService {
     const outcome: CoopOutcome = ending.view.status === 'extracted' ? 'extracted' : 'died';
     try {
       await this.saveLast(run, ending);
+      await this.undoLateLeaves(run, ending);
       const results = await settleCoop(
         { db: this.deps.db, config: this.deps.config, now: this.now, log: this.deps.log, live: { send: (id, e) => this.notify(id, e) } },
         { coopRunId: run.id, slots: run.slots, view: ending.view, gone: ending.gone, playersByLayer: ending.playersByLayer, outcome, idle: ending.idle },
@@ -490,14 +532,28 @@ export class CoopService {
   }
 
   /**
-   * On shutdown: the clock stops and every live run's log is saved (the next start pays them as interrupted); a
-   * thread that does not answer in 2 s leaves the last saved log (under 5 s old).
+   * On shutdown: the clock stops and every live run's log is saved (the next start pays them as interrupted); a run in
+   * a thread stops playing there once its last log is taken (scaling step 4a minors), and a thread that does not answer
+   * in 2 s leaves the last saved log (under 5 s old).
    */
   async close(): Promise<void> {
     if (this.clock) clearInterval(this.clock);
     this.stopRecovery();
     this.clock = null;
-    await Promise.all([...this.runs.values()].map((run) => (this.saving.delete(run.id), this.save(run))));
+    await Promise.all(
+      [...this.runs.values()].map(async (run) => {
+        this.saving.delete(run.id);
+        let snap: RunSnapshot | undefined;
+        try {
+          snap = await run.snapshot(true);
+        } catch (err) {
+          // Its thread did not answer: the last saved log stays.
+          this.deps.log?.error({ err: (err as Error).name, run: run.id }, 'coop_save_failed');
+          return;
+        }
+        await this.save(run, snap);
+      }),
+    );
     for (const run of this.runs.values()) run.closeAll(4503, 'restart');
   }
 }
