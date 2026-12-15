@@ -1185,28 +1185,20 @@ Rotación: `daemon.json` (paso 2) limita cada contenedor a 5 × 10 MB, y el jour
 ### 11.4 Copias de seguridad
 
 Los datos de preproducción son desechables, pero una copia nocturna con 7 días de historia ahorra rehacer pruebas.
-Script:
+El script vive en el repo, `deploy/preprod/backup/elclub-pre-backup`, con dos modos:
+- **Cada noche a las 3:30:** un volcado de la base de datos y los archivos de Storage en `/srv/backups/elclub-pre`, con
+  7 días de historia.
+- **Cada hora a los :17 (`elclub-pre-backup hora`):** solo la base de datos, en `/srv/backups/elclub-pre-hora`, y se
+  guardan los 48 últimos. Desde que PRE vive en la SSD (15/12/2026), `/srv/backups` sigue en los discos duros (`mp0`,
+  en `data-pool`). Así, perder la SSD cuesta como mucho una hora de partidas.
+
+Desde una copia del repo dentro del CT, como root:
 
 ```
-cat > /usr/local/sbin/elclub-pre-backup <<'EOF'
-#!/bin/sh
-# Nightly backup of the preproduction DB and Storage files, 7 days kept. The password never reaches argv.
-set -eu
-DEST=/srv/backups/elclub-pre
-STAMP=$(date -u +%Y%m%dT%H%MZ)
-umask 077
-mkdir -p "$DEST"
-PGPASSWORD=$(grep '^POSTGRES_PASSWORD=' /opt/supabase/docker/.env | cut -d= -f2-)
-export PGPASSWORD
-docker exec -e PGPASSWORD supabase-db pg_dump -U supabase_admin -h 127.0.0.1 -d postgres -Fc > "$DEST/db-$STAMP.dump"
-tar -C /opt/supabase/docker/volumes -czf "$DEST/storage-$STAMP.tar.gz" storage
-find "$DEST" -type f -mtime +7 -delete
-echo "backup ok $STAMP"
-EOF
-chmod 700 /usr/local/sbin/elclub-pre-backup
-echo '30 3 * * * root /usr/local/sbin/elclub-pre-backup >> /var/log/elclub-pre-backup.log 2>&1' > /etc/cron.d/elclub-pre-backup
-echo '0 4 * * 0 root docker builder prune -f --filter until=168h >> /var/log/elclub-pre-backup.log 2>&1' >> /etc/cron.d/elclub-pre-backup
+install -m 700 deploy/preprod/backup/elclub-pre-backup /usr/local/sbin/elclub-pre-backup
+install -m 644 deploy/preprod/backup/elclub-pre-backup.cron /etc/cron.d/elclub-pre-backup
 /usr/local/sbin/elclub-pre-backup
+/usr/local/sbin/elclub-pre-backup hora
 ```
 
 `pg_dump` corre dentro del contenedor de la base de datos, así su versión coincide con la del servidor (el
@@ -1223,8 +1215,13 @@ docker exec -i supabase-db pg_restore --list < "$(ls -t /srv/backups/elclub-pre/
 → un `.dump` y un `.tar.gz` de más de 0 bytes, y `pg_restore --list` muestra la cabecera del archivo (`; Archive
 created at ...`). Si `pg_dump` falla con `supabase_admin`, prueba `-U postgres`.
 
-**Opcional:** una copia de la VM en Proxmox (Datacenter → Backup) a otro almacenamiento. La copia fuera de casa de
-abajo ya guarda la base de datos y los archivos secretos, así que esta solo ahorra reinstalar el sistema.
+**La copia del CT entero.** Proxmox la hace cada domingo a las 5:30, con el trabajo `pre-semanal`:
+- Va al almacenamiento `copias-ct` (`data-pool/copias-ct`, en los discos duros) y guarda las 4 últimas.
+- Usa el modo `stop`, que deja PRE apagado unos minutos a una hora sin partidas.
+- Si falla, avisa en Discord.
+
+La monta `deploy/preprod/host/pre-ssd.sh copias` en el host (ver 11.5). No guarda `/srv/backups`, porque `mp0` no
+tiene `backup=1`.
 
 Restaurar una copia en preproducción es destructivo: hazlo solo con permiso del humano, y con
 `docker exec -i -e PGPASSWORD supabase-db pg_restore -U supabase_admin -h 127.0.0.1 -d postgres --clean --if-exists < <archivo>`.
@@ -1281,6 +1278,24 @@ secretos en `/restaurado`; después se sigue la guía desde el principio con eso
 
 ### 11.5 Disco
 
+**Desde el 15/12/2026, PRE vive en la SSD del servidor** (`local`, un archivo `raw` con ext4), no en los discos duros
+de `data-pool`.
+- Lo mudó `deploy/preprod/host/pre-ssd.sh` en el host de Proxmox, con la orden de Proxmox `pct move-volume`.
+- Ese script se copia al host desde el commit integrado en `develop`, comprobando su SHA-256, a `/root/pre-ssd/`.
+  Nunca desde dentro del CT.
+
+| Orden en el host | Qué hace |
+|---|---|
+| `bash /root/pre-ssd/pre-ssd.sh estado` | Cómo está el CT y lo último que hizo el script |
+| `… comprobar` | Si se puede mudar (solo lee) |
+| `… ensayo` | Una copia de verdad a un clon que nunca arranca, sin corte |
+| `… migrar` | La mudanza, que vuelve sola al disco de antes si PRE no responde |
+| `… volver --perdiendo-lo-jugado` o `--copiando` | Volver a `data-pool` |
+| `… limpiar` | Borra el disco viejo a los 7 días; lo lanza solo un cron (`/etc/cron.d/pre-ssd-limpiar`) |
+| `… copias` | La copia semanal del CT, su aviso a Discord, el recorte semanal del disco (`pct fstrim 103`) y una copia de la configuración del host en `data-pool/copias-ct/host` |
+
+Dentro del CT:
+
 ```
 df -h / /srv/backups
 docker system df
@@ -1289,6 +1304,36 @@ docker image prune -f
 
 El workflow ya borra las imágenes huérfanas tras cada despliegue, y el cron del domingo limpia la caché de build de
 más de una semana.
+
+#### Si se rompe la SSD
+
+La SSD es también el disco del sistema de Proxmox: si muere, se caen el host y todo lo que vive en ella.
+Lo que hace falta para volver sigue en los discos duros (`data-pool`) y fuera de casa.
+
+1. **Proxmox nuevo.** Cambia la SSD, instala Proxmox con la misma IP del host y, en su shell:
+   ```
+   zpool import -f data-pool
+   pvesm add zfspool data-pool --pool data-pool --content rootdir,images --mountpoint /data-pool
+   pvesm add dir copias-ct --path /data-pool/copias-ct --content backup --is_mountpoint yes
+   ```
+   La configuración anterior del host (red, `storage.cfg`, `jobs.cfg` y la del CT) está en `/data-pool/copias-ct/host`.
+2. **El CT desde su última copia semanal:**
+   ```
+   pct restore 103 /data-pool/copias-ct/dump/<la última vzdump-lxc-103-….tar.zst> --storage local
+   ```
+3. **Las copias.** El CT restaurado trae un `mp0` vacío y nuevo. Apágalo, quita ese `mp0` y devuélvelo al volumen que
+   sobrevive en los discos duros:
+   ```
+   pct set 103 --mp0 data-pool:subvol-103-disk-1,mp=/srv/backups,size=40G
+   ```
+4. **Los datos de la última hora.** Con el CT en marcha, restaura el volcado más nuevo de
+   `/srv/backups/elclub-pre-hora` con el `pg_restore` de 11.4. Es destructivo, y solo se hace con permiso del
+   propietario.
+5. **El código.** La copia del CT puede tener hasta una semana. Vuelve a lanzar el último despliegue `preproduction`
+   de `develop` (GitHub, Actions, Re-run), y después `pre-ssd.sh copias`.
+
+Si la copia semanal tampoco sirviera, la base de datos y los secretos están en la Storage Box (11.4, "Copia fuera de
+casa"), y el CT se monta de cero con esta guía.
 
 ### 11.6 Rotar secretos
 

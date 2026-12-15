@@ -1374,6 +1374,20 @@ El portero lo monta en `/etc/caddy/estado` y lo lee al recargar.
 
 **Pruebas.** `deploy-scripts.test.ts` ejecuta los scripts con un `docker` falso. En CI, "Pruebas del despliegue" pasa `shellcheck` y prueba el portero de verdad con dos colores falsos (`proxy.test.sh`).
 
+## El disco de PRE
+
+**Desde el 15/12/2026, el CT 103 vive en la SSD del servidor**, no en los discos duros (spec
+`2026-12-15-galaxy-pre-ssd-y-menores-design.md`).
+- **Por qué:** cada guardado de la base de datos ya no espera a un disco mecánico, y los despliegues dejan de saturar
+  los discos que comparte con los demás servicios del propietario.
+- **`/srv/backups` sigue en los discos duros**, a propósito. Dentro:
+  - el volcado de cada hora (los 48 últimos);
+  - los de cada noche, que además van fuera de casa.
+- **Cada domingo a las 5:30,** Proxmox copia el CT entero a los discos duros, con unos minutos de corte, y avisa en
+  Discord si falla.
+- **El script y la recuperación** están en `docs/deploy/preproduccion-homelab.md` 11.5, con "Si se rompe la SSD", y
+  en `deploy/preprod/host/pre-ssd.sh`.
+
 ## Un espacio vivo: satélites abandonados (SIM 1.10.0)
 
 **Qué cambia.** Sin migraciones. La simulación pasa a **SIM_VERSION 1.10.0**: un cliente con la web vieja en caché tiene que recargar, y una partida en grupo con versiones mezcladas no arranca.
