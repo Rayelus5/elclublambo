@@ -1,6 +1,7 @@
 // The waiting room's queue (scaling spec, step 3), kept in this process's memory behind an interface so a shared
 // store can replace it if the game ever runs more than one process. Order: the whole VIP lane before the normal one,
 // then by arrival time (from the signed ticket, so a new process after a deploy rebuilds the same order), then by id.
+// The order is kept until the queue changes (2026-12-15): a connection or a 5 s round no longer sorts the whole queue.
 import type { Lane, Ticket } from './pass';
 
 /** A signal older than this no longer counts as inside. */
@@ -30,9 +31,15 @@ export interface AdmissionStore {
   enqueue(t: Ticket, at: number): void;
   /** Where this account waits in this process, or null. */
   placeOf(accountId: string): { lane: Lane; arrivedAt: number } | null;
-  connected(accountId: string, at: number): void;
-  disconnected(accountId: string, at: number): void;
+  /** A queue socket opened: returns its place's generation (null without a place), to give back when it closes. */
+  connected(accountId: string, at: number): number | null;
+  /** A queue socket closed; one of an older place (its generation) no longer counts off the new one. */
+  disconnected(accountId: string, gen: number | null, at: number): void;
+  /** Logout: the account's place, turn and seat inside are freed at once. */
+  forget(accountId: string): void;
   queued(): { vip: number; normal: number };
+  /** How many wait, without counting by lane. */
+  waiting(): number;
   position(accountId: string): QueuePosition | null;
   /** Every queued account's position, computed once. */
   positions(): Map<string, QueuePosition>;
@@ -46,6 +53,8 @@ export interface AdmissionStore {
 }
 
 interface Place {
+  /** Unique per place: a place made again after its account left the queue gets a new one. */
+  gen: number;
   lane: Lane;
   arrivedAt: number;
   sockets: number;
@@ -59,6 +68,15 @@ export class MemoryAdmissionStore implements AdmissionStore {
   private readonly queue = new Map<string, Place>();
   private readonly turns = new Map<string, { lane: Lane; at: number }>();
   private claims: number[] = [];
+  private gens = 0;
+  /** The queue in order, kept until it changes. */
+  private order: [string, Place][] | null = null;
+  private orderMap: Map<string, QueuePosition> | null = null;
+
+  private changed(): void {
+    this.order = null;
+    this.orderMap = null;
+  }
 
   seen(accountId: string, at: number): void {
     this.seenAt.set(accountId, at);
@@ -80,9 +98,11 @@ export class MemoryAdmissionStore implements AdmissionStore {
     if (this.turns.has(t.accountId)) return;
     const place = this.queue.get(t.accountId);
     if (!place) {
-      this.queue.set(t.accountId, { lane: t.lane, arrivedAt: t.arrivedAt, sockets: 0, detachedSince: at });
+      this.queue.set(t.accountId, { gen: ++this.gens, lane: t.lane, arrivedAt: t.arrivedAt, sockets: 0, detachedSince: at });
+      this.changed();
       return;
     }
+    if (t.arrivedAt < place.arrivedAt || (t.lane === 'vip' && place.lane !== 'vip')) this.changed();
     place.arrivedAt = Math.min(place.arrivedAt, t.arrivedAt);
     if (t.lane === 'vip') place.lane = 'vip';
     if (place.sockets === 0) place.detachedSince = at;
@@ -93,18 +113,25 @@ export class MemoryAdmissionStore implements AdmissionStore {
     return place ? { lane: place.lane, arrivedAt: place.arrivedAt } : null;
   }
 
-  connected(accountId: string, _at: number): void {
+  connected(accountId: string, _at: number): number | null {
     const place = this.queue.get(accountId);
-    if (!place) return;
+    if (!place) return null;
     place.sockets++;
     place.detachedSince = null;
+    return place.gen;
   }
 
-  disconnected(accountId: string, at: number): void {
+  disconnected(accountId: string, gen: number | null, at: number): void {
     const place = this.queue.get(accountId);
-    if (!place || place.sockets === 0) return;
+    if (!place || place.gen !== gen || place.sockets === 0) return;
     place.sockets--;
     if (place.sockets === 0) place.detachedSince = at;
+  }
+
+  forget(accountId: string): void {
+    if (this.queue.delete(accountId)) this.changed();
+    this.turns.delete(accountId);
+    this.seenAt.delete(accountId);
   }
 
   queued(): { vip: number; normal: number } {
@@ -113,15 +140,21 @@ export class MemoryAdmissionStore implements AdmissionStore {
     return { vip, normal: this.queue.size - vip };
   }
 
+  waiting(): number {
+    return this.queue.size;
+  }
+
   private ordered(): [string, Place][] {
-    return [...this.queue.entries()].sort(
+    this.order ??= [...this.queue.entries()].sort(
       ([a, p], [b, q]) =>
         (p.lane === q.lane ? 0 : p.lane === 'vip' ? -1 : 1) || p.arrivedAt - q.arrivedAt || (a < b ? -1 : a > b ? 1 : 0),
     );
+    return this.order;
   }
 
   positions(): Map<string, QueuePosition> {
-    return new Map(this.ordered().map(([id, p], i) => [id, { position: i + 1, lane: p.lane }]));
+    this.orderMap ??= new Map(this.ordered().map(([id, p], i) => [id, { position: i + 1, lane: p.lane }]));
+    return this.orderMap;
   }
 
   position(accountId: string): QueuePosition | null {
@@ -131,7 +164,12 @@ export class MemoryAdmissionStore implements AdmissionStore {
 
   tick(at: number, room: number): string[] {
     for (const [id, seen] of this.seenAt) if (at - seen > SEEN_MS) this.seenAt.delete(id);
-    for (const [id, p] of this.queue) if (p.detachedSince !== null && at - p.detachedSince > DETACHED_MS) this.queue.delete(id);
+    for (const [id, p] of this.queue) {
+      if (p.detachedSince !== null && at - p.detachedSince > DETACHED_MS) {
+        this.queue.delete(id);
+        this.changed();
+      }
+    }
     for (const [id, turn] of this.turns) if (at - turn.at > TURN_MS) this.turns.delete(id);
     if (room <= 0 || this.queue.size === 0) return [];
     const picked = this.ordered().slice(0, room);
@@ -139,6 +177,7 @@ export class MemoryAdmissionStore implements AdmissionStore {
       this.queue.delete(id);
       this.turns.set(id, { lane: p.lane, at });
     }
+    if (picked.length > 0) this.changed();
     return picked.map(([id]) => id);
   }
 

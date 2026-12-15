@@ -19,7 +19,15 @@ import { accountLevel } from '../social/progress';
 import { inTransaction } from '../db/tx';
 import { onLevel, signUpWithCode } from '../referrals/service';
 
-export type AuthDeps = { env: Env; db: Kysely<DB>; config: ConfigReader; now: () => Date; onLogout?: (sessionId: string) => void };
+export type AuthDeps = {
+  env: Env;
+  db: Kysely<DB>;
+  config: ConfigReader;
+  now: () => Date;
+  onLogout?: (sessionId: string) => void;
+  /** The waiting room on logout (2026-12-15): frees the seat or the place at once and drops gs_adm and gs_q. */
+  releaseAdmission?: (reply: FastifyReply, accountId: string | null) => void;
+};
 
 const DAY = 24 * 3600;
 const TEN_MIN = 600;
@@ -158,6 +166,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
     if (req.sessionToken) await revokeSession(db, req.sessionToken);
     // The live sockets of this session close too (plan phase 3).
     if (req.session) deps.onLogout?.(req.session.sessionId);
+    deps.releaseAdmission?.(reply, req.session?.accountId ?? null);
     clearSessionCookie(reply);
     return reply.code(204).send();
   });

@@ -26,6 +26,18 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'nuevo', text: 'La Crónica del Códice estrena capítulo, El Gran Frío' },
     ],
   },
+  // The waiting room's minors (2026-12-15, spec «PRE en la SSD y detalles», A4).
+  {
+    id: 'v1-9-sala-de-espera-clara',
+    version: '1.9',
+    date: '2026-12-15',
+    title: 'Sala de espera más clara',
+    summary: 'Los lectores de pantalla anuncian tu puesto en la sala de espera',
+    items: [
+      { kind: 'mejora', text: 'En la sala de espera, los lectores de pantalla anuncian tu puesto cuando cambia' },
+      { kind: 'mejora', text: 'Salir de la cola o cerrar sesión deja tu sitio libre al momento para el siguiente' },
+    ],
+  },
   // The waiting room (scaling spec, step 3, 2026-12-14).
   {
     id: 'v1-8-sala-de-espera',

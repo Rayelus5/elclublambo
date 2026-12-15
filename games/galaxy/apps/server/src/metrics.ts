@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
 import type { LoadSources } from './admin/load';
 
@@ -27,7 +27,8 @@ export interface GalaxyMetrics {
   readonly registry: Registry;
   setSources(s: MetricsSources): void;
   /** One API request: its route pattern (undefined when none matched), method, status and time in seconds. */
-  observeRequest(route: string | undefined, method: string, status: number, seconds: number): void;
+  /** `status` 'queue': a 503 of the waiting room, counted apart from the server's errors. */
+  observeRequest(route: string | undefined, method: string, status: number | 'queue', seconds: number): void;
   /** A turn of the waiting room was claimed, from this lane. */
   countAdmitted(lane: 'vip' | 'normal'): void;
   render(): Promise<string>;
@@ -169,7 +170,7 @@ export function createMetrics(): GalaxyMetrics {
     },
     observeRequest(route, method, status, seconds) {
       const r = route ?? 'other';
-      requests.inc({ route: r, method, status: `${Math.floor(status / 100)}xx` });
+      requests.inc({ route: r, method, status: status === 'queue' ? 'queue' : `${Math.floor(status / 100)}xx` });
       durations.observe({ route: r, method }, seconds);
     },
     countAdmitted(lane) {
@@ -179,9 +180,16 @@ export function createMetrics(): GalaxyMetrics {
   };
 }
 
+const queued = new WeakSet<FastifyRequest>();
+
+/** The waiting room's gate marks the request it answers 503 { error: 'queue' }: a full game, not a server error. */
+export function markQueued(req: FastifyRequest): void {
+  queued.add(req);
+}
+
 /** Times every request of the API plugin by its route pattern (never its raw URL). */
 export function registerRequestMetrics(api: FastifyInstance, metrics: GalaxyMetrics): void {
   api.addHook('onResponse', async (req, reply) => {
-    metrics.observeRequest(req.routeOptions.url, req.method, reply.statusCode, reply.elapsedTime / 1000);
+    metrics.observeRequest(req.routeOptions.url, req.method, queued.has(req) ? 'queue' : reply.statusCode, reply.elapsedTime / 1000);
   });
 }

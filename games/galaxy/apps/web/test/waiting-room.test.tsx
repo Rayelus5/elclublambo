@@ -1,5 +1,6 @@
 import { RECONNECT_NOW, type AdmissionEvent } from '@galaxy/shared';
 import { act, fireEvent, screen } from '@testing-library/react';
+import { useNavigate } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { playTurn } from '../src/admission/sfx';
 import { CLAIM_EVERY_MS, ENTER_DELAY_MS, WaitingRoom } from '../src/admission/WaitingRoom';
@@ -185,4 +186,104 @@ test('si la cola oye reconecta ya dos veces seguidas, la segunda espera como tra
   act(() => again.onclose?.({ code: RECONNECT_NOW }));
   act(() => vi.advanceTimersByTime(0));
   expect(FakeSocket.last).toBe(again);
+});
+
+// Waiting room minors (2026-12-15).
+function deferred() {
+  let resolve!: (r: Response) => void;
+  const promise = new Promise<Response>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+test('ir atrás o adelante no corta el socket de la cola', async () => {
+  function Nav() {
+    const navigate = useNavigate();
+    return (
+      <button type="button" onClick={() => navigate('/otra')}>
+        mover
+      </button>
+    );
+  }
+  mockApi({ [CLAIM]: () => jsonResponse(409, { error: 'queue' }) });
+  renderAt('/', {
+    '/*': (
+      <>
+        <WaitingRoom />
+        <Nav />
+      </>
+    ),
+  });
+  await flush();
+  const ws = FakeSocket.last!;
+  act(() => ws.open());
+  fireEvent.click(screen.getByRole('button', { name: 'mover' }));
+  await flush();
+  expect(FakeSocket.last).toBe(ws);
+  expect(ws.readyState).toBe(1);
+});
+
+test('si el turno y la reclamación de cada minuto entran a la vez, suena una sola vez', async () => {
+  const pending: ReturnType<typeof deferred>[] = [];
+  const { ws } = await open({
+    [CLAIM]: () => {
+      throw new Error('sync');
+    },
+  });
+  vi.mocked(fetch).mockImplementation(async (url: string | URL | Request, init?: RequestInit) => {
+    if (`${init?.method} ${String(url)}` !== CLAIM) throw new Error('unexpected');
+    const d = deferred();
+    pending.push(d);
+    return d.promise;
+  });
+  send(ws, { type: 'admit' });
+  await act(async () => void (await vi.advanceTimersByTimeAsync(CLAIM_EVERY_MS)));
+  expect(pending).toHaveLength(2);
+  for (const d of pending) d.resolve(jsonResponse(200, { admitted: true }));
+  await flush();
+  expect(playTurn).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(T.entering)).toBeTruthy();
+});
+
+test('salir con una reclamación en vuelo no entra después', async () => {
+  const claim = deferred();
+  const { ws } = await open({ 'POST /galaxy/api/auth/logout': () => jsonResponse(204) });
+  vi.mocked(fetch).mockImplementation(async (url: string | URL | Request, init?: RequestInit) => {
+    const key = `${init?.method} ${String(url)}`;
+    if (key === CLAIM) return claim.promise;
+    if (key === 'POST /galaxy/api/auth/logout') return jsonResponse(204);
+    throw new Error(`unexpected ${key}`);
+  });
+  send(ws, { type: 'admit' });
+  fireEvent.click(screen.getByRole('button', { name: T.leave }));
+  await flush();
+  claim.resolve(jsonResponse(200, { admitted: true }));
+  await flush();
+  await act(async () => void (await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS)));
+  expect(playTurn).not.toHaveBeenCalled();
+  expect(locationOf(screen.getByTestId('location')).pathname).toBe('/entrar');
+  expect(useUi.getState().queued).toBe(false);
+});
+
+test('con demasiadas pestañas en la cola deja de llamar al socket y sigue reclamando cada minuto', async () => {
+  const { ws, claims } = await open();
+  act(() => ws.onclose?.({ code: 4429 }));
+  await act(async () => void (await vi.advanceTimersByTimeAsync(CLAIM_EVERY_MS)));
+  expect(FakeSocket.last).toBe(ws);
+  expect(claims()).toBe(1);
+});
+
+test('el puesto se anuncia a los lectores de pantalla, como mucho cada 30 s', async () => {
+  const { ws, view } = await open();
+  const region = screen.getByRole('status');
+  expect(region.getAttribute('aria-live')).toBe('polite');
+  send(ws, { type: 'position', position: 12800, lane: 'normal', etaMinutes: 9 });
+  expect(region.textContent).toBe(T.announcePosition(12800));
+  expect(T.announcePosition(12800)).toBe('Vas en el puesto 12.800');
+  await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+  send(ws, { type: 'position', position: 12000, lane: 'normal', etaMinutes: 8 });
+  expect(region.textContent).toBe(T.announcePosition(12800));
+  await act(async () => void (await vi.advanceTimersByTimeAsync(25_000)));
+  expect(region.textContent).toBe(T.announcePosition(12000));
+  // The radar is decoration: what it says, the region says.
+  expect(view.container.querySelector('.wr-radar')?.getAttribute('aria-hidden')).toBe('true');
 });

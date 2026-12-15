@@ -8,6 +8,9 @@ import { isAllowedOrigin } from '../security/origin';
 import { readPass } from './pass';
 import { ADMISSION_COOKIE, type Admission, TICKET_COOKIE } from './service';
 
+/** Queue sockets one account may hold (tabs); one more closes with 4429. */
+export const MAX_QUEUE_SOCKETS = 3;
+
 /**
  * Registers GET /galaxy/api/admission/ws and POST /galaxy/api/admission/claim on the API plugin. The handle moves the
  * queue sockets to the new color when this one drains (scaling step 4b): a queued player's ticket is signed, so the
@@ -33,14 +36,15 @@ export function registerAdmissionRoutes(api: FastifyInstance, admission: Admissi
     }
     const place = admission.placeFor(s.accountId, req.cookies[TICKET_COOKIE], at);
     if (!place) return socket.close(4409, 'ticket');
+    if (admission.listeners(s.accountId) >= MAX_QUEUE_SOCKETS) return socket.close(4429, 'too_many');
     admission.store.enqueue({ accountId: s.accountId, ...place, touchedAt: at }, at);
-    admission.store.connected(s.accountId, at);
+    const gen = admission.store.connected(s.accountId, at);
     const unsubscribe = admission.subscribe(s.accountId, send);
     open.add(socket);
     socket.on('close', () => {
       open.delete(socket);
       unsubscribe();
-      admission.store.disconnected(s.accountId, admission.now());
+      admission.store.disconnected(s.accountId, gen, admission.now());
     });
     const p = admission.store.position(s.accountId);
     const perMinute = admission.store.perMinute(at);
