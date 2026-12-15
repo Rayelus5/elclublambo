@@ -209,11 +209,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const referees = deps.referees && deps.referees.workers > 0 ? new RefereePool({ size: deps.referees.workers, url: deps.referees.url, log: app.log }) : null;
   const replayer = referees && deps.referees ? threadCoopReplayer({ url: deps.referees.url }) : undefined;
   // Blue/green minors (M10, 2026-12-15): this server beats in galaxy.servers and its group runs carry its id, so the
-  // other color never pays them while it still beats. Tests beat by hand (servers.ts); the row goes on close.
+  // other color never pays them while it still beats. Tests beat by hand (servers.ts); the row goes on close, once the
+  // runs are saved (the coop hook below).
   const server = createServerBeat({ db: deps.db, color: deps.env.color, now, log: app.log });
   if (process.env.NODE_ENV !== 'test') server.start();
   app.decorate('galaxyServer', server);
-  app.addHook('onClose', async () => server.stop());
   const coop = new CoopService({
     db: deps.db,
     config,
@@ -246,6 +246,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     } finally {
       await referees?.close();
       await replayer?.close();
+      // Last: without its row, the other color may pay this server's runs at once (they are saved by now).
+      await server.stop();
     }
   });
   // Scaling step 2: the numbers Prometheus reads on the internal port (main.ts serves them when METRICS_PORT is set).

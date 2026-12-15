@@ -36,6 +36,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     items: [
       { kind: 'mejora', text: 'En la sala de espera, los lectores de pantalla anuncian tu puesto cuando cambia' },
       { kind: 'mejora', text: 'Salir de la cola o cerrar sesión deja tu sitio libre al momento para el siguiente' },
+      { kind: 'arreglo', text: 'Durante una actualización, el chat de tu sala sigue llegando y tus amigos ya no te ven desconectado' },
     ],
   },
   // The waiting room (scaling spec, step 3, 2026-12-14).
