@@ -25,3 +25,11 @@ vitest.config.ts
 supabase
 # Galaxy Survivor tiene su propia imagen y contexto (games/galaxy/Dockerfile).
 games
+# Repo files the web never reads: editing one must not rebuild the image (#387 changed .gitattributes and COPY . .
+# rebuilt the web from scratch on PRE).
+.gitattributes
+.gitignore
+AGENTS.md
+CLAUDE.md
+INSTRUCCIONES_PROYECTO.md
+README.md

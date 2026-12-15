@@ -116,6 +116,14 @@ describe("Dockerfile", () => {
     expect(ignored).toContain("!tests/fixtures");
     expect(ignored.some((l) => l.startsWith("!") && l !== "!tests/fixtures")).toBe(false);
   });
+
+  it("leaves out the repo files the web never reads, so editing them does not rebuild the image on PRE", () => {
+    // #387 only touched .gitattributes, and COPY . . rebuilt the web from scratch on the HDDs (30 minutes).
+    const ignored = dockerignore.split("\n").map((l) => l.trim());
+    for (const p of [".gitattributes", ".gitignore", "AGENTS.md", "CLAUDE.md", "INSTRUCCIONES_PROYECTO.md", "README.md"]) {
+      expect(ignored, p).toContain(p);
+    }
+  });
 });
 
 describe("preproduction compose", () => {

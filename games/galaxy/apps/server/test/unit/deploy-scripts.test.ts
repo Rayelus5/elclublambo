@@ -43,14 +43,20 @@ case "$1" in
 esac
 exit 0
 `;
-// The fake curl: the color's health answers $FAKE/health-<port> (or fails without it); the landing has its <h1>.
+// The fake curl: the color's health answers $FAKE/health-<port> (or fails without it); the landing has its <h1>, and
+// with $FAKE/big-landing 200 KB more after it (a reader that stops at the <h1> leaves curl writing to a closed pipe).
+// -o FILE writes there instead of stdout.
 const CURL = `#!/usr/bin/env bash
 printf 'curl %s\\n' "$*" >> "$FAKE/log"
 url="\${@: -1}"
+out=""
+while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+[ -n "$out" ] && exec > "$out"
 port=$(printf '%s' "$url" | sed -E 's#^https?://[^:/]+:([0-9]+).*#\\1#')
 case "$url" in
   */galaxy/api/health) [ -e "$FAKE/health-$port" ] || exit 7; cat "$FAKE/health-$port" ;;
-  */) echo '<!doctype html><h1>Galaxy Survivor</h1>' ;;
+  */) echo '<!doctype html><h1>Galaxy Survivor</h1>'
+    if [ -e "$FAKE/big-landing" ]; then for i in $(seq 1 3200); do echo "<p>relleno de la portada para pasar de 64 KB, línea $i</p>"; done; fi ;;
 esac
 `;
 const SLEEP = `#!/usr/bin/env bash
@@ -169,6 +175,41 @@ describe.skipIf(!hasBash)('desplegar.sh', () => {
     expect(log.some((l) => /docker (stop|rm)\b/.test(l))).toBe(false);
     expect(log.some((l) => l.includes('up -d --no-build galaxy-proxy'))).toBe(false);
     expect(log.some((l) => l.includes('pull'))).toBe(false);
+  });
+
+  test('una portada de más de 64 KB no hace fallar la comprobación del color nuevo', () => {
+    activeIs('blue');
+    running(C('blue'));
+    running(C('proxy'));
+    healthy('green');
+    writeFileSync(join(fake, 'big-landing'), '');
+    const { code, out } = run('desplegar.sh', 'def456');
+    expect(code, out).toBe(0);
+    expect(state('activo')).toBe('green');
+  });
+
+  test('sin el archivo activo, deduce el color activo de las rutas del portero', () => {
+    activeIs('green');
+    rmSync(join(estado, 'activo'));
+    writeFileSync(join(estado, 'rutas.caddy'), run('rutas.sh', 'green').out);
+    running(C('green'));
+    running(C('proxy'));
+    healthy('blue');
+    const { code, out, log } = run('desplegar.sh', 'def456');
+    expect(code, out).toBe(0);
+    expect(out).toContain('activo: green');
+    expect(state('activo')).toBe('blue');
+    const i = (s: string) => log.findIndex((l) => l.includes(s));
+    // green served, so it drains after the switch instead of being sent away before it.
+    expect(i(`docker kill -s TERM ${C('green')}`)).toBeGreaterThan(i('caddy reload'));
+  });
+
+  test('sin el archivo activo ni rutas, con un color en marcha, para sin tocar nada', () => {
+    running(C('blue'));
+    const { code, out, log } = run('desplegar.sh', 'def456');
+    expect(code).not.toBe(0);
+    expect(out).toContain('no sé qué color');
+    expect(log.some((l) => /docker (tag|kill|stop|rm|update)\b|compose .*up/.test(l))).toBe(false);
   });
 
   test('si el color nuevo no responde, lo para, no cambia el portero y falla', () => {

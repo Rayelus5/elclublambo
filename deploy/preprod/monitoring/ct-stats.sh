@@ -3,10 +3,36 @@
 # /proc for the cgroup of whoever reads it, so node-exporter (in its own Docker cgroup) sees its own 64 MB instead.
 # This loop reads the container's cgroup (and lxcfs' MemTotal, which an unlimited reader sees as the CT's limit) and
 # writes them for node-exporter's textfile collector every 15 s. A missing value writes nothing that round.
-# Env (for the tests): CT_SRC (meminfo, cgroup/), CT_OUT (the textfile directory), CT_ONCE=1 (one round, exit code).
+# It also publishes which game color the porter serves (desplegar.sh's `activo`, scaling step 4b), in its own file, so
+# an alert can tell the active color being down from the free one being stopped.
+# Env (for the tests): CT_SRC (meminfo, cgroup/), CT_OUT (the textfile directory), CT_ACTIVO (the active color file),
+# CT_ONCE=1 (one round, exit code).
 set -u
 SRC=${CT_SRC:-/ct}
 OUT=${CT_OUT:-/textfile}
+ACTIVO=${CT_ACTIVO:-/galaxy/activo}
+
+# Without a valid color, no file: a stale one would keep pointing at the old color.
+active_color() {
+  c=""
+  [ -r "$ACTIVO" ] && c=$(tr -d ' \r\n' < "$ACTIVO")
+  case "$c" in
+    blue | green) ;;
+    *)
+      rm -f "$OUT/activo.prom"
+      return 0
+      ;;
+  esac
+  tmp="$OUT/.activo.prom.$$"
+  {
+    echo '# HELP ct_active_color The game color the porter serves (1) and the other one (0)'
+    echo '# TYPE ct_active_color gauge'
+    for x in blue green; do
+      if [ "$x" = "$c" ]; then v=1; else v=0; fi
+      echo "ct_active_color{color=\"$x\"} $v"
+    done
+  } > "$tmp" && mv "$tmp" "$OUT/activo.prom"
+}
 
 round() {
   limit=$(awk '/^MemTotal:/ { printf "%.0f", $2 * 1024 }' "$SRC/meminfo") || return 1
@@ -35,10 +61,12 @@ round() {
 }
 
 if [ "${CT_ONCE:-}" = 1 ]; then
+  active_color
   round
   exit $?
 fi
 while :; do
+  active_color
   round 2>/dev/null || echo "ct-stats: a value was missing, nothing written this round" >&2
   sleep 15
 done

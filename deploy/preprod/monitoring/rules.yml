@@ -12,6 +12,25 @@ groups:
           summary: El juego no responde
           description: Prometheus lleva 2 minutos sin poder leer ningún color del juego
 
+      # The color the porter serves is down (ct-stats publishes which one): players lose the game even while the old color
+      # still answers as it drains.
+      - alert: GalaxyColorActivoCaido
+        expr: up{job="galaxy"} == 0 and on(color) ct_active_color == 1
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: El color activo del juego no responde
+          description: Prometheus lleva 1 minuto sin poder leer {{ $labels.color }}, el color que sirve el portero
+
+      # A drain ends with the old color's last group run, 40 minutes at most: both colors up for longer means it is stuck.
+      - alert: GalaxyDosColores
+        expr: count(up{job="galaxy"} == 1) > 1
+        for: 50m
+        labels: { severity: warning }
+        annotations:
+          summary: Los dos colores del juego siguen en marcha
+          description: Los dos colores llevan 50 minutos respondiendo, y el viejo debería haber salido al acabar sus partidas
+
       # The porter in front of the colors: down, nobody reaches the game.
       - alert: GalaxyPorteroCaido
         expr: up{job="galaxy-proxy"} == 0

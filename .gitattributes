@@ -6,3 +6,5 @@ deploy/preprod/cron/crontab text eol=lf
 deploy/preprod/galaxy/Caddyfile text eol=lf
 deploy/preprod/galaxy/bin/* text eol=lf
 *.env.example text eol=lf
+# PRE's backup scripts and their cron/logrotate files: read on Linux, most without an extension to match.
+deploy/preprod/backup/* text eol=lf
