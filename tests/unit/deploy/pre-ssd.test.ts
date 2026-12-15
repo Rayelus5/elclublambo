@@ -23,6 +23,10 @@ conf() { printf '%s/%s.conf' "$PRE_CONF_DIR" "$1"; }
 case "$cmd" in
   status)
     [ -e "$(conf "$1")" ] || { echo "Configuration file 'nodes/homelab/lxc/$1.conf' does not exist" >&2; exit 2; }
+    if [ -e "$FAKE/stops-in-$1" ]; then
+      n=$(cat "$FAKE/stops-in-$1")
+      if [ "$n" -gt 0 ]; then echo $((n - 1)) > "$FAKE/stops-in-$1"; else rm -f "$FAKE/stops-in-$1"; echo stopped > "$FAKE/status-$1"; fi
+    fi
     echo "status: $(cat "$FAKE/status-$1" 2>/dev/null || echo running)" ;;
   config) [ -e "$(conf "$1")" ] || exit 2; cat "$(conf "$1")" ;;
   listsnapshot) cat "$FAKE/snapshots" 2>/dev/null; echo '\`-> current                                             You are here!' ;;
@@ -41,9 +45,13 @@ case "$cmd" in
       *findmnt*) cat "$FAKE/fstype" 2>/dev/null || echo ext4 ;;
       *discord-webhook*) printf '%s\\n' "$WEBHOOK" ;;
     esac ;;
-  shutdown) [ -e "$FAKE/shutdown-fails" ] && { echo "shutdown timed out" >&2; exit 1; }; echo stopped > "$FAKE/status-$1" ;;
+  shutdown) [ -e "$FAKE/shutdown-fails" ] && { echo "shutdown timed out" >&2; exit 1; }
+    # lxc-stop --nokill: after the timeout the CT's init keeps going and stops a little later.
+    [ -e "$FAKE/shutdown-late" ] && { echo 2 > "$FAKE/stops-in-$1"; echo "shutdown timed out" >&2; exit 1; }
+    echo stopped > "$FAKE/status-$1" ;;
   stop) echo stopped > "$FAKE/status-$1" ;;
-  start) echo running > "$FAKE/status-$1"
+  start) if [ -e "$FAKE/start-fails-ssd" ] && grep -q '^rootfs: local:' "$(conf "$1")"; then echo "startup for container '$1' failed" >&2; exit 1; fi
+    echo running > "$FAKE/status-$1"
     if [ -e "$FAKE/down-after-start" ] && grep -q '^rootfs: local:' "$(conf "$1")"; then touch "$FAKE/down-$1"; else rm -f "$FAKE/down-$1"; fi ;;
   reboot) ;;
   move-volume)
@@ -172,6 +180,7 @@ beforeEach(() => {
     smartctl: SMARTCTL,
     curl: CURL,
     "systemd-run": LOGGER("systemd-run"),
+    ls: LS,
     sleep: LOGGER("sleep"),
   };
   for (const [name, body] of Object.entries(bins)) {
@@ -297,10 +306,21 @@ describe.skipIf(!hasBash)("pre-ssd.sh comprobar", { timeout: 60_000 }, () => {
 });
 
 
+// The fake ls: looking into .zfs/snapshot/<name> mounts the snapshot there (ZFS automount), from $FAKE/automount-src.
+const LS = `#!/usr/bin/env bash
+printf 'ls %s\\n' "$*" >> "$FAKE/log"
+for a in "$@"; do
+  case "$a" in
+    */.zfs/snapshot/*) if [ -d "$FAKE/automount-src" ] && [ ! -e "$a" ]; then mkdir -p "$a" && cp -R "$FAKE/automount-src/." "$a"; fi ;;
+  esac
+done
+exit 0
+`;
+
 /** The clone's root (what `pct mount 9103` would show) and the snapshot's, each with the same files. */
-function arbolesDelEnsayo(extraEnSnapshot = 0) {
+function arbolesDelEnsayo(extraEnSnapshot = 0, automount = false) {
   const clon = join(dir, "lxc-root", "9103", "rootfs");
-  const snap = join(fake, "zfs", "subvol-103-disk-0", ".zfs", "snapshot", "ensayo-ssd");
+  const snap = automount ? join(fake, "automount-src") : join(fake, "zfs", "subvol-103-disk-0", ".zfs", "snapshot", "ensayo-ssd");
   for (const root of [clon, snap]) {
     mkdirSync(join(root, "etc"), { recursive: true });
     mkdirSync(join(root, "var", "lib", "docker"), { recursive: true });
@@ -315,6 +335,14 @@ const pctCalls = () => calls("pct ").map((l) => l.replace(/^pct /, ""));
 const indexOfCall = (re: RegExp) => pctCalls().findIndex((l) => re.test(l));
 
 describe.skipIf(!hasBash)("pre-ssd.sh ensayo", { timeout: 60_000 }, () => {
+  test("el ensayo monta la instantánea antes de contarla", () => {
+    arbolesDelEnsayo(0, true);
+    const r = run("ensayo");
+    expect(r.all).toContain("ensayo bien");
+    expect(r.code).toBe(0);
+    expect(readFileSync(join(estado, "ensayo.txt"), "utf8")).toMatch(/^archivos_origen=7$/m);
+  });
+
   test("el ensayo copia con Proxmox a un clon que nunca arranca y lo borra", () => {
     arbolesDelEnsayo();
     const r = run("ensayo");
@@ -446,6 +474,7 @@ describe.skipIf(!hasBash)("pre-ssd.sh migrar y volver", { timeout: 120_000 }, ()
     expect(conf()).toMatch(/^rootfs: local:103\/vm-103-disk-0\.raw,size=80G$/m);
     expect(readFileSync(join(estado, "103.conf.antes"), "utf8")).toBe(CONF_103);
     expect(readFileSync(join(cron, "pre-ssd-limpiar"), "utf8")).toMatch(/^0 10 \* \* \* root .*pre-ssd\.sh limpiar --auto/m);
+    expect(readFileSync(join(cron, "pre-ssd-limpiar"), "utf8")).toMatch(/^PATH=\S*\/usr\/sbin/m);
   });
 
   test("si mover el disco falla, PRE arranca otra vez en el disco de antes", () => {
@@ -466,6 +495,26 @@ describe.skipIf(!hasBash)("pre-ssd.sh migrar y volver", { timeout: 120_000 }, ()
     expect(pctCalls().filter((l) => l === "start 103")).toHaveLength(2);
     expect(existsSync(join(estado, "migrado"))).toBe(false);
     expect(existsSync(join(cron, "pre-ssd-limpiar"))).toBe(false);
+  });
+
+  test("si PRE no arranca en la SSD, vuelve solo al disco de antes", () => {
+    touch("start-fails-ssd");
+    const r = desatado("migrar");
+    expect(r.code).toBe(1);
+    expect(r.all).toContain("disco de antes");
+    expect(conf()).toBe(CONF_103 + "unused0: local:103/vm-103-disk-0.raw\n");
+    expect(pctCalls().filter((l) => l === "start 103")).toHaveLength(2);
+    expect(existsSync(join(estado, "migrado"))).toBe(false);
+  });
+
+  test("si PRE tarda en apagarse, no se muda y vuelve a arrancar en su disco", () => {
+    touch("shutdown-late");
+    const r = desatado("migrar");
+    expect(r.code).toBe(1);
+    expect(r.all).toContain("tardó");
+    expect(indexOfCall(/^move-volume/)).toBe(-1);
+    expect(indexOfCall(/^start 103$/)).toBeGreaterThan(indexOfCall(/^shutdown/));
+    expect(conf()).toBe(CONF_103);
   });
 
   test("si PRE no se apaga, migrar para sin forzar nada", () => {
@@ -494,9 +543,20 @@ describe.skipIf(!hasBash)("pre-ssd.sh migrar y volver", { timeout: 120_000 }, ()
     expect(existsSync(join(cron, "pre-ssd-limpiar"))).toBe(false);
   });
 
-  test("volver --copiando mueve el disco de vuelta sin perder nada", () => {
+  test("volver --copiando se desata con systemd-run, como migrar", () => {
     desatado("migrar");
     const r = run("volver", "--copiando");
+    expect(r.code).toBe(0);
+    const sd = calls("systemd-run ");
+    expect(sd).toHaveLength(1);
+    expect(sd[0]).toContain("--unit=pre-ssd-volver --collect --setenv=PRE_SSD_DESATADO=1");
+    expect(sd[0]).toContain("volver.log");
+    expect(pctCalls().filter((l) => l.startsWith("shutdown"))).toHaveLength(1);
+  });
+
+  test("volver --copiando mueve el disco de vuelta sin perder nada", () => {
+    desatado("migrar");
+    const r = desatado("volver", "--copiando");
     expect(r.code).toBe(0);
     expect(indexOfCall(/^move-volume 103 rootfs data-pool$/)).toBeGreaterThan(-1);
     expect(conf()).toMatch(/^rootfs: data-pool:subvol-103-disk-2,size=80G$/m);
@@ -584,12 +644,25 @@ describe.skipIf(!hasBash)("pre-ssd.sh limpiar y copias", { timeout: 120_000 }, (
     const hook = calls("pvesh create /cluster/notifications/endpoints/webhook");
     expect(hook).toHaveLength(1);
     expect(hook[0]).toContain("--name discord-pre");
-    expect(hook[0]).toContain("--url {{ secrets.url }}");
-    expect(hook[0]).toContain(`--secret name=url,value=${Buffer.from(WEBHOOK).toString("base64")}`);
-    expect(all).toMatch(/^pvesh create \/cluster\/notifications\/matchers --name pre-copias --target discord-pre\b.*--match-field exact:type=vzdump/m);
+    // As in Proxmox's docs: the URL keeps its host and path, and only the id/token part is a secret.
+    expect(hook[0]).toContain("--url https://discord.example/api/webhooks/{{ secrets.token }}");
+    expect(hook[0]).toContain(`--secret name=token,value=${Buffer.from("123/SECRETO-NO-SE-IMPRIME").toString("base64")}`);
+    const matcher = calls("pvesh create /cluster/notifications/matchers");
+    expect(matcher).toHaveLength(1);
+    expect(matcher[0]).toMatch(/--name pre-copias --target discord-pre\b.*--match-field exact:type=vzdump/);
+    // One rule with both severities: two --match-severity under mode all would have to match at once, never.
+    expect(matcher[0].match(/--match-severity/g)).toHaveLength(1);
+    expect(matcher[0]).toContain("--match-severity warning,error");
     const tarea = readFileSync(join(cron, "pre-ssd"), "utf8");
     expect(tarea).toMatch(/^30 6 \* \* 0 root \/usr\/sbin\/pct fstrim 103\b/m);
     expect(tarea).toMatch(/mountpoint -q \S*copias-ct && .*storage\.cfg/);
+    expect(tarea).toMatch(/^PATH=\S*\/usr\/sbin/m);
+  });
+
+  test("copias no crea nada si el webhook de Discord no tiene su forma", () => {
+    const r = runEnv({ WEBHOOK: "no-es-un-webhook" }, "copias");
+    expect(r.code).toBe(1);
+    expect(log()).not.toMatch(/^(zfs create|pvesm add|pvesh create)/m);
   });
 
   test("copias dos veces no duplica nada", () => {

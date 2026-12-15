@@ -11,6 +11,9 @@
 # Volumes are always found by their volid, never by their slot (unused0...), and nothing here runs zfs rollback or
 # zfs destroy. The script reaches the host from the commit merged in develop, never from inside the CT.
 set -euo pipefail
+# cron gives /usr/bin:/bin only; pct, pvesm and zfs live in /usr/sbin.
+PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"
+CRON_PATH=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 CT=${PRE_CT:-103}
 CLON=${PRE_CLON:-9103}
@@ -147,6 +150,8 @@ ensayo() {
   pct mount "$CLON" > /dev/null
   copia=$(cuenta "$LXC_ROOT/$CLON/rootfs")
   pct unmount "$CLON"
+  # ZFS mounts the snapshot on the first look inside; find's stat of the start alone would not, and -xdev would stop.
+  ls "$snapdir/" > /dev/null
   origen=$(cuenta "$snapdir")
   printf 'segundos=%s\narchivos_origen=%s\narchivos_copia=%s\ncorte_estimado_min=%s\n' \
     "$seg" "$origen" "$copia" $(((seg + 300 + 59) / 60)) > "$ESTADO/ensayo.txt"
@@ -184,20 +189,29 @@ jugadores() {
 }
 apagar() { pct shutdown "$CT" --timeout 300 || true; }
 esta() { pct status "$CT" | grep -q "status: $1"; }
+# After a shutdown that timed out, the CT's init keeps going (lxc-stop --nokill): up to 5 more minutes to stop.
+esperar_parada() {
+  local i
+  for i in $(seq 1 30); do
+    esta stopped && return 0
+    [ "$i" -lt 30 ] && sleep 10
+  done
+  esta stopped
+}
 
 # The config saved before the move, pointing at the untouched old disk, plus the new disk as an unused volume (so it
 # is not orphaned). Written with cat: pmxcfs does not take sed -i's rename.
 volver_al_viejo() {
   local nuevo=$1 n=0
   esta stopped || apagar
-  esta stopped || pct stop "$CT"
+  esta stopped || esperar_parada || pct stop "$CT"
   while grep -q "^unused$n:" "$ESTADO/$CT.conf.antes"; do n=$((n + 1)); done
   {
     cat "$ESTADO/$CT.conf.antes"
     printf 'unused%s: %s\n' "$n" "$nuevo"
   } > "$ESTADO/$CT.conf.vuelta"
   cat "$ESTADO/$CT.conf.vuelta" > "$CONF_DIR/$CT.conf"
-  pct start "$CT"
+  pct start "$CT" || true
   esperar_salud
 }
 
@@ -225,12 +239,19 @@ migrar() {
   viejo=$(volid_de "$(conf_valor rootfs)")
   say "apagando el CT $CT"
   apagar
-  esta stopped || die "el CT no se apagó: sigue en marcha como antes y no fuerzo nada"
+  if ! esta stopped; then
+    if esperar_parada; then
+      pct start "$CT" || true
+      esperar_salud && die "PRE tardó demasiado en apagarse: no se muda, y ha vuelto a arrancar en su disco y responde"
+      die "PRE tardó demasiado en apagarse y no responde tras arrancar en su disco: mira 'pre-ssd.sh estado'"
+    fi
+    die "el CT no se apagó: sigue en marcha como antes y no fuerzo nada"
+  fi
   say "copiando el disco a $DESTINO; el disco viejo ($viejo) no se toca"
   ini=$(date +%s)
   if ! pct move-volume "$CT" rootfs "$DESTINO"; then
     if [ "$(volid_de "$(conf_valor rootfs)")" = "$viejo" ]; then
-      pct start "$CT"
+      pct start "$CT" || true
       esperar_salud && die "la copia falló; PRE ha vuelto a arrancar en el disco de antes y responde"
       die "la copia falló y PRE no responde tras arrancar en el disco de antes: mira 'pre-ssd.sh estado'"
     fi
@@ -240,12 +261,11 @@ migrar() {
   fin=$(date +%s)
   nuevo=$(volid_de "$(conf_valor rootfs)")
   say "copia hecha en $(((fin - ini) / 60)) min $(((fin - ini) % 60)) s; arrancando"
-  pct start "$CT"
-  if esperar_salud && [ "$(pct exec "$CT" -- findmnt -no FSTYPE /)" = ext4 ]; then
+  if pct start "$CT" && esperar_salud && [ "$(pct exec "$CT" -- findmnt -no FSTYPE /)" = ext4 ]; then
     printf 'fecha=%s\nviejo=%s\nnuevo=%s\n' "$(date +%s)" "$viejo" "$nuevo" > "$ESTADO/migrado"
     yo=$(readlink -f "$0")
-    printf '# pre-ssd.sh: removes the old disk of CT %s once it is 7 days old, then this file (spec 2026-12-15).\n0 10 * * * root /bin/bash %s limpiar --auto >> %s/limpiar.log 2>&1\n' \
-      "$CT" "$yo" "$ESTADO" > "$CRON_DIR/pre-ssd-limpiar"
+    printf '# pre-ssd.sh: removes the old disk of CT %s once it is 7 days old, then this file (spec 2026-12-15).\n%s\n0 10 * * * root /bin/bash %s limpiar --auto >> %s/limpiar.log 2>&1\n' \
+      "$CT" "$CRON_PATH" "$yo" "$ESTADO" > "$CRON_DIR/pre-ssd-limpiar"
     say "hecho: PRE corre desde $nuevo; el disco viejo ($viejo) se guarda 7 días y después se borra solo"
   else
     say "PRE no responde desde la SSD: vuelvo al disco de antes"
@@ -267,13 +287,19 @@ volver() {
       volver_al_viejo "$nuevo" || die "PRE no responde en el disco de antes: mira 'pre-ssd.sh estado'"
       ;;
     --copiando)
+      if [ -z "${PRE_SSD_DESATADO:-}" ]; then
+        systemd-run --unit=pre-ssd-volver --collect --setenv=PRE_SSD_DESATADO=1 \
+          /bin/bash -c "exec /bin/bash '$(readlink -f "$0")' volver --copiando >> '$ESTADO/volver.log' 2>&1"
+        say "la vuelta va sola, aunque cierres la terminal (unidad pre-ssd-volver); su registro: tail -f $ESTADO/volver.log"
+        return 0
+      fi
       apagar
       esta stopped || die "el CT no se apagó: no vuelvo"
       pct move-volume "$CT" rootfs "$ORIGEN" || {
-        pct start "$CT"
+        pct start "$CT" || true
         die "la copia de vuelta falló; PRE sigue en la SSD"
       }
-      pct start "$CT"
+      pct start "$CT" || true
       esperar_salud || die "PRE no responde tras volver a $ORIGEN: mira 'pre-ssd.sh estado'"
       ;;
     *) die "volver necesita --perdiendo-lo-jugado (al momento; se pierde lo jugado desde la mudanza) o --copiando (sin perder nada, con un corte como el de la mudanza)" ;;
@@ -324,7 +350,11 @@ b64() { printf '%s' "$1" | base64 -w0; }
 # The weekly copy of the whole CT on the HDD pool (4 kept), a Discord alert when it fails, the weekly fstrim of the
 # CT's image and a copy of the host config next to the backups. Running it again changes nothing.
 copias() {
-  local url
+  local url base token
+  url=$(pct exec "$CT" -- cat /opt/elclub/pre/alertmanager/discord-webhook | tr -d '\r\n')
+  base=$(printf '%s' "$url" | sed -nE 's#^(https://[^/]+/api/webhooks/)[0-9]+/[A-Za-z0-9_-]+$#\1#p')
+  [ -n "$base" ] || die "el webhook de Discord de PRE no tiene la forma https://…/api/webhooks/<id>/<token>: no creo nada"
+  token=${url#"$base"}
   zfs list -H -o name "$COPIAS_DATASET" > /dev/null 2>&1 || zfs create "$COPIAS_DATASET"
   pvesm status --storage copias-ct > /dev/null 2>&1 ||
     pvesm add dir copias-ct --path "$COPIAS_DIR" --content backup --is_mountpoint yes
@@ -333,18 +363,18 @@ copias() {
       --compress zstd --prune-backups keep-last=4 --enabled 1 --notification-mode notification-system \
       --comment "Copia semanal de PRE (pre-ssd.sh)" > /dev/null
   if ! pvesh get /cluster/notifications/endpoints/webhook/discord-pre > /dev/null 2>&1; then
-    url=$(pct exec "$CT" -- cat /opt/elclub/pre/alertmanager/discord-webhook | tr -d '\r\n')
-    [ -n "$url" ] || die "no encuentro el webhook de Discord de PRE"
-    pvesh create /cluster/notifications/endpoints/webhook --name discord-pre --url '{{ secrets.url }}' --method post \
+    # As in Proxmox's docs: the host and path in the URL, the id/token part as a secret.
+    pvesh create /cluster/notifications/endpoints/webhook --name discord-pre --url "${base}{{ secrets.token }}" --method post \
       --header "name=Content-Type,value=$(b64 application/json)" \
       --body "$(b64 '{"content":"Copia semanal de PRE en Proxmox: {{ escape title }}"}')" \
-      --secret "name=url,value=$(b64 "$url")" --comment "Avisos de las copias de PRE (pre-ssd.sh)" > /dev/null
+      --secret "name=token,value=$(b64 "$token")" --comment "Avisos de las copias de PRE (pre-ssd.sh)" > /dev/null
   fi
   pvesh get /cluster/notifications/matchers/pre-copias > /dev/null 2>&1 ||
     pvesh create /cluster/notifications/matchers --name pre-copias --target discord-pre --match-field exact:type=vzdump \
-      --match-severity error --match-severity warning --mode all --comment "Copias de PRE que fallan (pre-ssd.sh)" > /dev/null
+      --match-severity warning,error --mode all --comment "Copias de PRE que fallan (pre-ssd.sh)" > /dev/null
   {
     printf '# pre-ssd.sh copias: weekly upkeep of CT %s on the SSD (spec 2026-12-15). The weekly copy runs at 5:30.\n' "$CT"
+    printf '%s\n' "$CRON_PATH"
     printf '30 6 * * 0 root /usr/sbin/pct fstrim %s > /var/log/pre-ssd-fstrim.log 2>&1\n' "$CT"
     printf '45 6 * * 0 root mountpoint -q %s && mkdir -p %s/host && cp /etc/network/interfaces /etc/pve/storage.cfg /etc/pve/jobs.cfg /etc/pve/lxc/%s.conf %s/host/\n' \
       "$COPIAS_DIR" "$COPIAS_DIR" "$CT" "$COPIAS_DIR"
