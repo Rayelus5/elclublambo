@@ -1,7 +1,7 @@
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, test } from 'vitest';
-import { createMetrics, registerRequestMetrics } from '../../src/metrics';
+import { createMetrics, markQueued, registerRequestMetrics } from '../../src/metrics';
 
 // Scaling step 2 (2026-12-14): every API request counts its time by route pattern; an open socket lives for minutes,
 // so it never enters the times (it would set off «Las respuestas van lentas»).
@@ -48,4 +48,23 @@ describe('las peticiones de la API en las métricas', () => {
     await new Promise((r) => setTimeout(r, 100));
     expect(await metrics.render()).not.toContain('route="/galaxy/api/eco/ws"');
   });
+});
+
+test('una respuesta marcada como cola cuenta como cola y no como error', async () => {
+  const metrics = createMetrics();
+  const a = Fastify();
+  await a.register(async (api) => {
+    registerRequestMetrics(api, metrics);
+    api.get('/galaxy/api/lleno', async (req, reply) => {
+      markQueued(req);
+      return reply.code(503).send({ error: 'queue' });
+    });
+    api.get('/galaxy/api/roto', async (_req, reply) => reply.code(503).send({ error: 'down' }));
+  });
+  app = a;
+  await a.inject({ method: 'GET', url: '/galaxy/api/lleno' });
+  await a.inject({ method: 'GET', url: '/galaxy/api/roto' });
+  const text = await metrics.render();
+  expect(text).toContain('galaxy_http_requests_total{route="/galaxy/api/lleno",method="GET",status="queue"} 1');
+  expect(text).toContain('galaxy_http_requests_total{route="/galaxy/api/roto",method="GET",status="5xx"} 1');
 });

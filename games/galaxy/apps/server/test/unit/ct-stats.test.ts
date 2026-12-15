@@ -16,12 +16,16 @@ afterEach(() => {
   dir = '';
 });
 
-function fixture(files: Record<string, string>) {
+function fixture(files: Record<string, string>, activo?: string, before?: string) {
   dir = mkdtempSync(join(tmpdir(), 'ct-stats-'));
   mkdirSync(join(dir, 'ct', 'cgroup'), { recursive: true });
   mkdirSync(join(dir, 'out'));
+  mkdirSync(join(dir, 'galaxy'));
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, 'ct', name), text);
-  return spawnSync('sh', [script], { env: { ...process.env, CT_SRC: join(dir, 'ct'), CT_OUT: join(dir, 'out'), CT_ONCE: '1' }, encoding: 'utf8' });
+  if (activo !== undefined) writeFileSync(join(dir, 'galaxy', 'activo'), activo);
+  if (before !== undefined) writeFileSync(join(dir, 'out', 'activo.prom'), before);
+  const env = { ...process.env, CT_SRC: join(dir, 'ct'), CT_OUT: join(dir, 'out'), CT_ACTIVO: join(dir, 'galaxy', 'activo'), CT_ONCE: '1' };
+  return spawnSync('sh', [script], { env, encoding: 'utf8' });
 }
 
 const PRE = {
@@ -48,4 +52,33 @@ test('si falta un dato no escribe nada a medias', () => {
   const run = fixture(rest);
   expect(run.status).not.toBe(0);
   expect(existsSync(join(dir, 'out', 'ct.prom'))).toBe(false);
+});
+
+// Scaling step 4b minors (2026-12-15): which color the porter serves (desplegar.sh's state folder, mounted read-only),
+// so an alert can tell the active color being down from the free one being stopped.
+test('publica qué color sirve el portero', () => {
+  const run = fixture(PRE, 'green\n');
+  expect(run.status, run.stderr).toBe(0);
+  const text = readFileSync(join(dir, 'out', 'activo.prom'), 'utf8');
+  expect(text).toContain('# TYPE ct_active_color gauge\n');
+  expect(text).toContain('ct_active_color{color="blue"} 0\n');
+  expect(text).toContain('ct_active_color{color="green"} 1\n');
+});
+
+test('sin el archivo activo no publica ningún color, y quita el de antes', () => {
+  const run = fixture(PRE, undefined, 'ct_active_color{color="blue"} 1\n');
+  expect(run.status, run.stderr).toBe(0);
+  expect(existsSync(join(dir, 'out', 'activo.prom'))).toBe(false);
+  expect(existsSync(join(dir, 'out', 'ct.prom'))).toBe(true);
+});
+
+test('un archivo activo con otra cosa no publica ningún color', () => {
+  fixture(PRE, 'red\n');
+  expect(existsSync(join(dir, 'out', 'activo.prom'))).toBe(false);
+});
+
+test('el color activo se publica aunque falte una cifra del contenedor', () => {
+  const { 'cgroup/memory.current': _gone, ...rest } = PRE;
+  fixture(rest, 'blue\n');
+  expect(readFileSync(join(dir, 'out', 'activo.prom'), 'utf8')).toContain('ct_active_color{color="blue"} 1\n');
 });

@@ -236,6 +236,31 @@ test('el código de reconectar ya es 4012', () => {
   expect(RECONNECT_NOW).toBe(4012);
 });
 
+// Review of 2026-12-15: signing out frees the waiting room's seat at once, so the account leaves «online» at once too
+// (no grace: it chose to go), unless another of its devices is still connected.
+test('cerrar sesión saca a la cuenta de conectados al momento y sus amigos lo oyen ya', async () => {
+  const a = sock();
+  const b = sock();
+  hub.add(asWs(a), { accountId: 'a', username: 'A', sessionId: 's-a' }, () => undefined);
+  join(b, 'b');
+  await vi.advanceTimersByTimeAsync(0);
+  b.sent.length = 0;
+  hub.dropSession('s-a');
+  expect(hub.onlineIds().has('a')).toBe(false);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(b.events()).toContainEqual({ type: 'presence', username: 'A', presence: { status: 'offline' } });
+});
+
+test('cerrar sesión en un dispositivo no saca a la cuenta si sigue en otro', async () => {
+  const a1 = sock();
+  const a2 = sock();
+  hub.add(asWs(a1), { accountId: 'a', username: 'A', sessionId: 's-1' }, () => undefined);
+  hub.add(asWs(a2), { accountId: 'a', username: 'A', sessionId: 's-2' }, () => undefined);
+  hub.dropSession('s-1');
+  expect(hub.onlineIds().has('a')).toBe(true);
+  expect(a2.closed).toBeNull();
+});
+
 // Blue/green deploys' minors (M3, 2026-12-15): once the old color has moved its sockets, what it still tells (a room's
 // chat during a handover) goes to the active color through Postgres, and the active one hands it to its sockets.
 const FRIENDS: LiveEvent = { type: 'friends', reason: 'request', username: 'c' };

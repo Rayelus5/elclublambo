@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Lane } from '../../src/admission/pass';
 import { MemoryAdmissionStore } from '../../src/admission/store';
 
@@ -36,13 +36,13 @@ describe('la cola de la sala de espera', () => {
     const s = new MemoryAdmissionStore();
     s.enqueue(t('a', 0), 0);
     s.enqueue(t('b', 0), 0);
-    s.connected('b', 0);
+    const gen = s.connected('b', 0);
     expect(s.tick(60_000, 0)).toEqual([]);
     expect(s.position('a')).not.toBeNull();
     s.tick(60_001, 0);
     expect(s.position('a')).toBeNull();
     expect(s.position('b')).not.toBeNull();
-    s.disconnected('b', 70_000);
+    s.disconnected('b', gen, 70_000);
     s.tick(130_001, 0);
     expect(s.position('b')).toBeNull();
   });
@@ -146,5 +146,73 @@ describe('la cola de la sala de espera', () => {
     const all = s.positions();
     expect(all.get('v')).toEqual({ position: 1, lane: 'vip' });
     expect(all.get('a')).toEqual({ position: 2, lane: 'normal' });
+  });
+});
+
+// Waiting room minors (2026-12-15): the order is kept until the queue changes, and each place has its generation, so a
+// socket of an older place cannot count off the new one.
+describe('la cola guarda su orden y la generación de cada puesto', () => {
+  it('el orden no se rehace mientras la cola no cambia', () => {
+    const s = new MemoryAdmissionStore();
+    for (const [id, at] of [['c', 3_000], ['a', 1_000], ['b', 2_000]] as const) s.enqueue(t(id, at), 3_000);
+    const sort = vi.spyOn(Array.prototype, 'sort');
+    expect(s.position('a')?.position).toBe(1);
+    expect(s.position('c')?.position).toBe(3);
+    expect(s.positions().size).toBe(3);
+    expect(sort).toHaveBeenCalledTimes(1);
+    s.enqueue(t('d', 500, 'vip'), 4_000);
+    expect(s.position('d')?.position).toBe(1);
+    expect(s.position('a')?.position).toBe(2);
+    expect(sort).toHaveBeenCalledTimes(2);
+    sort.mockRestore();
+  });
+
+  it('el orden cambia cuando alguien sale de la cola', () => {
+    const s = new MemoryAdmissionStore();
+    s.enqueue(t('a', 1_000), 1_000);
+    s.enqueue(t('b', 2_000), 2_000);
+    expect(s.position('b')?.position).toBe(2);
+    expect(s.tick(2_000, 1)).toEqual(['a']);
+    expect(s.position('b')?.position).toBe(1);
+  });
+
+  it('un socket de un puesto anterior no descuenta del puesto nuevo', () => {
+    const s = new MemoryAdmissionStore();
+    s.enqueue(t('a', 1_000), 1_000);
+    const old = s.connected('a', 1_000);
+    // Its turn comes, nobody claims it, and the account queues again: a new place with a new socket.
+    expect(s.tick(2_000, 1)).toEqual(['a']);
+    s.tick(2_000 + 61_000, 0);
+    s.enqueue(t('a', 70_000), 70_000);
+    const now = s.connected('a', 70_000);
+    expect(now).not.toBe(old);
+    s.disconnected('a', old, 71_000);
+    s.tick(71_000 + 61_000, 0);
+    expect(s.position('a')?.position).toBe(1);
+    s.disconnected('a', now, 140_000);
+    s.tick(140_000 + 61_000, 0);
+    expect(s.position('a')).toBeNull();
+  });
+
+  it('olvidar una cuenta libera su puesto, su turno y su sitio dentro', () => {
+    const s = new MemoryAdmissionStore();
+    s.seen('dentro', 1_000);
+    s.enqueue(t('cola', 1_000), 1_000);
+    s.enqueue(t('turno', 900), 1_000);
+    s.tick(1_000, 1);
+    expect(s.inside()).toBe(2);
+    for (const id of ['dentro', 'cola', 'turno']) s.forget(id);
+    expect(s.inside()).toBe(0);
+    expect(s.position('cola')).toBeNull();
+    expect(s.admitted('turno')).toBe(false);
+    expect(s.queued()).toEqual({ vip: 0, normal: 0 });
+  });
+
+  it('saber si alguien espera no recorre la cola', () => {
+    const s = new MemoryAdmissionStore();
+    expect(s.waiting()).toBe(0);
+    s.enqueue(t('a', 1_000), 1_000);
+    s.enqueue(t('b', 1_000, 'vip'), 1_000);
+    expect(s.waiting()).toBe(2);
   });
 });

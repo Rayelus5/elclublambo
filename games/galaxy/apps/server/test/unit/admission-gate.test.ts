@@ -3,7 +3,7 @@ import cookie from '@fastify/cookie';
 import websocket from '@fastify/websocket';
 import { type AdmissionEvent, type ConfigValue, RECONNECT_NOW } from '@galaxy/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type WebSocket from 'ws';
 import { readPass, readTicket } from '../../src/admission/pass';
 import { registerAdmissionRoutes } from '../../src/admission/routes';
@@ -13,6 +13,7 @@ import type { Lane } from '../../src/admission/pass';
 import '../../src/auth/guards';
 import type { ConfigReader } from '../../src/config/reader';
 import { HttpError } from '../../src/errors';
+import { createMetrics, type GalaxyMetrics, registerRequestMetrics } from '../../src/metrics';
 
 // The waiting room's gate (scaling spec, step 3): a minimal app with the real gate and routes, a fake session from a
 // test header, a fake clock driven by hand and the 1 s / 5 s clocks called directly.
@@ -39,6 +40,7 @@ interface Harness {
   jars: Map<string, Map<string, string>>;
   /** The queue sockets' handle (scaling step 4b: the drain moves them). */
   queue: { moveAll(): void };
+  metrics: GalaxyMetrics;
   call(who: string, url: string, opts?: { method?: 'GET' | 'HEAD' | 'POST'; jarOf?: string; staff?: boolean }): Promise<{ status: number; body: unknown; set: Set<string> }>;
 }
 
@@ -78,7 +80,9 @@ async function harness(opts: { maxOnline?: number; warm?: boolean } = {}): Promi
     if (err instanceof HttpError) return reply.code(err.status).send({ error: err.code });
     return reply.code(500).send({ error: 'internal' });
   });
+  const metrics = createMetrics();
   await app.register(async (api) => {
+    registerRequestMetrics(api, metrics);
     api.decorateRequest('session', null);
     api.addHook('preHandler', async (req) => {
       const who = req.headers['x-test-account'];
@@ -94,6 +98,11 @@ async function harness(opts: { maxOnline?: number; warm?: boolean } = {}): Promi
     api.get('/galaxy/api/health', async () => ({ ok: true }));
     api.get('/galaxy/api/auth/me', async () => ({ ok: true }));
     api.post('/galaxy/api/auth/login', async () => ({ ok: true }));
+    // What the real logout adds for the waiting room (auth/routes.ts, onLogout).
+    api.post('/galaxy/api/auth/logout', async (req, reply) => {
+      if (req.session) admission.release(reply, req.session.accountId);
+      return reply.code(204).send();
+    });
   });
   await app.ready();
   open.push(app);
@@ -115,7 +124,7 @@ async function harness(opts: { maxOnline?: number; warm?: boolean } = {}): Promi
     }
     return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null, set };
   };
-  return { app, admission, cfg, clock, vipCalls, vips, vipFails, online, admittedLanes, jars, call, queue };
+  return { app, admission, cfg, clock, vipCalls, vips, vipFails, online, admittedLanes, jars, call, queue, metrics };
 }
 
 async function openQueue(h: Harness, who: string, origin = ORIGIN) {
@@ -506,5 +515,72 @@ describe('al drenar', () => {
     expect(await q.closed).toBe(RECONNECT_NOW);
     const late = await openQueue(h, C);
     expect(await late.closed).toBe(RECONNECT_NOW);
+  });
+});
+
+// Waiting room minors (2026-12-15).
+describe('los detalles de la sala de espera', () => {
+  it('ver si hay sitio no cuenta la cola por filas', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    await h.call(C, '/galaxy/api/station');
+    const queued = vi.spyOn(h.admission.store, 'queued');
+    h.cfg.maxOnline = 5;
+    expect(h.admission.hasRoom(h.cfg, h.clock.at)).toBe(false);
+    expect(queued).not.toHaveBeenCalled();
+  });
+
+  it('una cuenta tiene como mucho 3 sockets de cola; el cuarto se cierra con 4429', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    await h.call(C, '/galaxy/api/station');
+    const three = [await openQueue(h, C), await openQueue(h, C), await openQueue(h, C)];
+    const fourth = await openQueue(h, C);
+    expect(await fourth.closed).toBe(4429);
+    await settle();
+    for (const q of three) expect(q.events[0]).toMatchObject({ type: 'position', position: 1 });
+    three[0]!.ws.terminate();
+    for (let i = 0; i < 100 && h.admission.listeners(C) > 2; i++) await settle();
+    expect(h.admission.listeners(C)).toBe(2);
+    const again = await openQueue(h, C);
+    await settle();
+    expect(h.admission.listeners(C)).toBe(3);
+    expect(again.events[0]).toMatchObject({ type: 'position', position: 1 });
+    for (const q of [...three.slice(1), again]) q.ws.close();
+  });
+
+  it('cerrar sesión libera el sitio de dentro y borra el pase y el puesto', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    await h.call(C, '/galaxy/api/station');
+    const out = await h.call(A, '/galaxy/api/auth/logout', { method: 'POST' });
+    expect(out.status).toBe(204);
+    expect(out.set.has(ADMISSION_COOKIE)).toBe(true);
+    expect(h.jars.get(A)!.has(ADMISSION_COOKIE)).toBe(false);
+    // The seat is free at once, not after 2 min: the next in line gets it on the next second.
+    await h.admission.tick();
+    expect(h.admission.store.admitted(C)).toBe(true);
+  });
+
+  it('salir de la cola cerrando sesión libera el puesto y borra su cookie', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    await h.call(C, '/galaxy/api/station');
+    await h.call(D, '/galaxy/api/station');
+    expect(h.admission.store.position(D)?.position).toBe(2);
+    const out = await h.call(C, '/galaxy/api/auth/logout', { method: 'POST' });
+    expect(out.set.has(TICKET_COOKIE)).toBe(true);
+    expect(h.jars.get(C)!.has(TICKET_COOKIE)).toBe(false);
+    expect(h.admission.store.position(C)).toBeNull();
+    expect(h.admission.store.position(D)?.position).toBe(1);
+  });
+
+  it('el 503 de la cola se cuenta aparte, no como un error del servidor', async () => {
+    const h = await harness({ maxOnline: 1 });
+    await h.call(A, '/galaxy/api/station');
+    expect((await h.call(C, '/galaxy/api/station')).status).toBe(503);
+    const text = await h.metrics.render();
+    expect(text).toContain('galaxy_http_requests_total{route="/galaxy/api/station",method="GET",status="queue"} 1');
+    expect(text).not.toContain('status="5xx"');
   });
 });

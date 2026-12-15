@@ -758,7 +758,7 @@ export const copy = {
         coopHint: (connected: number) => (connected === 1 ? '1 conectado' : `${connected} conectados`),
         cpuHint: 'De un núcleo',
         insideHint: 'Con el tope de la sala de espera',
-        queueHint: (vip: number, normal: number, perMinute: string) => `${vip} VIP y ${normal} en la fila normal. Entran ${perMinute} por minuto`,
+        queueHint: (vip: number, normal: number, perMinute: string) => `${fmt(vip)} VIP y ${fmt(normal)} en la fila normal. Entran ${perMinute} por minuto`,
         refereeHint: (p99: string) => `De un núcleo, p99 ${p99} por paso`,
         loopHint: (p50: string, max: string) => `p50 ${p50}, máximo ${max}`,
         memoryHint: (heap: string) => `${heap} de montón`,
@@ -4579,6 +4579,8 @@ export const copy = {
     turn: ['¡TE', 'TOCA!'],
     entering: 'Entrando en la estación',
     announce: '¡Te toca! Entrando en la estación',
+    // Read out politely to screen readers when the position changes, at most every 30 s.
+    announcePosition: (position: number) => `Vas en el puesto ${fmt(position)}`,
     // The tab's title at the turn, for a player with the tab in the background.
     tabTurn: '¡Te toca!',
     tipsTitle: 'Consejos',

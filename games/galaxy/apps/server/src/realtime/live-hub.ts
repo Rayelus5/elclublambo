@@ -156,19 +156,27 @@ export class LiveHub {
     socket.on('error', () => this.remove(client));
   }
 
-  private remove(client: Client): void {
+  /** `now`: the account chose to go (signed out), so no grace: offline at once when no other socket is left. */
+  private remove(client: Client, now = false): void {
     if (!this.clients.delete(client)) return;
     if (this.moved) return;
     const id = client.accountId;
-    if (this.isOnline(id) || this.leaving.has(id)) return;
-    const timer = setTimeout(() => {
+    if (this.isOnline(id)) return;
+    const gone = () => {
       this.leaving.delete(id);
       if (this.isOnline(id)) return;
       this.doing.delete(id);
       this.chatOpen.delete(id);
       this.modOpen.delete(id);
       void this.announce(id);
-    }, OFFLINE_GRACE_MS);
+    };
+    if (now) {
+      clearTimeout(this.leaving.get(id));
+      gone();
+      return;
+    }
+    if (this.leaving.has(id)) return;
+    const timer = setTimeout(gone, OFFLINE_GRACE_MS);
     timer.unref();
     this.leaving.set(id, timer);
   }
@@ -301,7 +309,8 @@ export class LiveHub {
   dropSession(sessionId: string): void {
     for (const c of [...this.clients]) {
       if (c.sessionId !== sessionId) continue;
-      this.remove(c);
+      // Signing out frees the waiting room's seat at once (review of 2026-12-15): it must not stay «online» 8 s more.
+      this.remove(c, true);
       c.socket.close(4401, 'session');
     }
   }

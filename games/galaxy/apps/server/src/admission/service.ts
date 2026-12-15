@@ -39,6 +39,7 @@ export interface AdmissionDeps {
   startedAt?: number;
   /** A turn was claimed, from this lane (for the metrics). */
   onAdmitted?: (lane: Lane) => void;
+  log?: { error(o: object, msg: string): void };
 }
 
 export interface AdmissionCounts {
@@ -62,6 +63,10 @@ export interface Admission {
   /** Consumes the account's turn, if it has one: sets the pass, drops the ticket and counts the admission. */
   claimTurn(reply: FastifyReply | null, accountId: string, at: number): boolean;
   setTicket(reply: FastifyReply, t: Ticket): void;
+  /** Logout: frees the account's place, turn and seat inside at once, and drops the pass and the ticket. */
+  release(reply: FastifyReply | null, accountId: string | null): void;
+  /** How many queue sockets this account has open. */
+  listeners(accountId: string): number;
   /**
    * Where this account waits: its place in this process, else a ticket refreshed in the last 3 min, else null. The
    * place in memory wins, keeping the oldest arrival and the VIP lane if either says so.
@@ -104,8 +109,7 @@ export function createAdmission(deps: AdmissionDeps): Admission {
     isVip: deps.isVip,
     warming,
     hasRoom(cfg, at) {
-      const q = store.queued();
-      if (q.vip + q.normal > 0) return false;
+      if (store.waiting() > 0) return false;
       const limit = warming(at) ? Math.floor(cfg.maxOnline / 2) : cfg.maxOnline;
       return store.inside() < limit;
     },
@@ -123,6 +127,13 @@ export function createAdmission(deps: AdmissionDeps): Admission {
     },
     setTicket(reply, t) {
       reply.setCookie(TICKET_COOKIE, signTicket(deps.key, t), { ...COOKIE_ATTRS, maxAge: TICKET_MS / 1000 });
+    },
+    release(reply, accountId) {
+      if (accountId) store.forget(accountId);
+      for (const name of [ADMISSION_COOKIE, TICKET_COOKIE]) reply?.setCookie(name, '', { ...COOKIE_ATTRS, maxAge: 0, expires: new Date(0) });
+    },
+    listeners(accountId) {
+      return sockets.get(accountId)?.size ?? 0;
     },
     placeFor(accountId, rawTicket, at) {
       const t = readTicket(deps.key, rawTicket);
@@ -186,7 +197,10 @@ export function createAdmission(deps: AdmissionDeps): Admission {
     },
     start() {
       if (timers.length) return;
-      const tick = setInterval(() => void admission.tick().catch(() => undefined), 1000);
+      const tick = setInterval(
+        () => void admission.tick().catch((err: unknown) => deps.log?.error({ err: (err as Error)?.name ?? 'Error' }, 'admission_tick_failed')),
+        1000,
+      );
       const positions = setInterval(() => admission.sendPositions(), 5000);
       tick.unref();
       positions.unref();

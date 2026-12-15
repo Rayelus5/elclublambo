@@ -1,9 +1,10 @@
-import { type CoopServerMessage, PROBE_TEST, type RoomsView, type RoomView } from '@galaxy/shared';
+import { COOP_SUM_EVERY, type CoopServerMessage, PROBE_TEST, type RoomsView, type RoomView } from '@galaxy/shared';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import type WebSocket from 'ws';
 import type { CoopService } from '../../src/coop/service';
+import type { RefereePool } from '../../src/referee/pool';
 import { buildRefereeWorker } from '../referee-bundle';
-import { get, ORIGIN, post, put, sessionCookie, testApp, uniqueName } from '../helpers';
+import { createAdminViaCli, get, ORIGIN, post, put, sessionCookie, testApp, totpNow, uniqueName } from '../helpers';
 
 // Scaling step 4a: a group run refereed in a worker thread plays and pays like one on the main thread, a run the server
 // lost is paid by replaying its log in the replay thread, and its log is saved on shutdown. The thread is the real bundle (test/referee-bundle.ts), with its own clock.
@@ -48,8 +49,9 @@ async function launched(): Promise<{ players: P[]; room: RoomView }> {
 async function play(p: P, runId: string) {
   const got: CoopServerMessage[] = [];
   const ws: WebSocket = await ctx.app.injectWS(`/galaxy/api/coop/play/ws?run=${runId}`, { headers: { origin: ORIGIN, cookie: `gs_sid=${p.cookie}` } });
+  const closed = new Promise<number>((resolve) => ws.on('close', (code) => resolve(code)));
   ws.on('message', (data) => got.push(JSON.parse(String(data)) as CoopServerMessage));
-  return { ws, got, send: (m: unknown) => ws.send(JSON.stringify(m)) };
+  return { ws, got, closed, send: (m: unknown) => ws.send(JSON.stringify(m)) };
 }
 
 test('una partida en grupo en un hilo se juega y se paga', async () => {
@@ -105,4 +107,60 @@ test('al apagar, el registro de la partida en un hilo se guarda', async () => {
   expect(inputs.ticks).toBeGreaterThan(60);
   a.ws.terminate();
   b.ws.terminate();
+}, 30_000);
+
+// Scaling step 4a minors (2026-12-15): the service with a thread when the thread dies, when a world goes its own way and
+// when staff watch.
+test('si el hilo muere, la partida se corta para sus jugadores y después se paga', async () => {
+  const { players, room } = await launched();
+  const runId = room.run!.id;
+  const [a, b] = [await play(players[0]!, runId), await play(players[1]!, runId)];
+  await waitFor(() => a.got.some((m) => m.t === 'f' && m.to > 30));
+  await settle(5200);
+  (coop as unknown as { deps: { referees: RefereePool } }).deps.referees.kill(0);
+  expect(await a.closed).toBe(1011);
+  expect(await b.closed).toBe(1011);
+  await waitFor(() => coop.liveStats().runs === 0);
+  expect(await coop.recover(new Date(Date.now() + 120_000))).toContain(runId);
+  const rows = await ctx.db.selectFrom('galaxy.runs').select('finished_at').where('coop_run_id', '=', runId).execute();
+  expect(rows.every((r) => r.finished_at !== null)).toBe(true);
+  // The thread is back for the next run.
+  await waitFor(() => (coop as unknown as { deps: { referees: RefereePool } }).deps.referees.up());
+}, 40_000);
+
+test('una suma distinta en una partida en un hilo avisa al jugador de la desincronización', async () => {
+  const { players, room } = await launched();
+  const runId = room.run!.id;
+  const [a, b] = [await play(players[0]!, runId), await play(players[1]!, runId)];
+  // Over 5 s of play before the first sum is due: more than the default wait on a busy CI runner.
+  await waitFor(() => a.got.some((m) => m.t === 'f' && m.to > COOP_SUM_EVERY + 10), 20_000);
+  // A hash the schema takes (hex), never the world's: a message that fails the schema is dropped before the referee.
+  a.send({ t: 'sum', tick: COOP_SUM_EVERY, h: 'deadbeef00' });
+  await waitFor(() => a.got.some((m) => m.t === 'desync'));
+  expect(a.got.find((m) => m.t === 'desync')).toEqual({ t: 'desync', tick: COOP_SUM_EVERY });
+  expect(b.got.some((m) => m.t === 'desync')).toBe(false);
+  a.send({ t: 'leave' });
+  b.send({ t: 'leave' });
+  await waitFor(() => a.got.some((m) => m.t === 'end'));
+}, 45_000);
+
+test('un moderador ve en directo una partida en un hilo, y lo que manda no llega', async () => {
+  const { players, room } = await launched();
+  const runId = room.run!.id;
+  const { username, password, totpSecret } = await createAdminViaCli(ctx.db, 'moderator');
+  const login = await post(ctx.app, '/galaxy/api/auth/login', { username, password });
+  const staff = sessionCookie(await post(ctx.app, '/galaxy/api/auth/totp', { challenge: login.json().challenge, code: totpNow(totpSecret) }));
+  const got: CoopServerMessage[] = [];
+  const w: WebSocket = await ctx.app.injectWS(`/galaxy/api/admin/coop/watch/ws?run=${runId}`, { headers: { origin: ORIGIN, cookie: `gs_sid=${staff}` } });
+  w.on('message', (data) => got.push(JSON.parse(String(data)) as CoopServerMessage));
+  await waitFor(() => got.some((m) => m.t === 'hello'));
+  const [a, b] = [await play(players[0]!, runId), await play(players[1]!, runId)];
+  await waitFor(() => got.some((m) => m.t === 'f' && m.to > 30));
+  w.send(JSON.stringify({ t: 'leave' }));
+  await settle(300);
+  expect(coop.liveStats().runs).toBeGreaterThan(0);
+  a.send({ t: 'leave' });
+  b.send({ t: 'leave' });
+  await waitFor(() => got.some((m) => m.t === 'end'));
+  w.terminate();
 }, 30_000);

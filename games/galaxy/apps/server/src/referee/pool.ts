@@ -8,7 +8,8 @@ import { type RefereeLink, RemoteRun } from './remote-run';
 // goes out on the real sockets, held here. A thread that dies takes its runs with it: they are dropped (recover() pays
 // them from their last saved log) and the thread is started again, at once if it had started well, and ever more slowly
 // if it dies before saying it is ready (a broken bundle must not burn the cores). A thread with runs that says nothing
-// for a while is hung (a referee caught in a loop): it is stopped, which drops its runs the same way.
+// for a while is hung (a referee caught in a loop): it is stopped, which drops its runs the same way. A message that
+// cannot cross to a thread (not plain data) drops only its own run (scaling step 4a minors, 2026-12-15).
 
 /** How many referee threads: REFEREE_WORKERS, or the cores but two (at least one); 0 keeps them on the main thread. */
 export function refereeWorkers(env: string | undefined, cores: number): number {
@@ -31,8 +32,11 @@ const OPEN = 1;
 /** What the co-op service hears of a run in a thread. */
 export interface RunHandlers {
   ended(e: RunEnding): void;
-  /** A run that failed (its log if it could be read) or whose thread died (null). */
-  dropped(s: RunSnapshot | null): void;
+  /**
+   * A run that failed: its log if it could be read (null when its thread died) and its own error's name (null when its
+   * thread died: the pool already logged that once, with the thread's error).
+   */
+  dropped(s: RunSnapshot | null, err: string | null): void;
   desync(slot: number, tick: number): void;
 }
 
@@ -88,7 +92,7 @@ export class RefereePool {
       return sock;
     },
     unregister: (sock) => void this.sockets.delete(sock),
-    snapshot: (run) => this.snapshot(run),
+    snapshot: (run, stop) => this.snapshot(run, stop),
     release: (run) => {
       const at = this.finish(run);
       if (at) this.post(at.thread, { t: 'forget', run });
@@ -193,14 +197,14 @@ export class RefereePool {
     t.ready = false;
     t.queue = [];
     t.fails = early ? t.fails + 1 : 0;
-    this.opts.log?.error({ err: err.name, thread: i, runs: t.runs.size, fails: t.fails }, 'referee_thread_died');
+    this.opts.log?.error({ err: err.message || err.name, thread: i, runs: t.runs.size, fails: t.fails }, 'referee_thread_died');
     for (const [id, p] of this.pending) {
       if (p.thread !== i) continue;
       clearTimeout(p.timer);
       p.reject(new Error('thread died'));
       this.pending.delete(id);
     }
-    for (const id of [...t.runs]) this.finish(id)?.h.dropped(null);
+    for (const id of [...t.runs]) this.finish(id)?.h.dropped(null, null);
     // A thread that had started is back at once; one that dies before starting waits longer each time.
     if (!early) return this.spawn(i);
     t.respawn = setTimeout(() => this.spawn(i), Math.min(BACKOFF_MAX_MS, BACKOFF_FIRST_MS * 2 ** (t.fails - 1)));
@@ -236,16 +240,40 @@ export class RefereePool {
     this.flushing = true;
     setImmediate(() => {
       this.flushing = false;
-      for (const t of this.threads) {
+      for (let i = 0; i < this.threads.length; i++) {
+        const t = this.threads[i]!;
         if (t.queue.length === 0 || !t.worker) continue;
         const batch = t.queue;
         t.queue = [];
-        t.worker.postMessage(batch);
+        this.send(i, t.worker, batch);
       }
     });
   }
 
-  private snapshot(run: string): Promise<RunSnapshot> {
+  /** One batch to a thread; if it cannot cross, each message goes alone and a run whose message fails drops alone. */
+  private send(i: number, worker: Worker, batch: RefereeIn[]): void {
+    try {
+      worker.postMessage(batch);
+      return;
+    } catch {
+      // Below, one by one.
+    }
+    for (const msg of batch) {
+      try {
+        worker.postMessage([msg]);
+      } catch (err) {
+        const name = (err as Error)?.name ?? 'Error';
+        const run = msg.t === 'pump' ? null : msg.t === 'start' ? msg.run.id : msg.run;
+        this.opts.log?.error({ err: name, thread: i, run, msg: msg.t }, 'referee_post_failed');
+        const at = run ? this.finish(run) : null;
+        if (!at || !run) continue;
+        this.post(i, { t: 'forget', run });
+        at.h.dropped(null, name);
+      }
+    }
+  }
+
+  private snapshot(run: string, stop?: boolean): Promise<RunSnapshot> {
     const at = this.hosted.get(run);
     if (!at || this.closing) return Promise.reject(new Error('not here'));
     const id = this.nextAsk++;
@@ -256,7 +284,7 @@ export class RefereePool {
       }, SNAPSHOT_TIMEOUT_MS);
       timer.unref();
       this.pending.set(id, { thread: at.thread, resolve, reject, timer });
-      this.post(at.thread, { t: 'snapshot', id, run });
+      this.post(at.thread, stop ? { t: 'snapshot', id, run, stop } : { t: 'snapshot', id, run });
     });
   }
 
@@ -282,11 +310,14 @@ export class RefereePool {
           else p.reject(new Error('not here'));
           break;
         }
-        case 'end':
-          this.finish(m.run)?.h.ended(m.ending);
+        case 'end': {
+          const at = this.finish(m.run);
+          at?.run.noteEnd(m.ending.left);
+          at?.h.ended(m.ending);
           break;
+        }
         case 'dropped':
-          this.finish(m.run)?.h.dropped(m.snap);
+          this.finish(m.run)?.h.dropped(m.snap, m.err);
           break;
         case 'desync':
           this.hosted.get(m.run)?.h.desync(m.slot, m.tick);

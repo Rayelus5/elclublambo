@@ -85,6 +85,10 @@ test('la carga del servidor: salas, jugadores, partidas, CPU, bucle y memoria ah
   expect(within(panel).getByText(L.note)).toBeInTheDocument();
 });
 
+test('las cifras de la cola pasan por el formato de números', () => {
+  expect(L.queueHint(12000, 34000, '2,5')).toBe('12.000 VIP y 34.000 en la fila normal. Entran 2,5 por minuto');
+});
+
 // Blue/green minors (M11, 2026-12-15): during a handover the runs still playing on the old color show too, marked as the
 // previous server, and watching one goes to that color (?color=).
 test('las partidas del servidor anterior salen marcadas y se ven en directo en su color', async () => {

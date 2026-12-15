@@ -14,7 +14,7 @@ export interface RefereeLink {
   post(msg: Exclude<RefereeIn, { t: 'pump' | 'start' | 'snapshot' | 'forget' }>): void;
   register(socket: PlaySocket): number;
   unregister(sock: number): void;
-  snapshot(run: string): Promise<RunSnapshot>;
+  snapshot(run: string, stop?: boolean): Promise<RunSnapshot>;
   /** Takes the run out of its thread without ending it. */
   release(run: string): void;
 }
@@ -124,8 +124,13 @@ export class RemoteRun implements LiveRun {
     this.stats = { coreShare, p99 };
   }
 
-  snapshot(): Promise<RunSnapshot> {
-    return this.link.snapshot(this.id);
+  snapshot(stop?: boolean): Promise<RunSnapshot> {
+    return this.link.snapshot(this.id, stop);
+  }
+
+  /** The thread's word at the end on who left: a leave sent in the last moment may have reached it after the end. */
+  noteEnd(left: readonly boolean[]): void {
+    for (let i = 0; i < this.left.length; i++) this.left[i] = left[i] ?? false;
   }
 
   release(): void {

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Deploys a commit of the game to PRE without cutting anyone (scaling step 4b; games/galaxy/docs/DEPLOY_PRE.md
 # «Despliegues sin cortes»): desplegar.sh <sha>, from the repo root, after `docker build -t elclub-galaxy:<sha>`.
-#   1. The free color is the one that is not active (blue the first time).
+#   1. The free color is the one that is not active (blue the first time). Without the `activo` file, the active one is
+#      the one the porter's routes serve; with neither and a color running, it stops without touching anything.
 #   2. If the free color is still draining from the previous deploy, wait for it: 10 min, then a second SIGTERM hurries
 #      it, and 2 min later it is removed (its group runs are then paid as interrupted by the active color). One that
 #      never served (a deploy that failed after starting it) is told to drain at once.
@@ -50,12 +51,19 @@ espera_que_pare() {
   ! corre "$1"
 }
 
-# 1. Colors.
+# 1. Colors. The porter's routes end with the catch-all handle of the active color (rutas.sh).
 ACTIVO=$(cat "$ESTADO/activo" 2>/dev/null || true)
+if [ -z "$ACTIVO" ] && [ -e "$ESTADO/rutas.caddy" ]; then
+  ACTIVO=$(grep -B1 'import activo' "$ESTADO/rutas.caddy" | sed -nE 's/^[[:space:]]*reverse_proxy galaxy-(blue|green):8080 \{$/\1/p' | tail -n 1)
+fi
 case "$ACTIVO" in
   blue) NUEVO=green ;;
   green) NUEVO=blue ;;
   *)
+    if corre "$(C blue)" || corre "$(C green)"; then
+      echo "desplegar: no sé qué color sirve el portero (falta $ESTADO/activo) y hay un color en marcha; no toco nada" >&2
+      exit 1
+    fi
     ACTIVO=none
     NUEVO=blue
     ;;
@@ -87,13 +95,16 @@ trap 'exit 1' INT TERM
 docker tag "elclub-galaxy:$SHA" "elclub-galaxy:$NUEVO"
 $COMPOSE up -d --no-build --no-deps --force-recreate "galaxy-$NUEVO"
 
-# 4. It answers as itself and serves the landing, or nothing changes.
+# 4. It answers as itself and serves the landing, or nothing changes. The landing goes to a file: grep -q stops at the
+#    <h1>, and with pipefail a page over the pipe's 64 KB would fail curl's write (EPIPE).
 PUERTO=$(puerto "$NUEVO")
+PORTADA=$(mktemp)
+trap 'rm -f "$PORTADA"; para_nuevo' EXIT
 listo=0
 for ((i = 0; i < ESPERA_SALUD; i += PASO)); do
   salud=$(curl -fsS --max-time 3 "http://localhost:$PUERTO/galaxy/api/health" 2>/dev/null || true)
   if printf '%s' "$salud" | grep -q '"ok":true' && printf '%s' "$salud" | grep -q "\"color\":\"$NUEVO\"" &&
-    curl -fsS --max-time 5 "http://localhost:$PUERTO/" 2>/dev/null | grep -q '<h1'; then
+    curl -fsS --max-time 5 -o "$PORTADA" "http://localhost:$PUERTO/" 2>/dev/null && grep -q '<h1' "$PORTADA"; then
     listo=1
     break
   fi

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { benchReferee } from '../../src/coop/bench';
 import { createStepTimes } from '../../src/coop/step-times';
 import { runCli } from '../../src/cli';
@@ -11,8 +11,9 @@ test('los tiempos por paso dan media, p50, p99 y máximo de los últimos pasos',
   for (let i = 1; i <= 100; i++) t.record(i / 10);
   const s = t.summary();
   expect(s.steps).toBe(100);
-  expect(s.p50).toBeCloseTo(5, 5);
-  expect(s.p99).toBeCloseTo(9.9, 5);
+  // Fixed buckets (4a minors): percentiles within 1 %, the mean and the max exact.
+  expect(Math.abs(s.p50 - 5) / 5).toBeLessThan(0.01);
+  expect(Math.abs(s.p99 - 9.9) / 9.9).toBeLessThan(0.01);
   expect(s.max).toBeCloseTo(10, 5);
   expect(s.mean).toBeCloseTo(5.05, 5);
   // A real second of play is 60 steps: how much of a core it takes.
@@ -44,3 +45,22 @@ test('la orden bench-referee de la CLI lo ejecuta y dice cuánto cuesta, sin toc
   expect(await runCli(['bench-referee', '--ticks', 'muchos'], { db: undefined as never, env: undefined as never, out: () => {} })).toBe(1);
 });
 
+test('resumir los tiempos no ordena nada, con cubetas fijas', () => {
+  const t = createStepTimes();
+  for (let i = 0; i < 5000; i++) t.record(0.05 + (i % 97) / 40);
+  const sort = vi.spyOn(Array.prototype, 'sort');
+  const s = t.summary();
+  expect(sort).not.toHaveBeenCalled();
+  sort.mockRestore();
+  expect(s.p99).toBeGreaterThan(s.p50);
+  expect(s.max).toBeCloseTo(0.05 + 96 / 40, 5);
+});
+
+test('los tiempos fuera de las cubetas cuentan en la primera o la última', () => {
+  const t = createStepTimes(10);
+  for (const ms of [0, 0, 0, 0, 0, 0, 0, 0, 0, 5000]) t.record(ms);
+  const s = t.summary();
+  expect(s.p50).toBeLessThan(0.01);
+  expect(s.max).toBe(5000);
+  expect(s.p99).toBeGreaterThan(1000);
+});

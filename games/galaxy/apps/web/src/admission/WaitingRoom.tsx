@@ -2,6 +2,8 @@
 // it replaces the whole game (App), so no query and no live socket keep knocking. It listens on the queue socket for the
 // position and the turn; the claim turns the turn into a pass, refreshes the ticket every minute (a ticket untouched
 // for 3 min is a new arrival) and, after a 4409 (no place left), enters directly if there is room or gets a new place.
+// Waiting room minors (2026-12-15): navigate lives in a ref (Back or Forward no longer cut the socket), a 4429 (a 4th
+// tab) stops dialing and leaves the turn to the minute's claim, and the position is read out at most every 30 s.
 import { type AdmissionClaim, type AdmissionEvent, type AdmissionLane, RECONNECT_NOW } from '@galaxy/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
@@ -14,6 +16,8 @@ import { useUi } from '../state/ui';
 import { Icon } from '../ui/Icon';
 import { playTurn } from './sfx';
 
+/** The position is read out to screen readers at most this often. */
+export const ANNOUNCE_EVERY_MS = 30_000;
 /** «¡TE TOCA!» stays this long before the game opens. */
 export const ENTER_DELAY_MS = 1800;
 /** The claim's beat while waiting: it keeps the ticket fresh and catches a turn the socket missed. */
@@ -38,10 +42,32 @@ function blipDistance(position: number, first: number): number {
 export function WaitingRoom() {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  // useNavigate changes with every location: in the effect's deps it would cut the socket on Back or Forward.
+  const go = useRef(navigate);
+  useEffect(() => {
+    go.current = navigate;
+  }, [navigate]);
   const setQueued = useUi((s) => s.setQueued);
   const [place, setPlace] = useState<Place | null>(null);
   const [turn, setTurn] = useState(false);
+  const [spoken, setSpoken] = useState('');
   const stop = useRef<() => void>(() => undefined);
+  const lastSpoken = useRef<number | null>(null);
+
+  // The position for screen readers: at once the first time, then at most every 30 s, always the latest.
+  const position = place?.position ?? null;
+  useEffect(() => {
+    if (position === null) return;
+    const now = Date.now();
+    const wait = lastSpoken.current === null ? 0 : lastSpoken.current + ANNOUNCE_EVERY_MS - now;
+    const say = () => {
+      lastSpoken.current = Date.now();
+      setSpoken(T.announcePosition(position));
+    };
+    if (wait <= 0) return say();
+    const timer = window.setTimeout(say, wait);
+    return () => window.clearTimeout(timer);
+  }, [position]);
 
   // The tab says where the player is, and says it loud at the turn (a background tab hears nothing until a gesture has
   // woken the sound). DocumentTitle takes over again when the game comes back.
@@ -82,7 +108,7 @@ export function WaitingRoom() {
       halt();
       qc.clear();
       qc.setQueryData(ME_KEY, null);
-      navigate('/entrar', { replace: true });
+      go.current('/entrar', { replace: true });
       setQueued(false);
     };
     const claim = async (): Promise<'admitted' | 'queued' | 'failed'> => {
@@ -123,6 +149,8 @@ export function WaitingRoom() {
         if (stopped || socket !== s) return;
         socket = null;
         if (c.code === 4401) return toEntrar();
+        // A 4th tab of the same account: no socket for this one; the minute's claim still catches the turn.
+        if (c.code === 4429) return;
         // The server handed its sockets to its new version (scaling step 4b): the signed ticket keeps the place, so
         // the screen listens again in a moment; a second «reconnect now» soon after waits like any drop.
         if (c.code === RECONNECT_NOW) {
@@ -152,7 +180,7 @@ export function WaitingRoom() {
       halt();
       window.clearTimeout(enterTimer);
     };
-  }, [qc, navigate, setQueued]);
+  }, [qc, setQueued]);
 
   const leave = useMutation({
     mutationFn: () => api<void>('/auth/logout', { method: 'POST' }),
@@ -160,7 +188,7 @@ export function WaitingRoom() {
     onSettled: () => {
       qc.clear();
       qc.setQueryData(ME_KEY, null);
-      navigate('/entrar', { replace: true });
+      go.current('/entrar', { replace: true });
       setQueued(false);
     },
   });
@@ -179,7 +207,7 @@ export function WaitingRoom() {
       <main className="wr-main">
         <h1 className="wr-title">{T.title}</h1>
         <p className="wr-lead">{T.lead}</p>
-        <div className="wr-radar" aria-hidden={turn}>
+        <div className="wr-radar" aria-hidden="true">
           <span className="wr-ring wr-ring-1" />
           <span className="wr-ring wr-ring-2" />
           <span className="wr-cross" />
@@ -242,8 +270,8 @@ export function WaitingRoom() {
           ))}
         </div>
       </footer>
-      <p className="sr-only" role="status">
-        {turn ? T.announce : ''}
+      <p className="sr-only" role="status" aria-live="polite">
+        {turn ? T.announce : spoken}
       </p>
     </div>
   );

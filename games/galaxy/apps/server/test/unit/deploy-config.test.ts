@@ -160,8 +160,12 @@ describe('la monitorización de PRE', () => {
   });
 
   test('Prometheus lee los dos colores del juego y el portero en sus puertos internos', () => {
-    const jobs = monitoring('prometheus.yml').scrape_configs as Array<{ job_name: string; static_configs: Array<{ targets: string[] }> }>;
-    expect(jobs.find((j) => j.job_name === 'galaxy')?.static_configs[0]?.targets).toEqual(['galaxy-blue:9464', 'galaxy-green:9464']);
+    const jobs = monitoring('prometheus.yml').scrape_configs as Array<{ job_name: string; static_configs: Array<{ targets: string[]; labels?: Record<string, string> }> }>;
+    // Each color carries its name, so an alert can join it with the active color ct-stats publishes.
+    expect(jobs.find((j) => j.job_name === 'galaxy')?.static_configs).toEqual([
+      { targets: ['galaxy-blue:9464'], labels: { color: 'blue' } },
+      { targets: ['galaxy-green:9464'], labels: { color: 'green' } },
+    ]);
     expect(jobs.find((j) => j.job_name === 'galaxy-proxy')?.static_configs[0]?.targets).toEqual(['galaxy-proxy:9180']);
     const services = load('deploy/preprod/docker-compose.yml').services;
     for (const color of COLORS) expect(services[`galaxy-${color}`].environment.METRICS_PORT).toBe('9464');
@@ -182,6 +186,8 @@ describe('la monitorización de PRE', () => {
         'Disco casi lleno',
         'Las cifras del contenedor no se actualizan',
         'El portero del juego no responde',
+        'El color activo del juego no responde',
+        'Los dos colores del juego siguen en marcha',
       ].sort(),
     );
     // Labels ({{ $labels.x }}) are filled in by Prometheus; the rest is one sentence with no final period.
@@ -311,6 +317,8 @@ describe('la monitorización de PRE', () => {
     expect(ct.volumes).toEqual(
       expect.arrayContaining(['./monitoring/ct-stats.sh:/ct-stats.sh:ro', '/proc/meminfo:/ct/meminfo:ro', '/sys/fs/cgroup:/ct/cgroup:ro', 'node-textfile:/textfile']),
     );
+    // The porter's state folder, read-only: activar.sh swaps `activo` with a rename, which a single-file mount would miss.
+    expect(ct.volumes).toContain('/opt/elclub/pre/galaxy:/galaxy:ro');
     // Only an unlimited reader sees the container's own limit in lxcfs' MemTotal.
     expect(ct.mem_limit).toBeUndefined();
     expect(ct.pids_limit).toBeGreaterThan(0);

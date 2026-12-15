@@ -266,3 +266,67 @@ tests:
       - eval_time: 5m
         alertname: GalaxySalaDeEspera
         exp_alerts: []
+
+  # Scaling step 4b minors: the active color down for a minute alerts, even while the old one still answers as it drains.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="galaxy",instance="galaxy-blue:9464",color="blue"}'
+        values: '1 0 0 0 0 0'
+      - series: 'up{job="galaxy",instance="galaxy-green:9464",color="green"}'
+        values: '1 1 1 1 1 1'
+      - series: 'ct_active_color{job="node",instance="node-exporter:9100",color="blue"}'
+        values: '1x6'
+      - series: 'ct_active_color{job="node",instance="node-exporter:9100",color="green"}'
+        values: '0x6'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: GalaxyColorActivoCaido
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: GalaxyColorActivoCaido
+        exp_alerts:
+          - exp_labels: { severity: critical, job: galaxy, instance: 'galaxy-blue:9464', color: blue }
+            exp_annotations:
+              summary: El color activo del juego no responde
+              description: Prometheus lleva 1 minuto sin poder leer blue, el color que sirve el portero
+      - eval_time: 3m
+        alertname: GalaxyCaido
+        exp_alerts: []
+
+  # The free color stopped between deploys never alerts.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="galaxy",instance="galaxy-blue:9464",color="blue"}'
+        values: '1x10'
+      - series: 'up{job="galaxy",instance="galaxy-green:9464",color="green"}'
+        values: '0x10'
+      - series: 'ct_active_color{job="node",instance="node-exporter:9100",color="blue"}'
+        values: '1x10'
+      - series: 'ct_active_color{job="node",instance="node-exporter:9100",color="green"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: GalaxyColorActivoCaido
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: GalaxyDosColores
+        exp_alerts: []
+
+  # Both colors up through a drain (40 minutes at most) is normal; for 50 minutes it warns.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="galaxy",instance="galaxy-blue:9464",color="blue"}'
+        values: '1x60'
+      - series: 'up{job="galaxy",instance="galaxy-green:9464",color="green"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: GalaxyDosColores
+        exp_alerts: []
+      - eval_time: 55m
+        alertname: GalaxyDosColores
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: Los dos colores del juego siguen en marcha
+              description: Los dos colores llevan 50 minutos respondiendo, y el viejo debería haber salido al acabar sus partidas

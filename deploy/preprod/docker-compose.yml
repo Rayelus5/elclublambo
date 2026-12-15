@@ -242,6 +242,8 @@ services:
       - ./monitoring/ct-stats.sh:/ct-stats.sh:ro
       - /proc/meminfo:/ct/meminfo:ro
       - /sys/fs/cgroup:/ct/cgroup:ro
+      # The game's active color (scaling step 4b). The folder, not the file: activar.sh swaps it with a rename.
+      - /opt/elclub/pre/galaxy:/galaxy:ro
       - node-textfile:/textfile
     pids_limit: 16
     read_only: true

@@ -30,8 +30,8 @@ export interface LiveRun {
   closeAll(code: number, reason: string): void;
   /** The referee's cost: share of a core and the p99 of a step (ms). */
   cpu(): { coreShare: number; p99: number };
-  /** The log and the tick closed now, to save. */
-  snapshot(): RunSnapshot | Promise<RunSnapshot>;
+  /** The log and the tick closed now, to save; `stop` (shutdown): the run plays no more after it. */
+  snapshot(stop?: boolean): RunSnapshot | Promise<RunSnapshot>;
   /** Tells the referee to drop the run without ending it (a test's crash). */
   release?(): void;
 }
