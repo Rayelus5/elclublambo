@@ -71,14 +71,17 @@ Los hitos cerrados son la historia resumida: sirven para consultar, no se les a�
 
 ## 1. Antes de empezar
 
-1. **Cierra lo que quedó a medias:**
+1. **Cierra lo que quedó a medias.** `findTasks` con `projectIds: [3]` y `statusType: INPROGRESS` da las tareas en progreso, bloqueadas y esperando:
    - las tareas en «Esperando la aprobación» o «En progreso» con el PR ya fusionado (`gh pr view <n> --json state,mergedAt`, o `gh pr list --state merged --search "LT-<número>"` si la tarea no lo enlaza) se terminan con el paso 4;
    - los PR que se abrieron con Leantime caído (`gh pr list --state all --search "queda por registrar"`) se registran ahora.
-2. **Busca la tarea** con `search` y con `findTasks` (`projectIds` con el 3, `status: open`). `findTasks` devuelve solo 20 si no subes `limit`.
+2. **Busca la tarea.** Para no duplicarla, haz las dos cosas:
+   - `search` (`projectId: 3`, `types: ["tickets"]`) con una o dos palabras propias del encargo, no una genérica: solo da 10 resultados;
+   - lee los títulos abiertos con `getNextWork` (`projectId: 3`, `limit: 50`), una línea por tarea. Abre con `getTicket` la que pueda ser.
 3. **Si no existe, créala** con `addTask`:
    - título claro, en español, con lo que se consigue;
    - descripción con qué, por qué y criterios de aceptación;
-   - hito, prioridad, etiquetas y tipo.
+   - hito (su ID, que da `findMilestones`), prioridad y etiquetas;
+   - el tipo se pone después, con `editTask`: `bug` si es un arreglo, `story` si es algo nuevo para el jugador.
 4. **Pásala a «En progreso»** con `editTask` y `editFrom` de hoy.
 
 La rama se llama como siempre (`feature/galaxy-<slug>`, `fix/…`, `docs/…`, `chore/…`), sin el número de la tarea.
@@ -143,15 +146,20 @@ Mira Leantime, no la memoria ni los documentos: `getNextWork` (`projectId` 3) di
 
 | Para | Herramienta |
 |---|---|
-| Buscar por texto | `search` (`term`) |
+| Buscar por texto | `search` (`term`, `projectId: 3`, `types: ["tickets"]`) |
 | Listar o filtrar | `findTasks` (`projectIds`, `status`: open, done o all; `statusType`, `tags`, `limit`) |
 | Qué toca ahora | `getNextWork` (`projectId`) |
 | Leer una tarea entera | `getTicket` y `getComments` |
-| Hitos | `findMilestones` |
-| Crear | `addTask` (el hito va en `milestone`), `bulkAddTasks` o `addSubtask` |
-| Cambiar estado, hito, fechas o tipo | `editTask` con `params` (aquí el hito es `milestoneid`) |
+| Hitos, con su ID | `findMilestones` (`projectId`) |
+| Crear | `addTask` (en `milestone` va el ID del hito, no su nombre), `bulkAddTasks` o `addSubtask` |
+| Cambiar estado, hito, fechas o tipo | `editTask` con `params` (`status` es el número de la tabla de arriba; el hito es `milestoneid`) |
 | Añadir o quitar etiquetas | `changeTaskTags`. En `editTask`, `tags` las sustituye todas |
 | Decisiones y resumen | `logDecision` y `logWorkSummary`, con `module: "ticket"` |
 | Avisos y dudas | `addComment` |
 
-El MCP no crea sprints: se crean en la web.
+**Trampas:**
+- **`addTask` y `bulkAddTasks` no avisan de lo que ignoran:** el `type` (la tarea nace siempre como `task`) y un hito escrito por su nombre. Comprueba el resultado con `getTicket`.
+- **`findTasks` devuelve solo 20** si no pones `limit`, con la descripción entera, y mezcla los hitos con las tareas. Para una lista corta, usa `getNextWork` o `search`.
+- **`getNextWork` no enseña las tareas con fecha de inicio futura,** y `search` no enseña las archivadas.
+- **Se puede escribir en Markdown o en HTML, pero no mezclarlos.** Las descripciones que ya existen están en HTML: lo que añadas a ellas, también, y envía siempre el texto completo. En `logWorkSummary` escribe texto sin formato y con las direcciones completas, porque guarda el Markdown tal cual.
+- **El MCP no crea sprints:** se crean en la web.
