@@ -1,0 +1,54 @@
+name: leantime
+
+# Every pull request that touches the game names its task in Leantime, the owner's task manager, or says why it has
+# none (the owner, 2026-12-16; skill galaxy-leantime). It only reads the title and the body: whether the task exists is
+# not checked, because that would need a key, and the repository is public.
+# GitHub-hosted only, never on the self-hosted PRE runner. No checkout, no secrets and no permissions.
+# It runs again when the pull request is edited, so fixing the body is enough to turn it green.
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, edited, reopened, synchronize]
+    paths:
+      - games/galaxy/**
+      - .claude/skills/galaxy-*/**
+      - supabase/migrations/*_galaxy_*.sql
+      - supabase/tests/97*_galaxy_*.test.sql
+      - .github/workflows/leantime.yml
+
+concurrency:
+  group: leantime-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  task:
+    name: Tarea en Leantime
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: El PR dice su tarea
+        # The title and the body are written by whoever opens the pull request: they only come in through env, never
+        # interpolated in the script, which does not print them either (a line starting with :: would be a command).
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          case "$AUTHOR" in
+            'renovate[bot]' | 'dependabot[bot]')
+              echo "Los PR de $AUTHOR no llevan tarea"
+              exit 0 ;;
+          esac
+          # Prints only the task numbers it finds.
+          if grep -oE '\bLT-[1-9][0-9]*\b' <<< "$TITLE"$'\n'"$BODY"; then
+            exit 0
+          fi
+          # A reason of 5 characters or more, not counting the spaces around it (nor the \r of a body written on Windows).
+          if grep -qE '^[[:space:]]*Sin tarea:[[:space:]]*[^[:space:]].{3,}[^[:space:]]' <<< "$BODY"; then
+            echo 'Sin tarea, con su motivo'
+            exit 0
+          fi
+          echo '::error title=Falta la tarea de Leantime::Edita el PR y añade al cuerpo una línea «Leantime: LT-123» con el número de su tarea. Si no lleva tarea, una línea «Sin tarea:» seguida del motivo. La comprobación se repite sola al guardar. Cómo se lleva el seguimiento: .claude/skills/galaxy-leantime/SKILL.md'
+          exit 1
