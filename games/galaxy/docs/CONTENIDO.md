@@ -579,7 +579,7 @@ La banda sonora original vive en `apps/web/src/assets/audio/musica/ost/<contexto
 
 1. **Rama** `feature/galaxy-<slug>` (o `fix/`, `docs/`) desde `develop`. Commits en español, del estilo `feat(galaxy): …`, con sus trailers.
 2. **Tests y verificación:** los de la skill, `pnpm -C games/galaxy typecheck` y `lint`, más capturas si se ve en pantalla. CI es la puerta.
-3. **PR a `develop`:** cuerpo con «Qué cambia» y «Pruebas». En verde, merge. El pipeline despliega PRE solo.
+3. **PR a `develop`:** cuerpo con «Qué cambia», «Pruebas» y la línea `Leantime: LT-123` (skill `galaxy-leantime`). En verde, merge. El pipeline despliega PRE solo.
 4. **Si hay que publicar:**
    - **Con código** (contenido nuevo): primero el PR del código y su despliegue; después, con el código ya en PRE, la carpeta de `ops/launch/` (hecha con `draft-config`) en un segundo PR pequeño.
    - **Solo configuración** (temporada, evento): la carpeta va en un único PR.
