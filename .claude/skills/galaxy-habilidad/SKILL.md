@@ -95,7 +95,7 @@ pnpm -C games/galaxy typecheck && pnpm -C games/galaxy lint
 
 ## 7. Entrega y publicación
 
-1. Rama `feature/galaxy-<arma>` desde `develop`, commits `feat(galaxy): …`, PR con «Qué cambia», «Pruebas» y la línea `Leantime: LT-123` (skill `galaxy-leantime`). CI en verde, merge y despliegue en PRE.
+1. Rama `feature/galaxy-<arma>` desde `develop`, commits `feat(galaxy): …`, PR con «Qué cambia», «Pruebas» y la línea `Leantime: LT-<número>` (skill `galaxy-leantime`). CI en verde, merge y despliegue en PRE.
 2. **En PRE, `content` está publicado:** el arma no aparece hasta que se vuelva a publicar (`CONTENIDO.md` A4). Con el código ya desplegado:
    1. En una rama nueva desde `develop`, crea `ops/launch/<aaaa-mm-dd>-<arma>/` (fecha de publicación, minúsculas y guiones).
    2. Arma el borrador desde lo vivo con la CLI de PRE (acceso en `docs/DEPLOY_PRE.md`; si no puedes llegar a PRE, para y pídele al propietario la salida):

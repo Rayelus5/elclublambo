@@ -50,5 +50,5 @@ jobs:
             echo 'Sin tarea, con su motivo'
             exit 0
           fi
-          echo '::error title=Falta la tarea de Leantime::Edita el PR y añade al cuerpo una línea «Leantime: LT-123» con el número de su tarea. Si no lleva tarea, una línea «Sin tarea:» seguida del motivo. La comprobación se repite sola al guardar. Cómo se lleva el seguimiento: .claude/skills/galaxy-leantime/SKILL.md'
+          echo '::error title=Falta la tarea de Leantime::Edita el PR y añade al cuerpo una línea «Leantime: LT-<número>» con el número de su tarea. Si no lleva tarea, una línea «Sin tarea:» seguida del motivo. La comprobación se repite sola al guardar. Cómo se lleva el seguimiento: .claude/skills/galaxy-leantime/SKILL.md'
           exit 1

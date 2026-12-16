@@ -124,7 +124,7 @@ pnpm viene de corepack y se usa Node 22. Desde la raíz del repo, con `-C games/
 **Git:**
 1. Rama `feature/galaxy-<slug>`, `fix/…`, `docs/…` o `chore/…` desde `develop`.
 2. Commit `feat(galaxy): <frase en español sobre lo que nota el jugador>`. Sin `Co-Authored-By` ni firmas de la IA (el propietario, 16/12/2026).
-3. PR a `develop` con «Qué cambia», «Pruebas» y la línea `Leantime: LT-123`, con el número de su tarea. Sin ella falla la comprobación «Tarea en Leantime».
+3. PR a `develop` con «Qué cambia», «Pruebas» y la línea `Leantime: LT-<número>`, con el número de su tarea. Sin ella falla la comprobación «Tarea en Leantime».
 4. CI en verde y merge (despliega PRE). La tarea pasa a «Hecho» con el despliegue en verde y, si había que publicar algo, con la publicación comprobada.
 - Sin force-push.
 - `develop` → `main` solo con el propietario.

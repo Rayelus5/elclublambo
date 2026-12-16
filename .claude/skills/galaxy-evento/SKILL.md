@@ -72,7 +72,7 @@ El test reconstruye lo vivo desde las carpetas, así que no ve lo que el propiet
 
 ## 5. Entrega
 
-1. Rama `feature/galaxy-evento-<id>` desde `develop` con la carpeta, PR con «Qué cambia», «Pruebas» y la línea `Leantime: LT-123` (skill `galaxy-leantime`), CI en verde y merge.
+1. Rama `feature/galaxy-evento-<id>` desde `develop` con la carpeta, PR con «Qué cambia», «Pruebas» y la línea `Leantime: LT-<número>` (skill `galaxy-leantime`), CI en verde y merge.
 2. Publica con la skill `galaxy-publicar-config`, en el orden canónico: `boosts`, `events`, `gacha` y, al final, el aviso con `notice`. Hazlo con margen antes del inicio del evento.
 
 Al acabar el evento, sus señales sobrantes se convierten solas en polvo (`gacha.leftoverDust`) y el jugador ve un aviso. No hay que hacer nada.

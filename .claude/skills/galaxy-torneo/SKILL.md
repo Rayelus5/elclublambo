@@ -95,7 +95,7 @@ Tiene que decir «Torneo <slug>: se puede guardar y programar». Si no, cada lí
 
 ## 5. Entrega
 
-1. Rama `feature/galaxy-torneo-<slug>` desde `develop` con la carpeta, PR con «Qué cambia», «Pruebas» y la línea `Leantime: LT-123` (skill `galaxy-leantime`), CI en verde y merge.
+1. Rama `feature/galaxy-torneo-<slug>` desde `develop` con la carpeta, PR con «Qué cambia», «Pruebas» y la línea `Leantime: LT-<número>` (skill `galaxy-leantime`), CI en verde y merge.
 2. **Con el OK explícito del propietario en esta conversación,** guárdalo como borrador:
    ```
    node games/galaxy/scripts/ops-bundle.mjs games/galaxy/ops/launch/<carpeta> | ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli tournament-draft - --reason '<motivo>'"

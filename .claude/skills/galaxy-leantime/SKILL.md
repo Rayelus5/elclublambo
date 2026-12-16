@@ -1,6 +1,6 @@
 ---
 name: galaxy-leantime
-description: Seguimiento en Leantime de todo el trabajo de Galaxy Survivor. Es obligatoria y va la primera en cualquier mejora, arreglo, contenido, texto, arte, configuración, documento, despliegue u operación del juego, su portada, su app de Windows o su servidor, por pequeño que sea y aunque también uses otra skill galaxy-*. Cárgala antes de tocar nada y síguela al abrir el PR, al fusionar y al publicar. Úsala también cuando pregunten «qué hay pendiente», «qué toca ahora» o «cómo va» algo, cuando pidan «apunta esta idea» o «crea una tarea» y cuando citen una tarea como LT-123, or any Galaxy Survivor work, task tracking, backlog, what's next.
+description: Seguimiento en Leantime de todo el trabajo de Galaxy Survivor. Es obligatoria y va la primera en cualquier mejora, arreglo, contenido, texto, arte, configuración, documento, despliegue u operación del juego, su portada, su app de Windows o su servidor, por pequeño que sea y aunque también uses otra skill galaxy-*. Cárgala antes de tocar nada y síguela al abrir el PR, al fusionar y al publicar. Úsala también cuando pregunten «qué hay pendiente», «qué toca ahora» o «cómo va» algo, cuando pidan «apunta esta idea» o «crea una tarea» y cuando citen una tarea como LT- y un número, or any Galaxy Survivor work, task tracking, backlog, what's next.
 ---
 
 # Seguimiento en Leantime
@@ -49,7 +49,7 @@ Todo queda firmado con la cuenta de quien inicia sesión. Los tokens no se guard
 | Dato | Valor |
 |---|---|
 | Proyecto | 3 |
-| Cómo se cita | `LT-123`. El número es único en todo Leantime |
+| Cómo se cita | `LT-<número>`. El número es único en todo Leantime |
 | Enlace | `https://leantime.rayelus.com/dashboard/home#/tickets/showTicket/123` |
 | Estado | 3 Nuevo, 4 En progreso, 1 Bloqueado, 2 Esperando la aprobación, 0 Hecho, -1 Archivado |
 | Prioridad | 1 crítica, 2 alta, 3 media, 4 baja, 5 mínima |
@@ -72,7 +72,7 @@ Los hitos cerrados son la historia resumida: sirven para consultar, no se les a�
 ## 1. Antes de empezar
 
 1. **Cierra lo que quedó a medias:**
-   - las tareas en «Esperando la aprobación» o «En progreso» con el PR ya fusionado (`gh pr view <n> --json state,mergedAt`, o `gh pr list --state merged --search "LT-123"` si la tarea no lo enlaza) se terminan con el paso 4;
+   - las tareas en «Esperando la aprobación» o «En progreso» con el PR ya fusionado (`gh pr view <n> --json state,mergedAt`, o `gh pr list --state merged --search "LT-<número>"` si la tarea no lo enlaza) se terminan con el paso 4;
    - los PR que se abrieron con Leantime caído (`gh pr list --state all --search "queda por registrar"`) se registran ahora.
 2. **Busca la tarea** con `search` y con `findTasks` (`projectIds` con el 3, `status: open`). `findTasks` devuelve solo 20 si no subes `limit`.
 3. **Si no existe, créala** con `addTask`:
@@ -97,7 +97,7 @@ La rama se llama como siempre (`feature/galaxy-<slug>`, `fix/…`, `docs/…`, `
 
    ## Pruebas
 
-   Leantime: LT-123
+   Leantime: LT-<número>
    ```
 2. La tarea pasa a «Esperando la aprobación», con un comentario que enlaza el PR.
 
