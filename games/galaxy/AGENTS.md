@@ -31,7 +31,7 @@ Desde el 2026-11-10 es una **beta abierta en PRE**, con jugadores reales. Desde 
 
 **Fuera de esta carpeta:**
 - Migraciones SQL en `../../supabase/migrations/*_galaxy_*.sql`, que se comparten con la web de la raíz.
-- CI en `../../.github/workflows/galaxy-ci.yml`, y la app de Windows en `galaxy-desktop.yml`.
+- CI en `../../.github/workflows/galaxy-ci.yml`, y la app de Windows en `galaxy-desktop.yml`. `leantime.yml` comprueba que cada PR diga su tarea.
 - Despliegue de PRE en `../../.github/workflows/preproduction.yml` y `../../deploy/preprod/`.
 
 ## Comandos
@@ -115,6 +115,7 @@ pnpm viene de corepack y se usa Node 22. Desde la raíz del repo, con `-C games/
 - JSDoc en lo exportado.
 
 **Proceso:**
+- **Todo trabajo lleva su tarea en Leantime** (el propietario, 16/12/2026): código, contenido, documentos y operación, por pequeño que sea. **Antes de tocar nada, sigue la skill `galaxy-leantime`** (`../../.claude/skills/galaxy-leantime/SKILL.md`): busca o crea la tarea y muévela al empezar, al abrir el PR y al terminar. Solo quedan fuera las preguntas y las consultas de solo lectura. Si no puedes entrar en Leantime, dilo al principio y deja en la respuesta final lo que falta por registrar.
 - TDD: primero el test que falla, después el código.
 - **Notas de versión:** todo PR con algo que nota el jugador añade su nota en `packages/shared/src/notes/entries.ts`. **Una nota por día** (el propietario, 10/12/2026: «todo lo que se haga en un mismo día debe quedar en una única nota de versión para no saturar»): si la de arriba es de hoy, amplíala aunque ya esté desplegada; si es de otro día, crea la versión siguiente (`1.3` → `1.6`, ver abajo) con su id fijo. Un test lo vigila. **Numeración:** las de la beta abierta son `1.x` hasta el 31/12/2026. El 5/12/2026 sus 69 notas se juntaron en una sola 1.0 (el propietario), así que la siguiente es la 1.1. El 10/12/2026 la 1.4 y la 1.5 se juntaron en la 1.3; como algunos jugadores ya las habían abierto, la siguiente es la 1.6 (`RETIRED_NOTE_VERSIONS`). Lo último que ha leído cada jugador se guarda en `notesRead`; la marca anterior, `notesSeen`, contaba con los números viejos y solo se lee con `readSinceBeta`. Desde el 1/1/2027 (temporada 3), la versión es el año con dos cifras y su número de cambio en el año, también con dos cifras: `27.01`, `27.02`… El número sigue todo el año, nunca vuelve a 01 en un mes nuevo. Se muestra «v27.01» y la página la agrupa por año y mes (`nextNoteVersion` y `noteShelf` en `notes/schema.ts`); si es de tu misma rama, amplíala. Así nadie se pierde un cambio añadido a una versión que ya vio. Se escriben para el jugador: de tú, cortas, sin punto final y sin nada del panel de admin. El propietario puede corregirlas u ocultarlas desde Administración, en Notas de versión.
 - Antes de diseñar interfaz, la skill ui-ux-pro-max. Nada de estilo genérico de IA.
@@ -122,9 +123,9 @@ pnpm viene de corepack y se usa Node 22. Desde la raíz del repo, con `-C games/
 
 **Git:**
 1. Rama `feature/galaxy-<slug>`, `fix/…`, `docs/…` o `chore/…` desde `develop`.
-2. Commit `feat(galaxy): <frase en español sobre lo que nota el jugador>`.
-3. PR a `develop` con «Qué cambia» y «Pruebas».
-4. CI en verde y merge (despliega PRE).
+2. Commit `feat(galaxy): <frase en español sobre lo que nota el jugador>`. Sin `Co-Authored-By` ni firmas de la IA (el propietario, 16/12/2026).
+3. PR a `develop` con «Qué cambia», «Pruebas» y la línea `Leantime: LT-<número>`, con el número de su tarea. Sin ella falla la comprobación «Tarea en Leantime».
+4. CI en verde y merge (despliega PRE). La tarea pasa a «Hecho» con el despliegue en verde y, si había que publicar algo, con la publicación comprobada.
 - Sin force-push.
 - `develop` → `main` solo con el propietario.
 
@@ -145,12 +146,13 @@ pnpm viene de corepack y se usa Node 22. Desde la raíz del repo, con `-C games/
 | `docs/PRUEBA_DE_CARGA.md` | Cuántos jugadores aguanta un proceso del juego, qué se acaba primero y los topes de la sala de espera y de las salas en grupo |
 | `../../docs/superpowers/plans/` | Planes de cada hito, con su ledger |
 
-## Skills para crear contenido
+## Skills del juego
 
-Viven en `../../.claude/skills/`. Claude Code las carga solas; para cualquier otra IA, su `SKILL.md` es un procedimiento que se puede seguir a mano (donde dicen AskUserQuestion, pregunta al propietario con opciones).
+`galaxy-leantime` va con cualquier trabajo; las demás son para crear contenido y publicarlo. Viven en `../../.claude/skills/`. Claude Code las carga solas; para cualquier otra IA, su `SKILL.md` es un procedimiento que se puede seguir a mano (donde dicen AskUserQuestion, pregunta al propietario con opciones).
 
 | Skill | Para |
 |---|---|
+| `galaxy-leantime` | **Siempre, la primera:** la tarea de cada trabajo en Leantime, de principio a fin, y qué hay pendiente |
 | `galaxy-habilidad` | Arma nueva, evolución, variante de nivel 4/8, pasiva o stat nueva de la incursión |
 | `galaxy-reliquias` | Poderes de las galaxias equipadas: retoques, conjuntos, fondos, fenómenos, niveles y ranuras |
 | `galaxy-enemigos-sectores-sondas` | Enemigos, élites, Núcleos, sectores, biomas y sondas |
