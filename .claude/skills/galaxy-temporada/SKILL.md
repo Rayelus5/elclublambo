@@ -70,7 +70,7 @@ Si la temporada cambia de tema, revisa también los textos fijos: su capítulo d
 
 ## 5. Entrega
 
-1. Rama `feature/galaxy-temporada-<n>` desde `develop` con la carpeta, PR con «Qué cambia» y «Pruebas», CI en verde y merge.
+1. Rama `feature/galaxy-temporada-<n>` desde `develop` con la carpeta, PR con «Qué cambia», «Pruebas» y la línea `Leantime: LT-123` (skill `galaxy-leantime`), CI en verde y merge.
 2. **En PRE, con el OK del propietario** (comandos para Git Bash, `<PRE>` de `docs/DEPLOY_PRE.md`):
    ```
    node games/galaxy/scripts/ops-bundle.mjs games/galaxy/ops/launch/<carpeta> | ssh <PRE> "/opt/elclub/pre/bin/galaxy-cli check-config -"

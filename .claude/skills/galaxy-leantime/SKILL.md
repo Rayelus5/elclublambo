@@ -71,7 +71,9 @@ Los hitos cerrados son la historia resumida: sirven para consultar, no se les a�
 
 ## 1. Antes de empezar
 
-1. **Cierra lo que quedó a medias:** si hay tareas en «Esperando la aprobación» con el PR ya fusionado (`gh pr view <n> --json state,mergedAt`), termínalas con el paso 4.
+1. **Cierra lo que quedó a medias:**
+   - las tareas en «Esperando la aprobación» o «En progreso» con el PR ya fusionado (`gh pr view <n> --json state,mergedAt`, o `gh pr list --state merged --search "LT-123"` si la tarea no lo enlaza) se terminan con el paso 4;
+   - los PR que se abrieron con Leantime caído (`gh pr list --state all --search "queda por registrar"`) se registran ahora.
 2. **Busca la tarea** con `search` y con `findTasks` (`projectIds` con el 3, `status: open`). `findTasks` devuelve solo 20 si no subes `limit`.
 3. **Si no existe, créala** con `addTask`:
    - título claro, en español, con lo que se consigue;
