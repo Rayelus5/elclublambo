@@ -55,6 +55,7 @@ Todo queda firmado con la cuenta de quien inicia sesión. Los tokens no se guard
 | Prioridad | 1 crítica, 2 alta, 3 media, 4 baja, 5 mínima |
 | Esfuerzo (`storypoints`) | 1 XS, 2 S, 3 M, 5 L, 8 XL, 13 XXL |
 | Tipo (`type`) | `task`, `bug` o `story` |
+| Etiqueta `decision-propietario` | La tarea espera una decisión del propietario. Si es lo único que falta, pregúntasela |
 | Etiquetas, por área | `incursion`, `escaner`, `estacion`, `cooperativo`, `social`, `temporadas`, `torneos`, `admin`, `portada`, `app-windows`, `servidor`, `contenido`, `docs` |
 
 Cada tarea va en un solo hito. Los abiertos a 16/12/2026 (la lista al día la da `findMilestones`):
