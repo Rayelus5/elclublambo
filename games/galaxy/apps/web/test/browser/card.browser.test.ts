@@ -138,3 +138,42 @@ test('el reverso de una mítica deja ver su braille, sus rasgos y su nombre sobr
   }
   host.remove();
 });
+
+// LT-302: with the pointer on a corrupt card its glitch moves the image, and the image took the click from the card's
+// button. Every finish's image must leave the click to the button laid over the card, while the glitch plays.
+test('al pulsar la imagen de una carta, la recibe su botón con cualquier acabado', { timeout: 90_000 }, async () => {
+  await page.viewport(1560, 760);
+  // The earlier tests' cards stay on the page: only this test's cards may be under the pointer.
+  document.body.replaceChildren();
+  const host = document.createElement('div');
+  host.style.cssText = 'display:flex;flex-wrap:wrap;gap:28px;padding:28px;width:1500px;';
+  document.body.append(host);
+  const root = createRoot(host);
+  flushSync(() =>
+    root.render(
+      FINISHES.map(([finish, tier], i) =>
+        createElement(
+          GalaxyCard,
+          { key: finish, galaxy: galaxy(i, finish, tier), size: 220, interactive: true },
+          createElement('button', { type: 'button', className: 'gcard-hit', 'aria-label': `abrir ${finish}` }),
+        ),
+      ),
+    ),
+  );
+  await until(() => host.querySelectorAll('.gcard[data-image="ready"]').length === FINISHES.length);
+  for (const [finish] of FINISHES) {
+    const card = host.querySelector<HTMLElement>(`.gcard[data-finish="${finish}"]`)!;
+    const art = card.querySelector<HTMLElement>('.gcard-art')!.getBoundingClientRect();
+    const x = art.left + art.width / 2;
+    const y = art.top + art.height * 0.3;
+    card.querySelector('.gcard-tilt')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
+    // Through the whole glitch (1.1 s, the jumps between 64 % and 76 %).
+    for (let t = 0; t < 1200; t += 100) {
+      await new Promise((r) => setTimeout(r, 100));
+      const at = document.elementFromPoint(x, y);
+      expect(at?.closest('button')?.getAttribute('aria-label'), `${finish} a los ${t} ms`).toBe(`abrir ${finish}`);
+    }
+  }
+  root.unmount();
+  host.remove();
+});

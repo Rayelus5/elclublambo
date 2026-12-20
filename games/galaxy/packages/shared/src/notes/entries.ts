@@ -26,20 +26,17 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'nuevo', text: 'La Crónica del Códice estrena capítulo, El Gran Frío' },
     ],
   },
-  // The waiting room's minors (2026-12-15, spec «PRE en la SSD y detalles», A4).
+  // LT-302 (2026-12-20): the owner asked for this fix alone in the 1.9, after the old 1.9 joined the 1.8.
   {
-    id: 'v1-9-sala-de-espera-clara',
+    id: 'v1-9-cartas-corruptas',
     version: '1.9',
-    date: '2026-12-15',
-    title: 'Sala de espera más clara',
-    summary: 'Los lectores de pantalla anuncian tu puesto en la sala de espera',
-    items: [
-      { kind: 'mejora', text: 'En la sala de espera, los lectores de pantalla anuncian tu puesto cuando cambia' },
-      { kind: 'mejora', text: 'Salir de la cola o cerrar sesión deja tu sitio libre al momento para el siguiente' },
-      { kind: 'arreglo', text: 'Durante una actualización, el chat de tu sala sigue llegando y tus amigos ya no te ven desconectado' },
-    ],
+    date: '2026-12-20',
+    title: 'Cartas corruptas',
+    summary: 'Las cartas con acabado Corrupto se abren al pulsar su imagen',
+    items: [{ kind: 'arreglo', text: 'Las cartas con acabado Corrupto vuelven a abrirse al pulsar su imagen, como las demás' }],
   },
-  // The waiting room (scaling spec, step 3, 2026-12-14).
+  // The waiting room (scaling spec, step 3, 2026-12-14), with its minors of 2026-12-15 (the owner joined that day's 1.9
+  // into it on 2026-12-20).
   {
     id: 'v1-8-sala-de-espera',
     version: '1.8',
@@ -51,6 +48,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       { kind: 'mejora', text: 'Si ya estás dentro, el juego lleno no te saca' },
       { kind: 'mejora', text: 'Las actualizaciones del juego ya no cortan las partidas en grupo en marcha' },
       { kind: 'mejora', text: 'Si una actualización cierra tu sala antes de despegar, te lo decimos para que la vuelvas a crear' },
+      { kind: 'mejora', text: 'En la sala de espera, los lectores de pantalla anuncian tu puesto cuando cambia' },
+      { kind: 'mejora', text: 'Salir de la cola o cerrar sesión deja tu sitio libre al momento para el siguiente' },
+      { kind: 'arreglo', text: 'Durante una actualización, el chat de tu sala sigue llegando y tus amigos ya no te ven desconectado' },
     ],
   },
   // The Windows app (plan «Galaxy Survivor para Windows», 2026-12-13).

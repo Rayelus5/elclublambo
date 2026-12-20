@@ -561,6 +561,9 @@
   .gcard-art { position: absolute; left: 5cqw; right: 5cqw; top: 5cqw; aspect-ratio: 1; overflow: hidden; border-radius: 4.5cqw; background: #020309;
     box-shadow: inset 0 0 0 .8cqw rgb(0 0 0 / .35), 0 .8cqw 0 rgb(255 255 255 / .3); display: grid; place-items: center; }
   .gcard-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* The image never takes the pointer: in the tilt's 3D context the corrupt glitch (translate and clip-path) lifted it
+     above the card's button, and a click on the image did nothing (LT-302). The tilt still follows through the face. */
+  .gcard-art { pointer-events: none; }
   .gcard-wait { font: 9cqw/1 var(--font-braille); color: var(--color-ice); opacity: .6; }
   .gcard-top { position: absolute; left: 8cqw; right: 8cqw; top: 8cqw; display: flex; justify-content: space-between; align-items: flex-start; gap: 2cqw; pointer-events: none; }
   .gcard-level, .gcard-finish { font-size: 5.2cqw; font-weight: 700; line-height: 1; padding: 1.6cqw 3cqw; border-radius: 99px; background: rgb(2 3 10 / .66); white-space: nowrap; }
